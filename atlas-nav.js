@@ -1,0 +1,90 @@
+(() => {
+  'use strict'
+  const pages = [...document.querySelectorAll('[data-atlas-view]')]
+  const links = [...document.querySelectorAll('#atlas-navigation a')]
+  const names = {rewards:'睡眠收益', encounter:'宝可梦出现概率', experience:'经验计算器'}
+  const notes = {rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor'}
+  const get = id => document.getElementById(id)
+  let current, activeURL='', activeEntry='', scheduled=0
+  const positions = new Map()
+  // File URLs can reject pushState. Plain fragment links remain fully functional there.
+  const newKey = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+  function remember() {
+    if (!scheduled && activeEntry && activeURL===location.href) positions.set(activeEntry,window.scrollY)
+  }
+  window.addEventListener('scroll',remember,{passive:true})
+  function resolve() {
+    let hash = location.hash.slice(1)
+    try { hash = decodeURIComponent(hash) } catch {}
+    const anchor = hash ? get(hash) : null
+    const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
+      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
+    return {view, anchor}
+  }
+  function route(first = false, fromHistory = false) {
+    const key = history.state?.sleepAtlasEntry || newKey()
+    if (!history.state?.sleepAtlasEntry) {
+      try { history.replaceState({...history.state,sleepAtlasEntry:key},'') } catch {}
+    }
+    activeEntry = key
+    activeURL = location.href
+    const previousY = fromHistory ? positions.get(key) : undefined
+    const {view, anchor} = resolve()
+    const changed = current !== view
+    if (current === 'rewards' && changed && document.body.classList.contains('chart-open')) {
+      get('expandchart')?.click()
+    }
+    current = view
+    for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
+    for (const a of links) {
+      if (a.hash === '#' + view) a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
+    document.querySelector('.fg-about').href = '#' + notes[view]
+    document.querySelector('.fg-back').href = '#' + view
+    document.title = names[view] + ' · 眠岛手记'
+    const page = get(view)
+    if (scheduled) cancelAnimationFrame(scheduled)
+    scheduled = requestAnimationFrame(() => {
+      scheduled = 0
+      if (activeEntry !== key) return
+      if (changed) window.dispatchEvent(new Event('resize'))
+      if (anchor?.tagName === 'DETAILS') anchor.open = true
+      if (previousY !== undefined) {
+        window.scrollTo({top:previousY,behavior:'instant'})
+      } else if (anchor?.id === 'atlas-navigation') {
+        anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+      } else if (anchor && page.contains(anchor) && anchor !== page) {
+        anchor.scrollIntoView({block:'start',behavior:'instant'})
+      } else if (!first || location.hash) {
+        window.scrollTo({top:0,behavior:'instant'})
+      }
+      if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+        const title = page.querySelector('h1,h2')
+        if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
+      } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
+      remember()
+    })
+  }
+  // Re-selecting the open tool returns to its header without losing input.
+  document.addEventListener('click', event => {
+    const a = event.target.closest('a')
+    if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
+    if (a.classList.contains('fg-skip')) {
+      event.preventDefault();get('atlas-navigation').querySelector('[aria-current=page]').focus({preventScroll:true});return
+    }
+    if (!get(a.hash.slice(1))) return
+    remember()
+    if (a.hash!==location.hash) {
+      try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
+    }
+    event.preventDefault()
+    route()
+  })
+  const onHistory = () => { if (activeURL !== location.href) route(false,true) }
+  window.addEventListener('popstate',onHistory)
+  window.addEventListener('hashchange',onHistory)
+  route(true)
+})()
