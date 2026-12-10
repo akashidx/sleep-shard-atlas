@@ -1,122 +1,146 @@
 (() => {
   'use strict';
   function init(){
-    const section=document.getElementById('encounter'); if(!section) return;
-    const el=id=>document.getElementById('enc-'+id);
-    const rows=window.BAGON_ROWS||[];
-    const island=el('island'), unit=el('unit'), input=el('value'),plot=el('plot'),svg=el('canvas');
-    const main=el('main'),missing=el('missing'),fmt=v=>Math.round(v).toLocaleString('en-US');
-    const ns='http://www.w3.org/2000/svg';
-    function node(type,attrs,parent,content){
-      const n=document.createElementNS(ns,type);
-      for(const [k,v] of Object.entries(attrs)){n.setAttribute(k,String(v));}
-      if(content!==undefined)n.textContent=content;
-      parent.appendChild(n);return n;
-    }
-    const available=()=>island.value==='琥褐溪谷' && rows.length>0;
-    let index=0,requested=null,layout=null,marker=null,editUnit=unit.value;
-    const peak=rows.reduce((best,row,i)=>row[1]>rows[best][1]?i:best,0);
-    const isPower=()=>unit.value==='power', xValue=row=>row[0]*100;
-    function closest(p){
-      let l=0,h=rows.length-1;
-      while(l<h){const m=Math.floor((l+h)/2);if(xValue(rows[m])<p)l=m+1;else h=m;}
-      if(l>0 && p-xValue(rows[l-1])<=xValue(rows[l])-p)return l-1;
-      return l;
-    }
+    if(!document.getElementById('encounter'))return;
+    const el=id=>document.getElementById('enc-'+id), species=el('species'),island=el('island'),unit=el('unit'),input=el('value'),plot=el('plot'),svg=el('canvas');
+    const fmt=n=>Math.round(n).toLocaleString('en-US');
+    const pc=n=>typeof n==='number' && Number.isFinite(n)?fmt(n)+'%':'—', count=r=>r && typeof r[2]==='number' && Number.isFinite(r[2])?fmt(r[2]*100)+' 只':'—';
+    const powers=row=>row[0]*100;
+    const base=['萌绿之岛','天青沙滩','灰褐洞窟','白花雪原','宝蓝湖畔','黄金旧发电厂','琥褐溪谷','萌绿之岛 EX','天青沙滩 EX'];
+    const colors=['#198968','#137ca4','#bf6734','#5269a8','#8358b1','#99710a','#bf456b','#22694d','#205d87'];
+    const palette=name=>colors[base.indexOf(name)]||'#775899',ex=name=>/EX$/i.test(name);
     const parse=v=>{const s=v.trim().normalize('NFKC');if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s))return null;const n=Number(s.replace(/,/g,''));return Number.isSafeInteger(n)?n:null;};
     const compact=n=>n>=1e8 && n%1e8===0?fmt(n/1e8)+'亿':n>=1e4 && n%1e4===0?fmt(n/1e4)+'万':fmt(n);
-    function setMessage(s){if(el('match').textContent!==s)el('match').textContent=s;}
-    function position(){
-      if(!marker || !layout || !available())return;
-      marker.group.setAttribute('visibility',index<0?'hidden':'visible');
-      if(index<0)return;
-      const row=rows[index],x=layout.x(xValue(row)),y=layout.y(row[1]);
-      marker.line.setAttribute('x1',x);marker.line.setAttribute('x2',x);
-      marker.dot.setAttribute('cx',x);marker.dot.setAttribute('cy',y);
+    const ns='http://www.w3.org/2000/svg';
+    function node(tag,attr,parent,content){
+      const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))n.setAttribute(k,String(v));
+      if(content!==undefined)n.textContent=content;parent.appendChild(n);return n;
     }
-    function display(idx,msg){
-      index=idx;position();
-      if(idx<0){
-        for(const k of ['chance','power','energy','count'])el(k).textContent='—';
-        plot.removeAttribute('aria-valuenow');plot.setAttribute('aria-valuetext','尚未选中采样点');
-      }else{
-        const r=rows[idx],pc=fmt(r[1])+'%';
-        el('chance').textContent=pc;el('power').textContent=fmt(xValue(r));el('energy').textContent=fmt(r[0]);el('count').textContent=fmt(r[2]*100)+' 只';
-        plot.setAttribute('aria-valuenow',idx+1);plot.setAttribute('aria-valuetext','睡意之力 '+fmt(xValue(r))+'，出现概率 '+pc);
-      }
-      setMessage(idx===peak && idx>=0?msg+' · 已收录采样点中最高':msg);
+    function text(id,s){const n=el(id);if(n.textContent!==s)n.textContent=s;}
+    function swatch(name){
+      const n=document.createElement('i');n.className='enc-swatch';n.setAttribute('aria-hidden','true');n.style.setProperty('--island-color',palette(name));
+      if(ex(name))n.style.borderTopStyle='dashed';return n;
     }
-    function selectAt(idx){
-      if(!available())return;
-      idx=Math.min(rows.length-1,Math.max(0,idx));
-      requested=xValue(rows[idx]);input.value=fmt(isPower()?requested:rows[idx][0]);input.setAttribute('aria-invalid','false');
-      display(idx,'原表采样点');
+    const catalog=(window.ENCOUNTER_CATALOG||[]).filter(s=>Array.isArray(s.series)&&s.series.some(t=>t.rows?.length));
+    if(!catalog.length){el('main').hidden=true;el('missing').hidden=false;text('missing','相遇数据暂未加载，请刷新页面。');document.querySelectorAll('#encounter .enc-controls select,#encounter .enc-controls input').forEach(n=>n.disabled=true);return;}
+    const allNames=Array.from(new Set([...base,...catalog.flatMap(s=>s.series.map(t=>t.island))]));
+    let entry,series,list,points,requested=null,idx=-1,frame=null,marker=null,outRows=[];
+    let editUnit=unit.value;
+    const isPower=()=>unit.value==='power',current=()=>list.get(island.value);
+    const hasNum=n=>typeof n==='number' && Number.isFinite(n);
+    function binary(p){
+      let lo=0,hi=points.length-1;while(lo<hi){const m=(lo+hi)>>1;if(points[m]<p)lo=m+1;else hi=m;}
+      return lo>0 && p-points[lo-1]<=points[lo]-p?lo-1:lo;
+    }
+    function updateMarker(){
+      if(!marker||!frame)return;marker.group.setAttribute('visibility',idx<0?'hidden':'visible');if(idx<0)return;
+      const p=points[idx],x=frame.x(p);marker.line.setAttribute('x1',x);marker.line.setAttribute('x2',x);
+      marker.dots.forEach(([s,dot])=>{const r=s.at.get(p);dot.setAttribute('visibility',r?'visible':'hidden');if(r){dot.setAttribute('cx',x);dot.setAttribute('cy',frame.y(r[1]));}});
+    }
+    function display(i,message){
+      idx=i;const p=idx<0?null:points[i],active=current(),r=active?.at.get(p);
+      text('power',p===null?'—':fmt(p));text('energy',p===null?'—':fmt(p/100));text('chance',r?pc(r[1]):'—');text('count',count(r));
+      const hasCandy=r && hasNum(r[3]);el('candy-row').hidden=!hasCandy;text('candy',hasCandy?fmt(r[3]*100)+' 颗':'—');
+      text('focuspoint',p===null?'尚未选择采样点':'睡意之力 '+fmt(p));
+      text('match',message+(active && p===active.peak?' · 已收录采样点中本岛最高':'')+(p!==null&&!r?(active?' · 本岛在此点暂无数据':' · 本岛暂无数据'):''));
+      for(const item of outRows){const row=item.s.at.get(p);item.a.textContent=row?pc(row[1]):'—';item.b.textContent=count(row);}
+      if(idx<0){plot.removeAttribute('aria-valuenow');plot.setAttribute('aria-valuetext','尚未选中采样点');}
+      else{plot.setAttribute('aria-valuenow',idx+1);plot.setAttribute('aria-valuetext','睡意之力 '+fmt(p)+'，'+series.map(s=>s.island+' '+(s.at.has(p)?pc(s.at.get(p)[1]):'暂无数据')).join('，'));}
+      updateMarker();
+    }
+    function selectAt(i,msg){
+      const n=Math.max(0,Math.min(points.length-1,i));requested=points[n];
+      input.value=fmt(isPower()?requested:requested/100);input.setAttribute('aria-invalid','false');display(n,msg||'原表采样点');
     }
     function refreshInput(){
-      if(!available())return;
       const n=parse(input.value),p=isPower()?n:n===null?null:n*100;
-      if(n===null || !Number.isSafeInteger(p)){
-        requested=null;input.setAttribute('aria-invalid','true');display(-1,'请输入非负整数。');return;
-      }
+      if(n===null || !Number.isSafeInteger(p)){requested=null;input.setAttribute('aria-invalid','true');display(-1,'请输入非负整数。');return;}
       requested=p;
-      if(p<xValue(rows[0])||p>xValue(rows[rows.length-1])){
-        input.setAttribute('aria-invalid','true');display(-1,'超出已收录的范围，暂无此次查询的概率。');return;
-      }
-      input.setAttribute('aria-invalid','false');const idx=closest(p);
-      display(idx,p===xValue(rows[idx])?'原表采样点':'输入值位于两个采样点之间，显示最近的原表采样点。');
+      if(p<points[0] || p>points.at(-1)){input.setAttribute('aria-invalid','true');display(-1,'超出已收录的范围，暂无此次查询的概率。');return;}
+      input.setAttribute('aria-invalid','false');const i=binary(p);
+      display(i,p===points[i]?'原表采样点':'显示距离输入值最近的采样点，各岛按同一睡意之力比较。');
     }
     function render(){
-      if(!available() || plot.clientWidth<1)return;
+      if(!points?.length || plot.clientWidth<1)return;
       const w=plot.clientWidth,h=plot.clientHeight,left=w<540?39:50,right=w<540?10:18,top=14,bottom=h-48;
-      const a=xValue(rows[0]),b=xValue(rows[rows.length-1]),dx=w-left-right,sx=p=>left+dx*(p-a)/(b-a||1),sy=v=>bottom-(bottom-top)*v/100;
-      layout={left,right:w-right,top,bottom,x:sx,y:sy,w};svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+w+' '+h);
+      const a=points[0],b=points.at(-1),dx=w-left-right;
+      const upper=Math.min(100,Math.max(10,Math.ceil(Math.max(...series.map(s=>s.maxPct))/10)*10));
+      const sx=p=>left+dx*(p-a)/(b-a||1),sy=v=>bottom-(bottom-top)*v/upper;
+      frame={left,right:w-right,x:sx,y:sy};svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+w+' '+h);
       const g=node('g',{'font-family':'inherit','font-size':w<540?10:12,fill:'#675e74'},svg);
-      [0,25,50,75,100].forEach(v=>{const y=sy(v);node('line',{x1:left,x2:w-right,y1:y,y2:y,stroke:'#e2ddec','stroke-dasharray':v?'3 4':'none'},g);node('text',{x:left-7,y:y+4,'text-anchor':'end'},g,v+'%');});
-      const n=w<480?3:w<900?5:7;
-      const raw=(b-a)/(n-1)||1,mag=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(v=>v*mag>=raw)||10)*mag;
-      const label=(p,anchor)=>{const x=sx(p);node('line',{x1:x,x2:x,y1:top,y2:bottom,stroke:'#e9e4ef','stroke-dasharray':'3 5'},g);node('text',{x,y:bottom+17,'text-anchor':anchor},g,compact(p));};
-      label(a,'start');for(let p=(Math.floor(a/step)+1)*step;p<b;p+=step)if(sx(p)-left>55 && w-right-sx(p)>63)label(p,'middle');
-      if(b>a)label(b,'end');
+      const yStep=upper>50?20:upper>25?10:upper>10?5:2;
+      const yt=[0];for(let v=yStep;v<upper;v+=yStep)yt.push(v);yt.push(upper);
+      yt.forEach(v=>{const y=sy(v);node('line',{x1:left,x2:w-right,y1:y,y2:y,stroke:'#e2ddec','stroke-dasharray':v?'3 4':'none'},g);node('text',{x:left-7,y:y+4,'text-anchor':'end'},g,fmt(v)+'%');});
+      const target=w<480?3:w<900?5:7,raw=(b-a)/(target-1)||1,mag=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(v=>v*mag>=raw)||10)*mag;
+      const label=(p,anchor)=>{const x=sx(p);node('line',{x1:x,x2:x,y1:top,y2:bottom,stroke:'#eae5ef','stroke-dasharray':'3 5'},g);node('text',{x,y:bottom+17,'text-anchor':anchor},g,compact(p));};
+      label(a,'start');for(let p=(Math.floor(a/step)+1)*step;p<b;p+=step)if(sx(p)-left>55 && w-right-sx(p)>68)label(p,'middle');if(b>a)label(b,'end');
       node('text',{x:(left+w-right)/2,y:h-7,'text-anchor':'middle','font-weight':'600'},g,'睡意之力');
-      const shape=rows.map((r,i)=>(i?'L':'M')+sx(xValue(r)).toFixed(2)+' '+sy(r[1]).toFixed(2)).join(' ');
-      const grad=node('linearGradient',{id:'enc-fill',x1:'0%',y1:'0%',x2:'0%',y2:'100%'},node('defs',{},svg));
-      node('stop',{offset:'0%','stop-color':'#9472b3','stop-opacity':'.18'},grad);node('stop',{offset:'100%','stop-color':'#9472b3','stop-opacity':'.025'},grad);
-      node('path',{d:shape+' L '+sx(b)+' '+bottom+' L '+sx(a)+' '+bottom+' Z',fill:'url(#enc-fill)'},svg);
-      node('path',{d:shape,fill:'none',stroke:'#79559e','stroke-width':w<540?1.9:2.4,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
-      const group=node('g',{},svg);marker={group,line:node('line',{y1:top,y2:bottom,stroke:'#684388','stroke-width':1.25,'stroke-dasharray':'4 4'},group),dot:node('circle',{r:5,stroke:'white','stroke-width':2,fill:'#714a96'},group)};position();
+      const ordered=series.filter(s=>s!==current());if(current())ordered.push(current());
+      ordered.forEach(s=>{
+        let prev=null;const d=s.rows.map(r=>{const p=powers(r),start=prev===null||p-prev>s.interval*1.55;prev=p;return(start?'M':'L')+sx(p).toFixed(2)+' '+sy(r[1]).toFixed(2);}).join(' ');
+        node('path',{d,fill:'none',stroke:palette(s.island),'stroke-width':s===current()?2.8:1.85,'stroke-dasharray':ex(s.island)?'6 3':'none','stroke-linejoin':'round','stroke-linecap':'round'},svg);
+        if(s.rows.length===1)node('circle',{cx:sx(powers(s.rows[0])),cy:sy(s.rows[0][1]),r:3,fill:palette(s.island)},svg);
+      });
+      const group=node('g',{},svg);marker={group,line:node('line',{y1:top,y2:bottom,stroke:'#684388','stroke-width':1.25,'stroke-dasharray':'4 4'},group),dots:ordered.map(s=>[s,node('circle',{r:s===current()?5:3.6,stroke:'white','stroke-width':1.5,fill:palette(s.island)},group)])};updateMarker();
     }
-    function coverage(){
-      const ok=available();main.hidden=!ok;missing.hidden=ok;input.disabled=!ok;unit.disabled=!ok;
-      if(!ok){missing.textContent=island.value==='琥褐溪谷'?'宝贝龙数据暂未加载，请刷新页面。':island.value+'暂未收录宝贝龙的出现概率。当前仅有琥褐溪谷的数据，其他岛屿的概率未知。';return;}
-      const from=rows[0][0],to=rows[rows.length-1][0];
-      el('range').textContent='已收录 '+fmt(rows.length)+' 个采样点，睡意之力 '+fmt(from*100)+' 至 '+fmt(to*100)+'，对应 100 分时卡比兽能量 '+fmt(from)+' 至 '+fmt(to)+'。';
-      plot.setAttribute('aria-valuemin','1');plot.setAttribute('aria-valuemax',rows.length);
-      if(!input.value)selectAt(closest(Math.min(to*100,Math.max(from*100,100000000))));else refreshInput();
-      render();
+    function selectIsland(){
+      const active=current();text('primary-label',island.value+' · 至少遇到一只');el('peak').disabled=!active;
+      el('peak').title=active?'定位到'+island.value+'已收录采样点中最高的概率':'本岛暂无该宝可梦的概率数据';
+      for(const item of outRows){const selected=item.s===active;item.tr.dataset.selected=selected;item.btn.setAttribute('aria-pressed',String(selected));}
+      refreshInput();render();
+    }
+    function changeSpecies(){
+      entry=catalog.find(s=>String(s.id)===species.value)||catalog[0];
+      const prior=island.value;series=entry.series.map(s=>{
+        const rows=s.rows.filter(r=>hasNum(r[0])&&hasNum(r[1])).slice().sort((a,b)=>a[0]-b[0]);
+        if(!rows.length)return null;
+        const at=new Map(rows.map(r=>[powers(r),r])),max=rows.reduce((best,r)=>r[1]>best[1]?r:best,rows[0]);
+        const gaps=rows.slice(1).map((r,i)=>powers(r)-powers(rows[i])).filter(v=>v>0).sort((a,b)=>a-b);
+        return{island:s.island,rows,at,maxPct:max[1],peak:powers(max),interval:gaps[Math.floor(gaps.length/2)]||Infinity};
+      }).filter(Boolean).sort((a,b)=>allNames.indexOf(a.island)-allNames.indexOf(b.island));
+      list=new Map(series.map(s=>[s.island,s]));points=Array.from(new Set(series.flatMap(s=>Array.from(s.at.keys())))).sort((a,b)=>a-b);
+      text('name',entry.name);text('sleep',entry.sleep);text('available','已收录 '+fmt(series.length)+' 座岛屿');
+      island.replaceChildren();for(const name of allNames)island.add(new Option(name+(list.has(name)?'':'（暂无数据）'),name));
+      island.value=list.has(prior)?prior:series[0].island;
+      const body=el('rows'),legend=el('legend');body.replaceChildren();legend.replaceChildren();
+      outRows=series.map(s=>{
+        const tr=body.insertRow(),th=document.createElement('th');th.scope='row';th.append(swatch(s.island),s.island);tr.appendChild(th);
+        const a=tr.insertCell(),b=tr.insertCell(),btn=document.createElement('button');btn.type='button';btn.append(swatch(s.island),s.island);
+        btn.addEventListener('click',()=>{island.value=s.island;selectIsland();});legend.appendChild(btn);return {s,tr,a,b,btn};
+      });
+      text('range','已收录的睡意之力范围为 '+fmt(points[0])+' 至 '+fmt(points.at(-1))+'，对应 100 分时卡比兽能量 '+fmt(points[0]/100)+' 至 '+fmt(points.at(-1)/100)+'。');
+      const missing=allNames.filter(name=>!list.has(name));text('unknown',missing.length?'暂无本次数据的岛屿有'+missing.join('、')+'。暂无数据的概率记为未知。':'已收录全部岛屿。');
+      plot.setAttribute('aria-label',entry.name+'出现概率采样点');plot.setAttribute('aria-valuemin','1');plot.setAttribute('aria-valuemax',points.length);
+      if(!input.value){selectAt(binary(Math.min(points.at(-1),Math.max(points[0],1e8))));}
+      selectIsland();
     }
     function pick(e){
-      if(!available()||!layout)return;const bounds=plot.getBoundingClientRect();
-      const t=Math.max(0,Math.min(1,(e.clientX-bounds.left-layout.left)/(layout.right-layout.left)));
-      const a=xValue(rows[0]),b=xValue(rows[rows.length-1]);selectAt(closest(a+t*(b-a)));
+      if(!frame)return;const r=plot.getBoundingClientRect(),t=Math.max(0,Math.min(1,(e.clientX-r.left-frame.left)/(frame.right-frame.left)));selectAt(binary(points[0]+t*(points.at(-1)-points[0])));
     }
     plot.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)pick(e);});plot.addEventListener('pointerdown',pick);
-    plot.addEventListener('keydown',e=>{if(!available())return;const limits={'ArrowLeft':index-1,'ArrowDown':index-1,'ArrowRight':index+1,'ArrowUp':index+1,'Home':0,'End':rows.length-1,'PageUp':index+10,'PageDown':index-10};if(Object.hasOwn(limits,e.key)){e.preventDefault();selectAt(limits[e.key]);}});
-    el('peak').addEventListener('click',()=>selectAt(peak));
-    island.addEventListener('change',coverage);input.addEventListener('input',refreshInput);input.addEventListener('blur',()=>{const n=parse(input.value);if(n!==null)input.value=fmt(n);});
+    plot.addEventListener('keydown',e=>{const k={ArrowLeft:idx-1,ArrowDown:idx-1,ArrowRight:idx+1,ArrowUp:idx+1,Home:0,End:points.length-1,PageUp:idx+10,PageDown:idx-10};if(Object.hasOwn(k,e.key)){e.preventDefault();selectAt(k[e.key]);}});
+    species.addEventListener('change',changeSpecies);island.addEventListener('change',selectIsland);el('peak').addEventListener('click',()=>{if(current())selectAt(binary(current().peak));});
+    input.addEventListener('input',refreshInput);input.addEventListener('blur',()=>{const n=parse(input.value);if(n!==null)input.value=fmt(n);});
     unit.addEventListener('change',()=>{
-      if(unit.value===editUnit)return;editUnit=unit.value;
-      el('input-label').textContent=isPower()?'输入睡意之力':'输入卡比兽能量';
-      input.placeholder=isPower()?'例如 100,000,000':'例如 1,000,000';
+      if(unit.value===editUnit)return;editUnit=unit.value;text('input-label',isPower()?'输入睡意之力':'输入卡比兽能量');input.placeholder=isPower()?'例如 100,000,000':'例如 1,000,000';
       if(!isPower() && requested!==null && requested%100!==0){
-        if(index>=0){selectAt(index);setMessage('输入的睡意之力不能换算成整数能量，已定位到刚才显示的同一采样点。'+(index===peak?'此点为已收录采样点中最高。':''));}
-        else{requested=null;input.value='';input.setAttribute('aria-invalid','true');display(-1,'当前输入超出范围且不能换算成整数能量，请重新输入。');}
-        return;
+        if(idx>=0)selectAt(idx,'已定位到刚才显示的同一采样点，以整数卡比兽能量表示。');
+        else{requested=null;input.value='';input.setAttribute('aria-invalid','true');display(-1,'请输入范围内的整数能量。');}return;
       }
-      if(requested!==null)input.value=fmt(isPower()?requested:requested/100);
-      refreshInput();
+      if(requested!==null)input.value=fmt(isPower()?requested:requested/100);refreshInput();
     });
+    catalog.forEach(s=>species.add(new Option(s.name,s.id)));
+    const params=new URLSearchParams(location.search), linked=catalog.find(s=>String(s.id)===params.get('pokemon'));
+    species.value=String((linked||catalog.find(s=>s.series.length>1)||catalog[0]).id);
+    text('coverage',fmt(catalog.length)+' 种宝可梦');
+    changeSpecies();
+    if(allNames.includes(params.get('island'))){island.value=params.get('island');selectIsland();}
+    if(params.has('energy')){
+      const n=parse(params.get('energy'));if(n!==null && Number.isSafeInteger(n*100)){
+        unit.value='energy';editUnit='energy';text('input-label','输入卡比兽能量');input.placeholder='例如 1,000,000';input.value=fmt(n);refreshInput();
+      }
+    }
     if('ResizeObserver' in window)new ResizeObserver(render).observe(plot);else window.addEventListener('resize',render);
-    coverage();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
