@@ -144,3 +144,42 @@
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+(() => {
+  function setup() {
+    const select = document.getElementById('enc-species');
+    const portrait = document.getElementById('enc-portrait');
+    const strip = document.getElementById('fg-starters');
+    if (!select || !portrait || !strip) return;
+    const entries = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id), p]));
+    const shortcuts = new Map();
+    for (const id of ['1', '4', '7', '152', '155', '906', '912']) {
+      const entry = entries.get(id);
+      if (!entry) continue;
+      const button = document.createElement('button');
+      const img = document.createElement('img');
+      img.src = entry.portrait;
+      img.alt = '';
+      img.width = img.height = 34;
+      button.type = 'button';
+      button.append(img, document.createTextNode(entry.name));
+      button.addEventListener('click', () => {
+        select.value = id;
+        select.dispatchEvent(new Event('change', {bubbles:true}));
+      });
+      strip.append(button);
+      shortcuts.set(id, button);
+    }
+    function highlight() {
+      const selected = entries.get(select.value);
+      if (selected?.portrait) {
+        portrait.src = selected.portrait;
+        portrait.hidden = false;
+      } else portrait.hidden = true;
+      shortcuts.forEach((btn, id) => btn.setAttribute('aria-pressed', String(select.value === id)));
+    }
+    select.addEventListener('change', highlight);
+    highlight();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup, {once:true});
+  else setup();
+})();
