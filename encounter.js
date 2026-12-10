@@ -130,7 +130,7 @@
       if(requested!==null)input.value=fmt(isPower()?requested:requested/100);refreshInput();
     });
     catalog.forEach(s=>species.add(new Option(s.name,s.id)));
-    const params=new URLSearchParams(location.search), linked=catalog.find(s=>String(s.id)===params.get('pokemon'));
+    const params=new URLSearchParams(location.search), linked=(n=>n===null||!/^#?\d+$/.test(n)?undefined:catalog.find(s=>s.id===Number(n.replace(/^#/,'')))||catalog.find(s=>(s.dexNumber||s.dex||(s.id===7006?37:s.id))===Number(n.replace(/^#/,''))))(params.get('pokemon'));
     species.value=String((linked||catalog.find(s=>s.series.length>1)||catalog[0]).id);
     text('coverage',fmt(catalog.length)+' 种宝可梦');
     changeSpecies();
@@ -144,42 +144,73 @@
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+/* FULL_PORTRAIT_GALLERY */
 (() => {
-  function setup() {
-    const select = document.getElementById('enc-species');
-    const portrait = document.getElementById('enc-portrait');
-    const strip = document.getElementById('fg-starters');
-    if (!select || !portrait || !strip) return;
-    const entries = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id), p]));
-    const shortcuts = new Map();
-    for (const id of ['1', '4', '7', '152', '155', '906', '912']) {
-      const entry = entries.get(id);
-      if (!entry) continue;
-      const button = document.createElement('button');
-      const img = document.createElement('img');
-      img.src = entry.portrait;
-      img.alt = '';
-      img.width = img.height = 34;
-      button.type = 'button';
-      button.append(img, document.createTextNode(entry.name));
-      button.addEventListener('click', () => {
-        select.value = id;
-        select.dispatchEvent(new Event('change', {bubbles:true}));
-      });
-      strip.append(button);
-      shortcuts.set(id, button);
+  'use strict';
+  function setup(){
+    const get=id=>document.getElementById(id), select=get('enc-species'), portrait=get('enc-portrait'), grid=get('fg-starters'), query=get('fg-gallery-query'), clear=get('fg-gallery-clear');
+    if(!select || !portrait || !grid || !query || !clear)return;
+    const catalog=window.ENCOUNTER_CATALOG||[];
+    const dex=p=>p.dexNumber||p.dex||(Number(p.id)===7006?37:Number(p.id));
+    const sorted=catalog.slice().sort((a,b)=>dex(a)-dex(b)||Number(a.id)-Number(b.id));
+    const byId=new Map(sorted.map(p=>[String(p.id),p])), cards=new Map();let exposed=[], roving='';
+    const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s()（）·・\-]/g,'');
+    function matches(p,raw){
+      const term=norm(raw);if(!term)return true;
+      const n=term.replace(/^(?:#|no\.?|全国图鉴(?:编号)?|图鉴(?:编号)?|编号)/,'');
+      if(/^\d+$/.test(n)){const wanted=Number(n);return wanted===Number(dex(p))||wanted===Number(p.id);}
+      const words=[p.name];
+      if(Number(p.id)===7006)words.push('阿罗拉六尾','阿罗拉的六尾','六尾阿罗拉','alolanvulpix','vulpix');
+      return words.some(s=>norm(s).includes(term));
     }
-    function highlight() {
-      const selected = entries.get(select.value);
-      if (selected?.portrait) {
-        portrait.src = selected.portrait;
-        portrait.hidden = false;
-      } else portrait.hidden = true;
-      shortcuts.forEach((btn, id) => btn.setAttribute('aria-pressed', String(select.value === id)));
+    function setTab(id){
+      const next=exposed.includes(id)?id:exposed.includes(select.value)?select.value:exposed[0]||'';
+      if(roving && cards.has(roving))cards.get(roving).tabIndex=-1;
+      roving=next;if(next)cards.get(next).tabIndex=0;
     }
-    select.addEventListener('change', highlight);
-    highlight();
+    function filter(){
+      const raw=query.value.trim();exposed=[];
+      for(const p of sorted){const id=String(p.id),card=cards.get(id),show=matches(p,raw);card.hidden=!show;card.tabIndex=-1;if(show)exposed.push(id);}
+      clear.hidden=!raw;get('fg-gallery-empty').hidden=exposed.length!==0;
+      get('fg-gallery-count').textContent=raw?'找到 '+exposed.length+' / '+sorted.length+' 种':'共 '+sorted.length+' 种';
+      setTab(select.value);
+    }
+    function selectCard(id){if(!byId.has(id))return;select.value=id;select.dispatchEvent(new Event('change',{bubbles:true}));}
+    for(const p of sorted){
+      const id=String(p.id), code='#'+String(dex(p)).padStart(3,'0'), btn=document.createElement('button'),img=document.createElement('img');
+      btn.type='button';btn.className='fg-gallery-card';btn.dataset.pokemon=id;btn.tabIndex=-1;
+      btn.setAttribute('aria-label',p.name+'，图鉴编号 '+dex(p));btn.title=p.name+' · '+code;
+      img.alt='';img.width=img.height=42;img.decoding='async';if(p.portrait)img.src=p.portrait;
+      const caption=document.createElement('span'),number=document.createElement('small'),name=document.createElement('strong');
+      caption.className='fg-gallery-caption';number.className='fg-gallery-code';number.textContent=code;
+      name.className='fg-gallery-name';name.textContent=Number(p.id)===7006?'六尾 · 阿罗拉':p.name;
+      caption.append(number,name);btn.append(img,caption);btn.addEventListener('click',()=>selectCard(id));btn.addEventListener('focus',()=>setTab(id));grid.append(btn);cards.set(id,btn);
+    }
+    function sync(){
+      const p=byId.get(select.value);if(!p)return;
+      if(p.portrait){portrait.src=p.portrait;portrait.hidden=false;}else portrait.hidden=true;
+      if(query.value.trim()&&!matches(p,query.value)){query.value='';filter();}
+      for(const [id,btn] of cards)btn.setAttribute('aria-pressed',String(id===select.value));
+      get('fg-gallery-selection').textContent='已选 · '+p.name;setTab(select.value);
+    }
+    function reset(){query.value='';filter();query.focus({preventScroll:true});}
+    clear.addEventListener('click',reset);query.addEventListener('input',filter);query.addEventListener('search',filter);
+    query.addEventListener('keydown',e=>{
+      if(e.isComposing || e.keyCode===229)return;
+      if(e.key==='Escape'&&query.value){e.preventDefault();reset();}
+      if(e.key==='ArrowDown'&&exposed.length){e.preventDefault();cards.get(exposed[0]).focus();}
+      if(e.key==='Enter'&&exposed.length===1){e.preventDefault();selectCard(exposed[0]);cards.get(exposed[0]).focus();}
+    });
+    grid.addEventListener('keydown',e=>{
+      const active=e.target.closest('[data-pokemon]');if(!active||!exposed.length)return;
+      const i=exposed.indexOf(active.dataset.pokemon);
+      const first=cards.get(exposed[0]), top=first.offsetTop;
+      let cols=0;for(const id of exposed){if(Math.abs(cards.get(id).offsetTop-top)>2)break;cols++;}
+      const targets={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-cols,ArrowDown:i+cols,Home:0,End:exposed.length-1};
+      if(!Object.hasOwn(targets,e.key))return;
+      e.preventDefault();cards.get(exposed[Math.max(0,Math.min(exposed.length-1,targets[e.key]))]).focus();
+    });
+    select.addEventListener('change',sync);filter();sync();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup, {once:true});
-  else setup();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 })();
