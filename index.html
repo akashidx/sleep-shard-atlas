@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#252047"><title>眠岛手记 · 梦之碎片收益图鉴</title><meta name="description" content="在 Pokémon Sleep 的八座岛屿之间，按卡比兽能量、睡眠分数、岛屿和睡眠类型，查询梦之碎片、研究 EXP 与合计收益。"><link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./refresh.css"><link rel="stylesheet" href="./finder.css"><link rel="stylesheet" href="./week.css?v=event-options"></head>
+<body><header><div class="bar wrap"><a class="brand" href="#top"><img src="./mark.svg" alt="" width="36" height="36"><span>眠岛手记</span></a><span class="brand-en">SLEEP ATLAS</span><nav aria-label="页面导航"><a href="#explore">收益图鉴</a><a href="#finder">收益速查</a><a href="#weekly">一周规划</a><a class="navnotes" href="#notes">数据说明</a></nav></div></header>
+<main id="top" class="wrap"><section class="hero"><img class="night" src="./night.svg" alt=""><div class="herotext"><div class="eyebrow"><i></i> POKÉMON SLEEP <span>/</span> 岛屿研究</div><h1>梦之碎片<span>收益图鉴</span></h1><p>比较八座岛的研究收益，找到适合今晚的营地。</p><a class="heroquery" href="#finder"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20l-5-5M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/></svg>查询我的收益</a> <a class="heroquery week-hero-link" href="#weekly"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7 3v4m10-4v4M4 11h16m-12 4h3m2 0h3"/></svg>规划这一周</a></div></section>
+<section class="panel" id="explore" aria-labelledby="charttitle"><div class="panelhead"><div><div class="kicker"><b></b> REWARD EXPLORER</div><h2 id="charttitle">八岛收益对比</h2></div><div class="viewtools"><div class="tabs" aria-label="数据视图"><button id="charttab" class="active" aria-controls="chartpane"><svg viewBox="0 0 20 20"><path d="M2 3v14h15M4 12l4-4 3 2 5-6"/></svg>趋势图</button><button id="tabletab" aria-controls="tablepane"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M8 3v14"/></svg>数据表</button></div><button id="expandchart" aria-pressed="false" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>放大图表</span></button></div></div>
+<div class="filterline"><label class="typefilter">睡眠类型<select id="chart-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label><div class="metricbar" role="group" aria-label="收益指标"><span class="metriclabel">收益指标</span><button type="button" id="metric-shards" aria-pressed="true">梦之碎片</button><button type="button" id="metric-combined" aria-pressed="false">梦之碎片 ＋ 研究 EXP</button><button type="button" id="metric-research" aria-pressed="false">研究 EXP</button></div></div><div id="chartpane"><div class="visual"><div id="legend" aria-label="岛屿图例"></div><div id="chart"></div><p class="hint"><svg viewBox="0 0 20 20"><path d="m4 2 11 8-6 1-3 6Z"/></svg> 移动鼠标或轻触曲线可比较八座岛。也可以用方向键逐档查看。</p></div><aside class="compare"><div class="readtitle"><i></i>当前采样点</div><div class="pair"><div><span>睡意之力</span><b id="power"></b></div><div><span>卡比兽能量<span class="unitnote">（100 分）</span></span><b id="energy"></b></div></div><div id="metric-caption">梦之碎片期望值</div><div id="readout"></div></aside></div>
+<div id="tablepane" hidden><p class="tableintro">按睡意之力排列。选择一个采样点，即可在趋势图中查看。</p><div id="tablewrap"></div></div></section>
+<section id="finder" class="panel finder" aria-labelledby="finder-title">
+  <div class="finder-heading"><div><div class="kicker"><b></b> REWARD LOOKUP</div><h2 id="finder-title">我的收益查询</h2></div><span class="finder-badge" id="finder-badge">即时查询</span></div>
+  <form id="finder-form" novalidate>
+    <div class="finder-fields">
+      <label>当前卡比兽能量<input id="finder-strength" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="1,000,000" placeholder="例如 1,000,000"></label>
+      <label>睡眠分数<input id="finder-score" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="100" placeholder="1–100"></label>
+      <label>研究岛屿<select id="finder-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
+      <label>睡眠特征<select id="finder-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+    </div>
+  </form>
+  <div class="finder-power"><span>睡意之力 <strong id="finder-power">—</strong></span><span>100 分等效卡比兽能量 <strong id="finder-equiv">—</strong></span></div>
+  <div class="finder-result" aria-live="polite" aria-atomic="true">
+    <dl class="finder-grid">
+      <div><dt><i aria-hidden="true">◇</i> 梦之碎片</dt><dd id="finder-shards">—</dd></div>
+      <div><dt><i aria-hidden="true">✧</i> 研究 EXP</dt><dd id="finder-research">—</dd></div>
+      <div><dt><i aria-hidden="true">＋</i> 梦之碎片＋研究 EXP</dt><dd id="finder-combined">—</dd></div>
+    </dl>
+    <p class="finder-detail" id="finder-detail"></p>
+  </div>
+</section>
+
+
+
+<section id="weekly" class="panel week" aria-labelledby="week-title">
+  <div class="week-heading"><div><div class="kicker"><b></b> WEEKLY PLANNER</div><h2 id="week-title">一周收益预测</h2></div><span class="week-tag">每晚一次 · 共 7 天</span></div>
+  <p class="week-intro">选好本周的岛屿和队伍增长量，再把熏香与活动安排到具体日期，比较每天和整周的预期收益。</p>
+  <div class="week-base" role="group" aria-label="整周通用设置">
+    <label>研究岛屿<select id="week-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
+    <label>周一初始能量<input id="week-initial" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
+    <label>每日能量增长<input id="week-gain" type="number" min="0" step="1" value="300000" inputmode="numeric" required></label>
+    <label>睡眠分数<input id="week-score" type="number" min="1" max="100" step="1" value="100" inputmode="numeric" required></label>
+    <label>睡眠类型<select id="week-type"><option value="balanced">没有特征</option><option value="dozing">浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+  </div>
+  <div class="week-summary" aria-label="一周合计期望收益">
+    <div class="week-summary-title"><span class="week-overline">WEEK TOTAL</span><h3>一周合计</h3></div>
+    <dl><div><dt>梦之碎片</dt><dd id="week-total-shards">—</dd></div><div><dt>研究 EXP</dt><dd id="week-total-research">—</dd></div><div><dt>碎片 ＋ 研究 EXP</dt><dd id="week-total-combined">—</dd></div></dl>
+  </div>
+  <p id="week-status" class="week-status" aria-live="polite"></p>
+  <div class="week-days-head"><h3>每日安排与收益</h3><span>调整任意一天会自动重算</span></div>
+  <p class="week-days-note">每晚的睡前能量已计入当天增长。展开「单日设置」可单独修改能量增长、睡眠分数和睡眠类型。</p>
+  <div id="week-days"></div>
+  <details class="week-notes"><summary>计算方法与熏香说明</summary><div>
+    <p><b>睡前能量与取样</b>　周一从初始能量加上当天增长开始，之后逐日累加。睡意之力等于睡前能量乘以当日睡眠分数。按同一睡意之力查询本岛与本睡眠类型的导出数据，采样点之间作线性插值，超出范围当天不估算。</p>
+    <p><b>熏香与活动</b>　<a href="https://www.pokemonsleep.net/zh/news/323536353035303138393437393933363031/" rel="noopener noreferrer" target="_blank">幸运熏香</a>使梦之碎片翻倍，<a href="https://www.pokemonsleep.net/zh/news/323239303932323131373539373735373435/" rel="noopener noreferrer" target="_blank">专注熏香</a>使研究 EXP 翻倍。只有当天和所选岛屿适用时，才填写活动的碎片倍率。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" rel="noopener noreferrer" target="_blank">活动碎片倍率可与幸运熏香相乘</a>。</p>
+    <p><b>合计与取整</b>　「碎片 ＋ 研究 EXP」保留导出合计值，并按对应项目计入加成。每日三项收益分别四舍五入至整数，周合计加总七天的显示值。两项单独取整后的和与合计值有时会相差 1。合计用于比较两项收益，实际经验和碎片的结算以游戏为准。</p>
+  </div></details>
+</section>
+
+<section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>睡意之力 = 实际卡比兽能量 × 睡眠分数。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage"></span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看原计算器 ↗</a></div></section></main>
+<footer class="wrap"><span>眠岛手记 <small>/</small> SLEEP ATLAS</span><span>Pokémon Sleep 玩家制作 · 非官方网站</span></footer><script src="./data.js"></script><script src="./combined.js"></script><script src="./research.js"></script><script src="./dozing.js"></script><script src="./slumbering.js"></script><script src="./snoozing-corrected.js"></script><script src="./app.js"></script><script src="./finder.js"></script><script src="./screen.js"></script><script src="./week-engine.js"></script><script src="./week.js?v=event-options"></script><script>document.getElementById('coverage').textContent='每种睡眠类型 '+DATA.length+' 个采样点 · 七座普通岛屿 + 萌绿之岛 EX';</script></body></html>
+
+
+
