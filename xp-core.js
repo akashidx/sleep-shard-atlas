@@ -29,9 +29,9 @@
   const curves = Object.fromEntries(Object.entries({ normal:10, slow:15, legendary:18, mythical:22 })
     .map(([key, tenths]) => [key, baseTotal.map(x => Math.floor((x * tenths + 5) / 10))]));
   const modes = Object.freeze({
-    normal:Object.freeze({xp:1,shards:1,daily:null}),
-    boost:Object.freeze({xp:2,shards:5,daily:500}),
-    mini:Object.freeze({xp:2,shards:4,daily:50})
+    normal:Object.freeze({xp:1,shards:1}),
+    boost:Object.freeze({xp:2,shards:5}),
+    mini:Object.freeze({xp:2,shards:4})
   });
   const natureValues = { normal:[40,35,25], up:[47,41,30], down:[33,29,21] };
   function integer(n, low, high, label) {

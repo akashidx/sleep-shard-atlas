@@ -53,6 +53,21 @@ test('standard, event and mini event from a partial level', () => {
     assert.equal(xp.candy(start,1,'down',mode).exp,42);
   }
 });
+test('boost and mini accept large single and repeated feeds and unrestricted reverse', () => {
+  for (const mode of ['boost','mini']){
+    const s=xp.create('mythical',1);
+    const a=xp.candy(s,1001,'down',mode), b=xp.candy(a.state,600,'down',mode);
+    const one=xp.candy(s,1601,'down',mode);
+    assert.equal(a.used,1001);
+    assert.equal(b.used,600);
+    assert.deepEqual(b.state,one.state);
+    assert.equal(a.shards+b.shards,one.shards);
+    assert.equal(a.exp+b.exp,one.exp);
+    const reverse=xp.target(s,70,'down',mode);
+    assert.ok(reverse.used>1601);
+    assert.deepEqual(reverse,xp.candy(s,reverse.used,'down',mode));
+  }
+});
 test('cap and unused candy never incur shards', () => {
   const initial=xp.create('mythical',69,1);
   const out=xp.candy(initial,Number.MAX_SAFE_INTEGER,'up','boost');

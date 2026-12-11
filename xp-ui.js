@@ -24,11 +24,6 @@
       if (!Number.isFinite(n) || local(n) !== raw) throw Error('日期或时间无效。');
       return n;
     }
-    function gameDay(t) {
-      const d = new Date(t);
-      if (d.getHours() < 4) d.setDate(d.getDate()-1);
-      return local(d.getTime()).slice(0,10);
-    }
     function whole(raw, label, min=0) {
       if (String(raw).trim()==='' || !Number.isSafeInteger(Number(raw)) || Number(raw) < min) throw Error(label+'须为'+(min ? '正' : '非负')+'整数。');
       return Number(raw);
@@ -40,7 +35,7 @@
     const nextText = st => st.level === X.cap ? '已达等级上限' : '距下一级还需 ' + fmt(st.remaining) + ' EXP';
     const stateText = st => 'Lv. ' + st.level + ' · ' + nextText(st);
     const nice = t => local(t).replace('T',' ');
-    const makeStep = kind => kind==='nap' ? {kind,timing:'days',days:'7',start:'',end:'',tickets:'0'} : {kind:'candy',qty:'10',mode:'normal',at:''};
+    const makeStep = kind => kind==='nap' ? {kind,timing:'days',days:'7',start:'',end:'',tickets:'0'} : {kind:'candy',qty:'10',mode:'normal'};
     let steps = [], calcTimes = [], orderMsg = '';
     $('anchor').value = local(Date.now());
     $('level').max = $('goal').max = X.cap;
@@ -51,16 +46,26 @@
           if (f==='continue') $(f).checked=saved.fields[f]===true;
           else if(typeof saved.fields[f]==='string') $(f).value=saved.fields[f];
         }
+        // Older plans used candy timestamps to position later duration-only stays.
+        let formerCandyTime=null;
         steps=saved.steps.filter(s=>s && (s.kind==='nap'||s.kind==='candy')).map(s=>{
           const copy=makeStep(s.kind);
           for(const k of Object.keys(copy)) if(k!=='kind' && typeof s[k]==='string') copy[k]=s[k];
           if(copy.kind==='nap' && copy.timing!=='dates') copy.timing='days';
+          if (saved.version!==3) {
+            if(copy.kind==='candy' && s.at) {
+              try {formerCandyTime=time(s.at);}catch {formerCandyTime=null;}
+            } else if(copy.kind==='nap') {
+              if(copy.timing==='days' && !copy.start && formerCandyTime!==null)copy.start=local(formerCandyTime);
+              formerCandyTime=null;
+            }
+          }
           return copy;
         });
       }
     } catch {}
     function save(){
-      try {const data={}; for(const f of fields)data[f]=f==='continue' ? $(f).checked : $(f).value; localStorage.setItem(key,JSON.stringify({fields:data,steps}));}catch{}
+      try {const data={}; for(const f of fields)data[f]=f==='continue' ? $(f).checked : $(f).value; localStorage.setItem(key,JSON.stringify({version:3,fields:data,steps}));}catch{}
     }
     function renderSteps() {
       const html=steps.map((s,i)=>{
@@ -72,22 +77,21 @@
           else body+='<label>开始时间<input type="datetime-local" data-field="start"></label><label>取回时间<input type="datetime-local" data-field="end"></label>';
           body+='<label class="xp-wide">新开启的午睡券（张）<input min="0" step="1" inputmode="numeric" type="number" data-field="tickets"><small>0 张不开券。每张可强化 7 天，剩余时长可带到下次寄放。</small></label>';
         } else {
-          body='<label>糖果数量<input type="number" min="0" step="1" inputmode="numeric" data-field="qty"></label><label>喂糖方式<select data-field="mode">'+modes+'</select></label><label class="xp-wide">使用时间（选填）<input type="datetime-local" data-field="at"><small>留空接上一步</small></label>';
+          body='<label>糖果数量<input type="number" min="0" step="1" inputmode="numeric" data-field="qty"></label><label>喂糖方式<select data-field="mode">'+modes+'</select></label>';
         }
         return '<li class="xp-step" data-index="'+i+'" data-kind="'+s.kind+'"><div class="xp-step-head"><span class="xp-step-number">'+pad(i+1)+'</span><h4>'+title+'</h4><div class="xp-step-tools"><button type="button" data-action="up" aria-label="上移第 '+(i+1)+' 步" '+(i?'':'disabled')+'>↑</button><button type="button" data-action="down" aria-label="下移第 '+(i+1)+' 步" '+(i<steps.length-1?'':'disabled')+'>↓</button><button type="button" data-action="remove" aria-label="移除第 '+(i+1)+' 步">移除</button></div></div><div class="xp-fields">'+body+'</div><div class="xp-step-result" aria-live="polite"></div></li>';
       }).join('');
       $('steps').innerHTML=html;
       Array.from($('steps').children).forEach((li,i)=>{for(const el of li.querySelectorAll('[data-field]')) el.value=steps[i][el.dataset.field];});
-      $('empty').hidden=steps.length>0; $('sort').disabled=steps.length<2;
+      const napCount=steps.filter(s=>s.kind==='nap').length;
+      $('empty').hidden=steps.length>0; $('anchor-row').hidden=napCount===0; $('sort').hidden=napCount<2;
     }
-    function times(s,prev) {
-      const raw=s.kind==='candy' ? s.at : s.start;
-      const start=raw ? time(raw) : prev;
-      if(start===null || start===undefined) throw Error('请设置计划起始时间或填写这一步的开始时间。');
-      if(s.kind==='candy') return {start,end:start,mins:0};
-      let mins;
-      if(s.timing==='dates'){if(!raw)throw Error('请填写寄放开始时间。');mins=N.minutesBetween(s.start,s.end);}
-      else mins=N.minutesFromDays(s.days);
+    function napTimes(s,prev) {
+      const start=s.start ? time(s.start) : prev;
+      if (s.timing==='dates' && !s.start) throw Error('请填写寄放开始时间。');
+      const mins=s.timing==='dates'?N.minutesBetween(s.start,s.end):N.minutesFromDays(s.days);
+      // A pure duration can be simulated without anchoring it to the calendar.
+      if(start===null || start===undefined)return {start:null,end:null,mins};
       const end=start+mins*60000;
       local(end);
       return {start,end,mins};
@@ -103,7 +107,7 @@
       $('banked-hint').textContent=cont ? '填写岛上面板显示的累计 EXP' : '填实际可领取、尚未计入等级的 EXP。空白为 0。';
       const rows=Array.from($('steps').querySelectorAll('.xp-step-result'));
       let initState=null,raw=null,state=null,prior=0,bank=0,carry=0,shards=0,used=0,valid=true,last=null,anchor=null;
-      const daily=new Map();
+      let bankGain=0,napGain=0,candyGain=0;
       try {anchor=time($('anchor').value);}catch{}
       $('start').classList.remove('xp-error');
       $('remaining-hint').textContent='刚升级可留空'; $('remaining').placeholder='';
@@ -127,42 +131,54 @@
         }
         initState=X.applyExp(raw,credited);
         $('start').textContent=(cont?'现在取回可领取 '+fmt(credited)+' EXP，':'培养起点'+(bank?'计入 '+fmt(bank)+' EXP 后':'')+'为 ')+stateText(initState)+(cont?'。首步继续寄放时，会按整段时长重新结算。':bank?'。后续步骤只填新增时长。':'。');
-        state=initState;
+        state=initState;bankGain=initState.total-raw.total;
       }catch(e){valid=false;$('start').classList.add('xp-error');$('start').textContent=e.message;}
       calcTimes=[];
       steps.forEach((s,i)=>{
         const el=rows[i];
         if(!valid){resultFor(el,'',i===0?'请先检查培养起点。':'等待前面的步骤填写正确。');return;}
         try {
-          const t=times(s,last===null?anchor:last);calcTimes[i]=t;
-          if(last!==null && t.start<last)throw Error('开始时间早于上一步结束时间。请按时间排序，或调整重叠的步骤。');
           let detail;
           if(s.kind==='nap'){
+            const t=napTimes(s,last===null?anchor:last);calcTimes[i]=t;
+            if(last!==null && t.start!==null && t.start<last)throw Error('本次寄放开始时间早于上一次取回时间。请按寄放时间排序，或调整重叠的日期。');
             const continuing=cont&&i===0;
             const r=N.calculate({minutes:t.mins,nature,tickets:whole(s.tickets,'午睡券张数'),carryMinutes:carry,priorMinutes:continuing?prior:0,priorXp:continuing?bank:0});
             const before=continuing?raw:state;
             state=X.applyExp(before,r.xp);carry=r.ticketMinutesLeft;
-            detail=nice(t.start)+' → '+nice(t.end)+'。'+(continuing?'本次连续寄放（含已过时长）':'连续寄放')+duration(r.totalMinutes)+(r.early?'，未满 7 天，取回经验减半':'')+'，共领取 '+fmt(r.xp)+' EXP。';
+            const gain=state.total-before.total;
+            if(continuing) {
+              bankGain=Math.min(gain,r.early?Math.ceil(bank/2):bank);
+              napGain+=gain-bankGain;
+            } else napGain+=gain;
+            last=t.end;
+            detail=(t.start===null?'':nice(t.start)+' → '+nice(t.end)+'。')+(continuing?'本次连续寄放（含已过时长）':'连续寄放')+duration(r.totalMinutes)+(r.early?'，未满 7 天，取回经验减半':'')+'，共领取 '+fmt(r.xp)+' EXP。';
             if(r.boostedMinutes)detail+=' 新增时长中有 '+duration(r.boostedMinutes)+' 得到午睡券强化。';
             if(carry)detail+=' 券剩余 '+duration(carry)+'。';
             if(r.capped)detail+=' 超过一年的时长不再产生经验。';
             if(r.xpUpper>r.xp)detail+=' 面板省略小数，实际可能多 1 EXP。';
             if(state.total-before.total<r.xp)detail+=' 已到等级上限，实际计入 '+fmt(state.total-before.total)+' EXP。';
           } else {
-            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,s.mode), limit=X.modes[s.mode].daily;
-            const k=gameDay(t.start)+s.mode, previous=daily.get(k)||0;
-            if(limit && previous+r.used>limit)throw Error(labels[s.mode]+'每个游戏日上限 '+limit+' 颗。本日此前已用 '+fmt(previous)+' 颗，请减少数量或分到其他日期。');
-            daily.set(k,previous+r.used);used+=r.used;shards+=r.shards;state=r.state;
-            detail=nice(t.start)+' · '+labels[s.mode]+' '+fmt(r.used)+' 颗，获得 '+fmt(r.exp)+' EXP，消耗 '+fmt(r.shards)+' 梦之碎片。';
+            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,s.mode);
+            used+=r.used;shards+=r.shards;candyGain+=r.exp;state=r.state;
+            detail=labels[s.mode]+' '+fmt(r.used)+' 颗，获得 '+fmt(r.exp)+' EXP，消耗 '+fmt(r.shards)+' 梦之碎片。';
             if(r.unused)detail+=' 已满级，剩余 '+fmt(r.unused)+' 颗未使用。';
-            if(limit)detail+=' 本游戏日剩余增强额度 '+fmt(limit-previous-r.used)+' 颗。';
           }
-          last=t.end;resultFor(el,stateText(state),detail);
+          resultFor(el,stateText(state),detail);
         } catch(e){valid=false;resultFor(el,'',e.message,true);}
       });
+      $('recap-count').textContent=steps.length+' 个步骤';
+      const hasStart=Boolean(raw);
+      $('base-level').textContent=hasStart?'Lv. '+raw.level:'—';
+      $('base-remaining').textContent=hasStart?nextText(raw):'—';
+      $('base-total').textContent=hasStart?'累计 '+fmt(raw.total)+' EXP':'—';
       $('end-level').textContent=valid?'Lv. '+state.level:'—';
-      $('end-remaining').textContent=valid?nextText(state):'请检查标出的输入或步骤';
+      $('end-remaining').textContent=valid?nextText(state):'—';
+      $('end-total').textContent=valid?'累计 '+fmt(state.total)+' EXP':'—';
+      for(const [id,value] of [['gain',valid?state.total-raw.total:0],['bank-gain',bankGain],['nap-gain',napGain],['candy-gain',candyGain]])$(id).textContent=valid?fmt(value)+' EXP':'—';
       $('used').textContent=valid?fmt(used)+' 颗':'—';$('shards').textContent=valid?fmt(shards):'—';
+      $('recap-note').classList.toggle('xp-error',!valid);
+      $('recap-note').textContent=!valid?'请检查上方标出的输入。修正后会重新汇总。':state.level===X.cap?'已达等级上限。汇总只计入实际获得的经验和用掉的糖果。':steps.length?'按上方步骤结算。经验来源三项合计为实际增加经验。':'添加步骤后，经验和花费会自动更新。';
       $('order-note').textContent=orderMsg;
       $('target-note').classList.remove('xp-error');
       try {
@@ -170,15 +186,7 @@
         if(!base)throw Error(fromStart?'请先检查培养起点。':'请先检查培养计划，或从培养起点反算。');
         const goal=whole($('goal').value,'目标等级',1),mode=$('target-mode').value,r=X.target(base,goal,nature,mode);
         $('target-candy').textContent=fmt(r.used)+' 颗';$('target-shards').textContent=fmt(r.shards);
-        let note=r.used?'从 Lv. '+base.level+' 喂到 Lv. '+r.state.level+'。'+nextText(r.state)+'。':'已达到或超过目标等级。';
-        const limit=X.modes[mode].daily;
-        if(limit && r.used){
-          const when=(!fromStart && last!==null)?last:anchor;
-          const spent=(!fromStart && when!==null)?(daily.get(gameDay(when)+mode)||0):0;
-          const days=1+Math.ceil(Math.max(0,r.used-Math.max(0,limit-spent))/limit);
-          note+=' 该模式每日最多 '+limit+' 颗，'+(spent?'计入当天已用额度，':'')+'从起算日至少跨 '+days+' 个游戏日（须在活动期间）。';
-        }
-        $('target-note').textContent=note;
+        $('target-note').textContent=r.used?'从 Lv. '+base.level+' 喂到 Lv. '+r.state.level+'。'+nextText(r.state)+'。':'已达到或超过目标等级。';
       }catch(e){$('target-candy').textContent=$('target-shards').textContent='—';$('target-note').textContent=e.message;$('target-note').classList.add('xp-error');}
       save();
     }
@@ -188,16 +196,19 @@
       let prev=null;
       try {prev=time($('anchor').value);}catch{}
       try {
-        const items=steps.map((s,i)=>{const t=times(s,prev);prev=t.end;return {s,i,t};});
-        items.sort((a,b)=>a.t.start-b.t.start || a.i-b.i);
-        // Anchor implicit steps to their resolved times when they move across explicitly dated actions.
-        // This prevents an undated action from unexpectedly jumping inside a different visit.
-        const changed=items.some((item,i)=>item.i!==i);
-        if(changed)for(const {s,t} of items){
-          const k=s.kind==='candy'?'at':'start';
-          if(!s[k])s[k]=local(t.start);
-        }
-        steps=items.map(item=>item.s);orderMsg=changed?'已按开始时间排序，并保留了各步原先对应的日期。':'步骤已按时间排列。';
+        const dated=[];
+        steps.forEach((s,index)=>{
+          if(s.kind!=='nap')return;
+          const t=napTimes(s,prev);prev=t.end;
+          if(t.start!==null)dated.push({s,index,t});
+        });
+        const sorted=dated.slice().sort((a,b)=>a.t.start-b.t.start || a.index-b.index);
+        const changed=sorted.some((item,i)=>item.index!==dated[i].index);
+        if(changed)sorted.forEach((item,i)=>{
+          if(!item.s.start)item.s.start=local(item.t.start);
+          steps[dated[i].index]=item.s;
+        });
+        orderMsg=changed?'已按开始时间排列寄放步骤，喂糖位置保持不变。':dated.length<2?'需要至少两段可确定日期的寄放才能按时间排序。':'寄放步骤已按时间排列。';
         rerender();
       }catch(e){orderMsg='暂时无法排序。'+e.message;calculate();}
     }
@@ -236,7 +247,7 @@
     }
     root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',input);
     $('rules-copy').innerHTML='<p>当前上限为 Lv. '+X.cap+'。普通、大器晚成、传说和幻兽的累计经验倍率依次为 1、1.5、1.8、2.2。填写距离下一级还差的经验即可从半条经验开始。<a href="https://wiki.pokesleep.com/en/level" target="_blank" rel="noopener">查看等级与碎片表</a></p>'
-    +'<p>每颗糖果按喂食当时的等级结算经验和碎片。正常性格在 Lv. 1–24、25–29、30 以上分别获得 40、35、25 EXP。增强模式按所选活动规则模拟，活动日期请自行确认。糖果增强为 2 倍经验、5 倍碎片，每日 500 颗。迷你增强为 2 倍经验、4 倍碎片，每日 50 颗。每日额度于当地时间凌晨 4 点重置，默认你的其他宝可梦未占用额度。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" target="_blank" rel="noopener">糖果增强公告</a> · <a href="https://www.pokemonsleep.net/en/news/343537393639393336313131373633343537/" target="_blank" rel="noopener">迷你增强公告</a> · <a href="https://wiki.pokesleep.com/en/candy" target="_blank" rel="noopener">性格与糖果经验对照</a></p>'
+    +'<p>每颗糖果按喂食当时的等级结算经验和碎片。正常性格在 Lv. 1–24、25–29、30 以上分别获得 40、35、25 EXP。糖果增强为 2 倍经验、5 倍碎片，迷你增强为 2 倍经验、4 倍碎片。计划按输入数量和步骤顺序估算总花费，两种增强均不设每日喂糖上限。游戏内当期活动规则见公告。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" target="_blank" rel="noopener">糖果增强公告</a> · <a href="https://www.pokemonsleep.net/en/news/343537393639393336313131373633343537/" target="_blank" rel="noopener">迷你增强公告</a> · <a href="https://wiki.pokesleep.com/en/candy" target="_blank" rel="noopener">性格与糖果经验对照</a></p>'
     +'<p>午睡岛每 24 小时提供 150 EXP，午睡券生效时共 600 EXP。每张券生效 168 小时，取回后暂停剩余时间。加经验性格增加 18%，减经验性格不扣减岛上经验。每次寄放未满 7 天取回，整段经验减半。累计满 7 天可领全额，单次最多累计 365 天。<a href="https://www.pokemonsleep.net/zh/news/343231333934393334303030353137313236/" target="_blank" rel="noopener">午睡岛官方说明</a></p>'
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
     renderSteps();calculate();
