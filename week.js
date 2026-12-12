@@ -20,11 +20,11 @@
       const prefix='week-d'+(i+1)+'-';
       return '<article class="week-row" id="'+prefix+'row" aria-labelledby="'+prefix+'name">'+
         '<div class="week-day"><h4 id="'+prefix+'name">'+day+'</h4><button id="'+prefix+'edit" class="week-edit" type="button" aria-label="'+day+'单日设置" aria-controls="'+prefix+'extra" aria-expanded="false">单日设置</button></div>'+
-        '<div class="week-energy"><span class="week-col-label">睡前能量</span><strong id="'+prefix+'energy">—</strong><small>睡意之力 <span id="'+prefix+'power">—</span></small></div>'+
+        '<div class="week-energy"><span class="week-col-label">睡前能量</span><strong id="'+prefix+'energy">—</strong><small>睡意之力 <span id="'+prefix+'power">—</span></small><small class="week-day-bonus" id="'+prefix+'bonus"></small></div>'+
         '<label><span class="week-col-label">使用熏香</span><select aria-label="'+day+'使用熏香" id="'+prefix+'incense">'+options(incense)+'</select></label>'+
         '<div class="week-event"><label><span class="week-col-label">活动碎片倍率</span><select aria-label="'+day+'活动碎片倍率" id="'+prefix+'event">'+factors+'</select></label>'+
         '<label id="'+prefix+'custom-wrap" hidden><span class="week-custom-title">自定义倍率</span><span class="week-multi"><input aria-label="'+day+'自定义活动碎片倍率" id="'+prefix+'custom" type="number" min="1" step="any" inputmode="decimal" value="1" disabled required></span></label></div>'+
-        measures.map(([k,t])=>'<div class="week-num"><span class="week-col-label">'+t+'</span><b id="'+prefix+k+'" aria-label="'+day+t+'">—</b></div>').join('')+
+        measures.map(([k,t])=>'<div class="week-num" data-measure="'+k+'"><span class="week-col-label">'+t+'</span><b id="'+prefix+k+'" aria-label="'+day+t+'">—</b></div>').join('')+
         '<div id="'+prefix+'error" class="week-warning" hidden></div>'+
         '<div id="'+prefix+'extra" class="week-extra" hidden><label>当日能量增长<input id="'+prefix+'gain" aria-label="'+day+'能量增长" type="number" min="0" step="1" inputmode="numeric" placeholder="沿用整周设置"></label>'+
         '<label>当日睡眠分数<input id="'+prefix+'score" aria-label="'+day+'睡眠分数" type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="沿用整周设置"></label>'+
@@ -47,18 +47,122 @@
       input.disabled=!custom;
       return custom?numeric(p+'custom'):Number(value);
     }
-    function recalc(){
-      const config={island:Number(el('island').value),initial:numeric('initial'),dailyGain:numeric('gain'),score:numeric('score'),type:el('type').value,
+    function readPlan(){
+      return {island:Number(el('island').value),initial:numeric('initial'),dailyGain:numeric('gain'),score:numeric('score'),type:el('type').value,
         days:names.map((_,i)=>{const p='d'+(i+1)+'-';return {gain:numeric(p+'gain',true),score:numeric(p+'score',true),type:el(p+'type').value||null,incense:el(p+'incense').value,event:eventFactor(p)};})
       };
-      if(typeof WEEK_ENGINE==='undefined'||typeof WEEK_ENGINE.compute!=='function'){
-        el('status').textContent='预测模块未加载，请刷新页面重试。';return;
+    }
+    if(typeof WEEK_ENGINE==='undefined'||typeof WEEK_ENGINE.compute!=='function'){
+      el('status').textContent='预测模块未加载，请刷新页面重试。';return;
+    }
+    const storageKey='sleep-atlas.week.v1';
+    const fields=Array.from(section.querySelectorAll('input,select'));
+    const capture=()=>Object.fromEntries(fields.map(field=>[field.id,field.value]));
+    function apply(values){
+      for(const field of fields){
+        const value=values[field.id];
+        if(typeof value!=='string')continue;
+        if(field.tagName==='SELECT' && !Array.from(field.options).some(opt=>opt.value===value))continue;
+        field.value=value;
       }
-      const result=WEEK_ENGINE.compute(config,datasets);
+    }
+    let baseline=null, result=null, metric='shards', dayIndex=6;
+    function snapshot(calculation){
+      const island=el('island').selectedOptions[0].textContent;
+      const type=el('type').selectedOptions[0].textContent;
+      return {
+        values:capture(), result:calculation,
+        label:island+' · '+type+' · 每日增长 '+fmt(el('gain').valueAsNumber,amount)+' · '+el('score').value+' 分'
+      };
+    }
+    function save(){
+      try{
+        localStorage.setItem(storageKey,JSON.stringify({draft:capture(),baseline:baseline?.values,metric}));
+        el('storage').textContent='';
+      }catch{
+        el('storage').textContent='浏览器无法保存方案，本次修改仅在当前页面有效。';
+      }
+    }
+    function load(){
+      const defaults=capture();
+      try{
+        const saved=JSON.parse(localStorage.getItem(storageKey));
+        if(!saved)return;
+        if(saved.baseline){
+          apply(saved.baseline);
+          const calculation=WEEK_ENGINE.compute(readPlan(),datasets);
+          if(calculation.totals)baseline=snapshot(calculation);
+          apply(defaults);
+        }
+        if(saved.draft)apply(saved.draft);
+        if(measures.some(([key])=>key===saved.metric))metric=saved.metric;
+      }catch{
+        apply(defaults);
+        el('storage').textContent='无法读取保存的方案，已载入默认设置。';
+      }
+    }
+    const bars=names.map((day,index)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.innerHTML='<span class="week-column"><i class="week-bar-current"></i><i class="week-bar-saved"></i></span><span>'+day+'</span>';
+      const showDay=()=>{dayIndex=index;showReading();};
+      button.addEventListener('click',showDay);
+      button.addEventListener('focus',showDay);
+      button.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse')showDay();});
+      el('bars').append(button);
+      return button;
+    });
+    function deltaText(value,reference){
+      if(!Number.isFinite(value)||!Number.isFinite(reference))return '—';
+      const delta=value-reference;
+      return delta===0?'持平':(delta>0?'+':'−')+fmt(Math.abs(delta),amount);
+    }
+    function showReading(){
+      const value=result.days[dayIndex][metric],reference=baseline?.result.days[dayIndex][metric];
+      bars.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===dayIndex)));
+      el('reading').textContent=names[dayIndex]+'　'+fmt(value,amount)+
+        (baseline?'　对照 '+fmt(reference,amount)+'　'+deltaText(value,reference):'');
+    }
+    function drawTrend(){
+      section.dataset.weekMetric=metric;
+      const label=measures.find(([key])=>key===metric)[1];
+      el('chart-title').textContent='每日'+label;
+      el('legend-other').hidden=!baseline;
+      const current=result.days.map(day=>day[metric]);
+      const saved=baseline?baseline.result.days.map(day=>day[metric]):[];
+      const peak=Math.max(1,...current,...saved);
+      const step=Math.max(1,Math.pow(10,Math.floor(Math.log10(peak))-1));
+      const high=2*step*Math.ceil(peak/(2*step));
+      const axisText=value=>value>=1e8?Number((value/1e8).toPrecision(3))+'亿':value>=10000?Number((value/10000).toPrecision(3))+'万':fmt(value,amount);
+      el('ceiling').textContent=axisText(high);
+      el('mid').textContent=axisText(high/2);
+      bars.forEach((button,i)=>{
+        const primary=button.querySelector('.week-bar-current');
+        const secondary=button.querySelector('.week-bar-saved');
+        primary.style.height=(current[i]||0)/high*100+'%';
+        secondary.hidden=!baseline;
+        secondary.style.height=(saved[i]||0)/high*100+'%';
+        button.dataset.invalid=String(!result.days[i].ok);
+        button.setAttribute('aria-label',names[i]+label+' '+fmt(current[i],amount)+(baseline?'，对照 '+fmt(saved[i],amount):''));
+      });
+      for(const button of section.querySelectorAll('[data-week-metric]')){
+        button.setAttribute('aria-pressed',String(button.dataset.weekMetric===metric));
+      }
+      showReading();
+    }
+    function recalc(){
+      const config=readPlan();
+      result=WEEK_ENGINE.compute(config,datasets);
+      document.dispatchEvent(new CustomEvent('atlas:week-powers',{detail:result.days.map(day=>day.power)}));
       let failed=0;
       for(let i=0;i<7;i++){
         const d=result.days[i],p='d'+(i+1)+'-',cfg=config.days[i];
-        el(p+'edit').textContent=cfg.gain!==null||cfg.score!==null||cfg.type!==null?'已自定义':'单日设置';
+        const custom=cfg.gain!==null||cfg.score!==null||cfg.type!==null;
+        el(p+'edit').textContent=custom?'已自定义':'单日设置';
+        const bonuses=[];
+        if(cfg.incense!=='none')bonuses.push(el(p+'incense').selectedOptions[0].textContent);
+        if(cfg.event>1)bonuses.push('活动 ×'+cfg.event);
+        el(p+'bonus').textContent=bonuses.join('，');
         el(p+'energy').textContent=fmt(d.energy,integer);el(p+'power').textContent=fmt(d.power,integer);
         for(const [k] of measures)el(p+k).textContent=d.ok?fmt(d[k],amount):'—';
         const issue=el(p+'error');issue.hidden=d.ok;issue.textContent=d.ok?'':d.error||'请检查本日输入。';
@@ -66,16 +170,61 @@
         el(p+'row').dataset.ok=String(Boolean(d.ok));
         if(!d.ok)failed++;
       }
-      for(const [k] of measures)el('total-'+k).textContent=fmt(result.totals?.[k],amount);
+      for(const [k] of measures){
+        const total=result.totals?.[k],compare=el('compare-'+k);
+        el('total-'+k).textContent=fmt(total,amount);
+        compare.hidden=!baseline;
+        if(baseline){
+          const reference=baseline.result.totals[k];
+          compare.textContent='对照 '+fmt(reference,amount)+'　'+deltaText(total,reference);
+          compare.dataset.direction=total>reference?'up':total<reference?'down':'same';
+        }
+      }
+      el('pin').disabled=!result.totals;
+      el('pin').hidden=Boolean(baseline);
+      el('clear').hidden=el('swap').hidden=el('baseline').hidden=!baseline;
+      el('swap').textContent=result.totals?'交换方案':'恢复对照';
+      el('baseline').textContent=baseline?'对照方案　'+baseline.label:'';
       el('status').textContent=failed?'有 '+failed+' 天暂时无法估算，请查看对应日期的提示。':!result.totals?'一周收益超过可精确显示的数值范围，请检查倍率设置。':'';
+      drawTrend();
+    }
+    function update(){
+      recalc();
+      save();
+    }
+    el('pin').addEventListener('click',()=>{
+      if(!result.totals)return;
+      baseline=snapshot(result);
+      update();
+      el('swap').focus({preventScroll:true});
+    });
+    el('swap').addEventListener('click',()=>{
+      if(!baseline)return;
+      const next=baseline.values;
+      if(result.totals)baseline=snapshot(result);
+      apply(next);
+      update();
+    });
+    el('clear').addEventListener('click',()=>{
+      baseline=null;
+      update();
+      el('pin').focus({preventScroll:true});
+    });
+    for(const button of section.querySelectorAll('[data-week-metric]')){
+      button.addEventListener('click',()=>{
+        metric=button.dataset.weekMetric;
+        drawTrend();
+        save();
+      });
     }
     el('days').addEventListener('click',e=>{
       const b=e.target.closest('button.week-edit');if(!b)return;
       const panel=document.getElementById(b.getAttribute('aria-controls')),opening=panel.hidden;
       panel.hidden=!opening;b.setAttribute('aria-expanded',String(opening));
     });
-    section.addEventListener('input',recalc);
-    section.addEventListener('change',recalc);
+    section.addEventListener('input',e=>{if(!e.target.closest('#hunt'))update();});
+    section.addEventListener('change',e=>{if(!e.target.closest('#hunt'))update();});
+    load();
     recalc();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();

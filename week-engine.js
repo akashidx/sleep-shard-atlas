@@ -45,6 +45,24 @@ const WEEK_ENGINE = (() => {
     }
     return {d,weighted,interpolated:lo!==hi};
   }
+  function night(datasets,type,island,p,day){
+    if(!Number.isInteger(island)||island<1||island>8)throw Error('请选择一个有效的研究岛屿。');
+    if(!types.has(type)||!datasets?.[type])throw Error('请选择已有数据的睡眠特征。');
+    if(!incenseKeys.has(day.incense))throw Error('请选择有效的熏香组合。');
+    if(!Number.isFinite(day.event)||day.event<1)throw Error('碎片活动倍率须为不小于 1 的数值。');
+    const {d,weighted:w,interpolated}=lookup(datasets[type],island,p);
+    const [factor,den]=ratio(day.event);
+    const luck=day.incense==='luck'||day.incense==='both'?2n:1n;
+    const focus=day.incense==='focus'||day.incense==='both'?2n:1n;
+    const sd=factor*luck;
+    const results={
+      shards:halfUp(w.shards*sd,100n*d*den),
+      research:halfUp(w.research*focus,100n*d),
+      combined:halfUp(w.combined*den+w.shards*(sd-den)+w.research*(focus-1n)*den,100n*d*den)
+    };
+    if(metricKeys.some(key=>results[key]>safeWhole))throw Error('奖励倍率过大，无法精确显示收益。');
+    return {interpolated,...results};
+  }
   function compute(config,datasets){
     const cfg=config??{},days=[];
     let energy=whole(cfg.initial)?cfg.initial:null;
@@ -67,26 +85,12 @@ const WEEK_ENGINE = (() => {
         const p=energy*score;
         if(!whole(p))throw Error('睡意之力过大，无法精确表示。');
         row.power=p;
-        if(!Number.isInteger(cfg.island)||cfg.island<1||cfg.island>8)throw Error('请选择一个有效的研究岛屿。');
-        if(!types.has(type)||!datasets?.[type])throw Error('请选择已有数据的睡眠特征。');
-        if(!incenseKeys.has(day.incense))throw Error('请选择有效的熏香组合。');
-        if(!Number.isFinite(day.event)||day.event<1)throw Error('碎片活动倍率须为不小于 1 的数值。');
-        const {d,weighted:w,interpolated}=lookup(datasets[type],cfg.island,p);
-        const [factor,den]=ratio(day.event);
-        const luck=day.incense==='luck'||day.incense==='both'?2n:1n;
-        const focus=day.incense==='focus'||day.incense==='both'?2n:1n;
-        const sd=factor*luck;
-        const results={
-          shards:halfUp(w.shards*sd,100n*d*den),
-          research:halfUp(w.research*focus,100n*d),
-          combined:halfUp(w.combined*den+w.shards*(sd-den)+w.research*(focus-1n)*den,100n*d*den)
-        };
-        if(metricKeys.some(key=>results[key]>safeWhole))throw Error('奖励倍率过大，无法精确显示收益。');
+        const results=night(datasets,type,cfg.island,p,day);
         for(const key of metricKeys){
           row[key]=Number(results[key]);
           if(sum)sum[key]+=results[key];
         }
-        row.interpolated=interpolated;row.ok=true;
+        row.interpolated=results.interpolated;row.ok=true;
       }catch(e){row.error=e.message;sum=null;}
       days.push(row);
     }
@@ -94,6 +98,6 @@ const WEEK_ENGINE = (() => {
       ? Object.fromEntries(metricKeys.map(k=>[k,Number(sum[k])])) : null;
     return {days,totals};
   }
-  return Object.freeze({compute});
+  return Object.freeze({compute,night});
 })();
 

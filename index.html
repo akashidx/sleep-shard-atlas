@@ -1,36 +1,108 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#173f38"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="比较 Pokémon Sleep 的岛屿睡眠收益，查询宝可梦出现概率，并用午睡岛和糖果规划升级所需的时间与梦之碎片。"><link rel="icon" href="./mark.svg?v=4244d18fdd"><link rel="stylesheet" href="./site.css"><link rel="stylesheet" href="./refresh.css"><link rel="stylesheet" href="./finder.css"><link rel="stylesheet" href="./week.css?v=event-options"><link rel="stylesheet" href="./encounter.css?v=f4f4626afc"><link rel="stylesheet" href="./field-guide.css?v=3d45e4ffd2ce"><link rel="stylesheet" href="./xp.css?v=31809f93c557"><link rel="stylesheet" href="./atlas-nav.css?v=06bfd8813711"></head>
-<body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a><header class="fg-mast"><div class="bar wrap"><a href="#rewards" class="brand"><svg class="fg-brandmark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 21c4-3 8-3 12 0 4-3 8-3 12 0v4c-4-2-8-2-12 1-4-3-8-3-12-1z" fill="#fff6d9"/><path d="M19 5a7 7 0 1 0 3 10 7 7 0 0 1-3-10" fill="#e8bd63"/><path d="m25 4 .8 2.3 2.2.8-2.2.8L25 10l-.8-2.1-2.2-.8 2.2-.8z" fill="#f6dc9b"/></svg><span>眠岛手记<small>SLEEP ATLAS</small></span></a><div class="fg-mastline" aria-hidden="true"></div><span class="fg-edition">POKÉMON SLEEP <i></i> 玩家研究手记</span><a class="fg-about" href="#notes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4c4-1 6-1 9 1 3-2 5-2 9-1v15c-4-1-6-1-9 1-3-2-5-2-9-1zM12 5v14"/></svg><span>数据说明</span></a></div></header>
-<main class="wrap" id="top"><div id="rewards" data-atlas-view="rewards"><section class="fg-hero fg-camp-hero" aria-labelledby="fg-title"><div class="fg-hero-copy"><div class="fg-eyebrow"><i></i> 01 <b>/</b> SLEEP REWARDS</div><h1 id="fg-title">睡眠收益</h1><p>查一晚的梦之碎片与研究 EXP，<br class="fg-br">比较岛屿，再规划一周的睡眠研究。</p><div class="fg-actions"><a class="fg-cta fg-primary" href="#finder">查单晚收益 <span aria-hidden="true">↓</span></a><a class="fg-cta fg-secondary" href="#explore">比较八岛收益<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-5-5 5 5-5 5"/></svg></a></div></div><figure class="fg-camp"><img src="./snorlax-camp.jpg?v=7cfb9ab73ba1" alt="卡比兽趴在南瓜灯旁打盹，头顶坐着戴巫师帽的皮卡丘。" width="1920" height="1080" fetchpriority="high"><figcaption><span>《Pokémon Sleep》2023 年万圣节原画</span><a href="https://press.pokemon.com/en/Pokemon-Sleep#pane-artwork-7" target="_blank" rel="noopener noreferrer">官方新闻室 ↗</a></figcaption></figure></section><nav class="fg-index" id="field-index" aria-label="研究工具目录"><a href="#explore"><span class="fg-index-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19h18M5 15l5-5 4 3 6-8M16 5h4v4"/></svg></span><span class="fg-index-copy"><small>01 <b>/</b> 八岛收益曲线</small><strong>收益对比</strong></span><span class="fg-index-arrow" aria-hidden="true">↗</span></a><a href="#finder"><span class="fg-index-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M8 10h4"/></svg></span><span class="fg-index-copy"><small>02 <b>/</b> 能量换算与收益</small><strong>单晚速查</strong></span><span class="fg-index-arrow" aria-hidden="true">↗</span></a><a href="#weekly"><span class="fg-index-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m2 0h3"/></svg></span><span class="fg-index-copy"><small>03 <b>/</b> 每日安排与合计</small><strong>一周规划</strong></span><span class="fg-index-arrow" aria-hidden="true">↗</span></a></nav>
-<section class="panel" id="explore" aria-labelledby="charttitle"><div class="panelhead"><div><div class="kicker"><b>01</b><span>ISLAND REWARDS</span></div><h2 id="charttitle">八岛收益对比</h2><p class="fg-deck">查看同一睡意之力下，各座岛屿的研究收益。</p></div><div class="viewtools"><div class="tabs" aria-label="数据视图"><button id="charttab" class="active" aria-controls="chartpane"><svg viewBox="0 0 20 20"><path d="M2 3v14h15M4 12l4-4 3 2 5-6"/></svg>趋势图</button><button id="tabletab" aria-controls="tablepane"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M8 3v14"/></svg>数据表</button></div><button id="expandchart" aria-pressed="false" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>放大图表</span></button></div></div>
-<div class="filterline"><label class="typefilter">睡眠类型<select id="chart-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label><div class="metricbar" role="group" aria-label="收益指标"><span class="metriclabel">收益指标</span><button type="button" id="metric-shards" aria-pressed="true">梦之碎片</button><button type="button" id="metric-combined" aria-pressed="false">梦之碎片 ＋ 研究 EXP</button><button type="button" id="metric-research" aria-pressed="false">研究 EXP</button></div></div><div id="chartpane"><div class="visual"><div id="legend" aria-label="岛屿图例"></div><div id="chart"></div><p class="hint"><svg viewBox="0 0 20 20"><path d="m4 2 11 8-6 1-3 6Z"/></svg> 移动鼠标或轻触曲线可比较八座岛。也可以用方向键逐档查看。</p></div><aside class="compare"><div class="readtitle"><i></i>当前采样点</div><div class="pair"><div><span>睡意之力</span><b id="power"></b></div><div><span>卡比兽能量<span class="unitnote">（100 分）</span></span><b id="energy"></b></div></div><div id="metric-caption">梦之碎片期望值</div><div id="readout"></div></aside></div>
-<div id="tablepane" hidden><p class="tableintro">按睡意之力排列。选择一个采样点，即可在趋势图中查看。</p><div id="tablewrap"></div></div></section>
-<section id="finder" class="panel finder" aria-labelledby="finder-title">
-  <div class="finder-heading"><div><div class="kicker"><b>02</b><span>SINGLE NIGHT</span></div><h2 id="finder-title">我的收益查询</h2><p class="fg-deck">输入卡比兽能量和睡眠分数，估算一晚能获得的三项奖励。</p></div><span class="finder-badge" id="finder-badge">即时查询</span></div>
-  <form id="finder-form" novalidate>
-    <div class="finder-fields">
-      <label>当前卡比兽能量<input id="finder-strength" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="1,000,000" placeholder="例如 1,000,000"></label>
-      <label>睡眠分数<input id="finder-score" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="100" placeholder="1–100"></label>
-      <label>研究岛屿<select id="finder-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
-      <label>睡眠特征<select id="finder-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./site.css?v=16645cb78295">
+<link rel="stylesheet" href="./refresh.css?v=fa0f31aa8d23">
+<link rel="stylesheet" href="./week.css?v=446adeb8eef8">
+<link rel="stylesheet" href="./encounter.css?v=df4871218c02">
+<link rel="stylesheet" href="./field-guide.css?v=3423b957c49a">
+<link rel="stylesheet" href="./xp.css?v=ec74de1c980f">
+<link rel="stylesheet" href="./atlas-nav.css?v=70c089ea64f2">
+<link rel="stylesheet" href="./weekly-view.css?v=cc1b78eca07a">
+<link rel="stylesheet" href="./encounter-view.css?v=14112ec433c2">
+<link rel="stylesheet" href="./training-view.css?v=14f688774e46">
+<link rel="stylesheet" href="./kitchen.css?v=1e1aaac79e9e">
+<link rel="stylesheet" href="./dex.css?v=77c784d0c9b8">
+<link rel="stylesheet" href="./style-book.css?v=c1f6b2a215a9">
+<link rel="stylesheet" href="./curve.css?v=26869d82749f">
+</head>
+<body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
+<header class="isle-header"><div class="wrap isle-bar">
+  <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
+  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
+  <div class="nav-tools"><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
+    <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
+</div></header>
+<dialog id="site-search" aria-labelledby="atlas-search-label">
+  <div class="search-header"><h2 id="atlas-search-label">全站搜索</h2><button type="button" id="search-close" aria-label="关闭搜索">×</button></div>
+  <label><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input autocomplete="off" id="global-query" placeholder="搜索宝可梦、料理、食材或工具" type="search" aria-label="搜索宝可梦、料理、食材或工具"></label>
+  <div id="search-results"></div>
+</dialog>
+<main class="wrap" id="top">
+<div id="rewards" data-atlas-view="rewards">
+<div class="night-banner nb-rewards"><div class="night-copy">
+        <h1 id="fg-title">睡眠收益</h1><p>估算今晚的研究收获，看看哪座岛更适合你。</p><nav class="night-tabs" id="field-index" aria-label="睡眠收益工具"><a href="#finder"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7h8m-8 5h.5m3.5 0h.5m3.5 0h.5M8 16h.5m3.5 0h.5m3.5 0h.5"/></svg><span>单晚速查</span></a><a href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg><span>八岛对比</span></a><a href="#weekly"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1m3 0h1"/></svg><span>一周规划</span></a><a href="#styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg><span>睡姿解锁</span></a></nav></div></div><section id="finder" aria-labelledby="finder-title">
+  <div class="panel night-calculator">
+    <div class="tool-heading">
+      <h2 id="finder-title">今晚的研究</h2>
+      <div class="night-actions">
+        <button type="button" id="night-bonus" aria-expanded="false" aria-controls="night-extras"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>熏香与加成</span></button>
+        <button type="button" id="night-reset" title="恢复默认设置" aria-label="重置单晚查询"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
+      </div>
     </div>
-  </form>
-  <div class="finder-power"><span>睡意之力 <strong id="finder-power">—</strong></span><span>100 分等效卡比兽能量 <strong id="finder-equiv">—</strong></span></div>
-  <div class="finder-result" aria-live="polite" aria-atomic="true">
-    <dl class="finder-grid">
-      <div><dt><i aria-hidden="true">◇</i> 梦之碎片</dt><dd id="finder-shards">—</dd></div>
-      <div><dt><i aria-hidden="true">✧</i> 研究 EXP</dt><dd id="finder-research">—</dd></div>
-      <div><dt><i aria-hidden="true">＋</i> 梦之碎片＋研究 EXP</dt><dd id="finder-combined">—</dd></div>
+    <form id="finder-form" novalidate>
+      <div class="finder-fields">
+        <label>研究岛屿<select id="finder-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
+        <label>卡比兽能量<input id="finder-strength" inputmode="numeric" autocomplete="off" value="1,000,000" placeholder="例如 1,000,000"></label>
+        <label>睡眠分数<input id="finder-score" inputmode="numeric" autocomplete="off" value="100" placeholder="1–100"></label>
+        <label>睡眠类型<select id="finder-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+      </div>
+      <div id="night-extras" class="finder-fields" hidden>
+        <label>使用熏香<select id="finder-incense"><option value="none">不用熏香</option><option value="luck">幸运熏香</option><option value="focus">专注熏香</option><option value="both">幸运 ＋ 专注</option></select></label>
+        <label>活动碎片倍率<input type="number" id="finder-event" min="1" step="any" inputmode="decimal" value="1"></label>
+        <p>幸运熏香使碎片翻倍，专注熏香使研究 EXP 翻倍。活动倍率仅作用于碎片。</p>
+      </div>
+    </form>
+    <div class="night-state"><span>睡意之力 <b id="finder-power">—</b></span><span>100 分等效能量 <b id="finder-equiv">—</b></span><span id="night-modifiers"></span><span id="finder-badge"></span></div>
+    <dl class="night-totals" aria-live="polite">
+      <div><dt>梦之碎片</dt><dd id="finder-shards">—</dd></div>
+      <div><dt>研究 EXP</dt><dd id="finder-research">—</dd></div>
+      <div><dt>碎片 ＋ 研究 EXP</dt><dd id="finder-combined">—</dd></div>
     </dl>
-    <p class="finder-detail" id="finder-detail"></p>
+    <p id="finder-detail" role="status"></p>
   </div>
+  <div class="night-columns">
+    <section class="panel ranks">
+      <div class="tool-heading"><h2>各岛收益排名</h2>
+        <select aria-label="排名指标" id="rank-metric"><option value="shards">梦之碎片</option><option value="research">研究 EXP</option><option value="combined">两项合计</option></select>
+      </div>
+      <p id="rank-insight"></p>
+      <div id="night-ranking"></div>
+      <a id="go-chart" href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg>查看八岛收益曲线</a>
+    </section>
+    <div class="night-aside">
+      <section class="panel rank-progress">
+        <div class="island-progress">
+          <h2 id="island-now">当前段位</h2><b id="island-level">—</b>
+          <p id="level-note"></p>
+          <progress id="level-track" max="1" value="0"></progress>
+        </div>
+        <a href="#styles" id="go-styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg>查看本岛睡姿</a>
+      </section>
+      <section class="panel night-targets">
+        <div class="tool-heading"><h2>今晚可能遇见</h2><a href="#encounter">查概率</a></div>
+        <div id="night-friends"></div><p id="night-friends-note"></p>
+      </section>
+    </div>
+  </div>
+  <section class="panel split-sleep">
+    <div class="tool-heading"><h2>一次睡满，还是分两次睡？</h2><span id="split-basis"></span></div>
+    <p>两次都按上方能量和睡眠类型估算。拖动滑块分配总分，比较基础研究只数和收益。此处按无熏香、无活动加成计算。</p>
+    <div id="split-controls"><label for="first-score">第一觉 <b id="split-first"></b></label><input id="first-score" type="range" value="30" min="1" max="99"><span>第二觉 <b id="split-second"></b></span></div>
+    <div id="split-data"></div>
+    <p id="split-summary"></p>
+  </section>
 </section>
-
-
-
+<section class="panel" id="explore" aria-labelledby="charttitle"><div class="panelhead"><div><h2 id="charttitle">八岛收益对比</h2><p class="fg-deck">点击图例可隐藏或显示岛屿，轻触曲线可切换采样点。</p></div><div class="viewtools"><div class="tabs" aria-label="数据视图"><button id="charttab" class="active" aria-controls="chartpane"><svg viewBox="0 0 20 20"><path d="M2 3v14h15M4 12l4-4 3 2 5-6"/></svg>趋势图</button><button id="tabletab" aria-controls="tablepane"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M8 3v14"/></svg>数据表</button></div><button id="expandchart" aria-pressed="false" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>放大图表</span></button></div></div>
+<div class="filterline"><label class="typefilter">睡眠类型<select id="chart-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label><div class="metricbar" role="group" aria-label="收益指标"><span class="metriclabel">收益指标</span><button type="button" id="metric-shards" aria-pressed="true">梦之碎片</button><button type="button" id="metric-combined" aria-pressed="false">梦之碎片 ＋ 研究 EXP</button><button type="button" id="metric-research" aria-pressed="false">研究 EXP</button></div></div><div id="chartpane"><div class="visual"><div id="legend" aria-label="岛屿图例"></div><div id="chart"></div><p class="hint"><svg viewBox="0 0 20 20"><path d="m4 2 11 8-6 1-3 6Z"/></svg> 按左右方向键可逐档查看。虚线代表 EX 岛。</p></div><aside class="compare"><div class="readtitle"><i></i>当前采样点</div><div class="pair"><div><span>睡意之力</span><b id="power"></b></div><div><span>卡比兽能量<span class="unitnote">（100 分）</span></span><b id="energy"></b></div></div><div id="metric-caption">梦之碎片期望值</div><div id="readout"></div></aside></div>
+<div id="tablepane" hidden><p class="tableintro">按睡意之力排列。选择一个采样点，即可在趋势图中查看。</p><div id="tablewrap"></div></div></section>
 <section id="weekly" class="panel week" aria-labelledby="week-title">
-  <div class="week-heading"><div><div class="kicker"><b>03</b><span>WEEKLY PLANNER</span></div><h2 id="week-title">一周收益预测</h2></div><span class="week-tag">每晚一次 · 共 7 天</span></div>
-  <p class="week-intro">选好本周的岛屿和队伍增长量，再把熏香与活动安排到具体日期，比较每天和整周的预期收益。</p>
+  <div class="week-heading">
+    <h2 id="week-title">一周收益预测</h2>
+    <div class="week-actions">
+      <button id="week-pin" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/><path d="M9 9h6M12 6v6"/></svg>保存为对照</button>
+      <button id="week-swap" type="button" hidden>交换方案</button>
+      <button id="week-clear" type="button" hidden>清除对照</button>
+    </div>
+  </div>
   <div class="week-base" role="group" aria-label="整周通用设置">
     <label>研究岛屿<select id="week-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
     <label>周一初始能量<input id="week-initial" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
@@ -38,74 +110,361 @@
     <label>睡眠分数<input id="week-score" type="number" min="1" max="100" step="1" value="100" inputmode="numeric" required></label>
     <label>睡眠类型<select id="week-type"><option value="balanced">没有特征</option><option value="dozing">浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
   </div>
-  <div class="week-summary" aria-label="一周合计期望收益">
-    <div class="week-summary-title"><span class="week-overline">WEEK TOTAL</span><h3>一周合计</h3></div>
-    <dl><div><dt>梦之碎片</dt><dd id="week-total-shards">—</dd></div><div><dt>研究 EXP</dt><dd id="week-total-research">—</dd></div><div><dt>碎片 ＋ 研究 EXP</dt><dd id="week-total-combined">—</dd></div></dl>
+  <p id="week-baseline" class="week-baseline" hidden></p>
+  <div class="week-overview">
+    <div class="week-outlook">
+      <h3>一周合计</h3>
+      <div class="week-totals" role="group" aria-label="选择收益指标查看趋势">
+        <button type="button" data-week-metric="shards" aria-pressed="true">
+          <span>梦之碎片</span><strong id="week-total-shards">—</strong><small id="week-compare-shards" hidden></small>
+        </button>
+        <button type="button" data-week-metric="research" aria-pressed="false">
+          <span>研究 EXP</span><strong id="week-total-research">—</strong><small id="week-compare-research" hidden></small>
+        </button>
+        <button type="button" data-week-metric="combined" aria-pressed="false">
+          <span>碎片 ＋ EXP</span><strong id="week-total-combined">—</strong><small id="week-compare-combined" hidden></small>
+        </button>
+      </div>
+    </div>
+    <div class="week-trend">
+      <div class="week-graph-title">
+        <h3 id="week-chart-title">每日梦之碎片</h3>
+        <div class="week-legend"><span>当前</span><span id="week-legend-other" hidden>对照</span></div>
+      </div>
+      <div id="week-chart" role="group" aria-labelledby="week-chart-title">
+        <div class="week-axis" aria-hidden="true"><span id="week-ceiling"></span><span id="week-mid"></span><span>0</span></div>
+        <div id="week-bars"></div>
+      </div>
+      <p id="week-reading" aria-live="polite"></p>
+    </div>
   </div>
   <p id="week-status" class="week-status" aria-live="polite"></p>
-  <div class="week-days-head"><h3>每日安排与收益</h3><span>调整任意一天会自动重算</span></div>
-  <p class="week-days-note">每晚的睡前能量已计入当天增长。展开「单日设置」可单独修改能量增长、睡眠分数和睡眠类型。</p>
+  <p id="week-storage" class="week-status" role="status"></p>
+  <div class="week-days-head"><h3>每日安排</h3><span>每晚一次，睡前能量含当日增长</span></div>
   <div id="week-days"></div>
+  <section id="hunt" aria-labelledby="hunt-title">
+    <div class="hunt-top"><h3 id="hunt-title">一周能遇到它吗？</h3>
+      <div class="hunt-controls">
+        <img width="46" height="46" id="hunt-img" alt="">
+        <select id="hunt-species" aria-label="一周相遇目标"></select>
+        <select id="hunt-island" aria-label="目标所在岛屿"></select>
+      </div>
+    </div>
+    <p id="hunt-explain"></p>
+    <div id="hunt-days" role="group" aria-label="计入概率的夜晚"></div>
+    <div id="hunt-total" aria-live="polite"><span id="hunt-label"></span><strong id="hunt-value"></strong></div>
+    <p id="hunt-note"></p>
+  </section>
   <details class="week-notes"><summary>计算方法与熏香说明</summary><div>
     <p><b>睡前能量与取样</b>　周一从初始能量加上当天增长开始，之后逐日累加。睡意之力等于睡前能量乘以当日睡眠分数。按同一睡意之力查询本岛与本睡眠类型的导出数据，采样点之间作线性插值，超出范围当天不估算。</p>
     <p><b>熏香与活动</b>　<a href="https://www.pokemonsleep.net/zh/news/323536353035303138393437393933363031/" rel="noopener noreferrer" target="_blank">幸运熏香</a>使梦之碎片翻倍，<a href="https://www.pokemonsleep.net/zh/news/323239303932323131373539373735373435/" rel="noopener noreferrer" target="_blank">专注熏香</a>使研究 EXP 翻倍。只有当天和所选岛屿适用时，才填写活动的碎片倍率。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" rel="noopener noreferrer" target="_blank">活动碎片倍率可与幸运熏香相乘</a>。</p>
     <p><b>合计与取整</b>　「碎片 ＋ 研究 EXP」保留导出合计值，并按对应项目计入加成。每日三项收益分别四舍五入至整数，周合计加总七天的显示值。两项单独取整后的和与合计值有时会相差 1。合计用于比较两项收益，实际经验和碎片的结算以游戏为准。</p>
   </div></details>
 </section>
-
-<section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>睡意之力 = 实际卡比兽能量 × 睡眠分数。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage"></span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看原计算器 ↗</a></div></section></div>
-<section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
-  <div class="enc-heading"><div><div class="kicker"><b>02</b><span>ENCOUNTER ATLAS</span></div><h1 id="enc-title">宝可梦出现概率</h1><p class="fg-deck">选择想遇见的宝可梦，比较它在不同岛屿出现的机会。</p></div><span class="enc-number" id="enc-coverage">相遇图鉴</span></div>
-  <section class="fg-gallery" aria-labelledby="fg-gallery-title">
-  <div class="fg-gallery-bar"><div class="fg-gallery-title"><h3 id="fg-gallery-title">宝可梦图鉴</h3><span id="fg-gallery-count" role="status" aria-live="polite" aria-atomic="true"></span></div>
-    <div class="fg-gallery-tools"><label class="fg-gallery-search"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><span class="fg-visually-hidden">按宝可梦名字或图鉴编号筛选</span><input id="fg-gallery-query" type="search" autocomplete="off" spellcheck="false" placeholder="搜名字或图鉴编号" aria-controls="fg-starters" aria-describedby="fg-gallery-help"></label><button id="fg-gallery-clear" type="button" hidden>清除筛选</button></div>
+<section id="styles" class="panel style-book" hidden aria-labelledby="sb-title">
+  <div class="sb-heading">
+    <div>
+      <h2 id="sb-title">睡姿解锁</h2>
+      <p>按卡比兽能量查看段位门槛。实际遇到的睡姿还取决于睡眠类型与睡意之力。</p>
+    </div>
+    <a href="#sb-notes">数据说明</a>
   </div>
-  <p id="fg-gallery-help" class="fg-visually-hidden">输入名字或编号筛选头像。从搜索框按向下方向键进入结果，使用方向键移动，按回车选择。</p>
-  <div id="fg-starters" role="group" aria-label="按全国图鉴编号排列的宝可梦头像"></div>
-  <p id="fg-gallery-empty" hidden>没有找到匹配的宝可梦。可以试试名字中的一个字，或输入图鉴编号。</p>
-  <div class="fg-gallery-foot"><span id="fg-gallery-selection">选择头像，查看对应的相遇概率。</span><a href="#enc-plot">查看所选曲线 <span aria-hidden="true">↓</span></a></div>
+  <div class="sb-profile">
+    <label>研究岛屿<select id="sb-island"></select></label>
+    <label>当前卡比兽能量<input id="sb-energy" type="text" inputmode="numeric" autocomplete="off" value="1,000,000" spellcheck="false" aria-describedby="sb-error"></label>
+    <label>当前段位<select id="sb-rank" title="选择段位，即可填入对应能量"></select></label>
+    <div class="sb-progress">
+      <div><strong id="sb-next"></strong><button type="button" id="sb-jump">查看下一段</button></div>
+      <progress id="sb-progress" aria-label="当前段位进度" max="100" value="0"></progress>
+    </div>
+  </div>
+  <p id="sb-error" hidden role="status"></p>
+  <div class="sb-collection">
+    <strong id="sb-collected" role="status"></strong>
+    <progress id="sb-collected-progress" aria-label="本岛睡姿收集进度" value="0"></progress>
+    <select id="sb-collection" aria-label="收集状态">
+      <option value="">全部收集状态</option>
+      <option value="missing">只看未收集</option>
+      <option value="saved">只看已收集</option>
+    </select>
+  </div>
+  <p id="sb-save-error" hidden role="status">浏览器无法保存记录，勾选仅在本次浏览时有效。</p>
+  <div class="sb-tools">
+    <label class="sb-search">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
+      <input type="search" id="sb-search" placeholder="宝可梦、编号或睡姿" aria-label="搜索宝可梦名称、编号或睡姿" autocomplete="off">
+    </label>
+    <select id="sb-sleep" aria-label="睡眠类型"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select>
+    <select id="sb-stars" aria-label="睡姿星级"><option value="">全部星级</option><option value="1">1 星</option><option value="2">2 星</option><option value="3">3 星</option><option value="4">4 星</option></select>
+    <select id="sb-order" aria-label="排列方式"><option value="near">最接近当前能量</option><option value="rank">门槛从低到高</option><option value="shards">梦之碎片最多</option><option value="exp">研究 EXP 最多</option><option value="candy">糖果最多</option></select>
+  </div>
+  <div class="sb-status">
+    <div class="sb-tabs" aria-label="解锁状态" role="group">
+      <button type="button" data-status="all" aria-pressed="true">全部 <span id="sb-all"></span></button>
+      <button type="button" data-status="open" aria-pressed="false">已解锁 <span id="sb-open"></span></button>
+      <button type="button" data-status="locked" aria-pressed="false">待解锁 <span id="sb-locked"></span></button>
+    </div>
+    <button id="sb-reset" hidden type="button">清除筛选</button>
+  </div>
+  <div id="sb-results">
+    <div class="sb-head sb-row" aria-hidden="true"><span>宝可梦</span><span>睡姿</span><span>解锁段位与能量</span><span>梦之碎片</span><span>研究 EXP</span><span>糖果</span><span>收集状态</span></div>
+    <ul id="sb-list" aria-label="睡姿及单次研究奖励"></ul>
+    <p id="sb-empty" hidden role="status"></p>
+    <div class="sb-pagination">
+      <span id="sb-total" role="status"></span>
+      <button id="sb-prev" type="button">上一页</button>
+      <span id="sb-page"></span>
+      <button id="sb-more" type="button">下一页</button>
+    </div>
+  </div>
+  <details id="sb-notes">
+    <summary>解锁条件与数据来源</summary>
+    <p>勾选已收集的睡姿后，各岛上的同一睡姿会同步标记。收集进度按当前岛屿的全部睡姿统计，记录保存在此浏览器中。</p>
+    <p>“已解锁”表示当前岛屿的卡比兽段位达到该睡姿的门槛。每条奖励对应研究该睡姿一次的基础值。选择段位可以查看达到该段位所需的最低能量。</p>
+    <p>本表按各岛常规段位记录整理，未计入临时活动和仅限活动的形态。部分特殊睡姿还需满足其他条件。萌绿之岛 EX 的木守宫四星睡姿在原表中重复，以较早的段位为准。该岛另有一条编号 823 的睡姿缺少详情，未计入统计。</p>
+    <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config" target="_blank" rel="noopener noreferrer">查看睡姿与岛屿段位原表 ↗</a>
+  </details>
 </section>
-<div class="enc-species"><div class="enc-emblem" aria-hidden="true"><img id="enc-portrait" alt="" width="64" height="64" hidden><svg viewBox="0 0 44 44" fill="none"><path d="m4 32 11-17 7 10 6-15 12 22Z" fill="#f3ecff" stroke="#725997" stroke-width="2" stroke-linejoin="round"/><path d="m11 21 4-6 4 6m5-1 4-10 5 10" stroke="#725997" stroke-width="2" stroke-linejoin="round"/><circle cx="9" cy="10" r="2.5" fill="#bf945c"/></svg></div><div><h3 id="enc-name">选择宝可梦</h3><p><strong id="enc-sleep">睡眠类型</strong> <span>·</span> 睡眠分数 100 <span>·</span> <span id="enc-available">岛屿数据</span></p></div></div>
-  <div class="enc-controls">
-    <label>宝可梦<select id="enc-species"></select></label>
-    <label>关注的岛屿<select id="enc-island"></select></label>
-    <label>查询方式<select id="enc-unit"><option value="power">睡意之力</option><option value="energy">卡比兽能量</option></select></label>
-    <label class="enc-input"><span id="enc-input-label">输入睡意之力</span><input id="enc-value" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" aria-describedby="enc-range" placeholder="例如 100,000,000"></label>
-  </div>
-  <p id="enc-missing" class="enc-empty" role="status" hidden></p>
-  <div id="enc-main">
-    <div class="enc-layout">
-      <div class="enc-plotwrap"><div class="enc-plothead"><span><i></i>各岛一晚至少遇到一只的概率</span><button id="enc-peak" type="button">查看本岛最高概率</button></div>
-        <div id="enc-legend" aria-label="选择关注的岛屿" role="group"></div>
-        <div id="enc-plot" tabindex="0" role="slider" aria-label="出现概率采样点" aria-describedby="enc-guide"><svg id="enc-canvas" aria-hidden="true"></svg></div>
-        <p class="enc-help" id="enc-guide">移动鼠标、轻触曲线或使用左右方向键，可同时查看各岛在同一采样点的概率。</p>
+<section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>睡眠收益数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>睡意之力 = 实际卡比兽能量 × 睡眠分数。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage">8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点</span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看 RaenonX 原表 ↗</a></div><p class="origin-note">段位及分段睡眠的只数门槛来自 <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config/gameMap" target="_blank" rel="noopener">宝睡计算器</a> 的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。</p></section></div>
+<section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
+  <div class="night-banner nb-encounter"><div class="night-copy">
+        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">53 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><section class="fg-gallery" aria-labelledby="fg-gallery-title">
+    <div class="fg-gallery-bar">
+      <div class="fg-gallery-title"><h3 id="fg-gallery-title">选择宝可梦</h3><span id="fg-gallery-count" role="status"></span></div>
+      <div class="fg-gallery-tools">
+        <label class="fg-gallery-search">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
+          <input id="fg-gallery-query" type="search" autocomplete="off" spellcheck="false" placeholder="名称或图鉴编号" aria-label="搜索宝可梦名称或图鉴编号" aria-controls="fg-starters" aria-describedby="fg-gallery-help">
+        </label>
+        <select id="enc-filter-sleep" aria-label="按睡眠类型筛选">
+          <option value="">全部睡眠类型</option>
+          <option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option>
+        </select>
+        <select id="enc-filter-island" aria-label="按岛屿筛选"><option value="">全部岛屿</option></select>
+        <button type="button" id="enc-filter-star" aria-pressed="false" aria-controls="fg-starters">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.7 2.9 5.9 6.6.9-4.8 4.6 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6-4.8-4.6 6.6-.9Z"/></svg>
+          只看收藏
+        </button>
       </div>
-      <aside class="enc-readout" aria-labelledby="enc-read-title"><div class="enc-cap" id="enc-read-title"><i></i> 当前采样点</div>
-        <p class="enc-primary-label" id="enc-primary-label">关注岛屿的出现概率</p><div class="enc-percent" id="enc-chance">—</div>
-        <dl class="enc-meta"><div><dt>睡意之力</dt><dd id="enc-power">—</dd></div><div><dt>卡比兽能量（100 分）</dt><dd id="enc-energy">—</dd></div><div><dt>本岛每 100 晚预计遇到</dt><dd id="enc-count">—</dd></div><div id="enc-candy-row" hidden><dt>每 100 晚预计糖果</dt><dd id="enc-candy">—</dd></div></dl>
-        <p id="enc-match" class="enc-match" role="status"></p>
-      </aside>
     </div>
-    <div class="enc-cross"><h4>同一睡意之力下的岛屿对比</h4><p id="enc-focuspoint">采样点</p>
-      <table id="enc-comparison"><thead><tr><th scope="col">岛屿</th><th scope="col">至少一只的概率</th><th scope="col">每 100 晚预计只数</th></tr></thead><tbody id="enc-rows"></tbody></table>
+    <p id="fg-gallery-help" class="fg-visually-hidden">输入名称或编号后，按向下方向键进入结果。用方向键移动，按回车选择。</p>
+    <div id="fg-starters" role="group" aria-label="宝可梦选择"></div>
+    <p id="fg-gallery-empty" hidden role="status"></p>
+    <div class="fg-gallery-foot">
+      <span id="fg-gallery-selection"></span>
+      <button id="fg-gallery-clear" type="button" hidden>清除筛选</button>
+      <button id="enc-expand" type="button" aria-expanded="false" aria-controls="fg-starters">
+        <span>展开图鉴</span><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg>
+      </button>
     </div>
-    <p id="enc-range" class="enc-range"></p><p id="enc-unknown" class="enc-range"></p>
+  </section>
+  <section class="enc-analysis" id="enc-analysis" aria-labelledby="enc-name">
+    <div class="enc-controls">
+      <div class="enc-species">
+        <div class="enc-emblem" aria-hidden="true"><img id="enc-portrait" alt="" width="64" height="64" hidden></div>
+        <div class="enc-person">
+          <div class="enc-selector">
+            <h3 id="enc-name">选择宝可梦</h3>
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m5 8 5 5 5-5"/></svg>
+            <select id="enc-species" aria-label="切换宝可梦"></select>
+          </div>
+          <p><strong id="enc-sleep">睡眠类型</strong> · <span id="enc-available"></span></p>
+        </div>
+        <button type="button" id="enc-favorite" aria-pressed="false" aria-label="收藏当前宝可梦">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.7 2.9 5.9 6.6.9-4.8 4.6 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6-4.8-4.6 6.6-.9Z"/></svg>
+        </button>
+      </div>
+      <label>关注岛屿<select id="enc-island"></select></label>
+      <label>查询方式<select id="enc-unit"><option value="power">睡意之力</option><option value="energy">卡比兽能量</option></select></label>
+      <label class="enc-input"><span id="enc-input-label">输入睡意之力</span><input id="enc-value" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" aria-describedby="enc-range" placeholder="例如 100,000,000"></label>
+    </div>
+    <p id="enc-missing" class="enc-empty" role="status" hidden></p>
+    <div id="enc-main">
+      <div class="enc-layout">
+        <div class="enc-plotwrap">
+          <div class="enc-plothead"><h4>各岛出现概率</h4><button id="enc-peak" type="button">定位本岛峰值</button></div>
+          <div id="enc-legend" aria-label="选择关注的岛屿" role="group"></div>
+          <div id="enc-plot" tabindex="0" role="slider" aria-label="出现概率采样点" aria-describedby="enc-guide"><svg id="enc-canvas" aria-hidden="true"></svg></div>
+          <p class="enc-help" id="enc-guide">轻触曲线或用方向键切换采样点。虚线表示 EX 岛屿。</p>
+        </div>
+        <aside class="enc-readout" aria-labelledby="enc-primary-label">
+          <div class="enc-score">
+            <p class="enc-primary-label" id="enc-primary-label">一晚至少遇到一只</p>
+            <div class="enc-percent" id="enc-chance">—</div>
+          </div>
+          <dl class="enc-meta">
+            <div><dt>睡意之力</dt><dd id="enc-power">—</dd></div>
+            <div><dt>卡比兽能量（100 分）</dt><dd id="enc-energy">—</dd></div>
+            <div><dt>每 100 晚预计遇到</dt><dd id="enc-count">—</dd></div>
+            <div id="enc-candy-row" hidden><dt>每 100 晚预计糖果</dt><dd id="enc-candy">—</dd></div>
+          </dl>
+          <p id="enc-match" class="enc-match" role="status"></p>
+        </aside>
+      </div>
+      <div class="enc-cross">
+        <div class="enc-cross-head"><h4>同档岛屿对比</h4><p id="enc-focuspoint"></p></div>
+        <table id="enc-comparison">
+          <thead><tr><th scope="col">岛屿</th><th scope="col">出现概率</th><th scope="col">预计只数</th><th scope="col">预计糖果</th></tr></thead>
+          <tbody id="enc-rows"></tbody>
+        </table>
+        <p class="enc-help">点击岛名即可切换。只数和糖果均按 100 晚计算。</p>
+        <a id="enc-to-week" href="#hunt">结合一周计划，估算多晚相遇概率 →</a>
+      </div>
+      <p id="enc-range" class="enc-range"></p><p id="enc-unknown" class="enc-range"></p>
+    </div>
+    <div class="enc-source" id="enc-notes"><span>出现概率指一晚至少遇到一只的概率。预计只数计入同晚出现多只的情况。主卡显示整数，对比表保留原表概率精度。</span><a href="https://pks.raenonx.cc/zh/spawn/pokemon" target="_blank" rel="noopener noreferrer">数据来源 · RaenonX ↗</a></div>
+  </section>
+</section>
+<section id="dex" data-atlas-view="dex" hidden>
+  <div class="night-banner nb-dex"><div class="night-copy">
+        <h1 id="dex-title">宝可梦图鉴</h1><p>查看 257 条宝可梦与形态资料，挑选两位帮手比较。</p></div></div>
+  <div class="panel dex-filter" id="dex-filters">
+    <div class="dex-filter-head">
+      <div class="dex-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
+        <input id="dex-query" type="search" autocomplete="off" aria-label="搜索宝可梦、编号或主技能" placeholder="搜中英文名、编号或主技能">
+      </div>
+      <div class="dex-specialties" role="group" aria-label="按专长筛选">
+        <button type="button" data-spec="" aria-pressed="true">全部</button>
+        <button type="button" data-spec="树果" aria-pressed="false">树果</button>
+        <button type="button" data-spec="食材" aria-pressed="false">食材</button>
+        <button type="button" data-spec="技能" aria-pressed="false">技能</button>
+        <button type="button" data-spec="全能" aria-pressed="false">全能</button>
+      </div>
+    </div>
+    <div class="dex-fields">
+      <label>研究岛屿<select id="dex-island"><option value="">全部岛屿</option></select></label>
+      <label>睡眠类型<select id="dex-sleep"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select></label>
+      <label>属性<select id="dex-type"><option value="">全部属性</option></select></label>
+      <label>可收集食材<select id="dex-food"><option value="">全部食材</option></select></label>
+      <button type="button" id="dex-reset">重置筛选</button>
+    </div>
   </div>
-  <div class="enc-source" id="enc-notes"><span>概率表示一晚至少遇到一只的可能性。预计只数计入同一晚出现多只的情况。两项估算分别取自原表，按整数显示。</span><a href="https://pks.raenonx.cc/zh/spawn/pokemon" target="_blank" rel="noopener noreferrer">来源 · RaenonX ↗</a></div>
+  <div class="dex-toolbar" id="dex-results">
+    <h2 id="dex-count" role="status" aria-live="polite">宝可梦</h2>
+    <select id="dex-sort" aria-label="排列方式">
+      <option value="number">图鉴编号</option><option value="speed">帮忙最快优先</option>
+      <option value="carry">携带量最高优先</option><option value="foodRate">食材率最高优先</option>
+      <option value="skillRate">技能率最高优先</option>
+    </select>
+  </div>
+  <div id="dex-grid" aria-label="宝可梦图鉴" role="group"></div>
+  <div id="dex-empty" hidden>没有找到符合条件的宝可梦。<button type="button" id="dex-show-all">查看全部</button></div>
+  <nav class="dex-pagination" id="dex-pages" aria-label="翻阅图鉴">
+    <button type="button" id="dex-prev">上一页</button>
+    <select id="dex-page" aria-label="页码"></select>
+    <button type="button" id="dex-next">下一页</button>
+  </nav>
+  <div id="dex-tray" hidden>
+    <div id="dex-picks"></div>
+    <button type="button" id="dex-compare" disabled>再选一只</button>
+    <button type="button" id="dex-clear">清空</button>
+  </div>
+  <details id="dex-notes" class="panel">
+    <summary>图鉴数据与计算口径</summary>
+    <p>按全国图鉴编号排列。同一种宝可梦的不同形态分别列出，部分形态共用头像。选择食材会匹配任意解锁等级的候选食材。</p>
+    <p>帮忙间隔和携带量采用基础值。食材率和技能率为资料站估值，未计入性格、副技能、活力等加成。岛屿列表来自出现记录，未收录常驻岛屿的宝可梦可能通过活动或特殊研究获得。</p>
+    <p>基础资料和食材组合来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>，主技能、树果及概率数据来自 <a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">宝可梦睡眠计算器</a>。两个紫色万圣节形态沿用同款橘色形态的技能和树果名称。</p>
+  </details>
+  <dialog id="dex-sheet" aria-labelledby="dex-sheet-title">
+    <div class="dex-sheet-head">
+      <h2 id="dex-sheet-title">宝可梦详情</h2>
+      <button type="button" id="dex-close" aria-label="关闭详情" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div id="dex-content"></div>
+  </dialog>
+</section>
+<section id="kitchen" data-atlas-view="kitchen" hidden>
+  <div class="night-banner nb-kitchen"><div class="night-copy">
+        <h1 id="kitchen-title">料理规划</h1><p>查看 81 道固定食谱，用背包库存安排下一餐。</p></div></div>
+  <div class="panel meal-filters">
+    <div class="meal-toolbar">
+      <div class="meal-categories" role="group" aria-label="料理类别">
+        <button type="button" data-category="0" aria-pressed="true">全部</button>
+        <button type="button" data-category="1" aria-pressed="false">咖喱与浓汤</button>
+        <button type="button" data-category="2" aria-pressed="false">沙拉</button>
+        <button type="button" data-category="3" aria-pressed="false">点心与饮料</button>
+      </div>
+      <button type="button" id="meal-stock-open" aria-expanded="false" aria-controls="meal-stock">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z M9 5V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1M4 14h16M8 14v2"/></svg>
+        食材背包 <span id="meal-stock-total">0</span>
+      </button>
+    </div>
+    <div id="meal-stock" hidden>
+      <div class="meal-stock-head"><p>填入持有数量。清单会预留所需食材，剩余库存用于筛选还能做的料理。</p><button type="button" id="meal-stock-clear">清空库存</button></div>
+      <div id="meal-stock-grid"></div>
+      <p id="meal-stock-error" class="meal-error" role="status"></p>
+    </div>
+    <div class="meal-fields">
+      <label class="meal-search">搜索食谱<input id="meal-query" type="search" placeholder="料理名或食材名" autocomplete="off"></label>
+      <label>指定食材<select id="meal-food"><option value="">全部食材</option></select></label>
+      <label>锅容量<input id="meal-pot" type="number" inputmode="numeric" min="1" step="1" placeholder="不限"></label>
+      <label>排序方式<select id="meal-order"><option value="high">能量从高到低</option><option value="low">能量从低到高</option><option value="small">食材从少到多</option><option value="large">食材从多到少</option></select></label>
+      <label class="meal-ready"><input type="checkbox" id="meal-ready">只看还能做的</label>
+    </div>
+    <p id="meal-message" class="meal-error" role="status"></p>
+  </div>
+  <div class="meal-layout">
+    <div class="meal-results">
+      <div class="meal-results-head">
+        <h2>料理食谱 <span id="meal-count" role="status"></span></h2>
+        <button id="meal-reset" type="button">重置筛选</button>
+      </div>
+      <div id="meal-list"></div>
+      <div id="meal-empty" hidden>
+        <p id="meal-empty-notice"></p>
+        <button type="button" id="meal-empty-action">重置筛选</button>
+      </div>
+      <button type="button" id="meal-more" hidden>显示更多</button>
+    </div>
+    <aside class="panel meal-plan" id="meal-plan">
+      <div class="meal-plan-head">
+        <h2>备餐清单 <span id="meal-servings">0 份</span></h2>
+        <button id="meal-plan-toggle" type="button" aria-expanded="true" aria-controls="meal-plan-body">收起</button>
+      </div>
+      <div id="meal-plan-body">
+        <div id="meal-placeholder">
+          <div class="meal-sampler" aria-hidden="true"></div>
+          <p>从食谱中加入料理，汇总所需食材和背包缺口。</p>
+        </div>
+        <div id="meal-filled" hidden>
+          <div class="meal-kpis">
+            <div>基础能量<strong id="meal-strength"></strong></div>
+            <div>需要食材<strong id="meal-required"></strong></div>
+          </div>
+          <p class="meal-error" id="meal-plan-warning" role="status"></p>
+          <div id="meal-items"></div>
+          <div class="meal-materials-head"><h3>食材需求</h3><button id="meal-edit-stock" type="button">编辑库存</button></div>
+          <div class="meal-materials-label"><span>点食材查帮手</span><span>需要</span><span>还缺</span></div>
+          <div id="meal-materials"></div>
+          <p id="meal-gap" role="status"></p>
+          <button type="button" id="meal-clear">清空备餐</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <details id="kitchen-notes" class="panel">
+    <summary>料理数据与计算方法</summary>
+    <p>收录 81 道有固定配方的料理。拌拌咖喱、拌拌沙拉和拌拌果汁没有固定用量。基础能量按配方与份数相加，未计入料理等级、场地加成、额外食材或大成功。</p>
+    <p>锅容量按单份必需食材计算。清单可同时规划多种类别，库存会先分配给清单中的料理。修改份数即可更新缺口，背包原有数量会保留。背包、锅容量和备餐清单保存在此浏览器中。</p>
+    <p>配方和基础能量来自 <a href="https://github.com/bennyhe/pokeSleepCalc/blob/main/src/config/cookmenu.js" target="_blank" rel="noopener noreferrer">PokeSleepCalc</a>，料理与食材名称参考 <a href="https://pks.raenonx.cc/zh/meal" target="_blank" rel="noopener noreferrer">RaenonX 食谱一览</a>。</p>
+  </details>
 </section>
 <section id="experience" data-atlas-view="experience" hidden class="panel xp" aria-labelledby="xp-title">
-  <header class="xp-head">
-    <div class="xp-intro"><div class="kicker"><span>TRAINING JOURNAL</span></div><h1 id="xp-title">经验计算器</h1><p>安排午睡和喂糖的顺序，查看每一步能升到几级，以及还要准备多少梦之碎片。</p></div>
-    <div class="xp-head-stamp" aria-hidden="true"><svg viewBox="0 0 60 60" fill="none"><path d="M12 45h37M13 38l10-9 8 3 14-19m-10 1 11-2-1 12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="38" r="3.5"/><circle cx="24" cy="29" r="3.5"/><circle cx="32" cy="32" r="3.5"/></svg></div>
-  </header>
+  <div class="night-banner nb-experience"><div class="night-copy">
+        <h1 id="xp-title">经验计算器</h1><p>规划寄放与喂糖顺序，算清升级所需的糖果和梦之碎片。</p></div></div>
   <div class="xp-profile xp-box">
-    <h3>培养起点</h3>
+    <div class="xp-profile-title">
+      <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5 9 11l4 4 7-8M14.5 7H20v5.5"/><path d="M4 20h16"/></svg>培养起点</h3>
+      <nav class="xp-jump" aria-label="前往培养工具"><a href="#xp-plan-panel">培养计划</a><a href="#xp-target-panel">目标反算</a></nav>
+    </div>
     <div class="xp-fields xp-profile-fields">
       <label>经验类型<select id="xp-group"><option value="normal">普通宝可梦</option><option value="slow">大器晚成的宝可梦</option><option value="legendary">传说中的宝可梦</option><option value="mythical">幻兽</option></select></label>
       <label>当前等级<input id="xp-level" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
       <label>距下一级还需 EXP<input id="xp-remaining" type="number" inputmode="numeric" min="0" step="1" aria-describedby="xp-remaining-hint"><small id="xp-remaining-hint">刚升级可留空</small></label>
-      <label>性格的经验效果<select id="xp-nature"><option value="normal">正常</option><option value="up">加经验</option><option value="down">减经验</option></select></label>
+      <label>性格经验效果<select id="xp-nature"><option value="normal">正常</option><option value="up">加经验</option><option value="down">减经验</option></select></label>
       <label>午睡岛已获得经验<input id="xp-banked" type="number" inputmode="numeric" min="0" step="1" placeholder="0（选填）" aria-describedby="xp-banked-hint"><small id="xp-banked-hint">填写尚未计入当前等级的 EXP</small></label>
+      <label>现有糖果数量<input id="xp-stock" type="number" inputmode="numeric" min="0" step="1" placeholder="选填" aria-describedby="xp-stock-hint"><small id="xp-stock-hint">用于核算还缺多少颗</small></label>
     </div>
     <label class="xp-ticket"><input id="xp-continue" type="checkbox">继续当前寄放</label>
     <div id="xp-cont-fields" class="xp-cont-fields" hidden>
@@ -115,32 +474,95 @@
     <p class="xp-status" id="xp-start" aria-live="polite"></p>
   </div>
   <div class="xp-work">
-    <div class="xp-plan xp-box">
-      <div class="xp-box-head"><div><h3>培养计划</h3><p>按实际顺序添加寄放和喂糖，用 ↑ ↓ 调整位置。喂糖无需日期，每一步都从上一步的等级继续。</p></div><button type="button" id="xp-sort" class="xp-link-button">按寄放时间排序</button></div>
+    <div class="xp-plan xp-box" id="xp-plan-panel">
+      <div class="xp-box-head">
+        <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2.5"/><rect x="9" y="2" width="6" height="5" rx="1.5" fill="white"/><path d="m9 14 2 2 4.5-5"/></svg>培养计划</h3>
+        <button type="button" id="xp-sort" class="xp-link-button">按寄放时间排序</button>
+      </div>
       <div id="xp-anchor-row" class="xp-anchor-row" hidden><label>寄放起算时间（选填）<input id="xp-anchor" type="datetime-local"></label><span>按天数寄放时，可用这个时间推算取回日期；也可以只计算天数。喂糖不占用寄放时间。</span></div>
       <ol class="xp-steps" id="xp-steps" aria-label="按执行顺序排列的培养步骤"></ol>
-      <div class="xp-empty" id="xp-empty"><span aria-hidden="true">＋</span><div><strong>还没有培养步骤</strong><p>可从下面任选一种方法开始，也可以直接反算目标等级。</p></div></div>
-      <div class="xp-add"><button type="button" id="xp-add-nap"><span aria-hidden="true">＋</span> 添加午睡岛</button><button type="button" id="xp-add-candy"><span aria-hidden="true">＋</span> 添加糖果</button></div>
+      <p class="xp-empty" id="xp-empty">添加寄放或喂糖步骤，也可以直接从目标等级反算所需糖果。</p>
+      <div class="xp-add">
+        <button type="button" id="xp-add-nap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a8.7 8.7 0 0 1-10.6-11A9.2 9.2 0 1 0 20.5 14Z"/><path d="M17 3v6m-3-3h6"/></svg>添加午睡岛</button>
+        <button type="button" id="xp-add-candy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.8"/><path d="m7.5 8.5-5.8-.1 2.5-4.2 4.2-2.5.1 5.8m8 8 5.8.1-2.5 4.2-4.2 2.5-.1-5.8M9.2 17.1l1.5-10.7m2.6 11.2 1.5-10.7"/></svg>添加糖果</button>
+      </div>
       <p class="xp-sort-note" id="xp-order-note" aria-live="polite"></p>
       <section class="xp-recap" aria-labelledby="xp-recap-title">
         <div class="xp-recap-heading"><h3 id="xp-recap-title">培养计划汇总</h3><span id="xp-recap-count">0 个步骤</span></div>
-        <div class="xp-recap-range"><div><span>培养前</span><strong id="xp-base-level">—</strong><p id="xp-base-remaining">—</p><small id="xp-base-total">—</small></div><b aria-hidden="true">→</b><div><span>培养后</span><strong id="xp-end-level">—</strong><p id="xp-end-remaining">—</p><small id="xp-end-total">—</small></div></div>
+        <div class="xp-recap-range">
+          <div><span>培养前</span><strong id="xp-base-level">—</strong><p id="xp-base-remaining">—</p><small id="xp-base-total">—</small></div>
+          <svg viewBox="0 0 32 14" aria-hidden="true"><path d="M2 7h27m-6-6 6 6-6 6"/></svg>
+          <div><span>培养后</span><strong id="xp-end-level">—</strong><p id="xp-end-remaining">—</p><small id="xp-end-total">—</small></div>
+        </div>
+        <div id="xp-progress" hidden>
+          <div class="xp-progress-line"><span id="xp-progress-title"></span><strong id="xp-progress-detail"></strong></div>
+          <progress id="xp-progress-bar" max="100" value="0" aria-labelledby="xp-progress-title" aria-describedby="xp-progress-detail"></progress>
+        </div>
         <dl><div class="xp-gain"><dt>实际增加经验</dt><dd id="xp-gain">—</dd></div><div><dt>岛上已有经验</dt><dd id="xp-bank-gain">—</dd></div><div><dt>计划内午睡经验</dt><dd id="xp-nap-gain">—</dd></div><div><dt>喂糖经验</dt><dd id="xp-candy-gain">—</dd></div><div class="xp-cost"><dt>实际使用糖果</dt><dd id="xp-used">—</dd></div><div class="xp-cost"><dt>消耗梦之碎片</dt><dd id="xp-shards">—</dd></div></dl>
+        <p id="xp-stock-result" class="xp-stock-note" hidden></p>
         <p id="xp-recap-note" class="xp-recap-note" aria-live="polite"></p>
       </section>
     </div>
-    <aside class="xp-summary" aria-label="目标等级反算">
-      <div class="xp-target xp-box"><div class="xp-label">CANDY ESTIMATE</div><h3>目标等级反算</h3><div class="xp-fields xp-target-fields">
-        <label>从哪里开始<select id="xp-source"><option value="end">计划结束时</option><option value="start">培养起点</option></select></label>
+    <aside class="xp-summary" id="xp-target-panel" aria-label="目标等级反算">
+      <div class="xp-target xp-box">
+        <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 1-8-8m3.5 8a4.6 4.6 0 1 1-3.5-3.5M12 12l5-5m0 0V4l3-3v3h3l-3 3z"/></svg>目标等级反算</h3>
+        <div class="xp-fields xp-target-fields">
+        <label>计算起点<select id="xp-source"><option value="end">计划结束时</option><option value="start">培养起点</option></select></label>
         <label>目标等级<input id="xp-goal" type="number" inputmode="numeric" min="1" step="1" value="30"></label>
-        <label class="xp-wide">喂糖方式<select id="xp-target-mode"><option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option></select></label>
-      </div><div class="xp-target-result" aria-live="polite"><div><span>还需糖果</span><strong id="xp-target-candy">—</strong></div><div><span>还需梦之碎片</span><strong id="xp-target-shards">—</strong></div><p id="xp-target-note"></p></div></div>
+        </div>
+        <div id="xp-milestones" role="group" aria-label="常用目标等级">
+          <button type="button" data-goal="25">Lv. 25</button>
+          <button type="button" data-goal="30">Lv. 30</button>
+          <button type="button" data-goal="50">Lv. 50</button>
+          <button type="button" data-goal="60">Lv. 60</button>
+          <button type="button" data-goal="70">Lv. 70</button>
+        </div>
+        <select id="xp-target-mode" aria-label="喂糖方式" hidden><option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option></select>
+        <div class="xp-options" role="group" aria-label="选择喂糖方式，对比所需糖果和梦之碎片">
+          <div class="xp-options-head" aria-hidden="true"><span>喂糖方式</span><span>糖果（颗）</span><span>梦之碎片</span></div>
+          <button data-mode="normal" type="button"><span>普通糖果</span><b></b><b></b></button>
+          <button data-mode="boost" type="button"><span>糖果增强</span><b></b><b></b></button>
+          <button data-mode="mini" type="button"><span>迷你糖果增强</span><b></b><b></b></button>
+        </div>
+        <div class="xp-target-caption" aria-live="polite">
+          <p id="xp-target-note"></p>
+          <p id="xp-target-stock" class="xp-stock-note" hidden></p>
+        </div>
+        <button type="button" id="xp-apply" disabled>加入培养计划</button>
+      </div>
     </aside>
   </div>
   <details id="xp-rules-anchor" class="xp-rules"><summary>计算规则与资料来源</summary><div id="xp-rules-copy"></div></details>
 </section>
 </main>
-<footer class="wrap"><span><b>眠岛手记</b> <small>/</small> SLEEP ATLAS</span><span>Pokémon Sleep 玩家制作 · 非官方网站</span><a class="fg-back" href="#top">回到页首 ↑</a></footer><div class="atlas-dock"><nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 7.5 9.5Z"/><path d="m17.8 2.5.9 2.7 2.8.9-2.8.9-.9 2.7-.9-2.7-2.8-.9 2.8-.9Z"/></svg><span>睡眠收益</span></a><a href="#encounter"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.8"/><path d="M3 12h6m6 0h6"/></svg><span>宝可梦出现概率</span></a><a href="#experience"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7.3" width="12" height="9.4" rx="4.4" transform="rotate(-38 12 12)"/><path d="m6.3 13.1-4.7-.3 1.7 3.5-.1 3.6 4.6-2.8m10-6.2 4.6.2-1.7-3.5.1-3.6-4.6 2.8"/></svg><span>经验计算器</span></a></nav></div><script src="./atlas-nav.js?v=3bb159a48db6"></script><script src="./data.js"></script><script src="./combined.js"></script><script src="./research.js"></script><script src="./dozing.js"></script><script src="./slumbering.js"></script><script src="./snoozing-corrected.js"></script><script src="./app.js"></script><script src="./finder.js"></script><script src="./screen.js"></script><script src="./week-engine.js"></script><script src="./week.js?v=event-options"></script><script>document.getElementById('coverage').textContent='每种睡眠类型 '+DATA.length+' 个采样点 · 七座普通岛屿 + 萌绿之岛 EX';</script><script src="./encounter-data.js?v=3126a202aa83"></script><script src="./encounter.js?v=549651991574"></script><script src="./xp-core.js?v=65c89274176e"></script><script src="./xp-nap.js?v=228e11e2eed2"></script><script src="./xp-ui.js?v=740b94440233"></script></body></html>
-
-
-
+<footer class="wrap"><span>眠岛手记 · Pokémon Sleep 玩家工具</span>
+<a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
+<a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
+<a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
+<script src="./atlas-nav.js?v=f093bbc3c800"></script>
+<script src="./data.js?v=3cb0b4334794"></script>
+<script src="./combined.js?v=e1315ed1c68b"></script>
+<script src="./research.js?v=84185d8e8569"></script>
+<script src="./dozing.js?v=4f9a043950e2"></script>
+<script src="./slumbering.js?v=4cdddb97a4e2"></script>
+<script src="./snoozing-corrected.js?v=ae33dfaa33f8"></script>
+<script src="./app.js?v=40a9f0edd844"></script>
+<script src="./screen.js?v=1c39cf2bca06"></script>
+<script src="./week-engine.js?v=b4e4ba5541d8"></script>
+<script src="./week.js?v=9b81b7c17db3"></script>
+<script src="./encounter-data.js?v=9104c5e5e5b5"></script>
+<script src="./encounter.js?v=b082591fe44b"></script>
+<script src="./xp-core.js?v=dc0fcd51f8c6"></script>
+<script src="./xp-nap.js?v=66d633f8ac2f"></script>
+<script src="./xp-ui.js?v=1bac4c4ca094"></script>
+<script src="./atlas-art.js?v=0a00590a3d3a"></script>
+<script src="./kitchen-data.js?v=0d89d51f60af"></script>
+<script src="./dex-data.js?v=07d78bab9525"></script>
+<script src="./style-data.js?v=15a7e8728c0d"></script>
+<script src="./dex.js?v=e9514c9eb5bb"></script>
+<script src="./kitchen.js?v=f889279c3e6b"></script>
+<script src="./style-book.js?v=6ca3208b807d"></script>
+<script src="./finder.js?v=b8ca3b4bde16"></script>
+<script src="./hunt.js?v=39643f068079"></script>
+<script src="./atlas-search.js?v=fdb42f104bc7"></script>
+</body></html>

@@ -2,7 +2,7 @@
   'use strict';
   const byId = id => document.getElementById(id);
   const names = ['萌绿之岛', '天青沙滩', '灰褐洞窟', '白花雪原', '宝蓝湖畔', '黄金旧发电厂', '琥褐溪谷', '萌绿之岛 EX'];
-  const colors = ['#239975', '#218fb8', '#d47842', '#657fb9', '#8b66c7', '#967116', '#bc4d70', '#246757'];
+  const colors = ['#14875d', '#0693b0', '#bd5a2b', '#4565d7', '#9755ce', '#be8107', '#d54375', '#214f77'];
   const icons = [
     '<path d="M3 17c3-2 5-3 9-3s7 1 9 3M9 15V9m-3 .4c1-3 2-4 3-5 2 1 3 3 4 5Zm8 5V11m-2 .4 2-4 3 4Z"/>',
     '<path d="M3 17c2-2 4 2 6 0s4 2 6 0 4 2 6 0M8 14c2-3 3-6 3-8m-5 2c1-3 4-3 5-2 0-2 3-3 5-2m-5 2c3-1 6 1 6 3M4 14c4-2 8-2 12 0"/>',
@@ -35,46 +35,45 @@
     const m = n / power;
     return ([1,2,2.5,5,10].find(x=>x >= m - 1e-9) || 10)*power;
   }
-  const css=document.createElement('style');
-  css.textContent = `
-  #chart{position:relative;width:100%;min-width:0;touch-action:pan-y;outline-offset:2px}
-  #chart:focus-visible {outline:2px solid #8172bd;border-radius:6px}
-  #chart svg.atlas-plot{display:block;width:100%;background:transparent;overflow:visible;cursor:crosshair;user-select:none}
-  .atlas-plot text{font-family:inherit;font-size:12px;fill:#666d80;font-variant-numeric:tabular-nums}
-  .atlas-plot .atlas-axis-label{fill:#5f6377;font-size:13px;font-weight:600}
-  #legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
-  .atlas-legend{display:inline-flex;align-items:center;gap:6px;color:#44485c;font-size:13px;white-space:nowrap}
-  .atlas-key{width:18px;height:3px;background:var(--isle);border-radius:2px;display:inline-block;position:relative}
-  .atlas-key:after{content:"";position:absolute;left:7px;top:-1px;width:5px;height:5px;border-radius:50%;background:var(--isle)}
-  #readout{display:flex;flex-direction:column}
-  .atlas-isle{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:7px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(57,55,86,.09);font-size:14px;line-height:1.35}
-  .atlas-isle:last-child{border-bottom:0}
-  .atlas-icon{width:26px;height:26px;border-radius:7px;color:var(--isle);background:var(--pale);display:grid;place-items:center}
-  .atlas-icon svg{width:21px;height:21px}
-  .atlas-islename{font-weight:550;display:flex;gap:5px;align-items:center;flex-wrap:wrap;color:#34374a}
-  .atlas-lead{font-size:11px;font-weight:650;color:#69512e;background:#f6eacc;border-radius:4px;padding:2px 5px;white-space:nowrap;line-height:1.3}
-  .atlas-isle b{font-variant-numeric:tabular-nums;color:#23293e;font-size:16px;letter-spacing:-.025em}
-  .atlas-isle [hidden],#chartpane[hidden],#tablepane[hidden]{display:none!important}
-  #tablewrap{overflow:auto;max-height:32rem;max-width:100%;isolation:isolate;overscroll-behavior:contain;scrollbar-color:#bfc3d5 #f5f5f9}
-  .atlas-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#363c50}
-  .atlas-table th,.atlas-table td{text-align:right;padding:12px 14px;border-bottom:1px solid #ececf3}
-  .atlas-table th:first-child,.atlas-table td:first-child{text-align:left;position:sticky;left:0;background:white}
-  .atlas-table th{font-size:13px;font-weight:650;background:#f7f7fb;position:sticky;top:0;z-index:2}
-  .atlas-table th:first-child{z-index:3;background:#f7f7fb}
-  .atlas-table tbody tr{cursor:pointer}
-  .atlas-table tbody tr:hover td,.atlas-table tr.atlas-active td,.atlas-table tr:focus-within td{background:#f0edf9}
-  .atlas-table .atlas-power-btn{display:block;font:inherit;background:none;color:#54458d;border:0;text-align:left;padding:0;font-weight:650;cursor:pointer}
-  .atlas-table .atlas-tkey{width:7px;height:7px;background:var(--isle);display:inline-block;margin-right:5px;border-radius:50%;vertical-align:1px}
-  @media(max-width:720px){#chartpane .visual{display:contents}#legend{grid-row:1}#chart{grid-row:2}#chartpane .compare{grid-row:3}#chartpane .hint{grid-row:4;margin:0}#chartpane{row-gap:8px}#legend{gap:7px 12px}.atlas-legend{font-size:12px}.atlas-plot text{font-size:11px}.atlas-isle{padding:5px 0}}
-  `;
-  document.head.append(css);
   function start(){
     const chart=byId('chart'), readout=byId('readout'), legend=byId('legend'), table=byId('tablewrap');
     if (!chart||!readout||!legend||!table) return;
     chart.tabIndex=0; chart.setAttribute('role','slider');
-    legend.innerHTML=names.map((n,i)=>'<span class="atlas-legend" style="--isle:'+colors[i]+'"><span class="atlas-key"></span>'+n+'</span>').join('');
+    const energyLabel=byId('energy').previousElementSibling;
+    if(energyLabel)energyLabel.textContent='100 分等效能量';
+    const hidden=new Set();
+    legend.setAttribute('role','group');
+    legend.innerHTML=names.map((n,i)=>'<button class="atlas-legend" type="button" aria-pressed="true" aria-controls="chart readout" style="--isle:'+colors[i]+'"><span class="atlas-key"></span>'+n+'</button>').join('');
+    const restore=document.createElement('button');
+    restore.className='curve-reset';
+    restore.type='button';
+    restore.hidden=true;
+    restore.textContent='显示全部';
+    byId('chartpane').querySelector('.readtitle').append(restore);
+    function refreshLegend(){
+      [...legend.children].forEach((btn,k)=>{
+        btn.setAttribute('aria-pressed',String(!hidden.has(k)));
+        const last=!hidden.has(k)&&hidden.size===names.length-1;
+        btn.setAttribute('aria-disabled',String(last));
+        btn.title=last?'请至少保留一座岛屿':(hidden.has(k)?'显示':'隐藏')+names[k];
+      });
+      restore.hidden=!hidden.size;
+      draw();
+    }
+    legend.addEventListener('click',e=>{
+      const target=e.target.closest('button');
+      if(!target||target.getAttribute('aria-disabled')==='true')return;
+      const k=[...legend.children].indexOf(target);
+      if(!hidden.delete(k))hidden.add(k);
+      refreshLegend();
+    });
+    restore.addEventListener('click',()=>{
+      hidden.clear();
+      refreshLegend();
+      chart.focus({preventScroll:true});
+    });
     readout.innerHTML=names.map((n,i)=>'<div class="atlas-isle" style="--isle:'+colors[i]+';--pale:'+colors[i]+'17"><span class="atlas-icon">'+glyph(i)+'</span><span class="atlas-islename">'+n+'<small class="atlas-lead" hidden>最高</small></span><b></b></div>').join('');
-    const metrics={shards:{label:'梦之碎片'},combined:{label:'梦之碎片（+研究 EXP）'},research:{label:'研究 EXP'}};
+    const metrics={shards:{label:'梦之碎片'},combined:{label:'碎片 ＋ 研究 EXP'},research:{label:'研究 EXP'}};
     const sets={
       balanced:{shards:typeof DATA==='undefined'?null:DATA,combined:typeof COMBINED==='undefined'?null:COMBINED,research:typeof RESEARCH==='undefined'?null:RESEARCH},
       dozing:typeof DOZING==='undefined'?{}:{...DOZING},
@@ -83,12 +82,30 @@
     };
     const typeNames={balanced:'没有特征',dozing:'浅浅入眠',snoozing:'安然入眠',slumbering:'深深入眠'};
     let chartType=sets.dozing.shards?'dozing':'balanced',metric='shards',rows=[],idx=0, activeTable=null, axis, plotInfo, resizeId=0;
+    const switcher=byId('charttab').parentElement;
+    switcher.setAttribute('role','tablist');
+    for(const key of ['chart','table']){
+      byId(key+'tab').setAttribute('role','tab');
+      byId(key+'pane').setAttribute('role','tabpanel');
+      byId(key+'pane').setAttribute('aria-labelledby',key+'tab');
+    }
+    switcher.addEventListener('keydown',e=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+      e.preventDefault();
+      const show=e.key==='End'||(e.key!=='Home'&&byId('tablepane').hidden);
+      byId(show?'tabletab':'charttab').focus();
+      showTable(show);
+    });
     function showTable(show){
       byId('chartpane').hidden=show;byId('tablepane').hidden=!show;
       for(const [id,active] of [['charttab',!show],['tabletab',show]]){
-        const tab=byId(id);tab.setAttribute('aria-selected',String(active));tab.classList.toggle('active',active);tab.dataset.active=String(active);
+        const tab=byId(id);tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;tab.classList.toggle('active',active);tab.dataset.active=String(active);
       }
-      if(!show) draw();
+      if(!show)draw();
+      else if(activeTable){
+        const bounds=activeTable.getBoundingClientRect(), pane=table.getBoundingClientRect();
+        if(bounds.top<pane.top+46||bounds.bottom>pane.bottom)table.scrollTop+=bounds.top-pane.top-pane.height/2;
+      }
     }
     byId('charttab').addEventListener('click',()=>showTable(false));
     byId('tabletab').addEventListener('click',()=>showTable(true));
@@ -96,21 +113,24 @@
       if(!rows.length||chart.clientWidth<25)return;
       const w=Math.floor(chart.clientWidth),mini=w<440;
       const focused=!!document.fullscreenElement||byId('explore')?.classList.contains('focuschart');
-      const normal=mini?Math.max(350,Math.min(405,Math.round(w*.93))):w<690?Math.max(405,Math.round(w*.64)):Math.max(450,Math.min(535,Math.round(w*.58)));
-      const available=(window.visualViewport?.height||window.innerHeight)-Math.max(0,chart.getBoundingClientRect().top)-51;
-      const h=focused?Math.max(260,Math.floor(available)):normal;
-      const l=mini?43:56,r=w-(mini?14:22),t=34,b=h-71;
+      const normal=mini?Math.max(274,Math.min(345,Math.round(w*.9))):Math.max(335,Math.min(440,Math.round(w*.53)));
+      const available=(window.visualViewport?.height||window.innerHeight)-Math.max(0,chart.getBoundingClientRect().top+byId('explore').scrollTop)-52;
+      const h=focused?Math.max(288,Math.floor(available)):normal;
+      const l=mini?42:55,r=w-(mini?8:16),t=34,b=h-70;
       const low=rows[0][0],high=rows.at(-1)[0];
-      const ymax=Math.max(1,...rows.map(r=>Math.max(...r.slice(1))));
-      const ystep=nice(ymax/7), cap=Math.ceil(ymax/ystep)*ystep;
+      const visible=names.map((_,k)=>k).filter(k=>!hidden.has(k));
+      const ymax=Math.max(1,...rows.map(r=>Math.max(...visible.map(k=>r[k+1]))));
+      const ystep=nice(ymax/(mini?5:7)), cap=Math.ceil(ymax/ystep)*ystep;
       const x=v=>l+(r-l)*(v-low)/(high-low||1), y=v=>b-(b-t)*v/cap;
       const root=svg('svg',{viewBox:'0 0 '+w+' '+h,class:'atlas-plot',height:h,'aria-hidden':'true'});
       chart.replaceChildren(root);
-      svg('text',{x:l,y:15,class:'atlas-axis-label'},root,'期望'+metrics[metric].label);
+      svg('text',{x:0,y:15,class:'atlas-axis-label'},root,(mini&&metric==='combined'?'碎片 ＋ EXP':metrics[metric].label)+'期望值');
+      const cursor=svg('text',{x:r,y:15,'text-anchor':'end',class:'curve-cursor'},root);
       let grid=svg('g',{},root);
       for(let v=0;v<=cap+ystep/100;v+=ystep){
-        svg('line',{x1:l,x2:r,y1:y(v),y2:y(v),stroke:v===0?'#bdc1d0':'#e6e7ef','stroke-dasharray':v===0?'none':'3 4'},grid);
-        svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},grid,short(v));
+        svg('line',{x1:l,x2:r,y1:y(v),y2:y(v),stroke:v===0?'#bccce5':'#dfe7f2','stroke-dasharray':v===0?'none':'3 4'},grid);
+        const tick=v&&cap>=10000 ? (v/10000)+'万' : int.format(v);
+        svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},grid,tick);
       }
       const n=mini?3:Math.min(7,Math.max(4,Math.floor((r-l)/78)));
       const xTicks=[low],step=nice((high-low)/n);
@@ -129,30 +149,32 @@
         svg('line',{x1:x(v),x2:x(v),y1:b,y2:b+4,stroke:'#b7bccc'},grid);
         const align=i===xTicks.length-1&&xTicks.length>1?'end':i===0?'start':'middle';
         svg('text',{x:x(v),y:b+18,'text-anchor':align},grid,short(v*100));
-        svg('text',{x:x(v),y:b+35,'text-anchor':align,style:'fill:#6c6382'},grid,short(v));
+        svg('text',{x:x(v),y:b+35,'text-anchor':align,style:'fill:#7385a1'},grid,short(v));
       });
-      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<320?'上排 睡意之力 · 下排 能量（100分）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
+      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<390?'睡意之力（上） · 满分能量（下）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
       names.forEach((_,i)=>{
         const points=rows.map(d=>x(d[0]).toFixed(2)+','+y(d[i+1]).toFixed(2)).join(' ');
-        svg('polyline',{points,fill:'none',stroke:colors[i],'stroke-width':i===7?3:(mini?2.3:2.65),'stroke-dasharray':i===7?'8 3':'none','stroke-linejoin':'round','stroke-linecap':'round'},root);
+        svg('polyline',{'data-series':i,display:hidden.has(i)?'none':'inline',points,fill:'none',stroke:colors[i],'stroke-width':i===7?2.5:(mini?1.8:2.25),'stroke-dasharray':i===7?'6 4':'none','stroke-linejoin':'round','stroke-linecap':'round'},root);
       });
-      const line=svg('line',{y1:t,y2:b,stroke:'#706389','stroke-dasharray':'4 4','stroke-width':1.1},root);
-      const dots=names.map((_,i)=>svg('circle',{r:3.8,fill:colors[i],stroke:'#fff','stroke-width':1.8},root));
-      plotInfo={left:l,right:r,width:w,low,high};axis={line,dots,x,y};
+      const line=svg('line',{y1:t-5,y2:b,stroke:'#6880a2','stroke-dasharray':'3 3','stroke-width':1.3},root);
+      const dots=names.map((_,i)=>svg('circle',{display:hidden.has(i)?'none':'inline',r:4,fill:colors[i],stroke:'#fff','stroke-width':1.4},root));
+      plotInfo={left:l,right:r,width:w,low,high};axis={line,dots,x,y,cursor,mini};
       update(idx);
     }
     function update(i){
       if(!rows.length)return;
       idx=Math.max(0,Math.min(rows.length-1,i));
-      const row=rows[idx],power=row[0]*100,peak=Math.max(...row.slice(1));
+      const row=rows[idx],power=row[0]*100,peak=Math.max(...row.slice(1).filter((_,k)=>!hidden.has(k)));
       byId('power').textContent=int.format(power);byId('energy').textContent=int.format(row[0]);
       [...readout.children].forEach((el,k)=>{
+        el.hidden=hidden.has(k);
         el.querySelector('b').textContent=fixed.format(row[k+1]);
-        el.querySelector('small').hidden=row[k+1]!==peak;
+        el.querySelector('small').hidden=hidden.has(k)||row[k+1]!==peak;
       });
       chart.setAttribute('aria-valuenow',idx);
-      chart.setAttribute('aria-valuetext','睡意之力 '+int.format(power)+'，100 分时的卡比兽能量 '+int.format(row[0])+'，期望'+metrics[metric].label+'，'+names.map((n,k)=>n+' '+fixed.format(row[k+1])).join('，'));
+      chart.setAttribute('aria-valuetext','睡意之力 '+int.format(power)+'，100 分时的卡比兽能量 '+int.format(row[0])+'，期望'+metrics[metric].label+'，'+names.map((n,k)=>hidden.has(k)?'':n+' '+fixed.format(row[k+1])).filter(Boolean).join('，'));
       if(axis){
+        axis.cursor.textContent=(axis.mini?'':'睡意之力 ')+int.format(power);
         const px=axis.x(row[0]);axis.line.setAttribute('x1',px);axis.line.setAttribute('x2',px);
         axis.dots.forEach((dot,k)=>{dot.setAttribute('cx',px);dot.setAttribute('cy',axis.y(row[k+1]));});
       }
@@ -176,7 +198,7 @@
       const next={ArrowLeft:idx-1,ArrowRight:idx+1,ArrowDown:idx-1,ArrowUp:idx+1,Home:0,End:rows.length-1,PageDown:idx-10,PageUp:idx+10}[e.key];
       if(next!=null){e.preventDefault();update(next);}
     });
-    table.addEventListener('click',e=>{const tr=e.target.closest('tr[data-index]');if(tr){idx=+tr.dataset.index;showTable(false);chart.focus({preventScroll:true});}});
+    table.addEventListener('click',e=>{const tr=e.target.closest('tr[data-index]');if(tr){idx=+tr.dataset.index;showTable(false);chart.focus({preventScroll:true});chart.scrollIntoView({block:'nearest'});}});
     function load(input,keep=false){
       if(!Array.isArray(input)||!input.length||!input.every((r,i)=>Array.isArray(r)&&r.length===names.length+1&&r.every(n=>Number.isFinite(n)&&n>=0)&&(!i||input[i-1][0]<r[0])))throw Error('无效的八岛数据');
       const keepTable=keep&&!byId('tablepane').hidden, oldScroll=[table.scrollLeft,table.scrollTop];
@@ -207,6 +229,19 @@
       document.dispatchEvent(new CustomEvent('atlas:chart-type',{detail:type}));
     }
     window.setAtlasChartType=setChartType;
+    window.focusAtlasChart=(power,key,type)=>{
+      if(!Number.isFinite(power)||!Object.hasOwn(metrics,key)||!Object.hasOwn(sets,type)||!sets[type][key])return false;
+      const changed=type!==chartType;
+      chartType=type;
+      metric=key;
+      if(selector)selector.value=type;
+      hidden.clear();
+      load(sets[type][key]);
+      update(closestIndex(rows,power/100));
+      refreshLegend();
+      if(changed)document.dispatchEvent(new CustomEvent('atlas:chart-type',{detail:type}));
+      return true;
+    };
     if(selector){selector.value=chartType;selector.addEventListener('change',()=>setChartType(selector.value));}
     window.setDreamAtlasRows=input=>{sets[chartType][metric]=input;load(input);};
     if(sets[chartType].shards)load(sets[chartType].shards);

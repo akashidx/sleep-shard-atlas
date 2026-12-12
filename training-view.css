@@ -1,0 +1,365 @@
+/* Training settings, timeline and target comparison */
+#experience {
+  --xp-ink: #18294b;
+  --xp-dim: #576b89;
+  --xp-line: #dfe6f2;
+  --xp-cream: #fff;
+  --xp-teal: #4364df;
+  --xp-soft: #eef3ff;
+  --xp-muted: #f6f8fd;
+  font-variant-numeric: tabular-nums;
+}
+
+#experience .xp-box {
+  background: white;
+  padding: clamp(18px, 2vw, 28px);
+  border: 1px solid var(--xp-line);
+  border-radius: 20px;
+  box-shadow: 0 5px 20px #1e3b7707;
+}
+#experience .xp-profile {margin-bottom: 20px}
+#experience .xp-work {
+  grid-template-columns: minmax(0, 1.5fr) minmax(375px, 1fr);
+  gap: 20px;
+}
+#experience .xp-box h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--xp-ink);
+  font-weight: 700;
+  font-family: inherit;
+  font-size: clamp(19px, 1.5vw, 23px);
+  line-height: 1.4;
+  letter-spacing: -.025em;
+}
+#experience .xp-heading svg,
+#experience .xp-add svg,
+#experience .xp-recap-range svg {
+  width: 22px;
+  height: 22px;
+  color: var(--xp-teal);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+#experience .xp-profile-title,
+#experience .xp-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#experience .xp-jump {display: none}
+#experience :is(.xp-summary, .xp-plan, .xp-rules, .xp-step) {scroll-margin: 100px 0}
+#experience .xp-fields {gap: 14px}
+#experience .xp-profile-fields {
+  grid-template-columns: 1.23fr .72fr 1fr .9fr 1.12fr .95fr;
+  margin: 18px 0 0;
+}
+#experience label {color: #354866;gap: 7px;font-weight: 600}
+#experience label small {color: var(--xp-dim);font-size: 12px}
+#experience .xp-ticket {font-size: 14px;gap: 8px;cursor: pointer;width: fit-content}
+#experience .xp-ticket input {
+  appearance: auto;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--xp-teal);
+}
+#experience .xp-status {
+  padding: 10px 14px;
+  border: none;
+  background: var(--xp-muted);
+  border-radius: 11px;
+  font-weight: 500;
+  color: #35517a;
+}
+#experience .xp-cont-fields {border-color: #a9bfff}
+#experience .xp-cont-fields p {font-size: 14px}
+#experience .xp-empty {
+  display: block;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+  color: var(--xp-dim);
+  font-size: 14px;
+  background: none;
+}
+#experience .xp-add {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+#experience .xp-add button {
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px;
+  border: 1px solid #d8e3ff;
+  background: var(--xp-soft);
+  color: #3557cf;
+  font-size: 15px;
+  border-radius: 12px;
+}
+#experience .xp-add svg {color: inherit;width: 20px;height: 20px}
+#experience #xp-add-candy {
+  background: #fff6e5;
+  border-color: #fce5bc;
+  color: #9b590b;
+}
+#experience .xp-add button:hover {border-color: currentColor}
+#experience .xp-anchor-row {background: var(--xp-muted);border-radius: 12px;padding: 14px}
+#experience .xp-anchor-row > span {font-size: 13px}
+#experience .xp-link-button {
+  min-height: 34px;
+  padding: 6px 10px;
+  color: #3658c7;
+  background: var(--xp-soft);
+  border-color: transparent;
+  border-radius: 9px;
+}
+#experience .xp-steps {gap: 14px}
+#experience .xp-steps:not(:empty) {margin-top: 16px}
+#experience .xp-step {background: white;border-color: var(--xp-line);border-radius: 14px;min-width: 0}
+#experience .xp-step-head {background: #f1f5ff;padding: 9px 14px}
+#experience .xp-step-number {
+  border: none;
+  background: #dce6ff;
+  color: #3051b5;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: 700 13px/1.4 system-ui, sans-serif;
+}
+#experience .xp-step[data-kind=candy] .xp-step-head {background: #fff8ed}
+#experience .xp-step[data-kind=candy] .xp-step-number {background: #ffe9c3;color: #94520c}
+#experience .xp-step-tools button {
+  padding: 4px 8px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 15px;
+  color: var(--xp-dim);
+}
+#experience .xp-step-tools [data-action=remove] {font-size: 13px;color: #a14346}
+#experience .xp-step-tools button:hover:enabled {background: white;border-color: var(--xp-line)}
+#experience .xp-step-result {border-color: var(--xp-line);font-size: 14px}
+#experience .xp-step-result strong {color: #3855ac;margin-bottom: 3px}
+#experience .xp-sort-note {color: #3758c5;font-size: 14px}
+#experience .xp-recap {
+  padding: 20px 0 0;
+  margin-top: 22px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--xp-line);
+  border-radius: 0;
+}
+#experience .xp-recap-heading {align-items: center;margin-bottom: 14px}
+#experience .xp-recap-heading h3 {font-size: 17px}
+#experience .xp-recap-heading span {font-size: 14px;color: var(--xp-dim)}
+#experience .xp-recap-range {
+  border: 0;
+  background: var(--xp-muted);
+  border-radius: 14px;
+  gap: 18px;
+  padding: 18px 22px;
+}
+#experience .xp-recap-range svg {width: 32px;height: 14px;color: #95a9d3}
+#experience .xp-recap-range > div:last-child {text-align: right}
+#experience .xp-recap-range :is(span, p, small) {color: var(--xp-dim);font-size: 13px}
+#experience .xp-recap-range strong {
+  margin: 4px 0;
+  color: var(--xp-ink);
+  font-family: inherit;
+  font-size: clamp(24px, 2vw, 30px);
+  letter-spacing: -.035em;
+}
+#experience #xp-end-level {color: var(--xp-teal)}
+#experience #xp-progress {margin: 16px 0 20px}
+#experience .xp-progress-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--xp-dim);
+}
+#experience #xp-progress-detail {font-size: 14px;color: #3457c8}
+#experience progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #e7ecfa;
+  color: var(--xp-teal);
+}
+#experience progress::-webkit-progress-bar {background: #e7ecfa}
+#experience progress::-webkit-progress-value {background: linear-gradient(90deg, #729bff, #4364df);border-radius: 10px}
+#experience progress::-moz-progress-bar {background: #4364df}
+#experience .xp-recap dl {display: grid;gap: 7px}
+#experience .xp-recap dl > div {font-size: 14px;color: var(--xp-dim)}
+#experience .xp-recap dl > div:is(.xp-gain, .xp-cost) {color: var(--xp-ink);font-weight: 650;font-size: 15px}
+#experience .xp-recap dl > .xp-cost:not(.xp-cost + .xp-cost) {
+  margin-top: 5px;
+  padding-top: 10px;
+  border-color: var(--xp-line);
+}
+#experience .xp-recap dl dd {font-weight: 600}
+#experience .xp-recap dl .xp-cost dd {font-size: 17px}
+#experience .xp-recap-note {color: var(--xp-dim);font-size: 13px}
+#experience .xp-recap-note:empty {display: none}
+#experience .xp-summary {position: sticky;top: 86px}
+#experience .xp-target-fields {grid-template-columns: 1.2fr 1fr;margin: 18px 0 12px}
+#experience #xp-milestones {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+#xp-milestones button {
+  display: block;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-height: 35px;
+  padding: 4px 0;
+  white-space: nowrap;
+  background: var(--xp-muted);
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b648c;
+}
+#xp-milestones button:hover {border-color: #cad7fa}
+#xp-milestones button[aria-pressed=true] {color: #2f50c3;background: #e5ecff}
+#experience .xp-options {display: grid;gap: 5px;margin-top: 23px}
+#experience .xp-options > * {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(65px, .82fr) minmax(85px, 1fr);
+  align-items: center;
+  gap: 4px;
+  text-align: right;
+  border: 1px solid transparent;
+  padding-inline: 12px;
+  min-width: 0;
+  width: 100%;
+}
+#experience .xp-options-head {font-size: 13px;color: var(--xp-dim);padding-bottom: 3px}
+#experience .xp-options > * > :first-child {text-align: left}
+#experience .xp-options button {
+  min-height: 49px;
+  padding-block: 8px;
+  border-radius: 11px;
+  color: #334869;
+  background: var(--xp-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+#experience .xp-options button span {display: flex;align-items: center;gap: 8px}
+#experience .xp-options button span::before {
+  content: "";
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #9daecb;
+  border-radius: 100%;
+  background: white;
+  box-sizing: border-box;
+}
+#experience .xp-options button b {font-size: 15px;font-weight: 650}
+#experience .xp-options button:hover {border-color: #b5c7f8}
+#experience .xp-options button[aria-pressed=true] {background: var(--xp-soft);border-color: #95afff;color: #294fca}
+#experience .xp-options button[aria-pressed=true] span::before {border: 4px solid var(--xp-teal)}
+#experience .xp-target-caption {margin: 14px 0 16px;color: var(--xp-dim);font-size: 14px;line-height: 1.65}
+#experience .xp-stock-note {color: #136e65;font-size: 14px;font-weight: 600;margin-top: 7px}
+#experience .xp-stock-note.xp-shortage {color: #a4560d}
+#experience #xp-apply {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 48px;
+  border: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: white;
+  background: var(--xp-teal);
+  box-shadow: 0 4px 10px #4364df1a;
+}
+#experience #xp-apply:hover:enabled {background: #334fc4}
+#experience #xp-apply:disabled {background: #e9eef8;color: var(--xp-dim);opacity: 1;box-shadow: none}
+#experience .xp-error,
+#experience #xp-stock[aria-invalid=true] + small {color: #aa3938}
+#experience .xp-rules {margin-top: 20px;padding: 17px 22px;border: 1px solid var(--xp-line);background: white;border-radius: 16px}
+#experience .xp-rules summary {color: #354b70;font-size: 15px}
+#experience .xp-rules p {font-size: 14px;margin-top: 14px}
+#experience .xp-rules a, #experience .xp-jump a {color: #3557c9}
+
+@media (max-width: 1100px) {
+  #experience .xp-profile-fields {grid-template-columns: repeat(3, minmax(0, 1fr))}
+}
+@media (max-width: 925px) {
+  #experience .xp-work {grid-template-columns: minmax(0, 1fr)}
+  #experience .xp-jump {display: flex;gap: 14px;font-size: 14px}
+  #experience .xp-summary {position: static}
+  #experience .xp-summary, #experience .xp-profile, #experience .xp-plan {min-width: 0}
+}
+@media (max-height: 675px) {
+  #experience .xp-summary {position: static}
+}
+@media (max-width: 620px) {
+  #experience .xp-box {border-radius: 17px;padding: 16px}
+  #experience .xp-profile-fields {grid-template-columns: repeat(2, minmax(0, 1fr))}
+  #experience .xp-profile-fields > label:last-child {grid-column: auto}
+  #experience .xp-fields {gap: 12px 10px}
+  #experience .xp-work {gap: 14px}
+  #experience .xp-profile {margin-bottom: 14px}
+  #experience .xp-recap-range {padding: 14px;gap: 7px}
+  #experience .xp-recap-range svg {width: 22px}
+  #experience .xp-recap-range :is(span, p, small) {font-size: 12px}
+  #experience .xp-add {gap: 8px}
+  #experience .xp-add button {font-size: 14px;gap: 6px}
+  #experience .xp-options > * {padding-inline: 9px}
+  #experience .xp-options button span {gap: 6px}
+  #experience .xp-step-head {padding: 7px 9px}
+  #experience .xp-step-tools {gap: 0}
+  #experience .xp-step-tools button {min-height: 36px}
+  #experience .xp-step .xp-fields {gap: 10px}
+  #experience .xp-step[data-kind=candy] .xp-fields {grid-template-columns: 1fr 1.35fr}
+  #experience .xp-anchor-row {padding: 12px}
+  #experience .xp-rules {padding: 14px 16px;margin-top: 14px}
+}
+@media (max-width: 380px) {
+  #experience .xp-box {padding: 13px}
+  #experience .xp-jump {gap: 8px;font-size: 13px}
+  #experience .xp-heading svg {width: 19px}
+  #experience .xp-box h3 {gap: 6px;font-size: 18px}
+  #experience .xp-add {gap: 6px}
+  #experience .xp-add button {padding: 6px 4px;gap: 4px}
+  #experience .xp-add svg {width: 17px}
+  #experience .xp-recap-range {padding: 11px;gap: 3px}
+  #experience .xp-recap-range svg {width: 16px}
+  #experience .xp-options > * {grid-template-columns: 1.5fr .72fr 1fr;gap: 2px;padding-inline: 5px}
+  #experience .xp-options :is(.xp-options-head, button) {font-size: 13px}
+  #experience .xp-options button span {gap: 4px}
+  #experience .xp-options button b {font-size: 13px;letter-spacing: -.01em}
+  #experience .xp-options button span::before {width: 12px;height: 12px}
+  #experience .xp-step .xp-fields, #experience .xp-step[data-kind=candy] .xp-fields {grid-template-columns: 1fr}
+  #experience .xp-step h4 {font-size: 15px}
+  #experience .xp-step-tools button {padding: 3px 5px}
+  #experience #xp-milestones {gap: 3px}
+  #xp-milestones button {font-size: 12px}
+}
+@media (max-width: 349px) {
+  #experience .xp-profile-fields {grid-template-columns: 1fr}
+}

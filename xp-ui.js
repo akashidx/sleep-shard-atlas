@@ -8,7 +8,7 @@
     if (!X || !N) { $('start').textContent = '计算模块未能载入，请刷新后重试。'; return; }
     root.dataset.xpReady = 'true';
     const key = 'sleep-atlas.training.v2';
-    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','source','goal','target-mode'];
+    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','source','goal','target-mode','stock'];
     const labels = {normal:'普通糖果',boost:'糖果增强',mini:'迷你糖果增强'};
     const modes = '<option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option>';
     const fmt = n => n.toLocaleString('zh-CN');
@@ -36,7 +36,7 @@
     const stateText = st => 'Lv. ' + st.level + ' · ' + nextText(st);
     const nice = t => local(t).replace('T',' ');
     const makeStep = kind => kind==='nap' ? {kind,timing:'days',days:'7',start:'',end:'',tickets:'0'} : {kind:'candy',qty:'10',mode:'normal'};
-    let steps = [], calcTimes = [], orderMsg = '';
+    let steps = [], calcTimes = [], orderMsg = '', targetStep = null;
     $('anchor').value = local(Date.now());
     $('level').max = $('goal').max = X.cap;
     try {
@@ -101,10 +101,82 @@
       if (heading) { const b=document.createElement('strong');b.textContent=heading;el.append(b); }
       el.append(document.createTextNode(detail));
     }
+    function stockNote(el, stock, cost, context) {
+      el.hidden = stock === null || cost === null;
+      if (el.hidden) return;
+      const difference = stock - cost;
+      el.classList.toggle('xp-shortage', difference < 0);
+      el.textContent = context + (difference < 0 ? '还缺 ' : '剩余 ') + fmt(Math.abs(difference)) + ' 颗糖果';
+    }
+    function updateProgress(state, goal) {
+      $('progress').hidden = !state;
+      if (!state) return;
+      const required = X.create(state.group, goal).total;
+      const shortfall = Math.max(0, required - state.total);
+      $('progress-title').textContent = '目标 Lv. ' + goal;
+      $('progress-detail').textContent = shortfall ? '还差 ' + fmt(shortfall) + ' EXP' : '已达目标';
+      $('progress-bar').value = shortfall ? state.total / required * 100 : 100;
+    }
+    function updateTarget(start, end, nature, used, stock) {
+      const fromStart = $('source').value === 'start';
+      const mode = $('target-mode').value;
+      const base = fromStart ? start : end;
+      const estimates = {};
+      const note = $('target-note');
+      const apply = $('apply');
+      targetStep = null;
+      note.classList.remove('xp-error');
+      apply.disabled = true;
+      apply.textContent = '加入培养计划';
+      $('target-stock').hidden = true;
+      $('progress').hidden = true;
+      for (const button of $('milestones').children) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.goal) === $('goal').valueAsNumber));
+      }
+      try {
+        const goal = whole($('goal').value, '目标等级', 1);
+        if (goal > X.cap) throw Error('目标等级最高为 Lv. ' + X.cap + '。');
+        if (!base) throw Error(fromStart ? '请先检查培养起点。' : '请先检查培养计划，或从培养起点反算。');
+        updateProgress(end, goal);
+        for (const key of Object.keys(labels)) estimates[key] = X.target(base, goal, nature, key);
+        const r = estimates[mode];
+        if (!r) throw Error('请选择喂糖方式。');
+        note.textContent = r.used
+          ? '从 Lv. ' + base.level + ' 升至 Lv. ' + r.state.level + '，' + nextText(r.state) + '。'
+          : '已达到目标等级。';
+        // An estimate from the starting state replaces no steps and precedes every existing cost.
+        const priorUsed = fromStart ? 0 : used;
+        stockNote($('target-stock'), stock, priorUsed + r.used, fromStart || !steps.length ? '按此方式喂糖后，' : '含已有计划，');
+        if (r.used) {
+          targetStep = { kind:'candy', qty:String(r.used), mode };
+          apply.disabled = false;
+          const location = !steps.length ? '加入培养计划' : fromStart ? '插入计划首步' : '追加到计划末尾';
+          apply.textContent = location + ' · ' + fmt(r.used) + ' 颗';
+        } else apply.textContent = '无需再喂糖';
+      } catch (e) {
+        note.textContent = e.message;
+        note.classList.add('xp-error');
+      }
+      for (const button of root.querySelectorAll('[data-mode]')) {
+        const key = button.dataset.mode, selected = key === mode, estimate = estimates[key];
+        const [candy, shards] = button.querySelectorAll('b');
+        button.setAttribute('aria-pressed', String(selected));
+        candy.textContent = estimate ? fmt(estimate.used) : '—';
+        shards.textContent = estimate ? fmt(estimate.shards) : '—';
+        button.setAttribute('aria-label', labels[key] + (estimate ? '，需 ' + candy.textContent + ' 颗糖果及 ' + shards.textContent + ' 梦之碎片' : '，待计算'));
+        if (selected) {
+          candy.id = 'xp-target-candy';
+          shards.id = 'xp-target-shards';
+        } else {
+          candy.removeAttribute('id');
+          shards.removeAttribute('id');
+        }
+      }
+    }
     function calculate() {
       const nature=$('nature').value, cont=$('continue').checked;
       $('cont-fields').hidden=!cont;
-      $('banked-hint').textContent=cont ? '填写岛上面板显示的累计 EXP' : '填实际可领取、尚未计入等级的 EXP。空白为 0。';
+      $('banked-hint').textContent=cont ? '填岛上面板累计 EXP' : '填尚未计入等级的可领取值';
       const rows=Array.from($('steps').querySelectorAll('.xp-step-result'));
       let initState=null,raw=null,state=null,prior=0,bank=0,carry=0,shards=0,used=0,valid=true,last=null,anchor=null;
       let bankGain=0,napGain=0,candyGain=0;
@@ -116,7 +188,7 @@
         const full=X.need(group,level);
         $('remaining').max=full;
         $('remaining').placeholder=String(full);
-        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'留空按刚升级的 '+fmt(full)+' EXP 计算';
+        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'刚升级可留空';
         raw=X.create(group,level,$('remaining').value===''?undefined:whole($('remaining').value,'剩余经验'));
         bank=whole($('banked').value||'0','已获得经验');
         let credited=bank;
@@ -178,16 +250,19 @@
       for(const [id,value] of [['gain',valid?state.total-raw.total:0],['bank-gain',bankGain],['nap-gain',napGain],['candy-gain',candyGain]])$(id).textContent=valid?fmt(value)+' EXP':'—';
       $('used').textContent=valid?fmt(used)+' 颗':'—';$('shards').textContent=valid?fmt(shards):'—';
       $('recap-note').classList.toggle('xp-error',!valid);
-      $('recap-note').textContent=!valid?'请检查上方标出的输入。修正后会重新汇总。':state.level===X.cap?'已达等级上限。汇总只计入实际获得的经验和用掉的糖果。':steps.length?'按上方步骤结算。经验来源三项合计为实际增加经验。':'添加步骤后，经验和花费会自动更新。';
+      $('recap-note').textContent=!valid?'请检查上方标出的输入。修正后会重新汇总。':state.level===X.cap?'已达等级上限。汇总只计入实际获得的经验和用掉的糖果。':'';
       $('order-note').textContent=orderMsg;
-      $('target-note').classList.remove('xp-error');
+      let stock = null;
+      $('stock').removeAttribute('aria-invalid');
+      $('stock-hint').textContent = '用于核算还缺多少颗';
       try {
-        const fromStart=$('source').value==='start', base=fromStart?initState:(valid?state:null);
-        if(!base)throw Error(fromStart?'请先检查培养起点。':'请先检查培养计划，或从培养起点反算。');
-        const goal=whole($('goal').value,'目标等级',1),mode=$('target-mode').value,r=X.target(base,goal,nature,mode);
-        $('target-candy').textContent=fmt(r.used)+' 颗';$('target-shards').textContent=fmt(r.shards);
-        $('target-note').textContent=r.used?'从 Lv. '+base.level+' 喂到 Lv. '+r.state.level+'。'+nextText(r.state)+'。':'已达到或超过目标等级。';
-      }catch(e){$('target-candy').textContent=$('target-shards').textContent='—';$('target-note').textContent=e.message;$('target-note').classList.add('xp-error');}
+        if ($('stock').value !== '') stock = whole($('stock').value, '糖果数量');
+      } catch (e) {
+        $('stock').setAttribute('aria-invalid', 'true');
+        $('stock-hint').textContent = e.message;
+      }
+      stockNote($('stock-result'), stock, valid ? used : null, '执行计划后，');
+      updateTarget(initState, valid ? state : null, nature, used, stock);
       save();
     }
     function rerender() { renderSteps();calculate(); }
@@ -216,6 +291,24 @@
       const btn=ev.target.closest('button');if(!btn || !root.contains(btn))return;
       let focus=null;
       if(btn===$('sort')){sortSteps();return;}
+      if(btn.dataset.goal || btn.dataset.mode) {
+        if (btn.dataset.goal) $('goal').value = btn.dataset.goal;
+        if (btn.dataset.mode) $('target-mode').value = btn.dataset.mode;
+        orderMsg = '';
+        calculate();
+        return;
+      }
+      if (btn === $('apply') && targetStep) {
+        const index = $('source').value === 'start' ? 0 : steps.length;
+        steps.splice(index, 0, targetStep);
+        orderMsg = '第 ' + (index + 1) + ' 步已加入' + labels[targetStep.mode] + ' ' + fmt(Number(targetStep.qty)) + ' 颗。';
+        $('source').value = 'end';
+        rerender();
+        const row = $('steps').children[index];
+        row.querySelector('[data-field="qty"]').focus({preventScroll:true});
+        row.scrollIntoView({block:'nearest',behavior:'instant'});
+        return;
+      }
       if(btn===$('add-nap') || btn===$('add-candy')){steps.push(makeStep(btn===$('add-nap')?'nap':'candy'));focus=steps.length-1;}
       else if(btn.dataset.action){
         const i=Number(btn.closest('.xp-step').dataset.index);

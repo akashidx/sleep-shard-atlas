@@ -1,0 +1,344 @@
+#dex {
+  --dex-ink: #18294b;
+  --dex-dim: #576b89;
+  --dex-blue: #3859cc;
+  --dex-line: #dfe6f2;
+  --dex-soft: #eff3fd;
+  color: var(--dex-ink);
+  font-variant-numeric: tabular-nums;
+}
+#dex [hidden] {display:none!important}
+#dex :is(button,input,select) {font-family:inherit}
+#dex :is(input,select) {
+  padding:0 13px;
+  min-width:0;
+  min-height:42px;
+  font-size:15px;
+  font-weight:600;
+  border:1px solid #cfdaed;
+  border-radius:12px;
+  color:var(--dex-ink);
+  background-color:#f9fbff;
+  box-shadow:inset 0 1px 2px #25345603;
+}
+#dex input::placeholder {color:#6b7d9b;font-weight:500}
+#dex select {
+  appearance:none;
+  cursor:pointer;
+  padding-right:33px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23546c95' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.9'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-size:16px;
+  background-position:right 12px center;
+}
+#dex :is(input,select):hover {border-color:#9caede}
+#dex button {cursor:pointer}
+#dex button:disabled {opacity:.5;cursor:default}
+#dex :is(.dex-filter,#dex-results,#dex-notes) {scroll-margin-top:100px}
+#dex .dex-filter {padding:clamp(16px,2vw,26px);margin:0 0 20px}
+#dex .dex-filter-head, #dex .dex-toolbar, #dex .dex-pagination,
+#dex .dex-sheet-head, #dex .dex-sheet-actions, #dex #dex-tray, #dex #dex-picks {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+#dex .dex-filter-head, #dex .dex-toolbar, #dex .dex-sheet-head {justify-content:space-between}
+#dex .dex-specialties {display:flex;background:#f1f4fb;border-radius:13px;padding:4px;gap:3px}
+#dex .dex-specialties button {
+  flex:1;
+  background:none;
+  color:var(--dex-dim);
+  padding:8px clamp(12px,1.5vw,22px);
+  min-height:36px;
+  border:0;
+  border-radius:10px;
+  font-size:14px;
+  font-weight:600;
+  white-space:nowrap;
+}
+#dex .dex-specialties button[aria-pressed=true] {
+  color:var(--dex-blue);
+  background:white;
+  box-shadow:0 2px 5px #26366c18;
+}
+#dex .dex-search {position:relative;flex:1;max-width:560px}
+#dex :is(.dex-search,button) svg {
+  width:20px;
+  height:20px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  flex-shrink:0;
+}
+#dex .dex-search svg {position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#6d82a6}
+#dex #dex-query {width:100%;height:46px;padding-left:43px;font-size:16px}
+#dex .dex-fields {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:14px;align-items:end;margin-top:18px}
+#dex .dex-fields label {display:grid;gap:7px;min-width:0;color:#38506e;font-weight:600;font-size:14px}
+#dex .dex-fields select {width:100%;min-width:0}
+#dex #dex-reset, #dex #dex-show-all, #dex .dex-pagination button, #dex .dex-related button,
+#dex .dex-sheet-actions :is(button,a), #dex #dex-clear, #dex #dex-compare {
+  display:inline-flex;
+  gap:6px;
+  justify-content:center;
+  align-items:center;
+  border:1px solid var(--dex-line);
+  background:white;
+  text-decoration:none;
+  color:var(--dex-blue);
+  font-size:14px;
+  font-weight:600;
+  min-height:42px;
+  border-radius:11px;
+  padding:8px 15px;
+}
+#dex :is(#dex-reset,#dex-show-all,.dex-pagination button,.dex-related button,.dex-sheet-actions button):hover:enabled {
+  border-color:#abbff5;
+  background:#f4f7ff;
+}
+#dex .dex-toolbar {margin:0 0 14px;gap:6px}
+#dex #dex-count, #dex #dex-sheet-title {font:inherit;font-weight:700;font-size:clamp(18px,1.6vw,23px);margin:0;letter-spacing:-.02em;color:var(--dex-ink)}
+#dex #dex-sort {width:max-content;max-width:51%;min-height:38px;font-size:14px}
+#dex-grid {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:clamp(12px,1.2vw,18px);
+}
+#dex .dex-card {
+  position:relative;
+  min-width:0;
+  margin:0;
+  background:white;
+  border-radius:18px;
+  border:1px solid var(--dex-line);
+  box-shadow:0 3px 10px #28477205;
+  transition:border-color .16s,box-shadow .16s;
+}
+#dex .dex-card:has([aria-pressed=true]) {border-color:#668af3;box-shadow:inset 0 0 0 1px #668af3}
+#dex .dex-card:hover {border-color:#a8befb;box-shadow:0 6px 15px #2847720d}
+#dex .dex-card > [data-entry] {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  height:100%;
+  padding:13px 10px 15px;
+  color:var(--dex-ink);
+  background:none;
+  border:0;
+  border-radius:inherit;
+  text-align:center;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+#dex .dex-code {align-self:flex-start;font-size:13px;font-weight:600;letter-spacing:.025em;color:#6a7d9e;padding-left:4px}
+#dex .dex-orbit {
+  position:relative;
+  display:grid;
+  justify-items:center;
+  align-items:center;
+  margin:12px auto 8px;
+  border-radius:50%;
+  overflow:hidden;
+  background:linear-gradient(155deg,#f5f8fd,var(--dex-tint));
+}
+#dex .dex-card img {width:clamp(82px,7.5vw,106px);height:auto;aspect-ratio:1;object-fit:contain}
+#dex .dex-card strong {font-size:clamp(16px,1.3vw,19px);font-weight:700;margin-bottom:6px}
+#dex :is(.dex-card,.dex-side) small {display:block;color:var(--dex-dim);font-size:13px;font-weight:500}
+#dex .dex-card-info {display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:auto;font-size:13px;color:var(--dex-dim)}
+#dex .dex-card-info > span:first-child {display:inline-flex;border-radius:7px;background:#eff3fb;padding:2px 7px;font-weight:600;color:#495f85}
+#dex .dex-duration {display:inline-flex;align-items:center;gap:3px}
+#dex .dex-duration svg {width:14px;height:14px}
+#dex .dex-card [data-pick], #dex #dex-close {
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  min-height:0;
+  padding:0;
+  border:0;
+  border-radius:10px;
+  color:#637ba2;
+  background:#f4f7fd;
+}
+#dex .dex-card [data-pick] {
+  position:absolute;right:7px;top:6px;display:flex;justify-content:center;
+  gap:3px;width:59px;font-size:12px;font-weight:600;
+}
+#dex .dex-card [data-pick]:hover:enabled, #dex #dex-close:hover {color:var(--dex-blue);background:#e4ebff}
+#dex .dex-card [data-pick][aria-pressed=true], #dex #dex-compare, #dex .dex-sheet-actions [data-encounter] {
+  color:#fff;
+  background:#4364df;
+  border-color:transparent;
+}
+#dex .dex-card [data-pick] svg {width:15px;height:15px}
+#dex #dex-empty {padding:40px 0;text-align:center;color:var(--dex-dim)}
+#dex .dex-pagination {justify-content:center;margin:24px auto}
+#dex #dex-page {width:fit-content;max-width:42%;text-align:center}
+#dex #dex-tray {
+  position:sticky;
+  bottom:16px;
+  z-index:8;
+  margin:16px auto;
+  width:fit-content;
+  max-width:100%;
+  padding:9px 12px;
+  border:1px solid #ccd8f3;
+  border-radius:16px;
+  background:white;
+  box-shadow:0 5px 24px #273c751f;
+}
+#dex #dex-picks {min-width:0;gap:6px}
+#dex #dex-picks button {
+  display:flex;
+  min-width:0;
+  align-items:center;
+  gap:6px;
+  padding:3px 8px;
+  border:0;
+  border-radius:9px;
+  background:var(--dex-soft);
+  color:var(--dex-ink);
+  font-size:14px;
+  font-weight:600;
+}
+#dex #dex-picks span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px}
+#dex #dex-picks b {font-size:18px;font-weight:400}
+#dex #dex-clear, #dex #dex-compare {flex:none}
+#dex #dex-compare:hover:enabled, #dex .dex-sheet-actions [data-encounter]:hover {background:#2f50c2;color:white}
+#dex #dex-notes {padding:18px 22px;margin-top:18px}
+#dex #dex-notes summary {color:#354b70;font-size:15px;font-weight:650;cursor:pointer}
+#dex #dex-notes p {font-size:14px;color:var(--dex-dim);line-height:1.7;margin:12px 0 0}
+#dex #dex-notes a {color:var(--dex-blue);text-decoration:underline;text-underline-offset:3px}
+
+/* Details and two-column comparison use the same native dialog. */
+body:has(#dex-sheet[open]) {overflow:hidden}
+#dex-sheet {
+  width:min(620px,calc(100% - 28px));
+  max-width:none;
+  max-height:min(88dvh,940px);
+  padding:0;
+  margin:auto;
+  overflow:auto;
+  overscroll-behavior:contain;
+  color:var(--dex-ink);
+  background:white;
+  border:0;
+  border-radius:22px;
+  box-shadow:0 25px 85px #09174040;
+}
+#dex-sheet::backdrop {background:#0d1d46a8;backdrop-filter:blur(4px)}
+#dex-sheet.dex-compare-open {width:min(760px,calc(100% - 28px))}
+#dex .dex-sheet-head {
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding:16px 22px;
+  background:white;
+  border-bottom:1px solid var(--dex-line);
+}
+#dex #dex-close {flex:none}
+#dex #dex-sheet-title {font-size:18px}
+#dex-content {padding:20px 24px 26px}
+#dex #dex-content h3 {font-family:inherit;font-size:17px;font-weight:700;margin:22px 0 8px;color:var(--dex-ink)}
+#dex #dex-content p {margin:0;font-size:14px;line-height:1.65;color:var(--dex-dim)}
+#dex .dex-profile {display:flex;align-items:center;gap:18px;padding:14px 20px;background:linear-gradient(120deg,var(--dex-tint),#f5f8ff);border-radius:16px}
+#dex #dex-content .dex-profile h3 {font-size:23px;margin:0}
+#dex .dex-profile img {object-fit:contain;flex:none;border-radius:50%;background:#ffffffab}
+#dex .dex-tags {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px}
+#dex .dex-tags span {padding:4px 8px;border-radius:8px;background:#ffffffd9;color:#34506e;font-size:13px;font-weight:600}
+#dex .dex-sheet-actions {flex-wrap:wrap;gap:8px;margin:14px 0 18px}
+#dex .dex-sheet-actions [data-pick] svg {width:16px;height:16px}
+#dex .dex-sheet-actions a {margin-left:auto;border-color:transparent;padding-inline:4px}
+#dex .dex-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:0}
+#dex .dex-stats div {display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid #e8edf6;padding:10px 0}
+#dex .dex-stats dt {color:var(--dex-dim);font-size:14px;flex:none}
+#dex .dex-stats dd {font-weight:650;text-align:right;font-size:15px;margin:0}
+#dex .dex-level {display:flex;gap:12px;align-items:baseline;margin:12px 0}
+#dex .dex-level strong {font-size:14px;flex:0 0 46px}
+#dex .dex-foods, #dex .dex-related {display:flex;flex-wrap:wrap;gap:6px}
+#dex .dex-food {display:inline-flex;align-items:center;gap:4px;background:#f4f7fc;border-radius:8px;padding:4px 7px;font-size:13px;color:#40587d}
+#dex .dex-food b {white-space:nowrap}
+#dex .dex-related button {flex:none;text-align:left;justify-content:start;padding:6px 10px;color:#364d70}
+#dex .dex-related small {display:block;color:var(--dex-dim);font-size:12px;font-weight:400}
+#dex .dex-related img, #dex #dex-picks img {border-radius:50%;object-fit:contain}
+#dex .dex-side {border:0;border-collapse:collapse;width:100%;min-width:0;table-layout:fixed}
+#dex .dex-side :is(th,td) {
+  position:static;
+  min-width:0;
+  width:auto;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:center;
+  font:inherit;
+  font-size:14px;
+  color:var(--dex-ink);
+  background:white;
+  padding:11px 7px;
+  border:0;
+  border-bottom:1px solid #e8edf6;
+}
+#dex .dex-side tr > :first-child {width:22%;color:var(--dex-dim);text-align:left}
+#dex .dex-side thead {position:sticky;top:66px;z-index:1;box-shadow:0 1px 0 #e8edf6}
+#dex .dex-side thead button {display:flex;flex-direction:column;align-items:center;background:none;width:100%;border:0;color:var(--dex-blue);font-size:16px;font-weight:650;padding:0}
+#dex .dex-side thead img {object-fit:contain;border-radius:50%;background:#f2f6fd}
+#dex .dex-side .dex-foods {justify-content:center}
+@media(max-width:1100px) {
+  #dex-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:910px) {
+  #dex-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #dex .dex-filter-head {align-items:stretch;flex-direction:column}
+  #dex .dex-search {max-width:none}
+  #dex .dex-fields {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+  #dex #dex-reset {grid-column:1/-1;border-color:transparent;background:var(--dex-soft)}
+  #dex #dex-tray {bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:690px) {
+  #dex-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #dex .dex-stats {grid-template-columns:1fr}
+  #dex #dex-picks span {display:none}
+  #dex #dex-content {padding:16px}
+  #dex .dex-sheet-head {padding:12px 16px}
+  #dex .dex-sheet-actions {gap:5px}
+  #dex .dex-sheet-actions :is(button,a) {font-size:13px;padding-inline:7px}
+  #dex .dex-profile {padding:13px;gap:10px}
+  #dex .dex-profile img {width:82px;height:82px}
+  #dex #dex-content .dex-profile h3 {font-size:19px}
+  #dex .dex-level {gap:6px}
+  #dex .dex-compare-open #dex-content {padding:0 9px 14px}
+  #dex .dex-side :is(th,td) {font-size:13px;padding:10px 3px}
+  #dex .dex-side thead {top:58px}
+  #dex .dex-side thead button {font-size:14px}
+  #dex .dex-side .dex-food {flex-wrap:wrap;justify-content:center;font-size:12px;gap:2px;padding:4px}
+  #dex .dex-side .dex-food img {display:none}
+}
+@media(max-width:530px) {
+  #dex-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #dex .dex-filter {padding:14px;margin-bottom:14px}
+  #dex .dex-specialties button {padding-inline:3px}
+  #dex .dex-fields {gap:10px}
+  #dex .dex-fields select {padding-left:9px;font-size:14px}
+  #dex select {padding:0 23px 0 9px;background-position:right 7px center}
+  #dex #dex-query {font-size:15px}
+  #dex .dex-card {border-radius:15px}
+  #dex .dex-card > [data-entry] {padding:12px 5px}
+  #dex .dex-code {font-size:12px;padding-left:6px}
+  #dex .dex-card [data-pick] {right:5px;top:4px}
+  #dex .dex-card-info {gap:5px}
+  #dex .dex-card-info > span:first-child {padding-inline:5px}
+  #dex .dex-pagination {gap:6px}
+  #dex .dex-pagination button {padding:7px 10px}
+  #dex #dex-tray {padding:7px 8px;gap:6px}
+  #dex #dex-tray button {padding-inline:8px}
+  #dex #dex-picks button {padding-inline:2px}
+  #dex #dex-picks img {width:30px;height:30px}
+  #dex #dex-notes {padding:16px}
+  #dex .dex-side tr > :first-child {width:31%}
+  #dex .dex-side thead img {width:68px;height:68px}
+}
+@media(max-width:359px) {
+  #dex .dex-duration svg {display:none}
+  #dex .dex-fields select, #dex #dex-sort {font-size:13px;padding-left:7px}
+}

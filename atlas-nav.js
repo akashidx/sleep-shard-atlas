@@ -2,8 +2,10 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {rewards:'睡眠收益', encounter:'宝可梦出现概率', experience:'经验计算器'}
-  const notes = {rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor'}
+  const names = {rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const tabs = [...document.querySelectorAll('.night-tabs a')]
+  let sub
   const get = id => document.getElementById(id)
   let current, activeURL='', activeEntry='', scheduled=0
   const positions = new Map()
@@ -31,7 +33,14 @@
     activeURL = location.href
     const previousY = fromHistory ? positions.get(key) : undefined
     const {view, anchor} = resolve()
-    const changed = current !== view
+    const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
+    const changed = current !== view || next !== sub
+    sub = next
+    for (const a of tabs) {
+      get(a.hash.slice(1)).hidden = a.hash !== sub
+      if (a.hash === sub) a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
     if (current === 'rewards' && changed && document.body.classList.contains('chart-open')) {
       get('expandchart')?.click()
     }
@@ -41,8 +50,8 @@
       if (a.hash === '#' + view) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    document.querySelector('.fg-about').href = '#' + notes[view]
-    document.querySelector('.fg-back').href = '#' + view
+    document.querySelector('.fg-about').href = sub === '#styles' ? '#sb-notes' : '#' + notes[view]
+    document.querySelector('.fg-back').href = sub || '#' + view
     document.title = names[view] + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
@@ -55,7 +64,7 @@
         window.scrollTo({top:previousY,behavior:'instant'})
       } else if (anchor?.id === 'atlas-navigation') {
         anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
-      } else if (anchor && page.contains(anchor) && anchor !== page) {
+      } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
         anchor.scrollIntoView({block:'start',behavior:'instant'})
       } else if (!first || location.hash) {
         window.scrollTo({top:0,behavior:'instant'})

@@ -1,0 +1,314 @@
+(() => {
+  'use strict';
+
+  const root = document.getElementById('dex');
+  if (!root) return;
+  const get = key => document.getElementById('dex-' + key);
+  const catalog = window.AtlasDex;
+  const art = window.AtlasArt;
+  const foods = window.KitchenData?.foods;
+  if (!catalog || !foods || !art) {
+    get('filters').hidden = get('sort').hidden = get('pages').hidden = true;
+    get('count').textContent = '图鉴数据尚未加载，请刷新页面。';
+    return;
+  }
+  const encounters = new Set((window.ENCOUNTER_CATALOG || []).map(p => String(p.id)));
+  const byId = new Map(catalog.map(p => [p.id, p]));
+  const islands = {
+    1:'萌绿之岛', 2:'天青沙滩', 3:'灰褐洞窟', 4:'白花雪原', 5:'宝蓝湖畔',
+    6:'黄金旧发电厂', 7:'琥褐溪谷', 10001:'萌绿之岛 EX', 10002:'天青沙滩 EX'
+  };
+  const growth = ['', '普通', '大器晚成', '传说', '幻兽'];
+  const palettes = {
+    '草':'#dcf6e5', '虫':'#e9f4ce', '火':'#ffe5d7', '水':'#daf1ff', '电':'#fff1c0',
+    '毒':'#f0e2fb', '冰':'#d6f6f9', '幽灵':'#e8e1fe', '岩石':'#f4eadb', '地面':'#f7e6d6',
+    '超能力':'#fbe4f2', '妖精':'#ffe2ee', '恶':'#e5e8f5', '龙':'#dce5ff',
+    '飞行':'#e3edff', '钢':'#e5eff6', '格斗':'#ffdfde', '一般':'#f5eddf'
+  };
+  const sheet = get('sheet');
+  const pageSize = 24;
+  let specialty = '', page = 1, matches = catalog;
+  const picks = new Set();
+
+  const code = p => '#' + String(p.number).padStart(3, '0');
+  const label = p => p.name.replace(/（(.+)）$/, '<small>$1</small>');
+  const norm = str => str.normalize('NFKC').toLowerCase().replace(/[\s·()]/g,'');
+  const rate = n => n === null ? '暂无数据' : n + '%';
+  const interval = sec => Math.floor(sec/60) + '分' + (sec%60 ? sec%60 + '秒' : '');
+  const metric = p => {
+    switch (get('sort').value) {
+      case 'carry': return '携带 ' + p.carry;
+      case 'foodRate': return '食材 ' + rate(p.foodRate);
+      case 'skillRate': return '技能 ' + rate(p.skillRate);
+      default: return '<span class="dex-duration" aria-label="基础帮忙间隔 ' + interval(p.seconds) +
+        '" title="基础帮忙间隔"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>' + interval(p.seconds) + '</span>';
+    }
+  };
+  const image = (p, size = 88) => '<img src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
+  const compareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-4-4m5 14H5l4 4"/></svg>';
+  const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
+
+  for (const [id, name] of Object.entries(islands)) get('island').add(new Option(name, id));
+  for (const [id, name] of Object.entries(foods)) get('food').add(new Option(name, id));
+  for (const type of Object.keys(palettes)) get('type').add(new Option(type, type));
+
+  function updateSelection() {
+    for (const btn of root.querySelectorAll('[data-pick]')) {
+      const id = btn.dataset.pick, active = picks.has(id);
+      const action = active ? '移出对比' : '加入对比';
+      btn.disabled = picks.size === 2 && !active;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.setAttribute('aria-label', action + ' · ' + byId.get(id).name);
+      btn.title = btn.disabled ? '请先移除一个对比对象' : action;
+      btn.innerHTML = (active ? tick : compareIcon) + (btn.closest('dialog') ? action : active ? '已选' : '对比');
+    }
+    get('tray').hidden = !picks.size;
+    get('compare').disabled = picks.size !== 2;
+    get('compare').textContent = picks.size === 2 ? '查看对比' : '再选一只';
+    get('picks').innerHTML = Array.from(picks, id => {
+      const p = byId.get(id);
+      return '<button type="button" data-drop="' + id + '" aria-label="移除' + p.name + '" title="移除' + p.name + '">' +
+        image(p,36) + '<span>' + p.name + '</span><b>×</b></button>';
+    }).join('');
+  }
+
+  function drawPage() {
+    const max = Math.max(1, Math.ceil(matches.length / pageSize));
+    get('count').textContent = matches.length + ' 个图鉴条目';
+    get('pages').hidden = max === 1;
+    get('page').replaceChildren();
+    for (let i = 1; i <= max; i++) get('page').add(new Option(i + ' / ' + max + ' 页', i));
+    get('page').value = page;
+    get('prev').disabled = page === 1;
+    get('next').disabled = page === max;
+    get('empty').hidden = matches.length > 0;
+    get('grid').innerHTML = matches.slice((page-1)*pageSize, page*pageSize).map(p =>
+      '<article class="dex-card" style="--dex-tint:' + palettes[p.type] + '">' +
+      '<button type="button" data-entry="' + p.id + '" aria-haspopup="dialog">' +
+        '<span class="dex-code">' + code(p) + '</span><span class="dex-orbit">' + image(p) + '</span>' +
+        '<strong>' + label(p) + '</strong><span class="dex-card-info"><span>' + p.specialty + '</span>' + metric(p) + '</span>' +
+      '</button><button type="button" data-pick="' + p.id + '"></button></article>'
+    ).join('');
+    updateSelection();
+  }
+
+  function filter() {
+    const q = norm(get('query').value);
+    const dexNumber = q.match(/^(?:#|no\.?|编号|图鉴|全国图鉴)?(\d+)(-\d+)?$/);
+    const map = Number(get('island').value), food = Number(get('food').value);
+    const sleep = get('sleep').value, type = get('type').value;
+    matches = catalog.filter(p => {
+      if (map && !p.maps.includes(map)) return false;
+      if (sleep && p.sleep !== sleep || type && p.type !== type || specialty && p.specialty !== specialty) return false;
+      if (food && !Object.values(p.ingredients).some(row => row.some(([id]) => id === food))) return false;
+      if (!q) return true;
+      if (dexNumber) {
+        const number = Number(dexNumber[1]);
+        return (!dexNumber[2] && p.number === number) || p.id === String(number) + (dexNumber[2] || '');
+      }
+      return [p.name, p.traditional, p.english, p.skill, p.fruit].some(text => norm(text).includes(q));
+    });
+    const sort = get('sort').value;
+    if (sort === 'speed') matches.sort((a,b) => a.seconds - b.seconds);
+    else if (sort !== 'number') matches.sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1));
+    for (const item of root.querySelectorAll('[data-spec]')) item.setAttribute('aria-pressed', String(item.dataset.spec === specialty));
+    page = 1;
+    drawPage();
+  }
+
+  function reset() {
+    for (const el of get('filters').querySelectorAll('input, select')) el.value = '';
+    specialty = '';
+    get('sort').value = 'number';
+    filter();
+    get('query').focus({preventScroll:true});
+  }
+  function movePage(next) {
+    page = next;
+    drawPage();
+    get('results').scrollIntoView({block:'start', behavior:'instant'});
+    get('grid').querySelector('[data-entry]')?.focus({preventScroll:true});
+  }
+  function ingredients(p, lv) {
+    return '<span class="dex-foods">' + p.ingredients[lv].map(([id, qty]) =>
+      '<span class="dex-food"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
+      ' <b>×' + qty + '</b></span>'
+    ).join('') + '</span>';
+  }
+  function mapNames(p) {
+    return p.maps.map(id => islands[id]).join('、') || '未收录常驻岛屿';
+  }
+  // Index the first rank for each island and star count, independent of probability coverage.
+  const thresholds = new Map();
+  for (const [map, area] of Object.entries(window.AtlasStyles.islands)) {
+    for (const [rank, energy, indexes] of area.levels) {
+      for (const index of indexes) {
+        const [id, , stars] = window.AtlasStyles.styles[index];
+        const key = String(id);
+        if (!thresholds.has(key)) thresholds.set(key,new Map());
+        const row = thresholds.get(key);
+        if (!row.has(map)) row.set(map,{});
+        row.get(map)[stars] ??= {rank,energy};
+      }
+    }
+  }
+  function styleMatrix(p) {
+    const entries = thresholds.get(p.id);
+    if (!entries) return '<h3>出现岛屿</h3><p>'+mapNames(p)+'</p>';
+    const rows = [...entries].sort((a,b)=>Math.min(...Object.values(a[1]).map(v=>v.energy))-Math.min(...Object.values(b[1]).map(v=>v.energy)));
+    return '<h3>各岛睡姿门槛</h3><p class="dex-sub">点选段位查看解锁能量与睡姿。横线表示常规表中未收录。</p>' +
+      '<table class="dex-ranks"><thead><tr><th scope="col">研究岛屿</th>'+[1,2,3,4].map(n=>'<th scope="col">'+n+' 星</th>').join('')+
+      '</tr></thead><tbody>'+rows.map(([map,levels])=>'<tr><th scope="row">'+islands[map]+'</th>'+
+      [1,2,3,4].map(n=> {
+        if (!levels[n]) return '<td>—</td>';
+        const {rank,energy}=levels[n];
+        return '<td><button type="button" data-map="'+map+'" data-energy="'+energy+'" data-mon="'+p.id+'" data-star="'+n+'" title="'+energy.toLocaleString('zh-CN')+' 能量">'+rank+'</button></td>';
+      }).join('')+'</tr>').join('')+'</tbody></table>';
+  }
+  const stats = [
+    ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', p => p.carry],
+    ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
+    ['树果', p => p.fruit + ' ×' + p.berryQty], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
+    ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
+  ];
+  function showSheet(title, content) {
+    get('sheet-title').textContent = title;
+    get('content').innerHTML = content;
+    if (!sheet.open) sheet.showModal();
+    get('close').focus({preventScroll:true});
+    sheet.scrollTop = 0;
+    get('content').scrollTop = 0;
+  }
+  function related(p) {
+    const ids = [p.previous, ...p.next].filter(id => byId.has(id));
+    if (!ids.length) return '';
+    return '<h3>进化关系</h3><div class="dex-related">' + ids.map(id => {
+      const other = byId.get(id);
+      return '<button type="button" data-entry="' + id + '">' + image(other,32) + '<span><small>' +
+        (p.previous === id ? '进化前' : '可进化为') + '</small>' + other.name + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function details(p) {
+    sheet.classList.remove('dex-compare-open');
+    const button = encounters.has(p.id) ? '<button type="button" data-encounter="' + p.id + '">查看出现概率</button>' : '';
+    showSheet(code(p) + ' · ' + p.name,
+      '<div class="dex-profile" style="--dex-tint:' + palettes[p.type] + '">' + image(p,112) +
+        '<div><h3>' + p.name + '</h3><p lang="en">' + p.english + '</p>' +
+        '<div class="dex-tags"><span>' + p.type + '</span><span>' + p.specialty + '专长</span><span>' + p.sleep + '</span></div></div></div>' +
+      '<div class="dex-sheet-actions"><button type="button" data-pick="' + p.id + '"></button>' + button +
+        '<button type="button" data-train="'+p.expType+'" title="沿用当前培养计划并切换经验类型">计算培养成本</button>'+
+        '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
+      '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value(p) + '</dd></div>').join('') + '</dl>' +
+      '<h3>食材解锁</h3><p class="dex-sub">每个等级列出可解锁的食材及单次收集数量。</p>' +
+      [1,30,60].map(lv => '<div class="dex-level"><strong>Lv. ' + lv + '</strong>' + ingredients(p,lv) + '</div>').join('') +
+      styleMatrix(p) + related(p));
+    updateSelection();
+  }
+
+  function compare() {
+    const pair = Array.from(picks, id => byId.get(id));
+    if (pair.length !== 2) return;
+    sheet.classList.add('dex-compare-open');
+    const rows = [
+      ['属性', p => p.type], ['专长', p => p.specialty], ['睡眠类型', p => p.sleep], ...stats,
+      ...[1,30,60].map(lv => ['Lv. ' + lv + ' 食材', p => ingredients(p,lv)]),
+      ['出现岛屿',mapNames]
+    ];
+    showSheet('宝可梦对比',
+      '<table class="dex-side"><thead><tr><th scope="col">基础信息</th>' +
+      pair.map(p => '<th scope="col"><button type="button" data-entry="' + p.id + '">' + image(p,80) + label(p) + '</button></th>').join('') +
+      '</tr></thead><tbody>' + rows.map(([label, value]) =>
+        '<tr><th scope="row">' + label + '</th>' + pair.map(p => '<td>' + value(p) + '</td>').join('') + '</tr>'
+      ).join('') + '</tbody></table>');
+  }
+
+  function navigate(view) {
+    const link = document.querySelector(':is(#atlas-navigation,.night-tabs) a[href="#' + view + '"]');
+    if (link) link.click();
+    else location.hash = view;
+  }
+  window.findIngredientHelpers = id => {
+    if (!foods[id]) return;
+    navigate('dex');
+    reset();
+    get('food').value = id;
+    filter();
+    requestAnimationFrame(() => get('filters').scrollIntoView({block:'start',behavior:'instant'}));
+  };
+  window.openAtlasDex = id => {
+    const entry = byId.get(String(id));
+    if (!entry) return false;
+    if (root.hidden) navigate('dex');
+    requestAnimationFrame(() => { if (!root.hidden) details(entry); });
+    return true;
+  };
+  function togglePick(id) {
+    if (picks.has(id)) picks.delete(id);
+    else if (picks.size < 2) picks.add(id);
+    updateSelection();
+    if (picks.size === 2) compare();
+    else if (sheet.open) sheet.close();
+  }
+  get('query').addEventListener('input', filter);
+  get('query').addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && matches.length === 1) details(matches[0]);
+    if (e.key === 'ArrowDown' && matches.length) {
+      e.preventDefault();
+      get('grid').querySelector('[data-entry]').focus();
+    }
+  });
+  get('filters').addEventListener('change', e => { if (e.target.tagName === 'SELECT') filter(); });
+  get('sort').addEventListener('change',filter);
+  get('page').addEventListener('change', () => movePage(Number(get('page').value)));
+  get('prev').addEventListener('click', () => movePage(page - 1));
+  get('next').addEventListener('click', () => movePage(page + 1));
+  get('reset').addEventListener('click',reset);
+  get('show-all').addEventListener('click',reset);
+  get('clear').addEventListener('click', () => { picks.clear(); updateSelection(); });
+  get('compare').addEventListener('click',compare);
+  get('close').addEventListener('click', () => sheet.close());
+  sheet.addEventListener('click', e => {
+    if (e.target !== sheet) return;
+    const box = sheet.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) sheet.close();
+  });
+  root.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    const {spec, entry, pick, drop, encounter} = button.dataset;
+    const {map,energy,mon,star,train}=button.dataset;
+    if (train) {
+      sheet.close();
+      const group=document.getElementById('xp-group');
+      group.value=['','normal','slow','legendary','mythical'][train];
+      group.dispatchEvent(new Event('change',{bubbles:true}));
+      navigate('experience');
+    }
+    if (map) {
+      sheet.close();
+      window.setStyleSearch(map, energy);
+      const target=document.getElementById('sb-search');
+      target.value=mon;
+      document.getElementById('sb-stars').value=star;
+      target.dispatchEvent(new Event('input',{bubbles:true}));
+      navigate('styles');
+      requestAnimationFrame(() => document.getElementById('styles').scrollIntoView({block:'start',behavior:'instant'}));
+    }
+    if (spec !== undefined) { specialty = spec; filter(); }
+    if (entry) details(byId.get(entry));
+    if (pick || drop) togglePick(pick || drop);
+    if (encounter) {
+      sheet.close();
+      navigate('encounter');
+      const select = document.getElementById('enc-species');
+      select.value = encounter;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      requestAnimationFrame(() => document.querySelector('#encounter .enc-species')?.scrollIntoView({block:'start',behavior:'instant'}));
+    }
+  });
+  new MutationObserver(() => {
+    if (root.hidden && sheet.open) sheet.close();
+  }).observe(root, {attributes:true, attributeFilter:['hidden']});
+  filter();
+})();
