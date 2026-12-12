@@ -4,16 +4,7 @@
  const mons=new Map(AtlasDex.map(p=>[String(p.id),p])), names=new Map(engine.natures.map(n=>[n.id,n.name]));
  const skills=new Map(engine.subskills.map(n=>[n.id,n.name]));
  const nav=[...$('lab-nav').querySelectorAll('a')];
- const blocks=nav.map(a=>$(a.hash.slice(1)));
- let frame=0;
- function follow(){
-   frame=0;
-   if($('lab').hidden)return;
-   const active=scrollY+innerHeight>=document.documentElement.scrollHeight-3?2:blocks.reduce((best,b,i)=>b.getBoundingClientRect().top<=Math.min(innerHeight*.36,205)?i:best,0);
-   nav.forEach((a,i)=>i===active?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
- }
- const rerun=()=>{if(!frame)frame=requestAnimationFrame(follow)};
- addEventListener('scroll',rerun,{passive:true});addEventListener('resize',rerun);rerun();
+ const rerun=()=>{};
  window.visitRating=(id,config,uid)=>{
    if(!mons.has(String(id)))return;
    window.openRating(String(id),config,uid);
@@ -76,6 +67,7 @@
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
  });
  function result(item,config=item.config){
+   config={...config,hours:24};
    const ckey=item.id+JSON.stringify(config);
    if(!cache.has(ckey)){
      if(cache.size>1800)cache.clear();
@@ -97,7 +89,7 @@
    head.append(make('strong','个体对比 · '+sel.length+'/4'),label);dest.replaceChildren(head);
    const rows=sel.map(h=>{
      const cfg={...h.config};
-     if(align&&current)for(const k of ['level','favorite','bonus','camp','sleepHours','checkHours','energy','hb','goldLocks'])cfg[k]=current.config[k];
+     if(align&&current)for(const k of ['level','favorite','bonus','camp','sleepHours','checkHours','energy','hb','goldLocks','map','exFood','exBerry','favTypes','skillBoost','pityMode','judge'])cfg[k]=current.config[k];
      return {h,cfg,v:result(h,cfg)};
    });
    const wrap=make('div',null,'lb-scroll'),tbl=make('table'),tr=tbl.insertRow();
@@ -106,7 +98,7 @@
      const cell=make('th'),button=action(h.name,()=>window.visitRating(h.id,h.config,h.uid));
      cell.append(photo(h.id),button,make('small','Lv.'+cfg.level));tr.append(cell);
    }
-   for(const [text,k,d] of [['同种百分位','percentile',1],['综合能量','total',0],['树果能量','berryEnergy',0],['食材数量','foodCount',1],['技能触发','skills',2],['帮忙次数','helps',1]]){
+   for(const [text,k,d] of [['同种百分位','percentile',1],['综合能量','total',0],['技能率 %','skillRate',2],['食材能量','foodEnergy',0],['食材率 %','foodRate',2],['树果能量','berryEnergy',0],['食材数量','foodCount',1],['技能触发','skills',2],['帮忙次数','helps',1]]){
      const r=tbl.insertRow();r.append(make('th',text));
      const vals=rows.map(a=>a.v.valid?a.v[k]:null),best=Math.max(...vals);
      vals.forEach(v=>{
@@ -134,7 +126,7 @@
      if(picked.size>=2)el('comparison').scrollIntoView({block:'nearest'});
    });
    check.setAttribute('aria-pressed',String(picked.has(h.uid)));
-   row.append(action('查看评级',()=>window.visitRating(h.id,h.config,h.uid),'lb-see'),check,action('改名',()=>{
+   row.append(action('查看评级',()=>window.visitRating(h.id,h.config,h.uid),'lb-see'),check,action('入队',()=>window.addTeamMember(h.id,h.config,h.uid)),action('改名',()=>{
      const input=make('input');input.value=h.name;input.maxLength=32;input.setAttribute('aria-label','昵称');
      const form=make('form'),submit=make('button','保存');submit.type='submit';
      form.onsubmit=event=>{event.preventDefault();save(items.map(t=>t===h?{...t,name:input.value.trim()||p.name}:t))};

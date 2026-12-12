@@ -1,26 +1,10 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 个体评级、强度排行、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./site.css?v=16645cb78295">
-<link rel="stylesheet" href="./refresh.css?v=fa0f31aa8d23">
-<link rel="stylesheet" href="./week.css?v=446adeb8eef8">
-<link rel="stylesheet" href="./encounter.css?v=eb2cbcca69bc">
-<link rel="stylesheet" href="./field-guide.css?v=3423b957c49a">
-<link rel="stylesheet" href="./xp.css?v=ec74de1c980f">
-<link rel="stylesheet" href="./atlas-nav.css?v=95753fe1aad1">
-<link rel="stylesheet" href="./weekly-view.css?v=73b6528b0b4e">
-<link rel="stylesheet" href="./encounter-view.css?v=295055cf06a6">
-<link rel="stylesheet" href="./training-view.css?v=077723221e5f">
-<link rel="stylesheet" href="./kitchen.css?v=3fc75db255ee">
-<link rel="stylesheet" href="./dex.css?v=320158f954ba">
-<link rel="stylesheet" href="./style-book.css?v=140281d154d9">
-<link rel="stylesheet" href="./curve.css?v=29fe57808e63">
-<link rel="stylesheet" href="./rating.css?v=270b01a025d2">
-<link rel="stylesheet" href="./strength.css?v=dbda380ca721">
-<link rel="stylesheet" href="./lab.css?v=2f375c524a5c">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=05deb880446c">
 </head>
 <body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
   <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
-  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>个体评级</span><small>评级</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
+  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
   <div class="nav-tools"><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
@@ -325,7 +309,7 @@
 </section>
 <section id="lab" data-atlas-view="lab" hidden aria-labelledby="lab-title">
   <div class="night-banner nb-lab">
-    <div class="night-copy"><h1 id="lab-title">宝可梦评级</h1><p>看懂个体潜力，挑出值得培养的伙伴。</p></div>
+    <div class="night-copy"><h1 id="lab-title">评级与配队</h1></div>
     <svg aria-hidden="true" viewBox="0 0 460 156" class="lb-sky"><path stroke="currentColor" d="M4 80l101-15 45 31 78-60 65 21 90-32 65 39" fill="none" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>
       <defs><path id="lb-glint" d="M0-11C1-3 3-1 9 0C3 1 1 3 0 11C-1 3-3 1-9 0C-3-1-1-3 0-11"/></defs>
       <g fill="currentColor"><use href="#lb-glint" x="105" y="65"/><use href="#lb-glint" x="383" y="25"/><use href="#lb-glint" x="228" y="36"/><circle cx="4" cy="80" r="2"/><circle cx="150" cy="96" r="4"/><circle cx="293" cy="57" r="3"/><circle cx="448" cy="64" r="2"/></g>
@@ -334,12 +318,14 @@
   <nav id="lab-nav" aria-label="评级工具">
     <a href="#rating" aria-current="location"><svg viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg>个体评级</a>
     <a href="#strength"><svg viewBox="0 0 24 24"><path d="M4 19v-8h5m0 8V4h6v15m0-10h5v10M3 20h18"/></svg>强度排行</a>
+    <a href="#team"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1a5.5 5.5 0 0111 0v1M4 7a2.5 2.5 0 000 5m16-5a2.5 2.5 0 010 5M2 19v-1q0-3 3-3m17 4v-1q0-3-3-3"/></svg>队伍分析</a>
     <a href="#box"><svg viewBox="0 0 24 24"><path d="M3 9l3-5h12l3 5v10H3ZM3 9h18M9 13h6"/></svg>我的盒子<span id="lb-count">0</span></a>
   </nav>
   <section id="rating" aria-label="宝可梦个体评级">
   <div class="rt-layout">
     <div class="rt-form rt-card">
-      <div class="rt-row rt-top"><h3>个体配置</h3><button type="button" class="rt-link" id="rt-reset">重置配置</button></div>
+      <aside id="rt-teamlink" hidden><span></span><button type="button" id="rt-tosquad">更新队员</button></aside>
+      <div class="rt-row rt-top"><h3>个体配置</h3><label id="rs-shine"><input type="checkbox" data-key="shiny">异色</label><button type="button" class="rt-link" id="rt-reset">重置配置</button></div>
       <button type="button" id="rt-choose" aria-haspopup="dialog" aria-controls="rt-picker">选择宝可梦</button>
       <div id="rt-evolution" role="group" aria-label="切换进化形态"></div>
       <div class="rt-section">
@@ -347,32 +333,64 @@
           <label class="rt-unit"><span>Lv.</span><input type="number" id="rt-level" data-key="level" inputmode="numeric" min="1" max="100" step="1" aria-label="评估等级"></label>
         </div>
         <div class="rt-row rt-nature"><label for="rt-nature">性格</label><select id="rt-nature" data-key="nature"></select></div>
+        <div class="rt-row rt-nature"><label for="rs-judge">评级依据</label><select id="rs-judge" data-key="judge"></select></div>
       </div>
+      <details class="rt-advanced" id="rs-settings">
+        <summary><span>计算设置</span><small id="rs-brief"></small></summary>
+        <div class="rs-inner">
+          <div class="rs-options" id="rs-period" role="group" aria-label="计算时段">
+            <button type="button" data-hours="3">帮手哨 · 3 小时</button>
+            <button type="button" data-hours="24">一天</button>
+            <button type="button" data-hours="168">一周</button>
+          </div>
+          <p id="rs-period-note" hidden>按满活力收取树果与食材，不发动技能，不计露营、活动加成及满包。</p>
+          <div class="rt-fields">
+            <label>研究岛屿<select id="rs-map" data-key="map"></select></label>
+            <label id="rs-area">场地加成（%）<input id="rs-bonus" type="number" min="0" max="100" step="1" data-key="bonus" inputmode="numeric"></label>
+          </div>
+          <div class="rs-slider"><output id="rs-scale" for="rs-range">0%</output><input id="rs-range" aria-label="调整场地加成百分比" type="range" min="0" max="100" step="5"></div>
+          <div class="rt-toggles">
+            <label id="rs-favorite"><input type="checkbox" data-key="favorite">喜好树果 ×2</label>
+            <label><input type="checkbox" data-key="camp">好露营券</label>
+          </div>
+          <div id="rs-berries" hidden></div>
+          <div class="rs-block">
+            <div class="rt-row"><h4>主技能</h4><span id="rs-skill"></span></div>
+            <label id="rs-alternate" hidden>十项全能<select data-key="skillId" id="rs-branch"></select></label>
+            <div class="rt-fields">
+              <label>实际进化次数<select data-key="evolutions" id="rs-evolutions"></select></label>
+              <label>基础主技能等级<select data-key="skillLevel" id="rs-skill-lv"></select></label>
+              <label>主技能发动倍率<select data-key="skillBoost"><option value="1">× 1</option><option value="1.25">× 1.25</option><option value="1.5">× 1.5</option></select></label>
+              <label>金色副技能保底<select data-key="goldLocks"><option value="0">无保底</option><option value="1">第 1 个</option><option value="2">前 2 个</option><option value="3">前 3 个</option></select></label>
+            </div>
+            <div class="rt-toggles"><label><input type="checkbox" data-key="pityMode">计入主技能保底</label></div>
+            <p>基础等级包含进化和种子，副技能加成另计。金色保底仅影响对照样本。</p>
+          </div>
+          <div class="rs-block">
+            <div class="rt-row"><h4>帮忙条件</h4><span id="rs-speed"></span></div>
+            <div class="rt-fields">
+              <label>固定活力（%）<input type="number" min="0" max="150" step="1" data-key="energy" inputmode="numeric"></label>
+              <label>队友帮手奖励数<select data-key="hb"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+              <label>睡眠时长（小时）<input type="number" min="0" max="24" step="0.25" data-key="sleepHours" inputmode="decimal"></label>
+              <label>收取间隔（小时）<input type="number" min="0.25" max="24" step="0.25" data-key="checkHours" inputmode="decimal"></label>
+              <label>晚安缎带<select data-key="ribbon" id="rs-ribbon"></select></label>
+              <label>基础持有量<input type="number" min="0" max="150" step="1" data-key="carryBase" inputmode="numeric" placeholder="0 为自动"></label>
+            </div>
+            <p id="rs-pack"></p>
+          </div>
+          <div class="rt-row rs-end"><button class="rt-link" id="rs-default" type="button">恢复默认设置</button><button type="button" id="rs-done">收起设置</button></div>
+        </div>
+      </details>
       <div class="rt-section">
         <div class="rt-row"><h4>副技能</h4><span id="rt-active"></span></div>
         <div id="rt-subskills"></div>
+        <details id="rs-quick"><summary>快速选取副技能</summary><div id="rs-group"></div><p>点选后依次填入空位，再点可移除。未解锁的技能仅在成长预览中生效。</p></details>
       </div>
       <div class="rt-section">
         <div class="rt-row"><h4>食材组合</h4><span id="rt-combo"></span></div>
         <div id="rt-food"></div>
       </div>
-      <details class="rt-section rt-advanced">
-        <summary>帮忙条件与主技能</summary>
-        <div class="rt-toggles">
-          <label><input type="checkbox" data-key="favorite">喜爱树果</label>
-          <label><input type="checkbox" data-key="camp">好露营券</label>
-        </div>
-        <div class="rt-fields">
-          <label>基础主技能等级<input type="number" min="1" max="8" step="1" data-key="skillLevel" inputmode="numeric"></label>
-          <label>对照组金技保底数<input type="number" min="0" max="3" step="1" data-key="goldLocks" inputmode="numeric"></label>
-          <label>场地加成（%）<input type="number" min="0" max="100" step="1" data-key="bonus" inputmode="numeric"></label>
-          <label>固定活力（%）<input type="number" min="0" max="150" step="1" data-key="energy" inputmode="numeric"></label>
-          <label>队友帮忙奖励数<input type="number" min="0" max="4" step="1" data-key="hb" inputmode="numeric"></label>
-          <label>睡眠时长（小时）<input type="number" min="0" max="24" step="0.25" data-key="sleepHours" inputmode="decimal"></label>
-          <label>收取间隔（小时）<input type="number" min="0.25" max="24" step="0.25" data-key="checkHours" inputmode="decimal"></label>
-        </div>
-        <p>主技能等级默认按从初始形态培养计算，直接捕获进化型可自行下调。使用过主技能种子请加上相应等级，副技能加成和技能上限会自动计入。</p>
-      </details>
+
     </div>
     <div class="rt-summary">
       <button type="button" id="rt-grade" aria-controls="rt-results" aria-live="polite" title="查看评级详情"></button>
@@ -390,27 +408,41 @@
   </dialog>
 </section>
 
-  <section id="strength" class="panel" aria-labelledby="sr-title">
+<section id="strength" class="panel" aria-labelledby="sr-title">
   <div class="sr-titlebar">
     <h2 id="sr-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-5h4v5m1 0V4h4v12m1 0V8h4v8"/></svg>宝可梦强度排行</h2>
-    <button type="button" id="sr-reset">重置筛选</button>
+    <div class="sr-options">
+      <button type="button" id="sr-expand" aria-expanded="false" aria-controls="sr-axes">更多指标</button>
+      <button type="button" id="sr-filter" aria-expanded="false" aria-controls="sr-options">筛选</button>
+    </div>
   </div>
-  <div class="sr-tabs" role="group" aria-label="每日产出排名依据">
-    <button type="button" data-axis="total" aria-pressed="true">综合能量</button>
+  <div class="sr-tabs" id="sr-axes" role="group" aria-label="排名依据">
+    <button type="button" data-axis="total" aria-pressed="true">总能量</button>
     <button type="button" data-axis="berryEnergy" aria-pressed="false">树果能量</button>
+    <button type="button" data-axis="foodEnergy" aria-pressed="false">食材能量</button>
+    <button type="button" data-axis="skillEnergy" aria-pressed="false">技能能量</button>
+    <button type="button" data-axis="skillRate" aria-pressed="false">技能发动率</button>
+    <button type="button" data-axis="skills" aria-pressed="false">技能次数</button>
+    <button type="button" data-axis="effectiveSkillRate" aria-pressed="false">含保底发动率</button>
+    <button type="button" data-axis="foodRate" aria-pressed="false">食材概率</button>
     <button type="button" data-axis="foodCount" aria-pressed="false">食材产量</button>
-    <button type="button" data-axis="skills" aria-pressed="false">技能触发</button>
+    <button type="button" data-axis="berryCount" aria-pressed="false">树果数量</button>
     <button type="button" data-axis="helps" aria-pressed="false">帮忙次数</button>
+    <button type="button" data-axis="carry" aria-pressed="false">持有上限</button>
   </div>
+  <div id="sr-options" hidden>
   <div class="sr-filters">
-    <label>比较条件<select id="sr-mode"><option value="base">中性性格</option><option value="clone">套用评级配置</option><option value="box">我的盒子</option></select></label>
-    <label>比较等级<select id="sr-level"><option value="">跟随评级</option><option>25</option><option>30</option><option>50</option><option>60</option><option>70</option><option value="100">100（推算）</option></select></label>
+    <label>比较条件<select id="sr-mode"><option value="current">当前个体参榜</option><option value="base">全部中性性格</option><option value="clone">套用评级配置</option><option value="box">我的盒子</option></select></label>
+    <label>比较等级<select id="sr-level"><option value="">跟随评级</option><option>25</option><option>30</option><option>50</option><option>60</option><option>70</option><option value="80">80（推算）</option><option value="100">100（推算）</option></select></label>
     <label>擅长项目<select id="sr-role"><option value="">全部专长</option><option>树果</option><option>食材</option><option>技能</option><option>全能</option></select></label>
-    <label>进化阶段<select id="sr-stage"><option value="last">最终形态</option><option value="all">所有阶段</option><option value="first">初始形态</option></select></label>
+    <label>进化阶段<select id="sr-stage"><option value="all">所有阶段</option><option value="last">最终形态</option><option value="first">初始形态</option></select></label>
     <label>捕捉岛屿<select id="sr-map"><option value="">全部岛屿</option></select></label>
     <label id="sr-criterion"><span>属性</span><select id="sr-target"></select></label>
   </div>
+  <div class="sr-reset-line"><button type="button" id="sr-reset">重置筛选</button></div>
+  </div>
   <p id="sr-context"></p>
+  <div id="sr-status" role="status"></div>
   <div id="sr-vs" hidden>
     <div id="sr-pair"></div>
     <div id="sr-tips"></div>
@@ -418,11 +450,18 @@
   <div id="sr-toolbar">
     <h3 id="sr-count" role="status"></h3>
     <div class="sr-tools">
+      <button id="sr-side" type="button" aria-pressed="false" aria-controls="sr-board">同屏对比</button>
       <label id="sr-not-owned"><input type="checkbox" id="sr-missing">隐藏已有</label>
       <input id="sr-query" type="search" placeholder="名称、编号或技能" autocomplete="off" aria-label="搜索排名中的宝可梦">
     </div>
   </div>
   <div id="sr-rows"></div>
+  <div id="sr-board" hidden>
+    <p id="sr-board-help">每项下面是对应名次。图鉴各项分别优选食材，参榜个体和盒中伙伴保留自身配置。横向滑动查看更多指标，点名称对照。</p>
+    <div id="sr-scroll" tabindex="0" role="region" aria-label="多项指标名次表" aria-describedby="sr-board-help">
+      <table id="sr-sheet"></table>
+    </div>
+  </div>
   <p id="sr-empty" hidden></p>
   <nav id="sr-paging" aria-label="强度排名翻页">
     <button type="button" id="sr-prev">上一页</button>
@@ -431,12 +470,40 @@
   </nav>
   <details id="sr-notes">
     <summary>排行和捕捉建议怎么算？</summary>
-    <p>按每日预计产出从高到低排列。同分并列。中性模式不加性格和副技能，套用模式使用当前评级的性格、副技能和主技能等级。两者均沿用评级区的环境参数，按进化链估算持有量。盒子按各自保存的配置和等级比较。</p>
-    <p>综合能量用于比较直接产出，包含树果、食材基础能量与可折算的技能能量。技能触发次数不代表技能收益。辅助技能、食谱加成及队友配合可能改变实际表现。</p>
+    <p>全图鉴默认包含所有专长和进化阶段，按显示精度同分并列。「当前个体参榜」用正在评级的个体替代图鉴中相同形态，其他形态均为中性性格且没有副技能。「套用评级配置」会将性格、副技能和主技能等级应用到全图鉴。所有图鉴模式均沿用评级页的计算环境。</p>
+    <p>盒子保留各自等级、个体属性及环境，按评级页的同一时长比较。筛选属性、技能或岛屿后，排名在所选范围内重新计算。名称搜索只定位，不改变名次。</p>
+    <p>总能量包含树果、食材与可折算的技能能量。辅助技能没有可直接计入的能量时，技能能量列为 0。技能发动率按帮忙计算，含保底发动率额外计入长期保底修正。预计触发次数还受收取间隔、蓄积上限和满包影响。</p>
     <p>图鉴排行逐一比较已解锁的食材组合，展示对应指标最高的组合。评级对象与盒中个体使用自身食材组合。超过当前等级上限的结果供规划参考。缺少关键数据的形态不参与排名。</p>
     <p>捕捉建议按常规睡姿记录，优先考虑本形态或进化前形态中友好点数较少、解锁能量较低的目标。段位仅表示解锁门槛。实际出现还受睡眠类型与睡意之力影响。「隐藏已有」按盒中相同形态判断。</p>
   </details>
 </section>
+
+<section id="team" aria-labelledby="team-title">
+  <div class="tm-row tm-title">
+    <h2 id="team-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1a5.5 5.5 0 0111 0v1M4 7a2.5 2.5 0 000 5m16-5a2.5 2.5 0 010 5M2 19v-1q0-3 3-3m17 4v-1q0-3-3-3"/></svg>队伍分析</h2>
+    <div class="tm-opts"><select id="tm-select" aria-label="选择阵容"></select><button data-tm="new">新建</button><button data-tm="manage">管理</button><button data-tm="share">分享</button></div>
+  </div>
+  <div id="tm-summary"></div>
+  <div class="tm-panel tm-lineup">
+    <div class="tm-row"><h3 id="tm-caption">出场伙伴</h3><div class="tm-opts"><button data-tm="sync">同步盒子</button><button data-tm="draft">智能补位</button><button class="tm-primary" data-tm="settings">计算设定</button></div></div>
+    <div id="tm-sessions" class="tm-opts"></div>
+    <div id="tm-cards"></div>
+    <div id="tm-environment"></div>
+  </div>
+  <div class="tm-panel tm-analysis">
+    <nav id="tm-tabs" aria-label="队伍报告"><button data-pane="report">产出明细</button><button data-pane="chart">趋势预测</button><button data-pane="cook">料理排程</button><button data-pane="shift">分时轮换</button><button data-pane="duel">阵容对照</button></nav>
+    <div id="tm-pane"></div>
+  </div>
+  <details id="tm-notes" class="lb-notes">
+    <summary>队伍分析的计算方法与限制</summary>
+    <div id="tm-warnings"></div>
+    <p>每队同时上场最多 5 只，轮换期间只统计上场时段的产量。技能、背包、活力与额外帮忙按期望值估算。固定活力与随时间变化的活力会产生不同结果。技能保底按长期平均概率估算，复制与挥指按等权计算。跨天按同一日程重复，资源和触发时点与实机可能不同。</p>
+    <p>原料口径累加树果、食材基础能量和直接技能。料理口径用实际排程的预期料理能量替代原料，计入库存与补货假设。三餐均摊每日产量、扩锅与大成功增益，活力按设定的用餐时间单独恢复。轮换推荐按时段试换成员。排程搜索保留部分高分方案，结果不保证全局最优。能量区间只反映料理大成功的随机性。</p>
+    <p>阵容保存在本浏览器。队伍码和链接包含分享时的配置与昵称，导入后各自编辑，不会持续同步。请在清理浏览器前备份。功能参考 <a href="https://pks.raenonx.cc/zh/team/analysis" target="_blank" rel="noopener noreferrer">RaenonX 队伍分析</a>、<a href="https://sdrice.name/pokesleepcalc/zh/helpspeedcalc" target="_blank" rel="noopener noreferrer">SleepCalc</a>，料理参照 <a href="https://wiki.pokesleep.com/en/cooking" target="_blank" rel="noopener noreferrer">PokéSleep Super Wiki</a> 与 <a href="https://wikiwiki.jp/poke_sleep/%E6%96%99%E7%90%86" target="_blank" rel="noopener noreferrer">食谱等级表</a>。本站独立计算。</p>
+  </details>
+  <dialog id="tm-modal" aria-labelledby="tm-dialog-title"><div class="tm-row tm-dhead"><h3 id="tm-dialog-title"></h3><button data-tm="close" aria-label="关闭" class="tm-close">×</button></div><div id="tm-content"></div></dialog>
+</section>
+<div id="tm-toast" role="status" hidden></div>
 
   <section id="box" aria-labelledby="lb-title">
     <div class="lb-between"><h2 id="lb-title">我的盒子</h2>
@@ -458,10 +525,10 @@
     <div id="lb-grid"></div>
     <button type="button" id="lb-more" hidden>加载更多</button>
   </section>
-  <details id="lab-notes" class="lb-notes"><summary>评级、排行与数据来源</summary>
+  <details id="lab-notes" class="lb-notes"><summary>评级与排行说明</summary>
     <div id="lb-method"></div>
-    <p>个体评级比较同种潜力，强度排行比较不同宝可梦的日均产出。两者回答的问题不同。Lv.70 以上用于推演。</p>
-    <p>本站独立建模，等级与建议供培养决策参考。功能设计参考 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a>，物种资料与基础概率来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>、<a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">SleepCalc</a>。<a href="https://www.pokemonsleep.net/en/news/343133383535303430323130343638383731/" target="_blank" rel="noopener noreferrer">副技能解锁等级说明 ↗</a></p>
+    <p>个体百分位比较同种潜力，全图鉴名次比较不同宝可梦的同期产出。盒子按日计算。Lv.70 以上用于推演。</p>
+    <p><a href="https://wiki.pokesleep.com/en/sleep-ribbon" target="_blank" rel="noopener noreferrer">睡眠缎带资料</a>。本站独立建模，等级与建议供培养决策参考。功能设计参考 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a>，物种资料与基础概率来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>、<a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">SleepCalc</a>。<a href="https://www.pokemonsleep.net/en/news/343133383535303430323130343638383731/" target="_blank" rel="noopener noreferrer">副技能解锁等级说明 ↗</a></p>
   </details>
 </section>
 
@@ -689,36 +756,9 @@
 <a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
-<script src="./atlas-nav.js?v=da4325473a6e"></script>
-<script src="./data.js?v=3cb0b4334794"></script>
-<script src="./combined.js?v=e1315ed1c68b"></script>
-<script src="./research.js?v=84185d8e8569"></script>
-<script src="./dozing.js?v=4f9a043950e2"></script>
-<script src="./slumbering.js?v=4cdddb97a4e2"></script>
-<script src="./snoozing-corrected.js?v=ae33dfaa33f8"></script>
-<script src="./app.js?v=40a9f0edd844"></script>
-<script src="./screen.js?v=97b4e96e4995"></script>
-<script src="./week-engine.js?v=b46752cb7dd8"></script>
-<script src="./week.js?v=9b81b7c17db3"></script>
 <script src="./atlas-art.js?v=d03270545aa1"></script>
-<script src="./kitchen-data.js?v=8eddfc7a0807"></script>
-<script src="./dex-data.js?v=c155feec4926"></script>
-<script src="./style-data.js?v=6c1f284f1c52"></script>
-<script src="./eval-engine.js?v=021935f9cd77"></script>
+<script src="./atlas-core.js?v=28b2f38d8ee1"></script>
 <script src="./encounter-data.js?v=9104c5e5e5b5"></script>
-<script src="./enc-sim.js?v=da9ab7ab408a"></script>
-<script src="./encounter.js?v=2782e1487d87"></script>
-<script src="./xp-core.js?v=dc0fcd51f8c6"></script>
-<script src="./xp-nap.js?v=66d633f8ac2f"></script>
-<script src="./xp-ui.js?v=1bac4c4ca094"></script>
-<script src="./dex.js?v=8465fff742e5"></script>
-<script src="./kitchen.js?v=2b9d02a71e8b"></script>
-<script src="./style-book.js?v=871ed3200477"></script>
-<script src="./finder.js?v=515d3c2bc4d4"></script>
-<script src="./hunt.js?v=c4cb09260e2a"></script>
-<script src="./lab.js?v=20c8fa3764ba"></script>
-<script src="./rating.js?v=66898b88d998"></script>
-<script src="./strength.js?v=f8e0232e0982"></script>
-<script src="./screening.js?v=7f18e18ecb48"></script>
-<script src="./atlas-search.js?v=e3fa0ceef795"></script>
+<script src="./enc-sim.js?v=c35b5e1472e8"></script>
+<script src="./atlas-tools.js?v=8c3e9970512c"></script>
 </body></html>

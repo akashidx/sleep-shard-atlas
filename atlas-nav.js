@@ -45,14 +45,24 @@
       get('expandchart')?.click()
     }
     current = view
+    if(view==='lab'){
+      const target=anchor?.closest('#team,#box,#strength,#rating')?.id || (anchor?.id==='lab-notes'?get('lab').dataset.panel:null)||'rating'
+      get('lab').dataset.panel=target
+      for(const a of document.querySelectorAll('#lab-nav a')){
+        const here=a.hash==='#'+target
+        get(a.hash.slice(1)).hidden=!here
+        if(here)a.setAttribute('aria-current','location')
+        else a.removeAttribute('aria-current')
+      }
+    }
     for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
     for (const a of links) {
       if (a.hash === '#' + view) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    document.querySelector('.fg-about').href = sub === '#styles' ? '#sb-notes' : '#' + notes[view]
-    document.querySelector('.fg-back').href = sub || '#' + view
-    document.title = names[view] + ' · 眠岛手记'
+    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#styles' ? '#sb-notes' : '#' + notes[view]
+    document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
+    document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
     scheduled = requestAnimationFrame(() => {

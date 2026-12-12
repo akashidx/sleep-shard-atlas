@@ -1,0 +1,69 @@
+.tc-line{display:flex;gap:2px;height:7px;overflow:hidden;margin:16px 0 10px;border-radius:10px}
+.tc-line span{min-width:2px}
+.tc-segments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr));gap:8px;margin-bottom:10px}
+#team .tc-segments button{display:grid;gap:2px;text-align:left;border-left:4px solid var(--tc-color);padding:9px 10px}
+#team .tc-segments button[aria-pressed=true],#team .tc-roster button[aria-pressed=true]{background:#f0f5ff;color:#2345ad;border-color:#7f9af0;box-shadow:inset 0 0 0 .5px #7f9af0}
+#team .tc-segments button[aria-pressed=true]{border-left-color:var(--tc-color)}
+#team .tc-segments button:only-child{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tc-icons{display:flex;align-items:center;flex-wrap:wrap;min-height:24px;font-size:13px;color:var(--tm-sub)}
+.tc-icons span{display:flex;flex-shrink:0;padding:0}
+.tc-icons span+span{margin-left:-2px}
+.tc-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#team .tc-roster button{display:flex;gap:6px;align-items:center;padding:9px 8px;text-align:left}
+.tc-roster span{display:grid;min-width:0}
+.tc-roster b,.tc-roster small,.tc-teamtitle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-roster i{border-radius:50%;font:700 13px/18px sans-serif;width:18px;flex:none;text-align:center;background:#edf2fb;color:var(--tm-sub);margin-left:auto}
+.tc-roster [aria-pressed=true] i{background:var(--tm-accent);color:white}
+#team .tc-at{display:flex;gap:10px;align-items:center;font-weight:700;flex-wrap:wrap}
+.tc-guide,.tc-names{display:flex;gap:6px;flex-wrap:wrap}
+.tc-guide span,.tc-names span{background:var(--tm-soft);color:var(--tm-sub);font-size:13px;padding:4px 8px;border-radius:8px;overflow-wrap:anywhere}
+.tc-proposal{margin:12px 0}
+.tc-proposal>div{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:10px 0;border-bottom:1px solid var(--tm-border);overflow-wrap:anywhere}
+.tc-teams{display:grid;gap:10px;margin-top:12px}
+#team .tc-controls button[data-tm=tcCopy]{margin-left:auto}
+.tc-insight{background:#eef8f5;color:#136256;line-height:1.75;font-size:14px;padding:10px 14px;border-radius:10px;overflow-wrap:anywhere}
+.tc-team{border:1px solid var(--tm-border);border-radius:14px;padding:12px 16px;min-width:0}
+.tc-team.tc-active{border-color:#b9cdfa;background:#f7faff}
+.tc-teamrow{display:grid;align-items:center;gap:20px;grid-template-columns:minmax(180px,1fr) minmax(0,2fr) 62px}
+.tc-teamrow>div{min-width:0}
+.tc-teamtitle{display:flex;align-items:center;gap:8px;font-weight:800}
+#team .tc-teamtitle small{background:#e4ecff;color:#244fc2;font-size:12px;border-radius:7px;padding:1px 6px;flex:none}
+.tc-plot b{font-size:20px}
+.tc-plot .tm-row span{font-size:14px;font-weight:700}
+.tc-track{background:#e7eef9;border-radius:10px;overflow:hidden;margin-top:6px}
+.tc-positive{color:#10705d}
+.tc-negative{color:#b45337}
+#team .tc-team details{margin-top:4px;padding:0;border:none;background:none}
+#team .tc-team summary{font-size:13px;color:var(--tm-sub);cursor:pointer;padding:4px 0 0}
+.tc-diff{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0;gap:8px}
+.tc-diff>div{display:grid;overflow-wrap:anywhere}
+@media(max-width:1130px){
+ .tc-roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .tc-roster{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #team .tc-roster button{padding:8px 6px}
+ .tc-team{padding:10px 12px}
+ .tc-teamrow{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}
+ .tc-plot{grid-row:2;grid-column:1/-1}
+ .tc-teamrow button{grid-area:1/2}
+ .tc-diff{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .tc-plot b{font-size:18px}
+}
+@media(max-width:500px){
+ .tc-segments{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #team .tc-segments button:only-child{grid-column:1/-1;gap:4px 12px}
+ #team .tc-segments button{padding:6px 8px}
+ .tc-roster img{width:30px;height:30px}
+ #team .tc-roster button{font-size:13px;gap:4px}
+ #team .tc-roster small{font-size:12px}
+ .tc-roster i{width:15px;line-height:15px;font-size:11px}
+ .tc-icons span+span{margin-left:-4px}
+ .tc-diff{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:370px){
+ .tc-roster{grid-template-columns:minmax(0,1fr)}
+ .tc-roster span{display:flex;gap:6px;align-items:center}
+ .tc-segments .tc-icons img{width:21px;height:21px}
+ #team .tc-segments button{padding:6px 4px;font-size:13px}
+}

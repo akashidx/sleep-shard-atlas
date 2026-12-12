@@ -79,6 +79,11 @@
       storeFailed = false;
     } catch { storeFailed = true; }
   }
+  window.applyTeamPlan=(ids)=>{
+    plan.clear();
+    for(const id of ids)if(byId.has(id))plan.set(id,(plan.get(id)||0)+1);
+    render();
+  };
   function stockEditor() {
     for (const [key, name] of Object.entries(foods)) {
       el('food').add(new Option(name,key));

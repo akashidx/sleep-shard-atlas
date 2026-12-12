@@ -150,7 +150,7 @@ footer a:hover{text-decoration:underline}
   .isle-brand{font-size:19px}
   .isle-brand img{height:38px;width:38px}
   .isle-brand small{font-size:9px;letter-spacing:2px}
-  .atlas-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);padding:7px max(7px,calc(50vw - 310px)) calc(7px + env(safe-area-inset-bottom));background:#fffffffa;border-top:1px solid #d9e1f0;box-shadow:0 -6px 19px #0f2e680c}
+  .atlas-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:7px max(7px,calc(50vw - 310px)) calc(7px + env(safe-area-inset-bottom));background:#fffffffa;border-top:1px solid #d9e1f0;box-shadow:0 -6px 19px #0f2e680c}
   .atlas-nav a{height:53px;flex-direction:column;gap:3px}
   .atlas-nav a span{display:none}
   .atlas-nav a small{display:block;font-size:12px}
