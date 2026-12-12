@@ -1,23 +1,26 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./site.css?v=16645cb78295">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 个体评级、强度排行、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./site.css?v=16645cb78295">
 <link rel="stylesheet" href="./refresh.css?v=fa0f31aa8d23">
 <link rel="stylesheet" href="./week.css?v=446adeb8eef8">
-<link rel="stylesheet" href="./encounter.css?v=df4871218c02">
+<link rel="stylesheet" href="./encounter.css?v=eb2cbcca69bc">
 <link rel="stylesheet" href="./field-guide.css?v=3423b957c49a">
 <link rel="stylesheet" href="./xp.css?v=ec74de1c980f">
-<link rel="stylesheet" href="./atlas-nav.css?v=70c089ea64f2">
-<link rel="stylesheet" href="./weekly-view.css?v=cc1b78eca07a">
-<link rel="stylesheet" href="./encounter-view.css?v=14112ec433c2">
-<link rel="stylesheet" href="./training-view.css?v=14f688774e46">
-<link rel="stylesheet" href="./kitchen.css?v=1e1aaac79e9e">
-<link rel="stylesheet" href="./dex.css?v=77c784d0c9b8">
-<link rel="stylesheet" href="./style-book.css?v=c1f6b2a215a9">
-<link rel="stylesheet" href="./curve.css?v=26869d82749f">
+<link rel="stylesheet" href="./atlas-nav.css?v=95753fe1aad1">
+<link rel="stylesheet" href="./weekly-view.css?v=73b6528b0b4e">
+<link rel="stylesheet" href="./encounter-view.css?v=295055cf06a6">
+<link rel="stylesheet" href="./training-view.css?v=077723221e5f">
+<link rel="stylesheet" href="./kitchen.css?v=3fc75db255ee">
+<link rel="stylesheet" href="./dex.css?v=320158f954ba">
+<link rel="stylesheet" href="./style-book.css?v=140281d154d9">
+<link rel="stylesheet" href="./curve.css?v=29fe57808e63">
+<link rel="stylesheet" href="./rating.css?v=270b01a025d2">
+<link rel="stylesheet" href="./strength.css?v=dbda380ca721">
+<link rel="stylesheet" href="./lab.css?v=2f375c524a5c">
 </head>
 <body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
   <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
-  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
+  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>个体评级</span><small>评级</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
   <div class="nav-tools"><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
@@ -221,14 +224,14 @@
     <summary>解锁条件与数据来源</summary>
     <p>勾选已收集的睡姿后，各岛上的同一睡姿会同步标记。收集进度按当前岛屿的全部睡姿统计，记录保存在此浏览器中。</p>
     <p>“已解锁”表示当前岛屿的卡比兽段位达到该睡姿的门槛。每条奖励对应研究该睡姿一次的基础值。选择段位可以查看达到该段位所需的最低能量。</p>
-    <p>本表按各岛常规段位记录整理，未计入临时活动和仅限活动的形态。部分特殊睡姿还需满足其他条件。萌绿之岛 EX 的木守宫四星睡姿在原表中重复，以较早的段位为准。该岛另有一条编号 823 的睡姿缺少详情，未计入统计。</p>
+    <p>本表按各岛常规段位记录整理，未计入临时活动和仅限活动的形态。部分特殊睡姿还需满足其他条件。萌绿之岛 EX 原表重复的木守宫四星记录已按<a href="https://wiki.pokesleep.com/en/pokemon/sceptile" target="_blank" rel="noopener noreferrer">蜥蜴王资料</a>校正为大师 11 的蜥蜴王。该岛另有一条编号 823 的睡姿缺少详情，未计入统计。</p>
     <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config" target="_blank" rel="noopener noreferrer">查看睡姿与岛屿段位原表 ↗</a>
   </details>
 </section>
 <section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>睡眠收益数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>睡意之力 = 实际卡比兽能量 × 睡眠分数。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage">8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点</span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看 RaenonX 原表 ↗</a></div><p class="origin-note">段位及分段睡眠的只数门槛来自 <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config/gameMap" target="_blank" rel="noopener">宝睡计算器</a> 的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。</p></section></div>
 <section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
   <div class="night-banner nb-encounter"><div class="night-copy">
-        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">53 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><section class="fg-gallery" aria-labelledby="fg-gallery-title">
+        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><section class="fg-gallery" aria-labelledby="fg-gallery-title">
     <div class="fg-gallery-bar">
       <div class="fg-gallery-title"><h3 id="fg-gallery-title">选择宝可梦</h3><span id="fg-gallery-count" role="status"></span></div>
       <div class="fg-gallery-tools">
@@ -312,9 +315,156 @@
       </div>
       <p id="enc-range" class="enc-range"></p><p id="enc-unknown" class="enc-range"></p>
     </div>
-    <div class="enc-source" id="enc-notes"><span>出现概率指一晚至少遇到一只的概率。预计只数计入同晚出现多只的情况。主卡显示整数，对比表保留原表概率精度。</span><a href="https://pks.raenonx.cc/zh/spawn/pokemon" target="_blank" rel="noopener noreferrer">数据来源 · RaenonX ↗</a></div>
+    <details class="lb-notes" id="enc-notes"><summary>数据说明 · 184 条原表与 580 条模拟曲线</summary>
+    <p>相遇概率指符合该睡眠类型时，一晚至少遇到一只的概率。预计只数和糖果是长期均值。原表来自已收录的 53 种宝可梦的 <a href="https://pks.raenonx.cc/zh/spawn/pokemon" target="_blank" rel="noopener noreferrer">RaenonX 截图</a>。新增 189 种，另补齐火稚鸡和花疗环环的部分岛屿。每座岛各自标注来源。</p>
+    <p>模拟基于<a href="https://github.com/bennyhe/pokeSleepCalc/tree/d2b90fd0ca85b76fd4fe98c18bca573e9d6fcb73/src/config" target="_blank" rel="noopener noreferrer">睡姿门槛与消耗表</a>和 <a href="https://pks.raenonx.cc/en/docs/view/mechanics/rolling-sleep-styles-dpr" target="_blank" rel="noopener noreferrer">抽取机制说明</a>。睡眠分数 100，固定睡眠类型，每个点模拟 20 万晚，按段位与剩余睡意之力逐次抽取。假设额外一次不扣睡意之力的抽取，普通流程末位有 20% 采用完整候选池。天青沙滩 EX 按原表回测采用普通消耗，萌绿之岛 EX 缺失的第 83 档消耗由相邻档估算。未计入熏香或活动加成。</p>
+    <p>在用于校准的 36,517 个同能量采样点，概率与原表的平均绝对差为 0.94 个百分点，中位数为 0.48。局部偏差可显著更大，天青沙滩 EX 的萌虻在 6 万能量处相差约 47 个百分点。模拟仅供选岛参考，实际概率可能不同。按睡意之力反查时，分数低于 100 的实际段位可能更高。</p>
+    <p>南瓜精与南瓜怪人各尺寸合并统计。梦幻、达克莱伊与 7 个节日造型缺少常规岛屿曲线，未作推算。活动限定和特殊获取方式请以游戏内公告为准。</p>
+    </details>
   </section>
 </section>
+<section id="lab" data-atlas-view="lab" hidden aria-labelledby="lab-title">
+  <div class="night-banner nb-lab">
+    <div class="night-copy"><h1 id="lab-title">宝可梦评级</h1><p>看懂个体潜力，挑出值得培养的伙伴。</p></div>
+    <svg aria-hidden="true" viewBox="0 0 460 156" class="lb-sky"><path stroke="currentColor" d="M4 80l101-15 45 31 78-60 65 21 90-32 65 39" fill="none" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>
+      <defs><path id="lb-glint" d="M0-11C1-3 3-1 9 0C3 1 1 3 0 11C-1 3-3 1-9 0C-3-1-1-3 0-11"/></defs>
+      <g fill="currentColor"><use href="#lb-glint" x="105" y="65"/><use href="#lb-glint" x="383" y="25"/><use href="#lb-glint" x="228" y="36"/><circle cx="4" cy="80" r="2"/><circle cx="150" cy="96" r="4"/><circle cx="293" cy="57" r="3"/><circle cx="448" cy="64" r="2"/></g>
+    </svg>
+  </div>
+  <nav id="lab-nav" aria-label="评级工具">
+    <a href="#rating" aria-current="location"><svg viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg>个体评级</a>
+    <a href="#strength"><svg viewBox="0 0 24 24"><path d="M4 19v-8h5m0 8V4h6v15m0-10h5v10M3 20h18"/></svg>强度排行</a>
+    <a href="#box"><svg viewBox="0 0 24 24"><path d="M3 9l3-5h12l3 5v10H3ZM3 9h18M9 13h6"/></svg>我的盒子<span id="lb-count">0</span></a>
+  </nav>
+  <section id="rating" aria-label="宝可梦个体评级">
+  <div class="rt-layout">
+    <div class="rt-form rt-card">
+      <div class="rt-row rt-top"><h3>个体配置</h3><button type="button" class="rt-link" id="rt-reset">重置配置</button></div>
+      <button type="button" id="rt-choose" aria-haspopup="dialog" aria-controls="rt-picker">选择宝可梦</button>
+      <div id="rt-evolution" role="group" aria-label="切换进化形态"></div>
+      <div class="rt-section">
+        <div class="rt-row"><label for="rt-level">评估等级</label><div id="rt-presets"></div>
+          <label class="rt-unit"><span>Lv.</span><input type="number" id="rt-level" data-key="level" inputmode="numeric" min="1" max="100" step="1" aria-label="评估等级"></label>
+        </div>
+        <div class="rt-row rt-nature"><label for="rt-nature">性格</label><select id="rt-nature" data-key="nature"></select></div>
+      </div>
+      <div class="rt-section">
+        <div class="rt-row"><h4>副技能</h4><span id="rt-active"></span></div>
+        <div id="rt-subskills"></div>
+      </div>
+      <div class="rt-section">
+        <div class="rt-row"><h4>食材组合</h4><span id="rt-combo"></span></div>
+        <div id="rt-food"></div>
+      </div>
+      <details class="rt-section rt-advanced">
+        <summary>帮忙条件与主技能</summary>
+        <div class="rt-toggles">
+          <label><input type="checkbox" data-key="favorite">喜爱树果</label>
+          <label><input type="checkbox" data-key="camp">好露营券</label>
+        </div>
+        <div class="rt-fields">
+          <label>基础主技能等级<input type="number" min="1" max="8" step="1" data-key="skillLevel" inputmode="numeric"></label>
+          <label>对照组金技保底数<input type="number" min="0" max="3" step="1" data-key="goldLocks" inputmode="numeric"></label>
+          <label>场地加成（%）<input type="number" min="0" max="100" step="1" data-key="bonus" inputmode="numeric"></label>
+          <label>固定活力（%）<input type="number" min="0" max="150" step="1" data-key="energy" inputmode="numeric"></label>
+          <label>队友帮忙奖励数<input type="number" min="0" max="4" step="1" data-key="hb" inputmode="numeric"></label>
+          <label>睡眠时长（小时）<input type="number" min="0" max="24" step="0.25" data-key="sleepHours" inputmode="decimal"></label>
+          <label>收取间隔（小时）<input type="number" min="0.25" max="24" step="0.25" data-key="checkHours" inputmode="decimal"></label>
+        </div>
+        <p>主技能等级默认按从初始形态培养计算，直接捕获进化型可自行下调。使用过主技能种子请加上相应等级，副技能加成和技能上限会自动计入。</p>
+      </details>
+    </div>
+    <div class="rt-summary">
+      <button type="button" id="rt-grade" aria-controls="rt-results" aria-live="polite" title="查看评级详情"></button>
+      <div class="rt-save-row"><button type="button" id="rt-save">存入盒子</button><button type="button" id="rt-copy" hidden>另存</button></div>
+      <span id="rt-status" role="status"></span>
+    </div>
+    <div id="rt-results" tabindex="-1"></div>
+  </div>
+  <dialog id="rt-picker" aria-labelledby="rt-title">
+    <div class="rt-row"><h3 id="rt-title">选择宝可梦</h3><button id="rt-close" type="button" aria-label="关闭选择器">×</button></div>
+    <input type="search" id="rt-query" placeholder="搜索名称、英文名或图鉴编号" aria-label="搜索宝可梦" autocomplete="off" autofocus>
+    <div id="rt-tabs"></div>
+    <div id="rt-grid"></div>
+    <p>切换宝可梦会重置个体信息，保留评估等级和帮忙条件。</p>
+  </dialog>
+</section>
+
+  <section id="strength" class="panel" aria-labelledby="sr-title">
+  <div class="sr-titlebar">
+    <h2 id="sr-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-5h4v5m1 0V4h4v12m1 0V8h4v8"/></svg>宝可梦强度排行</h2>
+    <button type="button" id="sr-reset">重置筛选</button>
+  </div>
+  <div class="sr-tabs" role="group" aria-label="每日产出排名依据">
+    <button type="button" data-axis="total" aria-pressed="true">综合能量</button>
+    <button type="button" data-axis="berryEnergy" aria-pressed="false">树果能量</button>
+    <button type="button" data-axis="foodCount" aria-pressed="false">食材产量</button>
+    <button type="button" data-axis="skills" aria-pressed="false">技能触发</button>
+    <button type="button" data-axis="helps" aria-pressed="false">帮忙次数</button>
+  </div>
+  <div class="sr-filters">
+    <label>比较条件<select id="sr-mode"><option value="base">中性性格</option><option value="clone">套用评级配置</option><option value="box">我的盒子</option></select></label>
+    <label>比较等级<select id="sr-level"><option value="">跟随评级</option><option>25</option><option>30</option><option>50</option><option>60</option><option>70</option><option value="100">100（推算）</option></select></label>
+    <label>擅长项目<select id="sr-role"><option value="">全部专长</option><option>树果</option><option>食材</option><option>技能</option><option>全能</option></select></label>
+    <label>进化阶段<select id="sr-stage"><option value="last">最终形态</option><option value="all">所有阶段</option><option value="first">初始形态</option></select></label>
+    <label>捕捉岛屿<select id="sr-map"><option value="">全部岛屿</option></select></label>
+    <label id="sr-criterion"><span>属性</span><select id="sr-target"></select></label>
+  </div>
+  <p id="sr-context"></p>
+  <div id="sr-vs" hidden>
+    <div id="sr-pair"></div>
+    <div id="sr-tips"></div>
+  </div>
+  <div id="sr-toolbar">
+    <h3 id="sr-count" role="status"></h3>
+    <div class="sr-tools">
+      <label id="sr-not-owned"><input type="checkbox" id="sr-missing">隐藏已有</label>
+      <input id="sr-query" type="search" placeholder="名称、编号或技能" autocomplete="off" aria-label="搜索排名中的宝可梦">
+    </div>
+  </div>
+  <div id="sr-rows"></div>
+  <p id="sr-empty" hidden></p>
+  <nav id="sr-paging" aria-label="强度排名翻页">
+    <button type="button" id="sr-prev">上一页</button>
+    <select id="sr-page" aria-label="排名页码"></select>
+    <button type="button" id="sr-next">下一页</button>
+  </nav>
+  <details id="sr-notes">
+    <summary>排行和捕捉建议怎么算？</summary>
+    <p>按每日预计产出从高到低排列。同分并列。中性模式不加性格和副技能，套用模式使用当前评级的性格、副技能和主技能等级。两者均沿用评级区的环境参数，按进化链估算持有量。盒子按各自保存的配置和等级比较。</p>
+    <p>综合能量用于比较直接产出，包含树果、食材基础能量与可折算的技能能量。技能触发次数不代表技能收益。辅助技能、食谱加成及队友配合可能改变实际表现。</p>
+    <p>图鉴排行逐一比较已解锁的食材组合，展示对应指标最高的组合。评级对象与盒中个体使用自身食材组合。超过当前等级上限的结果供规划参考。缺少关键数据的形态不参与排名。</p>
+    <p>捕捉建议按常规睡姿记录，优先考虑本形态或进化前形态中友好点数较少、解锁能量较低的目标。段位仅表示解锁门槛。实际出现还受睡眠类型与睡意之力影响。「隐藏已有」按盒中相同形态判断。</p>
+  </details>
+</section>
+
+  <section id="box" aria-labelledby="lb-title">
+    <div class="lb-between"><h2 id="lb-title">我的盒子</h2>
+      <div class="lb-row">
+        <button id="lb-save" type="button">＋ 存入当前个体</button>
+        <button id="lb-export" type="button">导出</button>
+        <button id="lb-import" type="button">导入</button><input type="file" id="lb-file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <p>保存在当前浏览器。换设备、换网址或清理浏览器前，可导出备份。</p>
+    <div id="lb-feedback" role="status" hidden></div>
+    <div id="lb-controls" class="lb-between" hidden>
+      <div class="lb-row"><input id="lb-query" type="search" placeholder="搜索昵称或宝可梦" aria-label="搜索我的盒子">
+        <select id="lb-order" aria-label="盒子排序"><option value="recent">最近添加</option><option value="percentile">同种百分位</option><option value="total">综合能量</option><option value="foodCount">食材数量</option><option value="skills">技能触发</option></select>
+      </div>
+      <div class="lb-row"><button id="lb-clear" type="button" hidden>清空对比</button><a id="lb-rank" href="#strength">给盒中伙伴排行 ↑</a></div>
+    </div>
+    <div id="lb-comparison" hidden></div>
+    <div id="lb-grid"></div>
+    <button type="button" id="lb-more" hidden>加载更多</button>
+  </section>
+  <details id="lab-notes" class="lb-notes"><summary>评级、排行与数据来源</summary>
+    <div id="lb-method"></div>
+    <p>个体评级比较同种潜力，强度排行比较不同宝可梦的日均产出。两者回答的问题不同。Lv.70 以上用于推演。</p>
+    <p>本站独立建模，等级与建议供培养决策参考。功能设计参考 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a>，物种资料与基础概率来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>、<a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">SleepCalc</a>。<a href="https://www.pokemonsleep.net/en/news/343133383535303430323130343638383731/" target="_blank" rel="noopener noreferrer">副技能解锁等级说明 ↗</a></p>
+  </details>
+</section>
+
 <section id="dex" data-atlas-view="dex" hidden>
   <div class="night-banner nb-dex"><div class="night-copy">
         <h1 id="dex-title">宝可梦图鉴</h1><p>查看 257 条宝可梦与形态资料，挑选两位帮手比较。</p></div></div>
@@ -364,7 +514,7 @@
     <summary>图鉴数据与计算口径</summary>
     <p>按全国图鉴编号排列。同一种宝可梦的不同形态分别列出，部分形态共用头像。选择食材会匹配任意解锁等级的候选食材。</p>
     <p>帮忙间隔和携带量采用基础值。食材率和技能率为资料站估值，未计入性格、副技能、活力等加成。岛屿列表来自出现记录，未收录常驻岛屿的宝可梦可能通过活动或特殊研究获得。</p>
-    <p>基础资料和食材组合来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>，主技能、树果及概率数据来自 <a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">宝可梦睡眠计算器</a>。两个紫色万圣节形态沿用同款橘色形态的技能和树果名称。</p>
+    <p>基础资料和食材组合来自 <a href="https://pks.raenonx.cc/zh/pokedex" target="_blank" rel="noopener noreferrer">RaenonX 图鉴</a>，主技能、树果及概率数据来自 <a href="https://sdrice.name/pokesleepcalc/zh/sleepcalc" target="_blank" rel="noopener noreferrer">宝可梦睡眠计算器</a>。两个紫色万圣节形态沿用同款橘色形态的技能和树果名称，采集参数参考 PokéSleep Super Wiki 的 <a href="https://wiki.pokesleep.com/en/pokemon/pikachu-halloween-purple" target="_blank" rel="noopener noreferrer">皮卡丘</a>、<a href="https://wiki.pokesleep.com/ja/pokemon/eevee-halloween-purple" target="_blank" rel="noopener noreferrer">伊布</a> 页面。</p>
   </details>
   <dialog id="dex-sheet" aria-labelledby="dex-sheet-title">
     <div class="dex-sheet-head">
@@ -539,7 +689,7 @@
 <a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
-<script src="./atlas-nav.js?v=f093bbc3c800"></script>
+<script src="./atlas-nav.js?v=da4325473a6e"></script>
 <script src="./data.js?v=3cb0b4334794"></script>
 <script src="./combined.js?v=e1315ed1c68b"></script>
 <script src="./research.js?v=84185d8e8569"></script>
@@ -547,22 +697,28 @@
 <script src="./slumbering.js?v=4cdddb97a4e2"></script>
 <script src="./snoozing-corrected.js?v=ae33dfaa33f8"></script>
 <script src="./app.js?v=40a9f0edd844"></script>
-<script src="./screen.js?v=1c39cf2bca06"></script>
-<script src="./week-engine.js?v=b4e4ba5541d8"></script>
+<script src="./screen.js?v=97b4e96e4995"></script>
+<script src="./week-engine.js?v=b46752cb7dd8"></script>
 <script src="./week.js?v=9b81b7c17db3"></script>
+<script src="./atlas-art.js?v=d03270545aa1"></script>
+<script src="./kitchen-data.js?v=8eddfc7a0807"></script>
+<script src="./dex-data.js?v=c155feec4926"></script>
+<script src="./style-data.js?v=6c1f284f1c52"></script>
+<script src="./eval-engine.js?v=021935f9cd77"></script>
 <script src="./encounter-data.js?v=9104c5e5e5b5"></script>
-<script src="./encounter.js?v=b082591fe44b"></script>
+<script src="./enc-sim.js?v=da9ab7ab408a"></script>
+<script src="./encounter.js?v=2782e1487d87"></script>
 <script src="./xp-core.js?v=dc0fcd51f8c6"></script>
 <script src="./xp-nap.js?v=66d633f8ac2f"></script>
 <script src="./xp-ui.js?v=1bac4c4ca094"></script>
-<script src="./atlas-art.js?v=0a00590a3d3a"></script>
-<script src="./kitchen-data.js?v=0d89d51f60af"></script>
-<script src="./dex-data.js?v=07d78bab9525"></script>
-<script src="./style-data.js?v=15a7e8728c0d"></script>
-<script src="./dex.js?v=e9514c9eb5bb"></script>
-<script src="./kitchen.js?v=f889279c3e6b"></script>
-<script src="./style-book.js?v=6ca3208b807d"></script>
-<script src="./finder.js?v=b8ca3b4bde16"></script>
-<script src="./hunt.js?v=39643f068079"></script>
-<script src="./atlas-search.js?v=fdb42f104bc7"></script>
+<script src="./dex.js?v=8465fff742e5"></script>
+<script src="./kitchen.js?v=2b9d02a71e8b"></script>
+<script src="./style-book.js?v=871ed3200477"></script>
+<script src="./finder.js?v=515d3c2bc4d4"></script>
+<script src="./hunt.js?v=c4cb09260e2a"></script>
+<script src="./lab.js?v=20c8fa3764ba"></script>
+<script src="./rating.js?v=66898b88d998"></script>
+<script src="./strength.js?v=f8e0232e0982"></script>
+<script src="./screening.js?v=7f18e18ecb48"></script>
+<script src="./atlas-search.js?v=e3fa0ceef795"></script>
 </body></html>

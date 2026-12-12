@@ -93,16 +93,16 @@
       const data=p.series.find(s=>s.island===names[island-1]);
       if(!data || data.rows[0][0]*100>power || data.rows.at(-1)[0]*100<power)continue;
       const row=data.rows.reduce((a,b)=>Math.abs(a[0]*100-power)<=Math.abs(b[0]*100-power)?a:b);
-      if(row[1]>0)candidates.push({p,row});
+      if(row[1]>0)candidates.push({p,row,simulated:data.simulated});
     }
-    for(const {p,row} of candidates.sort((a,b)=>b.row[1]-a.row[1]).slice(0,3)) {
+    for(const {p,row,simulated} of candidates.sort((a,b)=>b.row[1]-a.row[1]).slice(0,3)) {
       const a=document.createElement('a');
       a.href='#enc-analysis';
       a.title='查看'+p.name+'的相遇曲线 · 采样睡意之力 '+fmt(row[0]*100);
       const icon=new Image(38,38);
       icon.alt=''; icon.src=AtlasArt.pokemon[p.id];
       const number=document.createElement('b');
-      number.textContent=row[1].toFixed(2)+'%';
+      number.textContent=(simulated?'≈ ':'')+row[1].toFixed(2)+'%';
       a.append(icon,p.name,number);
       a.addEventListener('click',()=>{
         for(const [id,v] of [['species',p.id],['island',names[island-1]],['unit','power'],['value',fmt(power)]]) {
@@ -113,7 +113,7 @@
       });
       list.append(a);
     }
-    text('night-friends-note',candidates.length?'按已收录宝可梦的最近采样点排序。':'当前条件下暂无可展示的非零相遇数据。');
+    text('night-friends-note',candidates.length?'按最近采样点排序，≈ 为模拟估算。':'当前条件下暂无可展示的非零相遇数据。');
   }
   function split() {
     if(!model)return;

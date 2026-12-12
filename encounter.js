@@ -4,7 +4,8 @@
     if(!document.getElementById('encounter'))return;
     const el=id=>document.getElementById('enc-'+id), species=el('species'),island=el('island'),unit=el('unit'),input=el('value'),plot=el('plot'),svg=el('canvas');
     const fmt=n=>Math.round(n).toLocaleString('en-US');
-    const pc=n=>typeof n==='number' && Number.isFinite(n)?fmt(n)+'%':'—', count=r=>r && typeof r[2]==='number' && Number.isFinite(r[2])?fmt(r[2]*100)+' 只':'—';
+    const pc=n=>typeof n==='number' && Number.isFinite(n)?n.toFixed(2)+'%':'—', count=r=>r && typeof r[2]==='number' && Number.isFinite(r[2])?fmt(r[2]*100)+' 只':'—';
+    const source=s=>s.simulated?'模拟':'原表';
     const powers=row=>row[0]*100;
     const base=['萌绿之岛','天青沙滩','灰褐洞窟','白花雪原','宝蓝湖畔','黄金旧发电厂','琥褐溪谷','萌绿之岛 EX','天青沙滩 EX'];
     const colors=['#0d987f','#3670dd','#c96923','#6177a3','#8351cb','#b18700','#ce477a','#0a7856','#275b91'];
@@ -30,6 +31,19 @@
     const allNames=Array.from(new Set([...base,...catalog.flatMap(s=>s.series.map(t=>t.island))]));
     const islandFilter=el('filter-island');
     for(const name of allNames)islandFilter.add(new Option(name,name));
+    const sourceFilter=document.createElement('select');
+    sourceFilter.id='enc-filter-source';
+    sourceFilter.setAttribute('aria-label','按岛屿数据来源筛选宝可梦');
+    sourceFilter.add(new Option('全部来源',''));
+    sourceFilter.add(new Option('含原表','original'));
+    sourceFilter.add(new Option('含模拟','simulated'));
+    islandFilter.after(sourceFilter);
+    const rate=document.createElement('button');
+    rate.type='button';
+    rate.id='enc-rate';
+    rate.textContent='评级 →';
+    el('favorite').after(rate);
+    rate.addEventListener('click',()=>window.visitRating?.(String(entry.id)));
     let entry,series,list,points,requested=null,idx=-1,frame=null,marker=null,outRows=[];
     let editUnit=unit.value;
     const isPower=()=>unit.value==='power',current=()=>list.get(island.value);
@@ -54,7 +68,8 @@
       if (best === 0) summary = '当前各岛的出现概率均为 0%';
       if (best > 0) {
         const names = leading.length === 1 ? leading[0].island : leading.length + ' 座岛屿并列';
-        summary = (series.length === 1 ? names : names + '最高') + ' · ' + best.toFixed(2) + '%';
+        const origins=Array.from(new Set(leading.map(source))).join('及');
+        summary = (series.length === 1 ? names : names + '最高') + ' · ' + best.toFixed(2) + '%（'+origins+'）';
       }
       text('focuspoint',summary);
       for (const item of outRows) {
@@ -71,7 +86,7 @@
     }
     function selectAt(i,msg){
       const n=Math.max(0,Math.min(points.length-1,i));requested=points[n];
-      input.value=fmt(isPower()?requested:requested/100);input.setAttribute('aria-invalid','false');display(n,msg||'原表采样点');
+      input.value=fmt(isPower()?requested:requested/100);input.setAttribute('aria-invalid','false');display(n,msg||(current()?source(current()):'')+'采样点');
     }
     function refreshInput(){
       const n=parse(input.value),p=isPower()?n:n===null?null:n*100;
@@ -79,7 +94,7 @@
       requested=p;
       if(p<points[0] || p>points.at(-1)){input.setAttribute('aria-invalid','true');display(-1,'超出已收录的范围，暂无此次查询的概率。');return;}
       input.setAttribute('aria-invalid','false');const i=binary(p);
-      display(i,p===points[i]?'原表采样点':'显示距离输入值最近的采样点，各岛按同一睡意之力比较。');
+      display(i,p===points[i]?(current()?source(current()):'')+'采样点':'显示距离输入值最近的采样点，各岛按同一睡意之力比较。');
     }
     function render(){
       if(!points?.length || plot.clientWidth<1)return;
@@ -107,6 +122,13 @@
     function selectIsland(){
       document.getElementById('enc-to-week').hidden=!current();
       const active=current();text('primary-label',island.value+' · 至少遇到一只');el('peak').disabled=!active;
+      if(active){
+        const badge=document.createElement('span');
+        badge.className='ec-source-chip';
+        badge.dataset.simulated=active.simulated;
+        badge.textContent=active.simulated?'模拟估计':'RaenonX 原表';
+        el('primary-label').append(badge);
+      }
       el('peak').title=active?'定位到'+island.value+'已收录采样点中最高的概率':'本岛暂无该宝可梦的概率数据';
       for (const item of outRows) {
         const selected = item.s === active;
@@ -123,12 +145,16 @@
         if(!rows.length)return null;
         const at=new Map(rows.map(r=>[powers(r),r])),max=rows.reduce((best,r)=>r[1]>best[1]?r:best,rows[0]);
         const gaps=rows.slice(1).map((r,i)=>powers(r)-powers(rows[i])).filter(v=>v>0).sort((a,b)=>a-b);
-        return{island:s.island,rows,at,maxPct:max[1],peak:powers(max),interval:gaps[Math.floor(gaps.length/2)]||Infinity};
+        return{island:s.island,simulated:!!s.simulated,rows,at,maxPct:max[1],peak:powers(max),interval:gaps[Math.floor(gaps.length/2)]||Infinity};
       }).filter(Boolean).sort((a,b)=>allNames.indexOf(a.island)-allNames.indexOf(b.island));
       list=new Map(series.map(s=>[s.island,s]));points=Array.from(new Set(series.flatMap(s=>Array.from(s.at.keys())))).sort((a,b)=>a-b);
       text('name',entry.name);text('sleep',entry.sleep);text('available',fmt(series.length)+' 座岛屿');
-      island.replaceChildren();for(const name of allNames)island.add(new Option(name+(list.has(name)?'':'（暂无数据）'),name));
-      island.value=list.has(islandFilter.value)?islandFilter.value:list.has(prior)?prior:series[0].island;
+      island.replaceChildren();for(const name of allNames)island.add(new Option(name+(list.has(name)?' · '+source(list.get(name)):'（暂无数据）'),name));
+      const preferred=series.filter(s=>!sourceFilter.value||s.simulated===(sourceFilter.value==='simulated'));
+      island.value=(preferred.find(s=>s.island===islandFilter.value)||preferred.find(s=>s.island===prior)||preferred[0]||series[0]).island;
+      rate.hidden=typeof window.visitRating!=='function'||!window.AtlasDex?.some(p=>String(p.id)===String(entry.id));
+      rate.setAttribute('aria-label','给'+entry.name+'评级');
+      el('name').classList.toggle('ec-long',entry.name.length>5);
       const body=el('rows'),legend=el('legend');body.replaceChildren();legend.replaceChildren();
       outRows=series.map(s=>{
         const tr=body.insertRow(),th=document.createElement('th');
@@ -136,7 +162,11 @@
         tr.style.setProperty('--island-color',palette(s.island));
         const link=document.createElement('button');
         link.type='button';
-        link.append(swatch(s.island),s.island);
+        const badge=document.createElement('span');
+        badge.className='ec-source-chip';
+        badge.dataset.simulated=s.simulated;
+        badge.textContent=source(s);
+        link.append(swatch(s.island),s.island,badge);
         th.appendChild(link);
         tr.appendChild(th);
         const a=tr.insertCell(),b=tr.insertCell(),c=tr.insertCell();
@@ -171,7 +201,9 @@
       }
       if(requested!==null)input.value=fmt(isPower()?requested:requested/100);refreshInput();
     });
-    catalog.forEach(s=>species.add(new Option(s.name,s.id)));
+    const numbers=new Map((window.AtlasDex||[]).map(p=>[String(p.id),p.number]));
+    const dex=s=>s.dexNumber||s.dex||numbers.get(String(s.id))||Number(s.id);
+    catalog.slice().sort((a,b)=>dex(a)-dex(b)||Number(a.id)-Number(b.id)).forEach(s=>species.add(new Option(s.name,s.id)));
     const params=new URLSearchParams(location.search), linked=(n=>n===null||!/^#?\d+$/.test(n)?undefined:catalog.find(s=>s.id===Number(n.replace(/^#/,'')))||catalog.find(s=>(s.dexNumber||s.dex||(s.id===7006?37:s.id))===Number(n.replace(/^#/,''))))(params.get('pokemon'));
     species.value=String((linked||catalog.find(s=>s.series.length>1)||catalog[0]).id);
     text('coverage',fmt(catalog.length)+' 种宝可梦');
@@ -193,11 +225,20 @@
     const get=id=>document.getElementById(id), select=get('enc-species'), portrait=get('enc-portrait'), grid=get('fg-starters'), query=get('fg-gallery-query'), clear=get('fg-gallery-clear');
     if(!select || !portrait || !grid || !query || !clear)return;
     const catalog=window.ENCOUNTER_CATALOG||[];
-    const dex=p=>p.dexNumber||p.dex||(Number(p.id)===7006?37:Number(p.id));
+    const data=new Map((window.AtlasDex||[]).map(p=>[String(p.id),p]));
+    const dex=p=>p.dexNumber||p.dex||data.get(String(p.id))?.number||(Number(p.id)===7006?37:Number(p.id));
+    const avatar=p=>p.portrait||window.AtlasArt?.pokemon?.[p.id]||window.AtlasArt?.pokemon?.[dex(p)];
     const sorted=catalog.slice().sort((a,b)=>dex(a)-dex(b)||Number(a.id)-Number(b.id));
     const byId=new Map(sorted.map(p=>[String(p.id),p])), cards=new Map();let exposed=[], roving='';
     const sleepFilter = get('enc-filter-sleep');
+    const compact=window.matchMedia('(max-width:375px)');
+    const sizeFilter=()=>sleepFilter.options[0].text=compact.matches?'睡眠类型':'全部睡眠类型';
+    sizeFilter();
+    compact.addEventListener?.('change',sizeFilter);
     const islandFilter = get('enc-filter-island');
+    const sourceFilter = get('enc-filter-source');
+    const sourceMatch = s => !sourceFilter.value||!!s.simulated===(sourceFilter.value==='simulated');
+    const seriesMatch = s => sourceMatch(s)&&(!islandFilter.value||s.island===islandFilter.value);
     const onlyStars = get('enc-filter-star');
     const star = get('enc-favorite');
     const expand = get('enc-expand');
@@ -217,7 +258,8 @@
       const term=norm(raw);if(!term)return true;
       const n=term.replace(/^(?:#|no\.?|全国图鉴(?:编号)?|图鉴(?:编号)?|编号)/,'');
       if(/^\d+$/.test(n)){const wanted=Number(n);return wanted===Number(dex(p))||wanted===Number(p.id);}
-      const words=[p.name];
+      const info=data.get(String(p.id));
+      const words=[p.name,info?.name,info?.traditional,info?.english];
       if(Number(p.id)===7006)words.push('阿罗拉六尾','阿罗拉的六尾','六尾阿罗拉','alolanvulpix','vulpix');
       return words.some(s=>norm(s).includes(term));
     }
@@ -229,7 +271,7 @@
     function include(p) {
       return (!starredOnly || favorites.has(String(p.id))) &&
         (!sleepFilter.value || p.sleep === sleepFilter.value) &&
-        (!islandFilter.value || p.series.some(s => s.island === islandFilter.value)) &&
+        p.series.some(seriesMatch) &&
         matches(p, query.value);
     }
     function filter() {
@@ -238,13 +280,25 @@
       const active = filtered.indexOf(select.value);
       const start = active < limit ? 0 : Math.min(active, filtered.length - limit);
       exposed = expanded ? filtered : filtered.slice(start, start + limit);
+      grid.classList.toggle('ec-expanded',expanded&&filtered.length>limit);
       for (const [id, card] of cards) {
-        card.hidden = !exposed.includes(id);
+        const visible=exposed.includes(id);
+        card.hidden = !visible;
         card.tabIndex = -1;
         card.dataset.saved = favorites.has(id);
+        if(visible){
+          const entry=byId.get(id),filteredSeries=entry.series.filter(seriesMatch);
+          const source=filteredSeries.every(s=>s.simulated)?'模拟':filteredSeries.some(s=>s.simulated)?'混合':'原表';
+          const chip=card.querySelector('.ec-source-chip');
+          chip.textContent=source;
+          chip.dataset.simulated=String(source!=='原表');
+          const desc=filteredSeries.map(s=>s.island+' '+(s.simulated?'模拟':'原表')).join('，');
+          card.title=entry.name+' · '+desc;
+          card.setAttribute('aria-label',entry.name+'，图鉴编号 '+dex(entry)+'，'+desc);
+        }
       }
       onlyStars.setAttribute('aria-pressed', String(starredOnly));
-      clear.hidden = !(query.value || sleepFilter.value || islandFilter.value || starredOnly);
+      clear.hidden = !(query.value || sleepFilter.value || islandFilter.value || sourceFilter.value || starredOnly);
       expand.hidden = filtered.length <= limit;
       expand.setAttribute('aria-expanded',String(expanded));
       expand.querySelector('span').textContent = expanded ? '收起图鉴' : '展开全部 ' + filtered.length + ' 种';
@@ -256,10 +310,11 @@
     }
     function selectCard(id, reveal=false) {
       if (!byId.has(id)) return;
+      if(reveal)expanded=false;
       select.value = id;
       select.dispatchEvent(new Event('change',{bubbles:true}));
       const panel = get('encounter').querySelector('.enc-analysis');
-      if (reveal && panel.getBoundingClientRect().top > innerHeight * 0.6) {
+      if (reveal && (panel.getBoundingClientRect().top > innerHeight * 0.6 || panel.getBoundingClientRect().top < 70)) {
         panel.scrollIntoView({block:'start', behavior:'instant'});
         select.focus({preventScroll:true});
       }
@@ -268,10 +323,13 @@
       const id=String(p.id), code='#'+String(dex(p)).padStart(3,'0'), btn=document.createElement('button'),img=document.createElement('img');
       btn.type='button';btn.className='fg-gallery-card';btn.dataset.pokemon=id;btn.tabIndex=-1;
       btn.setAttribute('aria-label',p.name+'，图鉴编号 '+dex(p));btn.title=p.name+' · '+code;
-      img.alt='';img.width=img.height=42;img.decoding='async';if(p.portrait)img.src=p.portrait;
+      img.alt='';img.width=img.height=42;img.decoding='async';if(avatar(p))img.src=avatar(p);
       const caption=document.createElement('span'),number=document.createElement('small'),name=document.createElement('strong');
       caption.className='fg-gallery-caption';number.className='fg-gallery-code';number.textContent=code;
-      name.className='fg-gallery-name';name.textContent=Number(p.id)===7006?'六尾 · 阿罗拉':p.name;
+      name.className='fg-gallery-name';name.textContent=p.name.replace(/（(.+?)(?:的样子)?）/,' · $1');
+      const source=document.createElement('span');
+      source.className='ec-source-chip';
+      number.append(source);
       caption.append(number,name);btn.append(img,caption);btn.addEventListener('click',()=>selectCard(id,true));btn.addEventListener('focus',()=>setTab(id));grid.append(btn);cards.set(id,btn);
     }
     function showFavorite() {
@@ -285,11 +343,12 @@
     function sync() {
       const p = byId.get(select.value);
       if (!p) return;
-      if (p.portrait) { portrait.src = p.portrait; portrait.hidden = false; }
+      if (avatar(p)) { portrait.src = avatar(p); portrait.hidden = false; }
       else portrait.hidden = true;
       if (!matches(p,query.value)) query.value = '';
       if (sleepFilter.value !== p.sleep) sleepFilter.value = '';
-      if (!p.series.some(s => s.island === islandFilter.value)) islandFilter.value = '';
+      if (!p.series.some(sourceMatch)) sourceFilter.value='';
+      if (!p.series.some(seriesMatch)) islandFilter.value = '';
       if (!favorites.has(select.value)) starredOnly = false;
       for (const [id,btn] of cards) btn.setAttribute('aria-pressed', String(id === select.value));
       get('fg-gallery-selection').textContent = '已选 · ' + p.name;
@@ -297,7 +356,7 @@
       filter();
     }
     function reset() {
-      query.value = sleepFilter.value = islandFilter.value = '';
+      query.value = sleepFilter.value = islandFilter.value = sourceFilter.value = '';
       starredOnly = false;
       expanded = false;
       filter();
@@ -308,13 +367,15 @@
       filter();
       if (!exposed.length) return;
       if (!exposed.includes(select.value)) selectCard(exposed[0]);
-      else if (islandFilter.value) {
-        get('enc-island').value = islandFilter.value;
+      else if (islandFilter.value || sourceFilter.value) {
+        const active=byId.get(select.value).series.filter(seriesMatch);
+        get('enc-island').value = (active.find(s=>s.island===get('enc-island').value)||active[0]).island;
         get('enc-island').dispatchEvent(new Event('change',{bubbles:true}));
       }
     }
     sleepFilter.addEventListener('change',applyFilter);
     islandFilter.addEventListener('change',applyFilter);
+    sourceFilter.addEventListener('change',applyFilter);
     onlyStars.addEventListener('click',() => {
       starredOnly = !starredOnly;
       applyFilter();
@@ -342,8 +403,9 @@
       else get('fg-gallery-title').scrollIntoView({block:'nearest'});
     });
     clear.addEventListener('click',reset);
-    query.addEventListener('input',filter);
-    query.addEventListener('search',filter);
+    function updateQuery(){expanded=false;filter();}
+    query.addEventListener('input',updateQuery);
+    query.addEventListener('search',updateQuery);
     query.addEventListener('keydown',e=>{
       if(e.isComposing || e.keyCode===229)return;
       if(e.key==='Escape'&&query.value){e.preventDefault();reset();}

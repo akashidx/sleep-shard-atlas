@@ -37,5 +37,64 @@
 @media(max-width:520px){#enc-comparison{font-size:12px}#enc-comparison th,#enc-comparison td{padding:7px 4px}#enc-comparison thead th{font-size:11px}#enc-comparison .enc-swatch{width:11px;margin-right:4px}.enc-plothead span{gap:4px}.enc-plothead{gap:4px}#enc-peak{padding:5px 8px}.enc-controls label,.enc-controls .enc-input{flex:1 1 calc(50% - 12px);min-width:0}}
 
 .enc-shortcut{background:#a8dcc323;border-color:#b9efd25c;color:#edfff3;}
+/* Gallery and island provenance */
+#encounter .ec-source-chip,#weekly #hunt .ec-source-chip{
+  display:inline-block;flex:none;white-space:nowrap;vertical-align:middle;
+  margin-left:5px;padding:2px 5px;line-height:1.3;font-size:11px;
+  letter-spacing:0;font-weight:700;color:#12725e;background:#ddf4eb;border-radius:6px
+}
+#encounter .ec-source-chip[data-simulated=true],#weekly #hunt .ec-source-chip[data-simulated=true]{color:#8a5314;background:#fff0cf}
+#encounter #enc-primary-label .ec-source-chip,#weekly #hunt .ec-source-chip{font-size:12px;margin-left:7px}
+#encounter #enc-primary-label .ec-source-chip{display:table;margin:5px 0 0}
+body.field-guide #encounter .fg-gallery-tools{grid-template-columns:minmax(165px,1fr) 142px 156px 112px auto}
+body.field-guide #encounter .fg-gallery-tools select{padding-right:6px}
+body.field-guide #encounter .fg-gallery-code{display:flex;align-items:center;line-height:1.2}
+#encounter #fg-starters .ec-source-chip{font-size:10px;padding:1px 4px;margin-left:3px}
+body.field-guide #encounter #fg-starters.ec-expanded{max-height:min(50vh,490px);overflow-y:auto;padding:4px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bcc9e4 transparent}
+body.field-guide #encounter #enc-name.ec-long{font-size:16px;text-wrap:balance}
+body.field-guide #encounter .enc-species{gap:8px}
+#encounter #enc-rate{
+  flex:none;padding:8px 9px;min-height:37px;font-size:13px;font-weight:700;
+  border:1px solid #dce6ff;background:#edf3ff;color:#345ac6;border-radius:10px;white-space:nowrap
+}
+#encounter #enc-rate:hover{background:#deeaff}
+body.field-guide #encounter #enc-legend button{gap:4px}
+body.field-guide #encounter #enc-legend button .ec-source-chip{margin:0}
+@media (min-width:996px){
+  body.field-guide #encounter .enc-controls{grid-template-columns:minmax(301px,1.35fr) minmax(194px,1fr) minmax(137px,.78fr) minmax(154px,1fr)}
+  body.field-guide #encounter .enc-emblem{width:54px;height:54px}
+  body.field-guide #encounter #enc-portrait{width:48px;height:48px}
+  body.field-guide #encounter .enc-species .enc-person{flex:1;min-width:0}
+  body.field-guide #encounter .enc-species .enc-person p{font-size:12px}
+}
+@media (max-width:1100px){
+  body.field-guide #encounter .fg-gallery-tools{width:100%;grid-template-columns:minmax(145px,1fr) minmax(135px,.7fr) minmax(150px,.85fr) minmax(106px,.55fr) auto}
+}
+@media (max-width:790px){
+  body.field-guide #encounter .fg-gallery-tools{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  body.field-guide #encounter .fg-gallery-tools select{grid-row:2;font-size:13px;padding-left:7px;padding-right:3px;background-position:right 3px center}
+  body.field-guide #encounter .fg-gallery-search{grid-column:1/-1;grid-row:1;width:auto;margin-right:110px}
+  body.field-guide #encounter #enc-filter-star{grid-column:3;grid-row:1;width:104px;justify-self:end}
+  body.field-guide #encounter .fg-gallery-tools #enc-filter-sleep{grid-column:1}
+  body.field-guide #encounter .fg-gallery-tools #enc-filter-island{grid-column:2}
+  body.field-guide #encounter .fg-gallery-tools #enc-filter-source{grid-column:3}
+}
+@media (max-width:730px){
+  body.field-guide #encounter #enc-comparison button{display:inline-block}
+  body.field-guide #encounter #enc-comparison .ec-source-chip{display:table;margin:2px 0;font-size:10px}
+  body.field-guide #encounter #enc-chance{font-size:clamp(30px,8vw,35px)}
+  body.field-guide #encounter .fg-gallery-code{font-size:0}
+  #encounter #fg-starters .ec-source-chip{margin-left:0}
+  body.field-guide #encounter .fg-gallery-caption{align-items:center}
+}
+@media (max-width:420px){
+  body.field-guide #encounter .fg-gallery-tools select{font-size:12px;padding-left:4px;padding-right:1px}
+  body.field-guide #encounter .enc-species{gap:5px}
+  body.field-guide #encounter .enc-selector h3{font-size:17px}
+  body.field-guide #encounter .enc-emblem{width:42px;height:42px}
+  body.field-guide #encounter #enc-portrait{width:38px;height:38px}
+  body.field-guide #encounter .enc-species .enc-person p,body.field-guide #encounter .enc-species .enc-person #enc-available{font-size:11px}
+  #encounter #enc-rate{font-size:12px;padding:8px 6px}
+}
 @media(max-width:620px){.bar nav{gap:8px}.bar nav .navnotes{display:none}.bar nav a{white-space:nowrap}.hero .herotext{max-width:100%}.heroquery{margin-top:2px}}
 @media(max-width:420px){.bar{height:auto;min-height:55px;flex-wrap:wrap;padding:8px 0;row-gap:3px}.bar nav{flex:1 0 100%;justify-content:space-between}.bar nav a{padding:3px 0}.bar .brand img{width:25px;height:25px}.bar .brand{font-size:16px}.enc-shortcut{margin-left:0}}

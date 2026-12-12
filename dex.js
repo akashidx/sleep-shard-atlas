@@ -12,7 +12,10 @@
     get('count').textContent = '图鉴数据尚未加载，请刷新页面。';
     return;
   }
-  const encounters = new Set((window.ENCOUNTER_CATALOG || []).map(p => String(p.id)));
+  const encounters = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id),p.series.filter(s=>s.rows?.length)]));
+  const encounterId = p => p.id.replace(/^(71[01])-[234]$/, '$1');
+  const grouped = p => /^(710|711)$/.test(encounterId(p));
+  const carry = p => window.AtlasEval?.baseCarry?.(p) ?? p.carry;
   const byId = new Map(catalog.map(p => [p.id, p]));
   const islands = {
     1:'萌绿之岛', 2:'天青沙滩', 3:'灰褐洞窟', 4:'白花雪原', 5:'宝蓝湖畔',
@@ -26,6 +29,7 @@
     '飞行':'#e3edff', '钢':'#e5eff6', '格斗':'#ffdfde', '一般':'#f5eddf'
   };
   const sheet = get('sheet');
+  const home = sheet.parentElement;
   const pageSize = 24;
   let specialty = '', page = 1, matches = catalog;
   const picks = new Set();
@@ -37,7 +41,7 @@
   const interval = sec => Math.floor(sec/60) + '分' + (sec%60 ? sec%60 + '秒' : '');
   const metric = p => {
     switch (get('sort').value) {
-      case 'carry': return '携带 ' + p.carry;
+      case 'carry': return '携带 ' + carry(p);
       case 'foodRate': return '食材 ' + rate(p.foodRate);
       case 'skillRate': return '技能 ' + rate(p.skillRate);
       default: return '<span class="dex-duration" aria-label="基础帮忙间隔 ' + interval(p.seconds) +
@@ -53,7 +57,7 @@
   for (const type of Object.keys(palettes)) get('type').add(new Option(type, type));
 
   function updateSelection() {
-    for (const btn of root.querySelectorAll('[data-pick]')) {
+    for (const btn of document.querySelectorAll('#dex [data-pick], #dex-sheet [data-pick]')) {
       const id = btn.dataset.pick, active = picks.has(id);
       const action = active ? '移出对比' : '加入对比';
       btn.disabled = picks.size === 2 && !active;
@@ -110,6 +114,7 @@
     });
     const sort = get('sort').value;
     if (sort === 'speed') matches.sort((a,b) => a.seconds - b.seconds);
+    else if (sort === 'carry') matches.sort((a,b) => carry(b)-carry(a));
     else if (sort !== 'number') matches.sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1));
     for (const item of root.querySelectorAll('[data-spec]')) item.setAttribute('aria-pressed', String(item.dataset.spec === specialty));
     page = 1;
@@ -153,7 +158,7 @@
     }
   }
   function styleMatrix(p) {
-    const entries = thresholds.get(p.id);
+    const entries = thresholds.get(encounterId(p));
     if (!entries) return '<h3>出现岛屿</h3><p>'+mapNames(p)+'</p>';
     const rows = [...entries].sort((a,b)=>Math.min(...Object.values(a[1]).map(v=>v.energy))-Math.min(...Object.values(b[1]).map(v=>v.energy)));
     return '<h3>各岛睡姿门槛</h3><p class="dex-sub">点选段位查看解锁能量与睡姿。横线表示常规表中未收录。</p>' +
@@ -162,11 +167,11 @@
       [1,2,3,4].map(n=> {
         if (!levels[n]) return '<td>—</td>';
         const {rank,energy}=levels[n];
-        return '<td><button type="button" data-map="'+map+'" data-energy="'+energy+'" data-mon="'+p.id+'" data-star="'+n+'" title="'+energy.toLocaleString('zh-CN')+' 能量">'+rank+'</button></td>';
+        return '<td><button type="button" data-map="'+map+'" data-energy="'+energy+'" data-mon="'+encounterId(p)+'" data-star="'+n+'" title="'+energy.toLocaleString('zh-CN')+' 能量">'+rank+'</button></td>';
       }).join('')+'</tr>').join('')+'</tbody></table>';
   }
   const stats = [
-    ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', p => p.carry],
+    ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', carry],
     ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
     ['树果', p => p.fruit + ' ×' + p.berryQty], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
     ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
@@ -190,12 +195,17 @@
   }
   function details(p) {
     sheet.classList.remove('dex-compare-open');
-    const button = encounters.has(p.id) ? '<button type="button" data-encounter="' + p.id + '">查看出现概率</button>' : '';
+    const id=encounterId(p), series=encounters.get(id)||[];
+    const source = series.every(s=>s.simulated) ? '模拟估算' : series.some(s=>s.simulated) ? '含模拟估算' : '';
+    const detail = [grouped(p)?'合并尺寸':'',source].filter(Boolean).join(' · ');
+    const button = series.length ? '<button type="button" data-encounter="' + id + '">查看出现概率' + (detail?'（'+detail+'）':'') + '</button>' : '';
+    const rating = typeof window.visitRating==='function' ? '<button type="button" data-rate="'+p.id+'">评级此宝可梦</button>' : '';
     showSheet(code(p) + ' · ' + p.name,
       '<div class="dex-profile" style="--dex-tint:' + palettes[p.type] + '">' + image(p,112) +
         '<div><h3>' + p.name + '</h3><p lang="en">' + p.english + '</p>' +
         '<div class="dex-tags"><span>' + p.type + '</span><span>' + p.specialty + '专长</span><span>' + p.sleep + '</span></div></div></div>' +
-      '<div class="dex-sheet-actions"><button type="button" data-pick="' + p.id + '"></button>' + button +
+      (series.length?'':'<p class="dex-sub">'+(p.name.includes('万圣节')||p.name.includes('佳节')?'节日限定造型':'特殊获取的宝可梦')+'暂缺常规岛屿的相遇数据。</p>')+
+      '<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
         '<button type="button" data-train="'+p.expType+'" title="沿用当前培养计划并切换经验类型">计算培养成本</button>'+
         '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
       '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value(p) + '</dd></div>').join('') + '</dl>' +
@@ -235,9 +245,31 @@
     filter();
     requestAnimationFrame(() => get('filters').scrollIntoView({block:'start',behavior:'instant'}));
   };
+  // A global search result opens the main catalogue, even when invoked from the lab.
+  let globalSearch=false;
+  document.getElementById('search-results')?.addEventListener('click',()=>{
+    globalSearch=true;
+    setTimeout(()=>{globalSearch=false;},0);
+  },true);
+  function mountSheet(inLab) {
+    sheet.classList.toggle('dex-portal',inLab);
+    const target=inLab?document.body:home;
+    if(sheet.parentElement!==target) target.append(sheet);
+  }
+  sheet.addEventListener('close',()=>{if(!sheet.open)mountSheet(false);});
+  const lab=document.getElementById('lab');
+  if(lab) new MutationObserver(()=>{
+    if(lab.hidden && sheet.open && sheet.classList.contains('dex-portal'))sheet.close();
+  }).observe(lab,{attributes:true,attributeFilter:['hidden']});
   window.openAtlasDex = id => {
     const entry = byId.get(String(id));
     if (!entry) return false;
+    if (lab&&!lab.hidden&&!globalSearch) {
+      mountSheet(true);
+      details(entry);
+      return true;
+    }
+    mountSheet(false);
     if (root.hidden) navigate('dex');
     requestAnimationFrame(() => { if (!root.hidden) details(entry); });
     return true;
@@ -273,11 +305,17 @@
     const box = sheet.getBoundingClientRect();
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) sheet.close();
   });
-  root.addEventListener('click', e => {
+  function handleAction(e) {
     const button = e.target.closest('button');
     if (!button) return;
     const {spec, entry, pick, drop, encounter} = button.dataset;
-    const {map,energy,mon,star,train}=button.dataset;
+    const {map,energy,mon,star,train,rate}=button.dataset;
+    if(rate) {
+      sheet.close();
+      const current=window.getRating?.();
+      window.visitRating(rate,current?.id===rate?current.config:undefined);
+      return;
+    }
     if (train) {
       sheet.close();
       const group=document.getElementById('xp-group');
@@ -306,7 +344,9 @@
       select.dispatchEvent(new Event('change',{bubbles:true}));
       requestAnimationFrame(() => document.querySelector('#encounter .enc-species')?.scrollIntoView({block:'start',behavior:'instant'}));
     }
-  });
+  }
+  root.addEventListener('click',handleAction);
+  sheet.addEventListener('click',e=>{if(!root.contains(sheet))handleAction(e);});
   new MutationObserver(() => {
     if (root.hidden && sheet.open) sheet.close();
   }).observe(root, {attributes:true, attributeFilter:['hidden']});
