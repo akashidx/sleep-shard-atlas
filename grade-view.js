@@ -11,7 +11,24 @@
   const delta=(n,d=1)=>!Number.isFinite(n)?'—':(n>0.0001?'+':'')+num(n,d)+'%';
   const boost=r=>r==null?'—':delta((r-1)*100,2);
   const star='<svg aria-hidden="true" viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="23" fill="#fff2" stroke="#ffeda4" stroke-width="1.4" stroke-dasharray="2 3"/><path fill="#ffdb83" stroke="#fff7ca" stroke-width="1.1" d="M26 8q3 14 16 17-13 3-16 18-4-15-17-18 13-3 17-17Z"/><path fill="#fff8d6" d="m36 8 1.6 4.4L42 14l-4.4 1.6L36 20l-1.6-4.4L30 14l4.4-1.6Z"/></svg>';
-  const api={mode:'rank',expanded:false,labels,num,metric,delta,boost,render};
+  const api={mode:'rank',expanded:false,labels,num,metric,delta,boost,render,shareData};
+  const emptySkills=()=>['','','','',''];
+  // The export is a separate, reproducible field scenario. Neither the editor
+  // nor the team's island or inventory settings are written back here.
+  function shareData(view){
+    const {p}=view;
+    const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
+    const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
+    const r=E.evaluate(p,c),ranks=E.ranks(p,c);
+    const baseline=E.evaluate(p,{...c,hb:0,subskills:emptySkills(),nature:'neutral'});
+    const normal=r.fullBag?E.evaluate(p,{...c,fullBag:false}):null;
+    return {...view,c,r,ranks,normal,bonuses:abilityBonuses(r,baseline),island:E.maps[c.map]?.name||'本系喜好岛'};
+  }
+  function abilityBonuses(r,base){
+    const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
+    return [['总能量',gain('total')],['帮忙速度',delta((base.interval/r.interval-1)*100)],['树果能量',gain('berryEnergy')],['食材能量',gain('foodEnergy')],
+      ['技能发动率',gain('skillRate')],['食材发现率',gain('foodRate')],['技能次数',gain('skills')],['携带上限',gain('carry')]];
+  }
   function render(p,c,r){
     const g=r.graduation||AtlasGraduation.evaluate(p,c);
     const kind=kindNames[g.kind],criterion=basisNames[g.kind];
@@ -21,7 +38,7 @@
     const rankOf=x=>tier?x.denseRank:x.rank;
     const sizeOf=x=>tier?x.distinct:x.samples;
     const effect=key=>ref[key]?100*(r[key]/ref[key]-1):null;
-    const bonuses=[['总能量',delta(effect('total'))],['帮忙速度',delta((ref.interval/r.interval-1)*100)],['树果能量',delta(effect('berryEnergy'))],['食材能量',delta(effect('foodEnergy'))],['技能发动率',delta(effect('skillRate'))],['食材发现率',delta(effect('foodRate'))],['技能次数',delta(effect('skills'))],['携带上限',delta(effect('carry'))]];
+    const bonuses=abilityBonuses(r,ref);
     const nature=E.natures.find(n=>n.id===c.nature)||E.natures[0];
     const skills=c.subskills.map(id=>E.subskills.find(s=>s.id===id)||E.subskills[0]);
     const missing=c.subskills.slice(0,g.slotCount).filter(s=>!s).length;
@@ -61,10 +78,10 @@
     const f=key=>delta(effect(key));
     const list=Object.keys(labels).map((key,i)=>{
       const x=ranks[key],value=metric(key,x.value),rank=rankOf(x);
-      const mute=c.hours===3&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(key);
+      const mute=!E.metricAvailable(key,c);
       return `<button type="button" class="gv-row" data-sort="${key}" ${i>=6&&!api.expanded&&key!==k?'hidden':''} ${mute?'disabled':''} aria-pressed="${key===k}">
         <span>${labels[key]}</span><span>${mute?'—':value}</span><span class="${effect(key)>0?'gv-up':effect(key)<0?'gv-down':''}">${mute?'—':f(key)}</span>
-        <b>${mute?'不发动':rank==null?'并列':(x.estimated?'≈':'')+num(rank)}</b></button>`;
+        <b>${mute?(key.startsWith('food')?'不采集':'不发动'):rank==null?'并列':(x.estimated?'≈':'')+num(rank)}</b></button>`;
     }).join('');
     const details=`<div class="rt-row"><h3>同种排名</h3><div class="gv-switch" role="group" aria-label="名次算法">
       <button type="button" data-rank-mode="rank" aria-pressed="${!tier}">组合名次</button><button type="button" data-rank-mode="tier" aria-pressed="${tier}">效率档位</button></div></div>

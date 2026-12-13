@@ -35,7 +35,7 @@
     const box=get('berries');
     box.hidden=!island;
     if(!island)return;
-    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.hours]);
+    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.hours,c.fullBag]);
     if(lastBerries===key)return;
     lastBerries=key;
     const group=(name,items,text)=>{
@@ -50,7 +50,7 @@
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
      group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
      (ex?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
-     (ex&&c.favTypes.length?group('exFood',c.favTypes,'每次采集多 1 个食材')+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
+     (ex&&c.favTypes.length?(c.fullBag?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
     const focus=box.contains(document.activeElement)?document.activeElement.dataset:null;
     box.innerHTML=markup;
     if(focus)box.querySelector('[data-list="'+focus.list+'"][data-type="'+focus.type+'"]')?.focus({preventScroll:true});
@@ -63,7 +63,10 @@
     const whistle=c.hours===3,island=maps[c.map];
     const own=Number(r.active.includes('helperBonus'));
     const skill=r.skillLevel===r.skillCap?'技能满级':'技能 Lv.'+r.skillLevel;
-    get('brief').textContent=[(island?.name||'岛屿')+' +'+c.bonus+'%',whistle?'帮手哨':c.energy===100?'满活力':'活力 '+c.energy+'%',whistle?'3 小时':skill,c.hours===168?'一周':''].filter(Boolean).join(' · ');
+    get('brief').textContent=[(island?.name||'岛屿')+' +'+c.bonus+'%',whistle?'帮手哨':c.energy===100?'满活力':'活力 '+c.energy+'%',whistle?'3 小时':r.fullBag?'全天满包':skill,c.hours===168?'一周':''].filter(Boolean).join(' · ');
+    const bag=get('fullbag');
+    bag.hidden=!engine.canFullBag(p);
+    bag.querySelector('small').textContent=whistle?'帮手哨不受背包限制，仍可获得食材':'只收树果，不采食材、不发动技能';
     get('helpers').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.helpers===c.hb)));
     get('helper-note').textContent=own?'自己另计 1 层':'不含自己';
     get('helper-total').textContent='队友 '+c.hb+' 层 + 自己 '+own+' 层，共 '+(c.hb+own)+' 层帮手奖励。计入帮忙速度副技能后，帮忙间隔缩短 '+r.reduction+'%（上限 35%）。';
@@ -77,20 +80,25 @@
     get('evolutions').disabled=!evoMax;
     setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n+1===r.skillCap?'（满级）':n>=r.skillCap?'（超上限）':''))).join(''));
     get('alternate').hidden=String(p.id)!=='151';
-    get('skill').textContent=r.skillSummary;
+    get('skill').textContent=r.fullBag?'全天满包，不发动技能':r.skillSummary;
     get('speed').textContent='每 '+interval(r.interval)+' 帮忙一次';
     pack.textContent='基础持有量填 0 时使用图鉴值 '+engine.baseCarry(p)+'。实际可携带 '+r.carry+' 个'+(r.ribbon.speed?'，缎带缩短 '+r.ribbon.speed+'% 帮忙间隔':'')+'。';
     const auto=engine.evaluate(p,{...c,judge:'auto'});
     get('judge').options[0].textContent='自动 · '+engine.judgeOptions[auto.metricKey];
-    for(const option of get('judge').options)option.disabled=whistle&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(option.value);
+    for(const option of get('judge').options)option.disabled=!engine.metricAvailable(option.value,c);
     const available={energy:AtlasGraduation.kind(p)==='energy',direction:[252,253,254,390,391,392,627,628,778].includes(+p.id),dragon:+p.id===381};
     root.querySelectorAll('[data-gv]').forEach(el=>el.hidden=!available[el.dataset.gv]);
     root.querySelector('[data-key=dragonCount] option').disabled=!!c.latiasActive;
     for(const field of root.querySelectorAll('.rt-form [data-key]')){
       const k=field.dataset.key;
-      if(field.type==='checkbox')field.checked=!!c[k];
+      if(k==='fullBag'){
+        field.checked=r.fullBag;
+        field.disabled=whistle||bag.hidden;
+      }
+      else if(field.type==='checkbox')field.checked=!!c[k];
       else if(field!==document.activeElement||field.type!=='number')field.value=c[k];
-      if(['skillBoost','camp','pityMode','energy','checkHours','sleepHours'].includes(k))field.disabled=whistle;
+      if(['camp','energy'].includes(k))field.disabled=whistle;
+      if(['skillBoost','pityMode','checkHours','sleepHours'].includes(k))field.disabled=whistle||r.fullBag;
     }
     for(const button of get('group').querySelectorAll('button')){
       const selected=c.subskills.includes(button.dataset.quick);
@@ -101,7 +109,7 @@
   }
   function change(key,value) {
     const patch={[key]:value};
-    if(key==='hours'&&value===3&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(c.judge))patch.judge='auto';
+    if(key==='hours'&&!engine.metricAvailable(c.judge,{...c,hours:value}))patch.judge='auto';
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];

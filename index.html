@@ -1,13 +1,20 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=1bfd3edb8ae4">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=b9be8a6f45f0">
 </head>
 <body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
   <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
   <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
-  <div class="nav-tools"><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
+  <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
+<dialog id="release-dialog" aria-labelledby="release-title">
+  <div class="news-sky"><span>眠岛手记　 /　v16.2 更新公告</span><h2 id="release-title">晒出评级，也晒出一天的收获</h2>
+    <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
+  <div class="news-body"><section><b aria-hidden="true">01</b><div><h3>个体分享图新增产出明细</h3><p>每天能收多少树果和食材，技能预计发动几次？现在都能在总能量旁看到。同种食材合并，只显示图标和数量。</p></div></section><section><b aria-hidden="true">02</b><div><h3>同种排名按类型精简</h3><p>树果型和能量型只看总能量。食材型另列食材能量排名，功能型另列技能发动率排名。</p></div></section><section><b aria-hidden="true">03</b><div><h3>树果型可以模拟全天满包</h3><p>在「个体配置」开启「全天满包」，只计算树果收益。也可以在分享图里切换「满包预览」，对比正常收取和满包的能量差。</p></div></section><section><b aria-hidden="true">04</b><div><h3>全队贡献，一图看清</h3><p>在「队伍分析」选好单日、一周、周日或帮手哨，点「队伍分享图」对比每位队员的贡献。食材按全队预计产量排序。</p></div></section>
+  <p class="news-tip">个体图按本系喜好树果和 95% 岛屿加成计算，计入队友和自身的金帮。队伍图沿用你的岛屿设置。两种图都能选「星月夜」或「晨曦」，下载超清 PNG。</p></div>
+  <nav aria-label="体验更新"><a href="#rating">个体评级</a><a href="#team">队伍分析</a></nav>
+</dialog>
 <dialog id="site-search" aria-labelledby="atlas-search-label">
   <div class="search-header"><h2 id="atlas-search-label">全站搜索</h2><button type="button" id="search-close" aria-label="关闭搜索">×</button></div>
   <label><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input autocomplete="off" id="global-query" placeholder="搜索宝可梦、料理、食材或工具" type="search" aria-label="搜索宝可梦、料理、食材或工具"></label>
@@ -339,6 +346,7 @@
         <div><strong id="rs-helper-title">队友帮手奖励</strong><small id="rs-helper-note">不含自己</small></div>
         <div id="rs-helpers" role="group" aria-labelledby="rs-helper-title" aria-describedby="rs-helper-note"><button type="button" data-helpers="0" aria-label="队友帮手奖励 0 层" aria-pressed="false">0</button><button type="button" data-helpers="1" aria-label="队友帮手奖励 1 层" aria-pressed="false">1</button><button type="button" data-helpers="2" aria-label="队友帮手奖励 2 层" aria-pressed="false">2</button><button type="button" data-helpers="3" aria-label="队友帮手奖励 3 层" aria-pressed="false">3</button><button type="button" data-helpers="4" aria-label="队友帮手奖励 4 层" aria-pressed="false">4</button></div>
       </div>
+      <label id="rs-fullbag" hidden><input type="checkbox" data-key="fullBag"><span><b>全天满包</b><small>只收树果，不采食材、不发动技能</small></span></label>
       <details class="rt-advanced" id="rs-settings">
         <summary><span>计算设置</span><small id="rs-brief"></small></summary>
         <div class="rs-inner">
@@ -411,8 +419,12 @@
     </div>
     <div id="rt-results" tabindex="-1"></div>
   </div>
-  <dialog id="ga-dialog" aria-labelledby="ga-heading">
-  <header><h3 id="ga-heading">分享个体评价</h3><button type="button" aria-label="关闭分享图" id="ga-close">×</button></header>
+  <dialog id="ga-dialog" aria-labelledby="ga-heading" aria-describedby="ga-conditions">
+  <header>
+    <div class="ga-title"><h3 id="ga-heading">分享个体评价</h3><p id="ga-conditions"></p></div>
+    <button type="button" id="ga-bag" aria-pressed="false" aria-label="仅在分享图中预览全天满包" hidden>满包预览</button>
+    <button type="button" aria-label="关闭分享图" id="ga-close">×</button>
+  </header>
   <div id="ga-frame"><img id="ga-img" hidden alt="个体评价分享图预览"><span role="status" id="ga-busy">正在绘制评价图…</span></div>
   <div id="ga-styles" role="group" aria-label="卡片主题"><button type="button" data-theme="dusk" aria-pressed="true">星月夜</button><button type="button" data-theme="dawn" aria-pressed="false">晨曦</button></div>
   <div id="ga-actions"><a id="ga-save" role="button" download>下载超清 PNG</a><button type="button" id="ga-send" hidden>分享</button></div>
@@ -777,8 +789,8 @@
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
 <script src="./atlas-art.js?v=d03270545aa1"></script>
-<script src="./atlas-core.js?v=8cd51f48c32a"></script>
+<script src="./atlas-core.js?v=b72b65fc656a"></script>
 <script src="./encounter-data.js?v=9104c5e5e5b5"></script>
 <script src="./enc-sim.js?v=c35b5e1472e8"></script>
-<script src="./atlas-tools.js?v=7d51c42c4919"></script>
+<script src="./atlas-tools.js?v=2b73126833b7"></script>
 </body></html>

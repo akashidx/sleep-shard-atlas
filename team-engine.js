@@ -76,7 +76,7 @@
   function prepare(row,index,opts,env){
     const p=dex.get(String(row?.id));
     if(!p)throw new RangeError('未知宝可梦编号 '+row?.id);
-    const c={...row.config,...env,hours:24,energy:0,hb:0};
+    const c={...row.config,...env,fullBag:false,hours:24,energy:0,hb:0};
     const v=E.evaluate(p,c);
     if(!v.valid)throw new RangeError('缺少基础数据 '+p.name);
     const nature=E.natures.find(n=>n.id===v.config.nature);

@@ -19,7 +19,7 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,selected.config,revision.row.uid,revision.name,revision.row.inventory);
+ copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.row.uid,revision.name,revision.row.inventory);
  const delta=sim(copy).totals.total-A.data.totals.total;
  handoff.firstElementChild.textContent=revision.name+' · 队伍日能量 '+(delta>0?'+':'')+f(delta);
 }
@@ -32,7 +32,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,selected.config,v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;

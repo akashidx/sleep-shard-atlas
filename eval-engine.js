@@ -101,6 +101,16 @@
   ].map(([id,name,rate])=>({id,name,rate}));
   const canShine=p=>!['151','491','9007'].includes(String(p.id));
   const judgeOptions={total:'综合能量',berryEnergy:'树果能量',foodEnergy:'食材能量',foodCount:'采集食材数',skills:'主技能触发',skillRate:'主技能发动率',foodRate:'食材发现率',helps:'帮忙次数',berryCount:'树果数量',skillEnergy:'技能能量',effectiveSkillRate:'含保底发动率',carry:'持有上限'};
+  // Keep the berry specialist's preference across periods. A whistle always
+  // yields normal berry + ingredient rolls, regardless of inventory.
+  // Use the rating role (including Darkrai), not the cross-species dex filter.
+  const canFullBag=p=>window.AtlasGraduation?AtlasGraduation.kind(p)==='fruit':p.specialty==='树果';
+  const isFullBag=c=>c.fullBag===true&&c.hours!==3;
+  function metricAvailable(key,c){
+    if(['skillRate','skills','effectiveSkillRate','skillEnergy'].includes(key))return c.hours!==3&&!isFullBag(c);
+    if(['foodRate','foodEnergy','foodCount'].includes(key))return !isFullBag(c);
+    return true;
+  }
   const ribbonHours=[0,200,500,1000,2000];
   function ribbonEffect(p,hours){
     const next=p.next||[],remaining=next.some(id=>byId.get(String(id))?.next?.length)?2:next.length?1:0;
@@ -124,7 +134,7 @@
     const evolutions=stages(p);
     return {level:60,nature:'neutral',subskills:['','','','',''],slots:[0,0,0],camp:false,favorite:false,bonus:0,
       shiny:false,map:0,favTypes:[],exFood:[],exBerry:[],skillId:p.id==='151'?'13':'',skillBoost:1,hours:24,ribbon:0,pityMode:true,carryBase:0,judge:'auto',
-      direction:'normal',dragonCount:1,latiasActive:false,pityOn:false,seed:true,
+      direction:'normal',dragonCount:1,latiasActive:false,pityOn:false,seed:true,fullBag:false,
       evolutions,skillLevel:1+evolutions,energy:80,sleepHours:8.5,checkHours:3,hb:0,goldLocks:0};
   }
   // The individual evaluator models full investment. Team templates and
@@ -140,6 +150,8 @@
     const favTypes=island?.types.length?[...island.types]:pickTypes(c.favTypes);
     const exKeys=key=>island?.boost?pickTypes(c[key]).filter(t=>favTypes.includes(t)):[];
     const hours=[3,24,168].includes(+c.hours)?+c.hours:24;
+    const fullBag=c.fullBag===true&&canFullBag(p);
+    const judge=typeof c.judge==='string'&&Object.hasOwn(judgeOptions,c.judge)?c.judge:'auto';
     const seen=new Set();
     return {
       level:int(c.level,1,100,60),nature:byNature.get(String(c.nature).toLowerCase())?.id||'neutral',
@@ -151,7 +163,7 @@
       slots:foodLevels.map((lv,i)=>int(c.slots?.[i],0,(p?.ingredients?.[lv]?.length||1)-1,0)),
       camp:!!c.camp,favorite:map?favTypes.includes(p.type):!!c.favorite,bonus:bound(c.bonus,0,100,0),
       map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),hours,shiny:canShine(p)&&!!c.shiny,
-      judge:typeof c.judge==='string'&&Object.hasOwn(judgeOptions,c.judge)?c.judge:'auto',
+      fullBag,judge:fullBag&&hours!==3&&!metricAvailable(judge,{hours,fullBag})?'auto':judge,
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
       direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
       dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
@@ -186,10 +198,10 @@
   }
   function setup(p,c) {
     if(!p||!(p.seconds>0&&p.carry>0&&p.berryQty>0&&p.foodRate>0&&p.skillRate>0&&berryBase[p.type]>0)) return null;
-    const field=maps[c.map],whistle=c.hours===3;
+    const field=maps[c.map],whistle=c.hours===3,fullBag=isFullBag(c);
     const ex=field?.boost&&!whistle;
     const exInterval=!ex?1:!c.favorite?1+field.penalty/100:c.favTypes[0]===p.type?1-field.boost/100:1;
-    const foodExtra=ex&&c.exFood.includes(p.type)?1:0;
+    const foodExtra=ex&&!fullBag&&c.exFood.includes(p.type)?1:0;
     // Whistles keep the EX berry value, but ignore its speed and food bonuses.
     // https://wikiwiki.jp/poke_sleep/どうぐ/おてつだいホイッスル
     const berryMultiplier=field?.boost&&c.exBerry.includes(p.type)?2.4:c.favorite?2:1;
@@ -208,18 +220,18 @@
       p.specialty==='技能'&&(!!burst||choice.name==='能量填充M'||p.number===54||p.number===55);
     let metricKey=c.judge;
     if(metricKey==='auto')metricKey=isEnergy?'total':(metrics[p.specialty]||metrics.全能)[0];
-    if(whistle&&['skillRate','effectiveSkillRate','skillEnergy','skills'].includes(metricKey))metricKey='total';
+    if(!metricAvailable(metricKey,c))metricKey='total';
     const metricLabel=(metricKey.endsWith('Rate')||metricKey==='carry'?'':whistle?'哨子':c.hours===168?'周':'日')+judgeOptions[metricKey];
     const two=p.specialty==='技能'||p.specialty==='全能';
     const factor=whistle||c.energy>80?.45:c.energy>60?.52:c.energy>40?.58:c.energy>0?.66:1;
     const awake=24-c.sleepHours,full=Math.floor(awake/c.checkHours);
     // Repeated full checks, one short check before sleep, then morning.
-    const windows=[[c.checkHours*3600,full],[(awake-full*c.checkHours)*3600,1],[c.sleepHours*3600,1]].filter(([s,n])=>s>0&&n);
+    const windows=fullBag?[]:[[c.checkHours*3600,full],[(awake-full*c.checkHours)*3600,1],[c.sleepHours*3600,1]].filter(([s,n])=>s>0&&n);
     const direct=strength[choice.name],extra=resource[choice.name];
     const cap=skillCap(p,c.skillId);
     const rawSeconds=p.seconds*(1-.002*k)*(1-ribbon.speed/100);
     return {p,c,area,unitBerry,foods,mean:qty/foods.length,raw:raw/foods.length,metricKey,metricLabel,two,
-      exInterval,foodExtra,berryMultiplier,ribbon,choice,whistle,factor,burst,effectCap:effectCap(choice.name),
+      exInterval,foodExtra,berryMultiplier,ribbon,choice,whistle,fullBag,factor,burst,effectCap:effectCap(choice.name),
       pity:two?Math.max(1,Math.floor(144000/p.seconds)):78,
       bag:(c.carryBase||baseCarry(p))+ribbon.capacity,baseSeconds:rawSeconds*factor*exInterval/(c.camp&&!whistle?1.2:1),windows,direct,extra,cap};
   }
@@ -242,8 +254,8 @@
     const bag=ctx.bag+(b&bits.invL?18:0)+(b&bits.invM?12:0)+(b&bits.invS?6:0);
     const carry=c.camp&&!ctx.whistle?Math.ceil(bag*1.2):bag;
     const berryQty=p.berryQty+(b&bits.fruitS?1:0);
-    const food=Math.min(1,p.foodRate*.01*nature.food*(1+(b&bits.ingS?.18:0)+(b&bits.ingM?.36:0)));
-    const skill=ctx.whistle?0:Math.min(1,ctx.choice.rate*.01*c.skillBoost*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
+    const food=ctx.fullBag?0:Math.min(1,p.foodRate*.01*nature.food*(1+(b&bits.ingS?.18:0)+(b&bits.ingM?.36:0)));
+    const skill=ctx.whistle||ctx.fullBag?0:Math.min(1,ctx.choice.rate*.01*c.skillBoost*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
     const effective=skill&&c.pityMode?skill/(1-Math.pow(1-skill,pity)):skill;
     const skillLevel=Math.min(ctx.cap,c.skillLevel+(b&bits.lvM?2:0)+(b&bits.lvS?1:0));
     const room=carry/(food*mean+(1-food)*berryQty);
@@ -283,13 +295,14 @@
     const active=c.subskills.filter((id,i)=>id&&levels[i]<=c.level);
     const v=produce(ctx,byNature.get(c.nature.toLowerCase()),active.reduce((b,id)=>b|bits[id],0));
     const metric=v[ctx.metricKey],ingredients={},warnings=[];
-    for(const [id,n] of ctx.foods){
+    if(!ctx.fullBag)for(const [id,n] of ctx.foods){
       const qty=v.foodRolls*n/ctx.foods.length;
       ingredients[id]=(ingredients[id]||0)+(ctx.whistle?Math.round(qty):qty);
     }
     if(c.level>70)warnings.push('超过当前 Lv.70 上限，结果为推演。');
-    if(v.overflowHelps>0.01)warnings.push('预计有 '+v.overflowHelps.toFixed(1)+' 次帮忙发生在满包后，只计树果。');
+    if(!ctx.fullBag&&v.overflowHelps>0.01)warnings.push('预计有 '+v.overflowHelps.toFixed(1)+' 次帮忙发生在满包后，只计树果。');
     if(ctx.whistle)warnings.push('帮手哨按满活力 3 小时计算，树果及各档食材分别取整。忽略满包、露营券与活动加成，不发动主技能。技能触发类评级改看综合能量。');
+    else if(ctx.fullBag)warnings.push('全天满包时，从第一次帮忙起只产树果。所有同种组合均按全天满包排名。');
     else if(ctx.burst)warnings.push('技能树果按本体树果单价折算，含四名队友的预估贡献。实战产量请在队伍分析中查看。');
     else if(!ctx.direct)warnings.push('辅助效果未折算成能量，建议比较同类技能的触发次数。');
     if(c.map&&!maps[c.map].types.length&&c.favTypes.length<3)warnings.push('岛屿喜好树果未选满，未选中的属性按非喜好计算。');
@@ -299,9 +312,9 @@
     if(p.skill==='精神击破（树果领域）')warnings.push('只计直接能量，未模拟树果领域叠层。');
     if(c.skillLevel>ctx.cap)warnings.push('主技能按 Lv.'+ctx.cap+' 上限计算。');
     if(Array.isArray(config?.subskills)&&config.subskills.some((s,i)=>s&&!c.subskills[i]))warnings.push('已忽略重复或无效的副技能。');
-    const extra=ctx.extra;
+    const extra=ctx.fullBag?null:ctx.extra;
     return {valid:true,reason:'',...v,metric,score:metric,metricKey:ctx.metricKey,metricLabel:ctx.metricLabel,ingredients,active,warnings,
-      config:c,unitBerry:ctx.unitBerry,pity:ctx.pity,stock:ctx.two?2:1,skillCap:ctx.cap,
+      config:c,fullBag:ctx.fullBag,unitBerry:ctx.unitBerry,pity:ctx.pity,stock:ctx.two?2:1,skillCap:ctx.cap,
       skillSummary:p.id==='151'?'十项全能 Lv.'+v.skillLevel+' · '+ctx.choice.name+' Lv.'+v.effectLevel:ctx.choice.name+' · Lv.'+v.skillLevel,
       skillName:ctx.choice.name,skillId:ctx.choice.id,foodExtra:ctx.foodExtra,berryMultiplier:ctx.berryMultiplier,
       ribbon:ctx.ribbon,exInterval:ctx.exInterval,displayInterval:v.interval/ctx.factor,
@@ -388,7 +401,7 @@
     // metric, nature or subskill must reuse the same species distribution.
     const key=JSON.stringify([p.id,p.type,p.seconds,p.carry,p.berryQty,p.foodRate,p.skillRate,p.skill,p.specialty,
       ctx.foods,c.level,c.camp,c.bonus,c.skillLevel,c.sleepHours,c.checkHours,c.hb,locks,c.skillId,c.skillBoost,
-      c.hours,c.pityMode,ctx.baseSeconds,ctx.bag,ctx.unitBerry,ctx.burst]);
+      c.hours,c.pityMode,ctx.fullBag,ctx.baseSeconds,ctx.bag,ctx.unitBerry,ctx.burst]);
     if(cache.has(key)){
       const row=cache.get(key);
       cache.delete(key);
@@ -506,5 +519,5 @@
     '按每段收菜间隔和夜间睡眠分别估算满包，等概率抽取已解锁食材槽。满包后只产树果。技能用长时保底率和一至两次蓄积上限估算，不模拟未公开的每日动态修正。',
     '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算，满级采用 iqdooh 的等效树果数，低等级按技能表折算。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={defaultConfig,ratingDefaults,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();

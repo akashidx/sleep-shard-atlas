@@ -67,6 +67,7 @@
   }
   function renderChoices() {
     let active=0;
+    const fullBag=config.fullBag&&config.hours!==3;
     for (const el of get('presets').children) el.setAttribute('aria-pressed',Number(el.dataset.level)===config.level);
     for (const el of get('subskills').querySelectorAll('select')) {
       const i=Number(el.dataset.sub), value=config.subskills[i], enabled=checkedSub(i);
@@ -79,14 +80,14 @@
       el.title=desc;
       if (enabled&&value) active++;
     }
-    get('active').textContent='已生效 '+active+' / '+engine.levels.filter(n=>n<=config.level).length;
+    get('active').textContent=(fullBag?'已配置 ':'已生效 ')+active+' / '+engine.levels.filter(n=>n<=config.level).length;
     for (const el of get('food').querySelectorAll('button')) {
       const [i,j]=el.dataset.food.split('-').map(Number);
       el.setAttribute('aria-pressed',config.slots[i]===j);
       el.parentElement.parentElement.classList.toggle('rt-locked',config.level<foodLevels[i]);
     }
     const letters = [...new Set(foodLevels.flatMap(l=>(p.ingredients[l]||[]).map(x=>x[0])))];
-    get('combo').textContent = foodLevels.map((level,i)=>{
+    get('combo').textContent = (fullBag?'满包时不采集 · ':'')+foodLevels.map((level,i)=>{
       const id=p.ingredients[level]?.[config.slots[i]]?.[0];
       return id===undefined?'–':String.fromCharCode(65+letters.indexOf(id));
     }).join(' · ');
@@ -165,7 +166,7 @@
       }).join('')+'</div><p>点选一行即可按该等级重新评估。未填的副技能按无加成计算，超过 Lv.70 的等级仅供推演。</p>';
   }
   function suggestions(r) {
-    const nextLevel=[10,25,30,50,60,70,80].find(n=>n>config.level);
+    const nextLevel=(r.fullBag?engine.levels:[10,25,30,50,60,70,80]).find(n=>n>config.level);
     const missing = engine.levels.findIndex((n,i)=>n<=config.level&&!config.subskills[i]);
     const messages=[];
     if (missing>=0) {
@@ -181,7 +182,7 @@
       const unlock=skill?'解锁「'+skill+'」':foodLevels.includes(nextLevel)?'解锁下一档食材':'开放新副技能槽';
       if (future.valid && Math.abs(future.metric-r.metric)>.001) messages.push('Lv.'+nextLevel+' '+unlock+'，预计'+r.metricLabel+'为 '+num(future.metric,2)+(r.metricKey.endsWith('Rate')?'%':'')+'，较当前 '+pct(future.metric,r.metric)+'。');
     }
-    if (r.overflowHelps>0.5&&config.checkHours>0.25) {
+    if (!r.fullBag&&r.overflowHelps>0.5&&config.checkHours>0.25) {
       const interval=Math.max(0.25,Math.round(config.checkHours*2)/4);
       const more=engine.evaluate(p,{...config,checkHours:interval});
       if (more.metric>r.metric*1.005) messages.push('白天每 '+num(interval,2)+' 小时收取一次，预计'+r.metricLabel+'变化 '+pct(more.metric,r.metric)+'。');
@@ -216,16 +217,16 @@
     const expanded=[...results.querySelectorAll('details')].map(d=>d.open);
     results.innerHTML=view.html+
       '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></div>'+
-      '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+config.hours+' 小时估算</span></div>'+
+      '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+(r.fullBag?'全天满包 · ':'')+config.hours+' 小时估算</span></div>'+
       '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,0))+
-      numeric('食材 · 份',num(r.foodCount),'食材率 '+num(r.foodRate,2)+'%')+
-      numeric('技能 · 次',num(r.skills,2),'触发率 '+num(r.skillRate,2)+'%')+'</div>'+
+      numeric('食材 · 份',num(r.foodCount),r.fullBag?'不采集':'食材率 '+num(r.foodRate,2)+'%')+
+      numeric('技能 · 次',num(r.skills,2),r.fullBag?'不发动':'触发率 '+num(r.skillRate,2)+'%')+'</div>'+
       '<div class="rt-harvest"><span>'+berry(p)+p.fruit+' × '+num(r.berryCount)+'</span>'+foodList+'</div>'+
       '<div class="rt-row rt-total">预估能量 <b>'+num(r.total,0)+'</b></div>'+
       '<div class="rt-stacked">'+parts.map(([n])=>'<i style="width:'+Math.max(0,100*(n||0)/total)+'%"></i>').join('')+'</div>'+
       '<div class="rt-legend">'+parts.map(([n,label])=>'<span>'+label+' '+num(n,0)+'</span>').join('')+'</div>'+
       (r.skillOutput&&config.hours!==3?'<p>'+r.skillName+' · '+period+r.skillOutput.label+'约 '+num(r.skillOutput.count)+'。</p>':'')+
-      '<p>食材按基础能量计，技能含可折算的树果，不重复计入采集。</p>'+
+      (r.fullBag?'<p>每次帮忙获得 '+r.berryQty+' 颗树果。背包容量、收取间隔与睡眠时长不影响满包产能。</p>':'<p>食材按基础能量计，技能含可折算的树果，不重复计入采集。</p>')+
       '<details class="rt-how"><summary>帮忙与技能明细</summary><dl>'+
       [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
       '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+

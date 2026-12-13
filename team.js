@@ -56,8 +56,8 @@ tm('cards').addEventListener('change',e=>{
 });
 const newMember=(id,c,uid,name,inventory)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
- return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
- inventory:Object.hasOwn(inventoryModes,inventory)?inventory:undefined};
+ return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ inventory:Object.hasOwn(inventoryModes,inventory)?inventory:(c?.fullBag===true&&c.hours!==3&&E.canFullBag(p)?'full':undefined)};
 };
 function squad(a={}){
  const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory));
@@ -213,7 +213,7 @@ function summary(){
  tm('summary').innerHTML=`<div class="tm-hero tp-hero" data-period="${id}">
  <div class="tp-controls">
  ${tabs('period',periodNames,id)}
- <div class="tm-opts">${id==='whistle'?'':btn('basis',(cooked?'按料理排程':'按食材原料')+' ⇄')}${actions.night?btn('night','今晚相遇'):''}${btn('tsPicture','分享图')}</div>
+ <div class="tm-opts">${id==='whistle'?'':btn('basis',(cooked?'按料理排程':'按食材原料')+' ⇄')}${actions.night?btn('night','今晚相遇'):''}${btn('tsPicture','<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10H4v11h16V10h-4M12 15V3m-4 4 4-4 4 4"/></svg>队伍分享图')}</div>
  </div>
  <div class="tm-power" aria-live="polite">
  <div class="tm-powerline"><b>${f(p)}</b><span>${periodView.label}预计能量</span></div>
@@ -267,7 +267,7 @@ Object.assign(actions,{
  sync:()=>{
    const box=getAtlasHelpers(),list=team().members.map(h=>box.find(a=>a.uid===h.uid));
    if(!list.some(Boolean))return toast('没有已关联的盒中个体。可在成员编辑中存入盒子。');
- edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,h.config,h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
+ edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,{...h.config,fullBag:false},h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
  }
 });
 tm('select').onchange=e=>select(+e.target.value);

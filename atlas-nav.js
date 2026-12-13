@@ -105,5 +105,19 @@
   const onHistory = () => { if (activeURL !== location.href) route(false,true) }
   window.addEventListener('popstate',onHistory)
   window.addEventListener('hashchange',onHistory)
+  const news=get('release-dialog')
+  get('release-button').addEventListener('click',()=>{
+    news.showModal()
+    news.querySelector('.news-body').scrollTop=0
+  })
+  get('release-close').addEventListener('click',()=>news.close())
+  news.querySelector('nav').addEventListener('click',e=>{
+    if(e.target.closest('a'))news.close()
+  })
+  news.addEventListener('click',e=>{
+    if(e.target!==news)return
+    const box=news.getBoundingClientRect()
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)news.close()
+  })
   route(true)
 })()
