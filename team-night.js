@@ -37,7 +37,7 @@ function open(){
  A.modal('今晚能遇见谁','<div class="tn-wrap"><div class="tn-form">'+
  '<label>研究岛屿<select id="tn-map">'+options+'</select></label><label>睡眠类型<select id="tn-type">'+types+'</select></label>'+
  field('energy','卡比兽能量',f(base),'placeholder="当前或目标能量"')+field('score','睡眠分数',score>0&&score<=100?score:100,'placeholder="1–100"')+
- '</div><div class="tn-baseline"><button id="tn-reset" type="button">用队伍'+(A.period===7?'一周':'日均')+'预估 '+f(base)+'</button><small id="tn-rank"></small></div>'+
+ '</div><div class="tn-baseline"><button id="tn-reset" type="button">用队伍'+A.periodView.label+'预估 '+f(base)+'</button><small id="tn-rank"></small></div>'+
  '<div id="tn-info" aria-live="polite"></div><div id="tn-links"><small id="tn-basis"></small><div><a href="#styles" id="tn-styles">本岛睡姿</a><a href="#finder" id="tn-finder">详细收益</a></div></div>'+
  '<div id="tn-filters"><input id="tn-search" type="search" placeholder="搜索名字或编号" aria-label="筛选相遇宝可梦" autocomplete="off"><select id="tn-source" aria-label="相遇数据来源"><option value="">全部来源</option><option value="rx">RaenonX 原表</option><option value="sim">本站模拟</option></select></div>'+
  '<small id="tn-results" role="status"></small><div id="tn-list"></div><button id="tn-more" type="button" hidden>展开全部</button></div>');

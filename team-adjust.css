@@ -1,0 +1,104 @@
+/* Independent controls keep the portrait target clear of native pickers. */
+#tm-cards .tm-partner {
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 10%,white),white 68%);
+  border:1px solid var(--tm-border);
+  border-radius:16px;
+  overflow:hidden;
+}
+#team #tm-cards .tm-card {
+  width:100%;
+  flex:1;
+  min-height:142px;
+  padding:9px 3px 12px;
+  background:transparent;
+  border:0;
+  border-radius:0;
+}
+#team #tm-cards .tm-card:hover {background:color-mix(in srgb,var(--accent) 6%,transparent)}
+#team #tm-cards .tm-card:focus-visible {outline:2px solid var(--tm-accent);outline-offset:-3px}
+#team #tm-cards .tm-card img {
+  border-radius:50%;
+  background:linear-gradient(155deg,#ffffffcc,color-mix(in srgb,var(--accent) 16%,white));
+  box-shadow:0 0 0 2px white,0 4px 12px color-mix(in srgb,var(--accent) 17%,transparent);
+  margin-bottom:4px;
+  filter:none;
+}
+#tm-cards .tm-shiny {position:absolute;top:1px;right:5px;color:#a75804}
+#team #tm-cards .tm-card i {height:3px}
+#tm-cards .tm-adjust {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:stretch;
+  border-top:1px solid var(--tm-border);
+  background:white;
+}
+#team .tm-adjust label {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  position:relative;
+  min-width:0;
+  min-height:44px;
+  margin:0;
+  padding:0;
+  text-align:center;
+  color:var(--tm-sub);
+  font:750 13px/1 var(--serif);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+#team .tm-adjust label:after {
+  content:"";
+  width:5px;
+  height:5px;
+  border:solid currentColor;
+  border-width:0 1.7px 1.7px 0;
+  transform:translateY(-1px) rotate(45deg);
+  opacity:.7;
+}
+#team .tm-adjust .tm-bag {border-left:1px solid var(--tm-border)}
+#team .tm-adjust .tm-own-bag {background:#f1f5ff;color:#234ab4}
+#team .tm-adjust .tm-bag-full {color:#924c0f;background:#fff3d9}
+#team .tm-adjust .tm-bag-infinite {color:#067565;background:#e8f8f3}
+#team .tm-adjust svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+#team .tm-adjust select[data-adjust] {
+  position:absolute;
+  inset:0;
+  margin:0;
+  padding:0;
+  height:100%;
+  width:100%;
+  min-height:0;
+  border-radius:0;
+  font-size:16px;
+  opacity:0;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#team .tm-adjust label:focus-within {box-shadow:inset 0 0 0 2px var(--tm-accent)}
+@media (hover:hover) {
+  #team .tm-adjust label:hover {background:#e7eeff;color:#2449b4}
+}
+@media (max-width:940px) {
+  #tm-cards .tm-adjust {grid-template-columns:minmax(0,1fr)}
+  #team .tm-adjust .tm-bag {border-left:0;border-top:1px solid var(--tm-border)}
+  #team #tm-cards .tm-card {min-height:104px}
+}
+@media (max-width:680px) {
+  #team .tm-lineup #tm-caption {font-size:15px}
+  #team .tm-lineup>.tm-row .tm-opts button {padding-inline:5px;font-size:13px}
+  #tm-cards .tm-partner {border-radius:11px}
+  #team #tm-cards .tm-card {padding:8px 1px;min-height:82px}
+  #team #tm-cards .tm-card img {margin-bottom:3px}
+  #team .tm-adjust label {font-size:12px}
+  #team .tm-adjust svg {width:13px;height:13px}
+}
+@media (max-width:380px) {
+  #team .tm-adjust label {font-size:11px;gap:2px}
+  #team .tm-adjust svg {width:12px;height:12px}
+}

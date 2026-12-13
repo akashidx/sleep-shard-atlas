@@ -44,7 +44,7 @@ function boot(){
  const skillAxes=new Set(['skills','skillRate','effectiveSkillRate','skillEnergy']);
  const fixed=new Set(['skillRate','effectiveSkillRate','foodRate','carry']);
  const tabs=root.querySelectorAll('[data-axis]');
- let axis='total', input=window.getRating?.(), page=0, pinned=null, data=[], shown=[], focus=null, score, measure, label, digits, unit, top, target, boxMode, level, mode, counters, matrixExpanded=false;
+ let axis='total', input=window.getRating?.(), page=0, pinned=null, data=[], shown=[], focus=null, score, measure, label, digits, unit, top, target, boxMode, level, mode, counters;
  const size=8;
  const duration=()=>Number(input?.config?.hours)||24;
  const noProc=k=>duration()===3&&skillAxes.has(k);
@@ -80,7 +80,7 @@ function boot(){
    const list=Object.entries(r.out.ingredients||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
    return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
  }
- // Re-use the same reference population across the matrix and all sorts.
+ // Keep the reference population stable across sorts.
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
@@ -120,58 +120,6 @@ function boot(){
    }
    return winner;
  }
- const card=document.createElement('section');
- card.id='sr-matrix';card.className='rt-card';card.setAttribute('aria-label','全图鉴多维排名');
- function matrix(){
-   const results=document.getElementById('rt-results');
-   const p=entries.get(String(input?.id));
-   if(!p||!results)return;
-   const cfg=cur(),v=engine.evaluate(p,cfg);
-   if(!v.valid)return;
-   const peers=population(cfg.level);
-   const pct=engine.percentiles?.(p,cfg,keys)||{};
-   const note='其他形态采用同等级、中性性格、无副技能，各项取最优食材组合。横线表示同种样本全同分。';
-   card.innerHTML='<div class="rt-row"><h3>多维排名</h3><button type="button" class="rt-link" id="sr-open-matrix" aria-expanded="'+matrixExpanded+'">'+(matrixExpanded?'收起':'全部 '+keys.length+' 项')+'</button></div>'+
-     '<p>'+durationName()+(duration()===3?'不触发技能':'')+' · 点击指标查看排行</p>'+
-     '<div class="sm-grid sm-head"><span>指标</span><span>当前值</span><span>同种百分位</span><span>全图鉴</span></div>'+
-     keys.map(k=>{
-       const [name,d]=axes[k];
-       const n=rounded(v[k],d);
-       let ahead=0,pool=1;
-       for(const [id,options] of peers){
-         if(id===p.id)continue;
-         const best=Math.max(...options.map(o=>o[k]));
-         if(!Number.isFinite(best))continue;
-         pool++;
-         if(rounded(best,d)>n)ahead++;
-       }
-       const rank=ahead+1;
-       const percent=Number.isFinite(pct[k])?fmt(pct[k],1)+'%':'—';
-       const content=axisValue(v[k],k);
-       const position=noProc(k)?'<span class="sm-pos"><small>全员并列</small></span>':'<span class="sm-pos'+(rank<=Math.ceil(pool/10)?' sm-lead':'')+'"><b>'+rank+'</b><small> / '+pool+'</small></span>';
-       return '<button type="button" class="sm-grid sm-row" data-sort="'+k+'" data-rank="'+rank+'" '+(!matrixExpanded&&!primary.includes(k)?'hidden ':'')+'aria-label="'+name+' '+content+'，同种百分位 '+percent+'，'+(noProc(k)?'全员并列':'全图鉴第 '+rank+' 名')+'，查看排行">'+
-         '<span>'+name+'</span><strong>'+content+'</strong><span class="sm-pct"><span>'+percent+'</span>'+
-         '<i><em style="width:'+Math.max(0,Math.min(100,pct[k]||0))+'%"></em></i></span>'+
-         position+'</button>';
-     }).join('')+'<p class="sm-explain"'+(matrixExpanded?'':' hidden')+'>'+note+'</p>';
-   const verdict=results.querySelector('.rt-verdict');
-   if(verdict)verdict.after(card);else results.append(card);
- }
- card.addEventListener('click',e=>{
-   if(e.target.closest('#sr-open-matrix')){
-     matrixExpanded=!matrixExpanded;
-     by('open-matrix').setAttribute('aria-expanded',String(matrixExpanded));
-     by('open-matrix').textContent=matrixExpanded?'收起':'全部 '+keys.length+' 项';
-     card.querySelectorAll('.sm-row').forEach(b=>b.hidden=!matrixExpanded&&!primary.includes(b.dataset.sort));
-     card.querySelector('.sm-explain').hidden=!matrixExpanded;
-     return;
-   }
-   const b=e.target.closest('button[data-sort]');if(!b)return;
-   reset(b.dataset.sort);
-   const i=shown.findIndex(x=>x.current);
-   if(i>=0){page=Math.floor(i/size);rows();}
-   document.querySelector('#lab-nav [href="#strength"]')?.click();
- });
  function paint(){
    page=0;
    mode=by('mode').value;
@@ -379,11 +327,11 @@ function boot(){
  by('reset').onclick=()=>reset();
  document.addEventListener('atlas:rating',e=>{
    input=e.detail;
-   matrix();
+   
    paint();
  });
  document.addEventListener('atlas:box',paint);
- setAxis('total');matrix();paint();
+ setAxis('total');paint();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();

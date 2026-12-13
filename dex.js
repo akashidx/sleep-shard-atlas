@@ -136,8 +136,8 @@
   }
   function ingredients(p, lv) {
     return '<span class="dex-foods">' + p.ingredients[lv].map(([id, qty]) =>
-      '<span class="dex-food"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
-      ' <b>×' + qty + '</b></span>'
+      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
+      ' <b>×' + qty + '</b></button>'
     ).join('') + '</span>';
   }
   function mapNames(p) {
@@ -173,7 +173,7 @@
   const stats = [
     ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', carry],
     ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
-    ['树果', p => p.fruit + ' ×' + p.berryQty], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
+    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+p.fruit + ' ×' + p.berryQty+'</button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
     ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
   ];
   function showSheet(title, content) {
@@ -239,6 +239,7 @@
   }
   window.findIngredientHelpers = id => {
     if (!foods[id]) return;
+    window.openDexResource?.('pokemon');
     navigate('dex');
     reset();
     get('food').value = id;
@@ -309,6 +310,12 @@
     const button = e.target.closest('button');
     if (!button) return;
     const {spec, entry, pick, drop, encounter} = button.dataset;
+    const {dexBerry,dexFood}=button.dataset;
+    if (dexBerry || dexFood) {
+      sheet.close();
+      window.openDexResource?.(dexBerry?'berry':'food',dexBerry||dexFood);
+      return;
+    }
     const {map,energy,mon,star,train,rate}=button.dataset;
     if(rate) {
       sheet.close();

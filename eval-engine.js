@@ -100,7 +100,7 @@
     ['11','料理强化S',4],['14','料理成功S',4],['8','活力全体疗愈S',3.37],['21','树果遽增',2.84]
   ].map(([id,name,rate])=>({id,name,rate}));
   const canShine=p=>!['151','491','9007'].includes(String(p.id));
-  const judgeOptions={total:'综合能量',berryEnergy:'树果能量',foodEnergy:'食材能量',foodCount:'采集食材数',skills:'主技能触发',skillRate:'主技能发动率',foodRate:'食材发现率',helps:'帮忙次数',berryCount:'树果数量',skillEnergy:'直接技能能量',effectiveSkillRate:'含保底发动率',carry:'持有上限'};
+  const judgeOptions={total:'综合能量',berryEnergy:'树果能量',foodEnergy:'食材能量',foodCount:'采集食材数',skills:'主技能触发',skillRate:'主技能发动率',foodRate:'食材发现率',helps:'帮忙次数',berryCount:'树果数量',skillEnergy:'技能能量',effectiveSkillRate:'含保底发动率',carry:'持有上限'};
   const ribbonHours=[0,200,500,1000,2000];
   function ribbonEffect(p,hours){
     const next=p.next||[],remaining=next.some(id=>byId.get(String(id))?.next?.length)?2:next.length?1:0;
@@ -111,12 +111,27 @@
     if(p.id==='151')return mew.find(v=>v.id===String(id))||mew[0];
     return {id:'',name:p.skill,rate:p.skillRate};
   }
+  function effectCap(name){
+    return strength[name]?.length||resource[name]?.[1].length||(/食材精选S|帮手照应S/.test(name)?7:6);
+  }
+  // Mew keeps the level of All Mighty when switching the secondary effect.
+  // https://www.pokemonsleep.net/news/333832393732393736363935333435313533/
+  function skillCap(p,id){
+    return p.id==='151'?resource['十项全能'][1].length:effectCap(skillChoice(p,id).name);
+  }
   const pickTypes=v=>Array.isArray(v)?[...new Set(v.filter(t=>typeof t==='string'&&Object.hasOwn(berryBase,t)))].slice(0,3):[];
   function defaultConfig(p) {
     const evolutions=stages(p);
     return {level:60,nature:'neutral',subskills:['','','','',''],slots:[0,0,0],camp:false,favorite:false,bonus:0,
       shiny:false,map:0,favTypes:[],exFood:[],exBerry:[],skillId:p.id==='151'?'13':'',skillBoost:1,hours:24,ribbon:0,pityMode:true,carryBase:0,judge:'auto',
+      direction:'normal',dragonCount:1,latiasActive:false,pityOn:false,seed:true,
       evolutions,skillLevel:1+evolutions,energy:80,sleepHours:8.5,checkHours:3,hb:0,goldLocks:0};
+  }
+  // The individual evaluator models full investment. Team templates and
+  // compact team share codes still use the original defaultConfig baseline.
+  function ratingDefaults(p) {
+    const c=defaultConfig(p);
+    return {...c,bonus:95,energy:100,skillLevel:skillCap(p,c.skillId)};
   }
   function normalize(p,c={}) {
     c=c||{};
@@ -138,11 +153,36 @@
       map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),hours,shiny:canShine(p)&&!!c.shiny,
       judge:typeof c.judge==='string'&&Object.hasOwn(judgeOptions,c.judge)?c.judge:'auto',
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
+      direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
+      dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
       ribbon:ribbonHours.includes(+c.ribbon)?+c.ribbon:0,pityMode:c.pityMode!==false,carryBase:int(c.carryBase,0,150,0),
       evolutions,skillLevel:int(c.skillLevel,1,8,1+evolutions),
       energy:bound(c.energy,0,150,80),sleepHours:bound(c.sleepHours,0,24,8.5),
       checkHours:bound(c.checkHours,.25,24,3),hb:int(c.hb,0,4,0),goldLocks:int(c.goldLocks,0,3,0)
     };
+  }
+  // Berry Burst is one source of skill strength. Leave normal berry production
+  // untouched so that the team simulator can apply the actual teammates' units.
+  // The solo model uses iqdooh's max-level berry equivalents for four allies.
+  // For lower levels, scale self and ally portions by the game skill tables.
+  const burstSelf=[11,14,21,24,27,30],burstAllies=[1,2,2,3,4,5];
+  const meteorSelf=[[12,14,18,18,20],[21,24,29,30,33],[29,29,35,37,41],[38,39,42,45,50],[43,44,48,52,57],[48,50,55,60,65]];
+  const meteorAllies=[[1,1,1,2,2],[1,1,1,2,2],[1,2,2,3,3],[1,2,3,4,4],[2,3,4,5,5],[3,4,5,6,6]];
+  function burstValues(p,c,name){
+    if(name==='流星群（树果遽增）'){
+      const d=c.dragonCount-1;
+      const ally=([51.6,57.6,65.4,71.5,78][d]-meteorSelf[5][d])/meteorAllies[5][d];
+      return meteorSelf.map((row,i)=>row[d]+meteorAllies[i][d]*ally+(c.latiasActive?[2,3,5,7,9,10][i]:0));
+    }
+    if(name==='画皮（树果遽增）'){
+      const ally=(c.direction==='reverse'?4.108:20)/5;
+      return [8,10,15,17,19,21].map((own,i)=>own*36.17/21+burstAllies[i]*ally);
+    }
+    if(name==='树果遽增'){
+      const ally=c.direction==='normal'?20:p.type==='草'?6.6:p.type==='火'||p.type==='格斗'?7.2:9;
+      return burstSelf.map((own,i)=>own+burstAllies[i]*ally/5);
+    }
+    return null;
   }
   function setup(p,c) {
     if(!p||!(p.seconds>0&&p.carry>0&&p.berryQty>0&&p.foodRate>0&&p.skillRate>0&&berryBase[p.type]>0)) return null;
@@ -150,7 +190,9 @@
     const ex=field?.boost&&!whistle;
     const exInterval=!ex?1:!c.favorite?1+field.penalty/100:c.favTypes[0]===p.type?1-field.boost/100:1;
     const foodExtra=ex&&c.exFood.includes(p.type)?1:0;
-    const berryMultiplier=ex&&c.exBerry.includes(p.type)?2.4:c.favorite?2:1;
+    // Whistles keep the EX berry value, but ignore its speed and food bonuses.
+    // https://wikiwiki.jp/poke_sleep/どうぐ/おてつだいホイッスル
+    const berryMultiplier=field?.boost&&c.exBerry.includes(p.type)?2.4:c.favorite?2:1;
     const ribbon=ribbonEffect(p,c.ribbon),choice=skillChoice(p,c.skillId);
     const foods=foodLevels.filter(lv=>lv<=c.level).map((lv,i)=>{
       const value=p.ingredients?.[lv]?.[c.slots[i]];
@@ -161,7 +203,11 @@
     for(const [id,n] of foods){qty+=n;raw+=foodBase[id]*n;}
     const k=c.level-1, base=berryBase[p.type],area=1+c.bonus/100;
     const unitBerry=Math.round(Math.max(base+k,base*Math.pow(1.025,k)))*berryMultiplier*area;
-    let metricKey=c.judge==='auto'?(metrics[p.specialty]||metrics.全能)[0]:c.judge;
+    const burst=burstValues(p,c,choice.name);
+    const isEnergy=window.AtlasGraduation?.kind?window.AtlasGraduation.kind(p)==='energy':
+      p.specialty==='技能'&&(!!burst||choice.name==='能量填充M'||p.number===54||p.number===55);
+    let metricKey=c.judge;
+    if(metricKey==='auto')metricKey=isEnergy?'total':(metrics[p.specialty]||metrics.全能)[0];
     if(whistle&&['skillRate','effectiveSkillRate','skillEnergy','skills'].includes(metricKey))metricKey='total';
     const metricLabel=(metricKey.endsWith('Rate')||metricKey==='carry'?'':whistle?'哨子':c.hours===168?'周':'日')+judgeOptions[metricKey];
     const two=p.specialty==='技能'||p.specialty==='全能';
@@ -170,10 +216,10 @@
     // Repeated full checks, one short check before sleep, then morning.
     const windows=[[c.checkHours*3600,full],[(awake-full*c.checkHours)*3600,1],[c.sleepHours*3600,1]].filter(([s,n])=>s>0&&n);
     const direct=strength[choice.name],extra=resource[choice.name];
-    const cap=direct?.length||extra?.[1].length||(/食材精选S|帮手照应S/.test(choice.name)?7:6);
+    const cap=skillCap(p,c.skillId);
     const rawSeconds=p.seconds*(1-.002*k)*(1-ribbon.speed/100);
     return {p,c,area,unitBerry,foods,mean:qty/foods.length,raw:raw/foods.length,metricKey,metricLabel,two,
-      exInterval,foodExtra,berryMultiplier,ribbon,choice,whistle,factor,
+      exInterval,foodExtra,berryMultiplier,ribbon,choice,whistle,factor,burst,effectCap:effectCap(choice.name),
       pity:two?Math.max(1,Math.floor(144000/p.seconds)):78,
       bag:(c.carryBase||baseCarry(p))+ribbon.capacity,baseSeconds:rawSeconds*factor*exInterval/(c.camp&&!whistle?1.2:1),windows,direct,extra,cap};
   }
@@ -210,13 +256,25 @@
     skills*=c.hours/24;
     const normalHelps=ctx.whistle?helps:Math.min(helps,normal*c.hours/24),overflowHelps=helps-normalHelps;
     const foodRolls=normalHelps*food;
-    const berryCount=(helps-foodRolls)*berryQty;
+    const rawBerries=(helps-foodRolls)*berryQty;
+    const berryCount=ctx.whistle?Math.round(rawBerries):rawBerries;
     const berryEnergy=berryCount*ctx.unitBerry;
-    const foodCount=foodRolls*mean,foodEnergy=foodRolls*ctx.raw*ctx.area;
-    const skillEnergy=(ctx.direct?.[skillLevel-1]||0)*skills*ctx.area;
+    let foodCount=foodRolls*mean,foodEnergy=foodRolls*ctx.raw*ctx.area;
+    if(ctx.whistle){
+      // The whistle rounds separately for each unlocked slot, even duplicates.
+      foodCount=foodEnergy=0;
+      for(const [id,n] of ctx.foods){
+        const q=Math.round(foodRolls*n/ctx.foods.length);
+        foodCount+=q;
+        foodEnergy+=q*foodBase[id]*ctx.area;
+      }
+    }
+    const effectLevel=Math.min(skillLevel,ctx.effectCap);
+    const skillBerries=(ctx.burst?.[effectLevel-1]||0)*skills;
+    const skillEnergy=(ctx.direct?.[effectLevel-1]||0)*skills*ctx.area+skillBerries*ctx.unitBerry;
     const total=berryEnergy+foodEnergy+skillEnergy;
     const values={helps,interval,carry,berryCount,berryEnergy,foodCount,foodEnergy,skills,skillEnergy,total,normalHelps,overflowHelps,
-      skillLevel,foodRate:food*100,skillRate:skill*100,effectiveSkillRate:effective*100,foodRolls,berryQty,reduction};
+      skillLevel,effectLevel,skillBerries,foodRate:food*100,skillRate:skill*100,effectiveSkillRate:effective*100,foodRolls,berryQty,reduction};
     return values;
   }
   function evaluate(p,config) {
@@ -225,10 +283,14 @@
     const active=c.subskills.filter((id,i)=>id&&levels[i]<=c.level);
     const v=produce(ctx,byNature.get(c.nature.toLowerCase()),active.reduce((b,id)=>b|bits[id],0));
     const metric=v[ctx.metricKey],ingredients={},warnings=[];
-    for(const [id,n] of ctx.foods)ingredients[id]=(ingredients[id]||0)+v.foodRolls*n/ctx.foods.length;
+    for(const [id,n] of ctx.foods){
+      const qty=v.foodRolls*n/ctx.foods.length;
+      ingredients[id]=(ingredients[id]||0)+(ctx.whistle?Math.round(qty):qty);
+    }
     if(c.level>70)warnings.push('超过当前 Lv.70 上限，结果为推演。');
     if(v.overflowHelps>0.01)warnings.push('预计有 '+v.overflowHelps.toFixed(1)+' 次帮忙发生在满包后，只计树果。');
-    if(ctx.whistle)warnings.push('帮手哨按满活力 3 小时计算，忽略满包、露营券与活动加成，不发动主技能。技能触发类评级改看综合能量。');
+    if(ctx.whistle)warnings.push('帮手哨按满活力 3 小时计算，树果及各档食材分别取整。忽略满包、露营券与活动加成，不发动主技能。技能触发类评级改看综合能量。');
+    else if(ctx.burst)warnings.push('技能树果按本体树果单价折算，含四名队友的预估贡献。实战产量请在队伍分析中查看。');
     else if(!ctx.direct)warnings.push('辅助效果未折算成能量，建议比较同类技能的触发次数。');
     if(c.map&&!maps[c.map].types.length&&c.favTypes.length<3)warnings.push('岛屿喜好树果未选满，未选中的属性按非喜好计算。');
     if(p.skill==='蓄力（能量填充S）')warnings.push('蓄力按持续在队、每次 25% 概率释放和第 10 层后必释放的长期均值估算。');
@@ -240,111 +302,209 @@
     const extra=ctx.extra;
     return {valid:true,reason:'',...v,metric,score:metric,metricKey:ctx.metricKey,metricLabel:ctx.metricLabel,ingredients,active,warnings,
       config:c,unitBerry:ctx.unitBerry,pity:ctx.pity,stock:ctx.two?2:1,skillCap:ctx.cap,
+      skillSummary:p.id==='151'?'十项全能 Lv.'+v.skillLevel+' · '+ctx.choice.name+' Lv.'+v.effectLevel:ctx.choice.name+' · Lv.'+v.skillLevel,
       skillName:ctx.choice.name,skillId:ctx.choice.id,foodExtra:ctx.foodExtra,berryMultiplier:ctx.berryMultiplier,
       ribbon:ctx.ribbon,exInterval:ctx.exInterval,displayInterval:v.interval/ctx.factor,
-      skillOutput:extra?{label:extra[0],count:extra[1][v.skillLevel-1]*v.skills}:null};
+      skillOutput:extra?{label:extra[0],count:extra[1][v.effectLevel-1]*v.skills}:null};
   }
-  const samples=4096,cohorts=new Map(),cache=new Map();
+  // A rank counts each legal set of unlocked skills and nature exactly once.
+  // A scouting probability counts the weighted paths to those sets instead.
+  // Keep both measures through compression, since their denominators differ.
+  const samples=17000; // Legacy property: default Lv.60, no forced gold.
+  const rankKeys=Object.keys(judgeOptions);
+  const cohorts=new Map(),cache=new Map();
+  const natureGroups=new Map();
+  for(const nature of natures.slice(1)){
+    const key=[nature.speed,nature.food,nature.proc].join('/');
+    const row=natureGroups.get(key)||{nature,count:0};
+    row.count++;
+    natureGroups.set(key,row);
+  }
+  const passive=bits.expR|bits.expSleep|bits.energy|bits.dream;
+  const choices=subskills.slice(1),goldChoices=choices.filter(s=>s.weight===4);
+  const sumWeight=skills=>skills.reduce((sum,s)=>sum+s.weight,0);
   function cohort(slots,locks){
-    const key=10*slots+locks;
+    const key=slots*10+locks;
     if(cohorts.has(key))return cohorts.get(key);
-    let seed=0x51a76a6b;
-    const random=()=>{
-      seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
-      return (seed>>>0)/4294967296;
-    };
-    const draws=[];
-    for(let i=0;i<samples;i++){
-      const n=natures[1+Math.floor(random()*25)];
-      let b=0;
-      for(let j=0;j<5;j++){
-        let total=0;
-        const gold=j<locks;
-        for(const s of subskills)if(!(b&s.bit)&&(!gold||s.weight===4))total+=s.weight;
-        let ticket=random()*total;
-        for(const s of subskills){
-          if((b&s.bit)||(gold&&s.weight!==4))continue;
-          ticket-=s.weight;
-          if(ticket<0){if(j<slots)b|=s.bit;break;}
+    // Dynamic programming sums all valid orders without enumerating up to
+    // 17P5 * 25 draws. Once the same set is drawn, the next odds are identical.
+    let masks=new Map([[0,{mass:1,used:0}]]);
+    for(let i=0;i<slots;i++){
+      const allowed=i<locks?goldChoices:choices,total=sumWeight(allowed);
+      const next=new Map();
+      for(const [mask,row] of masks){
+        const step=row.mass/(total-row.used);
+        for(const skill of allowed){
+          if(mask&skill.bit)continue;
+          const b=mask|skill.bit;
+          let item=next.get(b);
+          if(!item){
+            item={mass:0,used:row.used+skill.weight};
+            next.set(b,item);
+          }
+          item.mass+=step*skill.weight;
         }
       }
-      draws.push([n,b]);
+      masks=next;
     }
-    cohorts.set(key,draws);
-    return draws;
-  }
-  function screening(p,config,improvement=0,requireBonus=false) {
-    const out=evaluate(p,config);
-    if(!out.valid)return null;
-    const c=out.config,ctx=setup(p,c);
-    const draws=cohort(levels.filter(lv=>lv<=c.level).length,c.goldLocks);
-    let count=0;
-    const threshold=out.metric*(1+improvement/100);
-    for(const [nature,mask] of draws){
-      if(requireBonus&&!(mask&bits.helperBonus))continue;
-      const metric=produce(ctx,nature,mask)[ctx.metricKey];
-      if(improvement>0?metric>=threshold-1e-8:metric>threshold+1e-8)count++;
+    // Passive skills and natures with identical modifiers share a calculation.
+    // Retain their full multiplicity, including all five neutral natures.
+    const compressed=new Map();
+    for(const [mask,{mass}] of masks){
+      const b=mask&~passive;
+      const group=compressed.get(b)||{mask:b,mass:0,count:0};
+      group.count++;
+      group.mass+=mass;
+      compressed.set(b,group);
     }
-    return {count,threshold,samples:draws.length,label:out.metricLabel};
+    const groups=[...compressed.values()];
+    const size=groups.length*natureGroups.size;
+    const counts=new Uint16Array(size),odds=new Float64Array(size),bonus=new Uint8Array(size);
+    let i=0;
+    for(const g of groups)for(const n of natureGroups.values()){
+      counts[i]=g.count*n.count;
+      odds[i]=g.mass*n.count/(natures.length-1);
+      bonus[i++]=g.mask&bits.helperBonus?1:0;
+    }
+    const pool={groups,counts,odds,bonus,size,samples:masks.size*(natures.length-1)};
+    cohorts.set(key,pool);
+    return pool;
   }
-  function percentile(p,config) {
-    const out=evaluate(p,config);
-    if(!out.valid)return {...out,percentile:null,grade:'—',decision:out.reason,samples:0,reference:null,graduated:false};
-    const c=out.config,ctx=setup(p,c);
-    const key=JSON.stringify([p.id,p.type,p.seconds,p.carry,p.berryQty,p.foodRate,p.skillRate,p.skill,p.specialty,ctx.foods,
-      c.level,c.camp,c.favorite,c.bonus,c.evolutions,c.skillLevel,c.energy,c.sleepHours,c.checkHours,c.hb,c.goldLocks,
-      c.skillId,c.skillBoost,c.hours,c.pityMode,ctx.baseSeconds,ctx.bag,ctx.unitBerry,ctx.metricKey]);
-    let dist=cache.get(key);
-    if(!dist){
-      dist=new Float64Array(samples);
-      const draws=cohort(levels.filter(lv=>lv<=c.level).length,c.goldLocks);
-      for(let i=0;i<samples;i++){
-        const [n,b]=draws[i];
-        dist[i]=produce(ctx,n,b)[ctx.metricKey];
+  let bytes=0;
+  const cacheLimit=12*1024*1024;
+  function retain(key,row){
+    while(bytes+row.bytes>cacheLimit&&cache.size){
+      const oldest=cache.keys().next().value;
+      bytes-=cache.get(oldest).bytes;
+      cache.delete(oldest);
+    }
+    bytes+=row.bytes;
+    cache.set(key,row);
+  }
+  function distribution(p,c){
+    const ctx=setup(p,c);
+    const slots=levels.filter(lv=>lv<=c.level).length,locks=Math.min(slots,c.goldLocks);
+    // Only context affecting production belongs in the key. Switching a
+    // metric, nature or subskill must reuse the same species distribution.
+    const key=JSON.stringify([p.id,p.type,p.seconds,p.carry,p.berryQty,p.foodRate,p.skillRate,p.skill,p.specialty,
+      ctx.foods,c.level,c.camp,c.bonus,c.skillLevel,c.sleepHours,c.checkHours,c.hb,locks,c.skillId,c.skillBoost,
+      c.hours,c.pityMode,ctx.baseSeconds,ctx.bag,ctx.unitBerry,ctx.burst]);
+    if(cache.has(key)){
+      const row=cache.get(key);
+      cache.delete(key);
+      cache.set(key,row);
+      return row;
+    }
+    const pool=cohort(slots,locks);
+    const columns=Object.fromEntries(rankKeys.map(k=>[k,new Float64Array(pool.size)]));
+    let i=0;
+    for(const g of pool.groups)for(const n of natureGroups.values()){
+      const v=produce(ctx,n.nature,g.mask);
+      for(const k of rankKeys)columns[k][i]=v[k];
+      i++;
+    }
+    // Account for the sorted value and cumulative count arrays as well.
+    const row={pool,columns,index:{},bytes:pool.size*rankKeys.length*20};
+    retain(key,row);
+    return row;
+  }
+  // Merge floating point noise, without tying values rounded for display.
+  const tolerance=x=>Math.max(1,Math.abs(x))*1e-10;
+  function indexColumn(dist,key){
+    if(dist.index[key])return dist.index[key];
+    const values=dist.columns[key],{counts,samples}=dist.pool;
+    const freq=new Map();
+    for(let i=0;i<values.length;i++){
+      const x=values[i];
+      freq.set(x,(freq.get(x)||0)+counts[i]);
+    }
+    const sorted=Float64Array.from(freq.keys()).sort();
+    const cumulative=new Uint32Array(sorted.length+1);
+    let distinct=0;
+    for(const x of sorted){
+      if(!distinct||x-sorted[distinct-1]>tolerance(x)){
+        sorted[distinct]=x;
+        cumulative[distinct+1]=cumulative[distinct];
+        distinct++;
       }
-      dist.sort();
-      if(cache.size>=32)cache.delete(cache.keys().next().value);
-      cache.set(key,dist);
+      cumulative[distinct]+=freq.get(x);
     }
-    const reference=(dist[samples/2-1]+dist[samples/2])/2;
-    let lower=0,ties=0;
-    const eps=Math.max(1,out.metric)*1e-10;
-    for(const value of dist){
-      if(value<out.metric-eps)lower++;
-      else if(value<=out.metric+eps)ties++;
-      else break;
-    }
-    const pr=(lower+.5*ties)*100/samples;
-    const grade=ties===samples?'—':pr>=99?'S+':pr>=95?'S':pr>=85?'A':pr>=60?'B':pr>=30?'C':'D';
-    const graduated=c.level>=50&&pr>=85;
-    let decision=ties===samples?(out.metricKey==='skillEnergy'&&out.metric===0?'没有直接技能能量，可用主技能触发次数查看辅助能力':'样本全部同分，换一项指标更能看出差异'):graduated?(pr>=95?'优先培养，已达毕业线':'值得培养，已达毕业线')
-      :pr>=85?'潜力出色，建议保留':pr>=60?'值得保留，视队伍需求培养':pr>=30?'可作过渡，优先补齐队伍需求':'建议继续筛选，暂缓投入稀缺资源';
-    const pending=c.subskills.filter((id,i)=>!id&&levels[i]<=c.level).length;
-    if(pending)out.warnings.push('有 '+pending+' 个已解锁的副技能留空，按无加成估算。');
-    return {...out,percentile:pr,grade,decision,reference,samples,graduated,
-      advantage:reference>0?(out.metric/reference-1)*100:0,lower,ties,pending};
+    let i=0;
+    while(cumulative[i+1]<samples/2)i++;
+    const reference=cumulative[i+1]===samples/2?(sorted[i]+sorted[i+1])/2:sorted[i];
+    return dist.index[key]={sorted,cumulative,reference,distinct,best:sorted[distinct-1]};
   }
-  function percentiles(p,config,keys=Object.keys(judgeOptions)){
+  function compare(dist,key,value){
+    const {samples}=dist.pool;
+    const {sorted,cumulative,reference,distinct,best}=indexColumn(dist,key);
+    let low=0,high=distinct;
+    const eps=tolerance(value);
+    while(low<high){
+      const m=(low+high)>>>1;
+      if(sorted[m]<value-eps)low=m+1;
+      else high=m;
+    }
+    const lower=cumulative[low];
+    const matched=low<distinct&&Math.abs(sorted[low]-value)<=eps;
+    const ties=matched?cumulative[low+1]-lower:0;
+    const better=samples-lower-ties;
+    const same=ties===samples;
+    // Incomplete builds or a build excluded by the gold lock may fall
+    // between attainable values. Report their position as an estimate.
+    const rank=same?null:Math.min(samples,1+better);
+    const denseRank=same?null:Math.min(distinct,distinct-low+(matched?0:1));
+    return {value,rank,denseRank,distinct,samples,lower,ties,better,best,reference,
+      estimated:!matched,percentile:same?null:(lower+.5*ties)*100/samples};
+  }
+  function ranks(p,config,keys=rankKeys){
     const out=evaluate(p,config);
     if(!out.valid)return {};
-    const c=out.config,ctx=setup(p,c),draws=cohort(levels.filter(lv=>lv<=c.level).length,c.goldLocks);
-    const stats=keys.filter(k=>Number.isFinite(out[k])).map(k=>({k,x:out[k],eps:Math.max(1,out[k])*1e-10,count:0,ties:0}));
-    for(const [nature,mask] of draws){
-      const values=produce(ctx,nature,mask);
-      for(const r of stats){
-        const d=values[r.k]-r.x;
-        if(d< -r.eps)r.count++;
-        else if(d<=r.eps)r.ties++;
+    const dist=distribution(p,out.config);
+    return Object.fromEntries(keys.filter(k=>Object.hasOwn(dist.columns,k)).map(k=>[k,compare(dist,k,out[k])]));
+  }
+  function percentiles(p,config,keys=rankKeys){
+    return Object.fromEntries(Object.entries(ranks(p,config,keys)).map(([key,r])=>[key,r.percentile]));
+  }
+  function screening(p,config,improvement=0,requireBonus=false){
+    const out=evaluate(p,config);
+    if(!out.valid)return null;
+    const {pool,columns}=distribution(p,out.config);
+    const values=columns[out.metricKey];
+    let count=0,probability=0;
+    const threshold=out.metric*(1+improvement/100),eps=tolerance(threshold);
+    for(let i=0;i<pool.size;i++){
+      if(requireBonus&&!pool.bonus[i])continue;
+      if(improvement>0?values[i]>=threshold-eps:values[i]>threshold+eps){
+        probability+=pool.odds[i];
+        count+=pool.counts[i];
       }
     }
-    return Object.fromEntries(stats.map(r=>[r.k,r.ties===draws.length?null:(r.count+.5*r.ties)*100/draws.length]));
+    return {count,samples:pool.samples,probability:Math.min(1,probability),threshold,label:out.metricLabel};
+  }
+  function percentile(p,config){
+    const out=evaluate(p,config);
+    if(!out.valid)return {...out,percentile:null,grade:'—',decision:out.reason,samples:0,reference:null,graduated:false,
+      rank:null,denseRank:null,distinct:0,lower:0,better:0,ties:0,best:null,graduation:null};
+    const c=out.config;
+    const stats=compare(distribution(p,c),out.metricKey,out.metric);
+    const pr=stats.percentile??50;
+    const grade=stats.percentile===null?'—':pr>=99?'S+':pr>=95?'S':pr>=85?'A':pr>=60?'B':pr>=30?'C':'D';
+    const graduation=window.AtlasGraduation?.evaluate?.(p,c)||null;
+    const graduated=!!graduation?.graduated;
+    const decision=stats.percentile===null?(out.metricKey==='skillEnergy'&&out.metric===0?'此技能未折算为能量，可查看主技能触发次数':'同种组合在此项全部同分')
+      :pr>=95?'同种表现突出，优先培养':pr>=85?'潜力出色，建议保留':pr>=60?'值得保留，视队伍需求培养'
+      :pr>=30?'可作过渡，优先补齐队伍需求':'建议继续筛选，暂缓投入稀缺资源';
+    const pending=c.subskills.filter((id,i)=>!id&&levels[i]<=c.level).length;
+    if(pending)out.warnings.push('有 '+pending+' 个已解锁的副技能留空，按无加成估算。');
+    return {...out,...stats,percentile:pr,grade,decision,graduation,graduated,pending,
+      advantage:stats.reference>0?(out.metric/stats.reference-1)*100:0};
   }
   const methodology=[
-    '同种、同等级、同食材与相同收菜条件下，固定种子生成 4,096 个对照个体。25 种性格等概率，金、蓝、白副技能每项按 2、6、12.5 的社区权重不放回抽取。默认无金技保底。',
-    '同分计一半。默认按专长评分，也可自由切换到综合能量、树果、食材、技能或帮忙次数。Lv.50 起在所选指标上达到同种前 15% 为本站毕业参考。',
-    '固定全天活力档，活力回复与经验类效果不改变指定等级和活力。默认由初始形态进化，每次进化主技能升 1 级。直接捕获的进化型同样享有进化形态背包加成。',
+    '只比较同种、同等级、同食材与相同环境的个体。穷举 25 种性格与 17 个副技能的所有已解锁组合，副技能不重复、不计顺序，锁金时只保留符合条件的组合。',
+    '相同产出并列一个档位。百分位按低于本次产出的组合数加上一半同分组合数计算。再捕获概率另按金、蓝、白每项 2、6、12.5 的相对权重逐项不放回计算。',
+    '个体评级默认岛屿加成 95%、全天活力 100%、主技能满级。队友帮手奖励只填写其余四位，自己的帮手奖励解锁后自动计入。帮忙速度类副技能合计最多缩短 35% 的间隔。',
     '按每段收菜间隔和夜间睡眠分别估算满包，等概率抽取已解锁食材槽。满包后只产树果。技能用长时保底率和一至两次蓄积上限估算，不模拟未公开的每日动态修正。',
-    '综合能量计入树果、食材原料与可量化的直接能量技能。未加入菜谱、暴击、队友收益或辅助技能。辅助型建议对比同技能的日触发次数。'
+    '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算，满级采用 iqdooh 的等效树果数，低等级按技能表折算。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={defaultConfig,normalize,evaluate,percentile,percentiles,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={defaultConfig,ratingDefaults,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();

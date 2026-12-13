@@ -88,7 +88,9 @@
     const mean=qty+(foods.reduce((a,b)=>a+b[1],0)/foods.length-qty)*v.foodRate/100;
     const startEnergy=clamp(row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
     const publicConfig={...v.config,energy:startEnergy};
-    const result={id:p.id,p,index,name:row.name||p.name,uid:row.uid,config:publicConfig,skillName:v.skillName,
+    const modes=['normal','full','infinite'];
+    const inventory=modes.includes(row.inventory)?row.inventory:modes.includes(opts.inventory)?opts.inventory:'normal';
+    const result={id:p.id,p,index,inventory,name:row.name||p.name,uid:row.uid,config:publicConfig,skillName:v.skillName,
       active:v.active,carry:v.carry,stock:v.stock,skillRate:v.skillRate,effectiveSkillRate:v.effectiveSkillRate,foodRate:v.foodRate,
       skillLevel:v.skillLevel,unitBerry:v.unitBerry,berryQty:qty,startEnergy,wakeReady:0,awake:stats(),asleep:stats(),hourly:[]};
     return {p,index,v,c,result,foods,qty,mean,eventBerry,room:v.carry/mean,rate:v.effectiveSkillRate/100,
@@ -265,7 +267,9 @@
       }
     }
     s.activeHours+=duration/perHour;
-    const occupied=ctx.inventory==='full'?0:ctx.inventory==='infinite'?helps:Math.min(helps,Math.max(0,h.room-h.rolls));
+    // Bag limits apply to this partner's regular rolls. Support from teammates is accounted separately.
+    const mode=h.result.inventory;
+    const occupied=mode==='full'?0:mode==='infinite'?helps:Math.min(helps,Math.max(0,h.room-h.rolls));
     h.rolls+=occupied;
     production(h,occupied,helps-occupied,ctx.zone);
   }
@@ -296,7 +300,7 @@
     }
     team.push(pt);
   }
-  function finish(h,ctx){
+  function finish(h){
     const m=h.result;
     for(const s of [m.awake,m.asleep]){
       if(s.helps)s.interval=s.activeHours*perHour/s.helps;
@@ -306,7 +310,7 @@
     m.endEnergy=m.hourly.at(-1)?.energy??h.energy;
     m.energyAvg=secs?h.energyArea/secs:m.startEnergy;
     m.energyMultiplier=secs?h.multArea/secs:1;
-    m.timeToFull=!secs||ctx.inventory==='infinite'?null:ctx.inventory==='full'?0:h.room*(m.awake.interval||m.interval)/perHour;
+    m.timeToFull=!secs||m.inventory==='infinite'?null:m.inventory==='full'?0:h.room*(m.awake.interval||m.interval)/perHour;
     m.distribution=[{kind:'berry',id:h.p.fruit,qty:h.qty,probability:100-m.foodRate,helps:m.berryHelps},
       ...h.foods.map(([id,qty])=>({kind:'food',id,qty,probability:m.foodRate/h.foods.length,helps:m.foodHelps/h.foods.length}))];
     return m;
@@ -315,7 +319,7 @@
     const sleep=clamp(opts.sleepHours,0,24,8.5),awake=Math.round((24-sleep)*perHour);
     const every=Math.round(perHour*clamp(opts.checkHours,.25,24,3)),warnings=new Set();
     const foods=[...new Set((Array.isArray(opts.unlockedFoods)?opts.unlockedFoods:[]).map(Number).filter(i=>E.foodBase[i]))];
-    const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false,inventory:opts.inventory||'normal'};
+    const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false};
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
     for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
@@ -353,10 +357,11 @@
         prev=t;
       }
     }
-    const members=helpers.map(h=>finish(h,ctx));
+    const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
-    if(totals.overflowHelps>.01&&ctx.inventory==='normal')warnings.add('预计满包后仍会帮忙 '+totals.overflowHelps.toFixed(1)+' 次，这部分只计树果。');
+    const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
+    if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');
     return {members,totals,hourly,bonuses,warnings:[...warnings]};

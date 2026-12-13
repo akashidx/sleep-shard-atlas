@@ -19,12 +19,48 @@ function env(c={}){
  unlockedFoods:M.keys.map(Number).filter(i=>!Array.isArray(c.unlockedFoods)||!c.unlockedFoods.length||c.unlockedFoods.includes(i)),
  inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy:clamp(c.startEnergy,0,150,100),wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
 }
-const newMember=(id,c,uid,name)=>{
+const inventoryModes={normal:'正常收取',full:'始终满包',infinite:'无上限'};
+const inventoryOptions=(value,mode=team().env.inventory)=>options({'':'跟随队伍 · '+inventoryModes[mode],...inventoryModes},value||'');
+const levelOptions=Array.from({length:100},(_,i)=>opt(i+1,'Lv.'+(i+1))).join('');
+const shortMode={normal:'正常',full:'满包',infinite:'无限'};
+function adjustments(h,i,s){
+ const mode=h.inventory||s.inventory,name=esc(h.name),level=h.config.level;
+ const inventory=(h.inventory?'单独设置':'跟随队伍')+' · '+inventoryModes[mode];
+ return `<div class="tm-adjust">
+  <label title="${name} · 更改等级">
+   <span aria-hidden="true">Lv.${level}</span>
+   <select data-adjust="level" data-i="${i}" aria-label="${name}的等级">${levelOptions.replace('value="'+level+'"','value="'+level+'" selected')}</select>
+  </label>
+  <label title="${name} · ${inventory}" class="tm-bag tm-bag-${mode}${h.inventory?' tm-own-bag':''}">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4a3 3 0 0 1 6 0v2M5 21a2 2 0 0 1-2-2v-8a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v8a2 2 0 0 1-2 2H5ZM7 21v-6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6M11 9h2"/></svg>
+   <span aria-hidden="true">${shortMode[mode]}</span>
+   <select data-adjust="inventory" data-i="${i}" aria-label="${name}的背包模式">${inventoryOptions(h.inventory,s.inventory)}</select>
+  </label>
+ </div>`;
+}
+tm('cards').addEventListener('change',e=>{
+ const control=e.target.closest('select[data-adjust]');
+ if(!control)return;
+ const {adjust,i}=control.dataset,h=team().members[i];
+ if(!h||!line().idx.includes(+i))return;
+ if(adjust==='level'){
+  const value=+control.value;
+  if(!Number.isInteger(value)||value<1||value>100||value===h.config.level)return;
+  edit(()=>{h.config.level=value},h.name+' 已调至 Lv.'+value);
+ }else if(adjust==='inventory'){
+  const value=control.value||undefined;
+  if(value===h.inventory||value&&!Object.hasOwn(inventoryModes,value))return;
+  edit(()=>{h.inventory=value},h.name+' · '+(inventoryModes[value]||'跟随队伍'));
+ }
+ tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
+});
+const newMember=(id,c,uid,name,inventory)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
- return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30)};
+ return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ inventory:Object.hasOwn(inventoryModes,inventory)?inventory:undefined};
 };
 function squad(a={}){
- const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name));
+ const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory));
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
@@ -86,7 +122,77 @@ function rank(power,map=team().env.map){
  const next=list.find(x=>x[1]>power),i=next?list.indexOf(next)-1:list.length-1;
  return {name:list[i]?.[0]||'未选岛屿',next:next?.[0],remaining:next?next[1]-power:null};
 }
+// Daily simulations and the 21-meal plan remain the source of truth for
+// editors. Every display (including the downloadable card) uses this projection.
+const periodNames={day:'单日',week:'一周',sunday:'周日',whistle:'帮手哨'};
+let periodId='week',periodView,sundayCooks=true;
+function whistleReport(t,raw,which){
+ const active=new Set((t.sessions[which]||t.sessions[0]).idx);
+ const hb=raw.members.filter((m,i)=>active.has(i)&&m.active.includes('helperBonus')).length;
+ const numeric=Object.keys(raw.totals.awake).filter(k=>typeof raw.totals.awake[k]==='number');
+ const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{}});
+ const timeline=(row,enabled)=>Array.from({length:4},(_,hour)=>({
+   hour,energy:enabled?100:0,active:enabled,ready:0,skills:0,skillEnergy:0,
+   total:row.total*hour/3,berryEnergy:row.berryEnergy*hour/3,foodEnergy:row.foodEnergy*hour/3,helps:row.helps*hour/3
+ }));
+ const sums=empty();
+ const members=raw.members.map((m,i)=>{
+   const awake=empty(),asleep=empty(),present=active.has(i);
+   const external=hb-Number(m.active.includes('helperBonus'));
+   const v=E.evaluate(m.p,{...t.members[i].config,...t.env,hb:Math.max(0,external),energy:100,hours:3});
+   const rows=E.foodLevels.filter(l=>l<=v.config.level).map((lv,j)=>m.p.ingredients[lv][v.config.slots[j]]);
+   if(present){
+     for(const k of ['berryCount','berryEnergy','foodCount','foodEnergy','total','helps','interval'])awake[k]=v[k];
+     Object.assign(awake,{activeHours:3,normalHelps:v.helps,foodHelps:v.foodRolls,berryHelps:v.helps-v.foodRolls,
+       berries:{[m.p.fruit]:v.berryCount},ingredients:v.ingredients});
+     for(const k of numeric)sums[k]+=awake[k];
+     for(const type of ['berries','ingredients'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
+   }
+   const distribution=[{kind:'berry',id:m.p.fruit,qty:v.berryQty,probability:100-v.foodRate,helps:awake.berryHelps},
+     ...rows.map(([id,qty])=>({kind:'food',id,qty,probability:v.foodRate/rows.length,helps:awake.foodHelps/rows.length}))];
+   return {...m,...awake,awake,asleep,config:v.config,inventory:'infinite',hourly:timeline(awake,present),
+     startEnergy:100,endEnergy:100,energyAvg:100,energyMultiplier:1/.45,skillRate:0,effectiveSkillRate:0,
+     wakeReady:0,timeToFull:null,berryQty:v.berryQty,unitBerry:v.unitBerry,distribution};
+ });
+ sums.interval=sums.helps?sums.activeHours*3600/sums.helps:0;
+ return {members,totals:{...sums,awake:sums,asleep:empty()},hourly:timeline(sums,!!active.size),
+   bonuses:{hb},warnings:active.size?[]:['本时段没有上场伙伴，请先添加伙伴。']};
+}
+function project(t,raw,planned,id=periodId,which=slot){
+ const whistle=id==='whistle',sunday=id==='sunday',week=id==='week';
+ const data=whistle?whistleReport(t,raw,which):raw;
+ const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?sundayCooks:t.cooked);
+ const a=data.totals;
+ const meals=[];
+ if(cooked){
+   planned=planned||M.plan(raw,t.env,t.cook);
+   if(id==='day'){
+     for(let i=0;i<3;i++){
+       const expected=planned.slots.filter(x=>x.i%3===i).reduce((s,x)=>s+x.expected,0)/7;
+       meals.push({at:t.env.meals[i],expected});
+     }
+   }else{
+     for(const x of planned.slots.slice(sunday?18:0)){
+       meals.push({...x,at:(sunday?0:24*Math.floor(x.i/3))+t.env.meals[x.i%3]});
+     }
+   }
+ }
+ const meal=meals.reduce((s,x)=>s+x.expected,0);
+ const parts=[a.berryEnergy*n,cooked?meal:a.foodEnergy*n,a.skillEnergy*n];
+ const total=parts[0]+parts[1]+parts[2];
+ const foodFactor=cooked?(a.foodEnergy?meal/a.foodEnergy:0):n;
+ const score=x=>(x.berryEnergy+x.skillEnergy)*n+x.foodEnergy*foodFactor;
+ const scores=data.members.map(score);
+ return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,foodFactor,
+   unassigned:cooked&&!a.foodEnergy?meal:0};
+}
+function refreshPeriod(){
+ periodView=project(team(),report,plan);
+ period=periodView.n;
+ summary();lineup();paint();
+}
 function total(r=report,m=plan,t=team(),n=period){
+ if(!arguments.length&&periodView)return periodView.total;
  const b=r.totals;
  return (b.berryEnergy+b.skillEnergy)*n+(t.cooked?m.mean*n/7:b.foodEnergy*n);
 }
@@ -98,11 +204,21 @@ const stack=(values,colors=['#7d9bff','#4fd0b4','#ffc16b'])=>{
 const foodList=items=>Object.entries(items||{}).filter(([,n])=>n>.001).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span class="tm-food" title="${KitchenData.foods[k]}">${img(k,24,'food')}${KitchenData.foods[k]} <b>${f(n,1)}</b></span>`).join('');
 const tabs=(key,values,active)=>`<div class="tm-switch">${Object.entries(values).map(([v,t])=>`<button data-tm="${key}" data-i="${v}" aria-pressed="${String(active)===v}">${t}</button>`).join('')}</div>`;
 function summary(){
- const t=team(),a=report.totals,n=period,p=total(),r=rank(p),v=[a.berryEnergy*n,t.cooked?plan.mean*n/7:a.foodEnergy*n,a.skillEnergy*n], labels=['树果',t.cooked?'料理':'食材','技能'];
- tm('summary').innerHTML=`<div class="tm-hero">
- <div class="tm-power"><div class="tm-opts">${tabs('period',{1:'日均',7:'一周'},n)}<button data-tm="basis" title="切换食材与料理统计方式">${t.cooked?'按料理排程':'按食材原料'} ⇄</button>${actions.night?btn('night','今晚能遇见谁 →'):''}</div>
- <div class="tm-powerline"><b>${f(p)}</b><span>预计总能量</span></div>
- <div>${E.maps[t.env.map]?.name||'自选喜好'} · ${r.name}${r.next?'　距'+r.next+' 还差 '+f(r.remaining):''}</div></div>
+ const t=team(),{id,total:p,cooked,parts:v}=periodView,r=rank(p);
+ const labels=['树果',cooked?'料理':'食材','技能'];
+ const tips=id==='whistle'?'仅当前上场伙伴 · 满活力 3 小时 · 不发动技能':
+   id==='sunday'&&cooked?'周日三餐 · '+(t.cook.bottomless?'不限锅量':'每餐 '+f(plan.cap(18))+' 格')+' · 基础大成功率 '+f(t.cook.sunRate,1)+'% · 大成功 ×3':
+   id==='day'&&cooked?'按整周排程取日均料理能量':id==='week'&&cooked?'本周 '+plan.mealCount+' 餐 · 含周日大成功加成':
+   id==='sunday'?'按原料价值统计 · 切换料理查看周日加成':'';
+ tm('summary').innerHTML=`<div class="tm-hero tp-hero" data-period="${id}">
+ <div class="tp-controls">
+ ${tabs('period',periodNames,id)}
+ <div class="tm-opts">${id==='whistle'?'':btn('basis',(cooked?'按料理排程':'按食材原料')+' ⇄')}${actions.night?btn('night','今晚相遇'):''}${btn('tsPicture','分享图')}</div>
+ </div>
+ <div class="tm-power" aria-live="polite">
+ <div class="tm-powerline"><b>${f(p)}</b><span>${periodView.label}预计能量</span></div>
+ <div>${E.maps[t.env.map]?.name||'自选喜好'} · ${r.name}${r.next?'　距'+r.next+' 还差 '+f(r.remaining):''}</div>
+ ${tips?'<div class="tp-tips">'+tips+'</div>':''}</div>
  <div class="tm-break">${stack(v)}<div>${v.map((val,i)=>stats(labels[i],f(val),f(p?100*val/p:0,1)+'%')).join('')}</div></div>
  </div>`;
 }
@@ -114,13 +230,16 @@ function lineup(){
  tm('cards').innerHTML=Array.from({length:5},(_,j)=>{
    const i=group.idx[j],h=t.members[i],r=report.members[i];
    if(!h||!r)return `<button class="tm-vacant" data-tm="pick"><b>＋</b><span>添加伙伴</span></button>`;
-   return `<button data-tm="member" data-i="${i}" class="tm-card" style="--accent:${tint[i]}" draggable="true" title="编辑 ${esc(h.name)}">
-   <span class="tm-lv">Lv.${h.config.level}${h.config.shiny?' ✦':''}</span>
-   ${img(h.id,70)}<strong>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(r.total*period)}</small>
-   <i style="width:${report.totals.total?Math.min(100,r.total/report.totals.total*100):0}%"></i></button>`;
+  return `<div class="tm-partner" data-i="${i}" style="--accent:${tint[i]}">
+   <button type="button" data-tm="member" data-i="${i}" class="tm-card" draggable="true" title="编辑 ${esc(h.name)}">
+   ${h.config.shiny?'<span class="tm-shiny" aria-label="闪光">✦</span>':''}
+   ${img(h.id,70)}<strong>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(periodView.scores[i])}</small>
+   <i style="width:${periodView.total?Math.min(100,periodView.scores[i]/periodView.total*100):0}%"></i></button>
+   ${adjustments(h,i,s)}</div>`;
  }).join('');
- tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${s.camp?'好露营券 · ':''}每 ${f(s.checkHours,2)} 小时收取 · 睡眠 ${s.sleepHours} 小时</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
- tm('warnings').innerHTML=[...new Set(report.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
+ const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
+ tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
+ tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
  for(const b of tm('tabs').children)b.setAttribute('aria-pressed',String(tab===b.dataset.pane));
@@ -129,17 +248,26 @@ function paint(){
 }
 function show(){
  report=sim();plan=M.plan(report,team().env,team().cook);
- summary();lineup();paint();
+ refreshPeriod();
 }
 function go(v){tab=v;paint()}
 Object.assign(actions,{
- period:i=>{period=+i;summary();lineup();paint()},
- basis:()=>edit(t=>t.cooked=!t.cooked),session:i=>{slot=+i;lineup();paint()},
+ period:i=>{
+   const next=({1:'day',7:'week'})[i]||i;
+   if(!Object.hasOwn(periodNames,next))return;
+   periodId=next;
+   refreshPeriod();
+   tm('summary').querySelector('[data-tm="period"][data-i="'+next+'"]')?.focus({preventScroll:true});
+ },
+ basis:()=>{
+   if(periodId==='sunday'){sundayCooks=!sundayCooks;refreshPeriod()}
+   else if(periodId!=='whistle')edit(t=>t.cooked=!t.cooked);
+ },session:i=>{slot=+i;refreshPeriod()},
  new:()=>create({name:'队伍 '+(teams.length+1),env:team().env},'已新建空队伍'),
  sync:()=>{
    const box=getAtlasHelpers(),list=team().members.map(h=>box.find(a=>a.uid===h.uid));
    if(!list.some(Boolean))return toast('没有已关联的盒中个体。可在成员编辑中存入盒子。');
-   edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,h.config,h.uid,h.name)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
+ edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,h.config,h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
  }
 });
 tm('select').onchange=e=>select(+e.target.value);
@@ -151,11 +279,11 @@ root.addEventListener('click',e=>{
 });
 tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.dataset.i;e.dataTransfer.setData('text/plain',String(drag))}};
 tm('cards').ondragover=e=>e.preventDefault();
-tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-card');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
+tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
- setSlot:v=>slot=v,fields};
+ setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};
 document.addEventListener('DOMContentLoaded',()=>{show();api.handleLink?.()});
 })();

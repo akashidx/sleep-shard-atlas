@@ -61,7 +61,12 @@
     const r=engine.evaluate(p,c);
     if(!r.valid)return;
     const whistle=c.hours===3,island=maps[c.map];
-    get('brief').textContent=[island?.name||(c.favorite?'喜好树果':'普通树果'),c.hours===3?'帮手哨':c.hours===168?'一周':'一天','技能 Lv.'+r.skillLevel].join(' · ');
+    const own=Number(r.active.includes('helperBonus'));
+    const skill=r.skillLevel===r.skillCap?'技能满级':'技能 Lv.'+r.skillLevel;
+    get('brief').textContent=[(island?.name||'岛屿')+' +'+c.bonus+'%',whistle?'帮手哨':c.energy===100?'满活力':'活力 '+c.energy+'%',whistle?'3 小时':skill,c.hours===168?'一周':''].filter(Boolean).join(' · ');
+    get('helpers').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.helpers===c.hb)));
+    get('helper-note').textContent=own?'自己另计 1 层':'不含自己';
+    get('helper-total').textContent='队友 '+c.hb+' 层 + 自己 '+own+' 层，共 '+(c.hb+own)+' 层帮手奖励。计入帮忙速度副技能后，帮忙间隔缩短 '+r.reduction+'%（上限 35%）。';
     get('period-note').hidden=!whistle;
     get('period').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.hours)===c.hours));
     get('shine').hidden=!engine.canShine(p);
@@ -70,12 +75,17 @@
     const evoMax=engine.defaultConfig(p).evolutions;
     setOptions(get('evolutions'),Array.from({length:evoMax+1},(_,n)=>option(n,n+' 次')).join(''));
     get('evolutions').disabled=!evoMax;
-    setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n>=r.skillCap?'（超上限）':''))).join(''));
+    setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n+1===r.skillCap?'（满级）':n>=r.skillCap?'（超上限）':''))).join(''));
     get('alternate').hidden=String(p.id)!=='151';
-    get('skill').textContent=r.skillName+' · Lv.'+r.skillLevel;
+    get('skill').textContent=r.skillSummary;
     get('speed').textContent='每 '+interval(r.interval)+' 帮忙一次';
     pack.textContent='基础持有量填 0 时使用图鉴值 '+engine.baseCarry(p)+'。实际可携带 '+r.carry+' 个'+(r.ribbon.speed?'，缎带缩短 '+r.ribbon.speed+'% 帮忙间隔':'')+'。';
-    get('judge').options[0].textContent='按专长 · '+({树果:'树果能量',食材:'采集食材数',技能:'主技能触发',全能:'综合能量'}[p.specialty]||'综合能量');
+    const auto=engine.evaluate(p,{...c,judge:'auto'});
+    get('judge').options[0].textContent='自动 · '+engine.judgeOptions[auto.metricKey];
+    for(const option of get('judge').options)option.disabled=whistle&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(option.value);
+    const available={energy:AtlasGraduation.kind(p)==='energy',direction:[252,253,254,390,391,392,627,628,778].includes(+p.id),dragon:+p.id===381};
+    root.querySelectorAll('[data-gv]').forEach(el=>el.hidden=!available[el.dataset.gv]);
+    root.querySelector('[data-key=dragonCount] option').disabled=!!c.latiasActive;
     for(const field of root.querySelectorAll('.rt-form [data-key]')){
       const k=field.dataset.key;
       if(field.type==='checkbox')field.checked=!!c[k];
@@ -91,16 +101,18 @@
   }
   function change(key,value) {
     const patch={[key]:value};
+    if(key==='hours'&&value===3&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(c.judge))patch.judge='auto';
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];
       patch.exFood=[];patch.exBerry=[];
       if(!island)patch.favorite=false;
     }else if(key==='evolutions'){
-      patch.skillLevel=Math.max(1,c.skillLevel-c.evolutions+Number(value));
+      const cap=engine.skillCap(p,c.skillId);
+      patch.skillLevel=c.skillLevel>=cap?cap:Math.min(cap,Math.max(1,c.skillLevel-c.evolutions+Number(value)));
     }else if(key==='skillId'){
-      const newSkill=engine.evaluate(p,{...c,skillId:value});
-      patch.skillLevel=Math.min(c.skillLevel,newSkill.skillCap);
+      const cap=engine.skillCap(p,value);
+      patch.skillLevel=c.skillLevel>=engine.skillCap(p,c.skillId)?cap:Math.min(c.skillLevel,cap);
     }
     onEdit(patch);
   }
@@ -112,14 +124,15 @@
     area.scrollIntoView({block:'center'});
   };
   get('default').onclick=()=>{
-    const fresh=engine.defaultConfig(p);
+    const fresh=engine.ratingDefaults(p);
     for(const k of ['nature','slots','subskills','level','shiny','judge'])delete fresh[k];
     onEdit(fresh);
   };
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button)return;
-    const {hours,list,type,quick}=button.dataset;
+    const {hours,list,type,quick,helpers}=button.dataset;
+    if(helpers!==undefined){change('hb',Number(helpers));return;}
     if(hours)change('hours',Number(hours));
     if(list&&type)change(list,c[list].includes(type)?c[list].filter(t=>t!==type):[...c[list],type]);
     if(quick){

@@ -1,11 +1,11 @@
 (() => {
  'use strict';
  const A=window.TeamUI;
- const {team,tm,btn,esc,edit,f,img,sim,tabs,clock,sessions,clone,M,total,toast,modal,close,tint}=A;
+ const {team,tm,btn,esc,edit,f,img,sim,tabs,clock,sessions,clone,M,toast,modal,close,tint}=A;
  const pane=tm('pane'), minutes=x=>Math.round(x*60);
  const onDuty=(t,i)=>t.sessions.flatMap(s=>s.idx).includes(i);
- const period=()=>A.period===7?'一周':'日均';
- const basis=()=>team().cooked?'料理':'食材';
+ const period=()=>A.periodView.label;
+ const basis=()=>A.periodView.cooked?'料理':'食材';
  const delta=(v,d=0)=>Math.abs(v)<.5*10**(-d)?'持平':(v>0?'+':'−')+f(Math.abs(v),d);
  const ratio=(v,base)=>base&&Math.abs(v/base)>=.0005?' ('+delta(v/base*100,1)+'%)':'';
  const slots=(t=team())=>t.sessions.map((s,i)=>({from:minutes(s.at),to:minutes(t.sessions[i+1]?.at??24)}));
@@ -77,7 +77,7 @@
    pane.querySelector('[data-tm="tcPick"][data-i="'+i+'"]')?.focus({preventScroll:true});
  }
  function power(t,b=sim(t)){
-   return total(b,t.cooked?M.plan(b,t.env,t.cook):null,t,1);
+   return A.project(t,b).total/A.period;
  }
  function swaps(ids,count){
    const options=[];
@@ -92,6 +92,7 @@
  let generation=0;
  async function optimize(){
    const original=team(),t=clone(original),g=++generation,n=t.members.length;
+   t.cooked=A.periodView.cooked;
    if(!n)return toast('先添加伙伴，再优化轮换。');
    if(n<=5&&t.sessions.every(s=>s.idx.length===n))return toast('全部伙伴已全天上场。请先添加候补来尝试换班。');
    modal('轮换建议','<p role="status" id="tc-progress">正在比较各时段的阵容…</p>');
@@ -114,7 +115,7 @@
          for(const ids of swaps(was,n)){
            s.idx=ids;
            const b=sim(t);
-           list.push({ids,b,score:b.totals.total});tests++;
+           list.push({ids,b,score:A.periodView.id==='whistle'?power(t,b):b.totals.total});tests++;
            if(performance.now()-last>18){
              if(canceled())return;
              document.getElementById('tc-progress').textContent='已试算 '+tests+' 组搭配…';
@@ -160,12 +161,13 @@
    if(common){t.env=team().env;t.cook=team().cook}
    if(lv)t.members=src.members.map(m=>({...m,config:{...m.config,level:lv}}));
    t.cooked=team().cooked;
-   const self=i===A.index,report=self&&!lv?A.data:sim(t),r=report.totals,meal=t.cooked?(self&&!lv?A.plan:M.plan(report,t.env,t.cook)):null;
-   const n=A.period,values=[r.berryEnergy*n,meal?meal.mean*n/7:r.foodEnergy*n,r.skillEnergy*n];
-   return {i,t,self,values,r,all:total(report,meal,t,n),berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
+   const self=i===A.index,v=self&&!lv?A.periodView:A.project(t,sim(t));
+   const n=v.n,values=v.parts,r=v.data.totals;
+   return {i,t,self,values,r,all:v.total,berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
  }
  function duel(){
-   const labels={all:'总能量',berry:'树果能量',food:basis()+'能量',skill:'技能能量',skills:'技能次数',foodCount:'食材份数'};
+   const labels={all:'总能量',berry:'树果能量',food:basis()+'能量',...(A.periodView.id==='whistle'?{}:{skill:'技能能量',skills:'技能次数'}),foodCount:'食材份数'};
+   if(!labels[sort])sort='all';
    const title=labels[sort],d=['foodCount','skills'].includes(sort)?1:0;
    const list=A.teams.map(measure),base=list[A.index];
    list.sort((a,b)=>b[sort]-a[sort]||+b.self-+a.self);
@@ -183,7 +185,7 @@
    const top=gaps.reduce((k,v,i)=>Math.abs(v)>Math.abs(gaps[k])?i:k,0);
    const hint=sort==='all'&&Math.abs(gaps[top])>=.5?'。最大差距来自'+['树果',basis(),'技能'][top]+'能量 '+delta(gaps[top]):'';
    const rows=list.map((q,i)=>{
-     const t=q.t,ids=t.members.map((_,j)=>j).filter(j=>onDuty(t,j)),v=q[sort],gain=v-base[sort],w=best[sort]?v/best[sort]*100:0;
+     const t=q.t,ids=A.periodView.id==='whistle'?(t.sessions[A.slot]||t.sessions[0]).idx:t.members.map((_,j)=>j).filter(j=>onDuty(t,j)),v=q[sort],gain=v-base[sort],w=best[sort]?v/best[sort]*100:0;
      const main=sort==='all'?A.stack(q.values):A.stack([v],['#5172db']);
      const summary=`<div class="tc-teamtitle"><span>${i+1}　${names(q.i)}</span>${q.self?'<small>本队</small>':''}</div>`;
      const info=Object.entries(labels).map(([k,l])=>{
@@ -199,7 +201,7 @@
        <div class="tc-diff">${info}</div><div class="tc-names">${ids.map(j=>'<span>'+esc(t.members[j].name)+' Lv.'+t.members[j].config.level+'</span>').join('')}</div></details>
      </article>`;
    }).join('');
-   pane.innerHTML=intro+`<p>${common?'沿用本队的岛屿、作息和料理条件，保留各队起床后的轮换间隔':'使用各队自己的岛屿、作息和料理条件'}。按${team().cooked?'料理排程':'原料能量'}计算，预览不改存档。</p>
+   pane.innerHTML=intro+`<p>${A.periodView.id==='whistle'?'只比较各队当前时段的上场伙伴，没有对应时段时使用首发阵容':common?'沿用本队的岛屿、作息和料理条件，保留各队起床后的轮换间隔':'使用各队自己的岛屿、作息和料理条件'}。按${A.periodView.cooked?'料理排程':'原料能量'}计算，预览不改存档。</p>
      <div class="tc-insight"><b>${period()}${title}</b>　${names(winner.i)} ${lead}${hint}。</div>
      <div class="tc-teams">${rows}</div>`;
    document.getElementById('tc-level').onchange=e=>{lv=+e.target.value;duel();document.getElementById('tc-level').focus({preventScroll:true})};

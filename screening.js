@@ -4,7 +4,7 @@
   const fmt=(n,d=0)=>n.toLocaleString('zh-CN',{maximumFractionDigits:d});
   const panel=document.createElement('div');
   panel.className='ls-panel';
-  panel.innerHTML='<div class="ls-links"><button type="button" id="ls-toggle" aria-expanded="false" aria-controls="ls-body">值得继续抓吗？ <span>⌄</span></button><button type="button" id="ls-compare">同专长排行</button><button id="ls-team" type="button">加入队伍</button></div>'+
+  panel.innerHTML='<div class="ls-links"><button type="button" id="ls-toggle" aria-expanded="false" aria-controls="ls-body">值得继续抓吗？ <span>⌄</span></button><button type="button" id="ls-compare">同种排名</button><button id="ls-team" type="button">加入队伍</button></div>'+
    '<div id="ls-body" hidden><h4>下一只超过当前个体的机会</h4><div class="ls-settings"><label>产出目标<select id="ls-goal"><option value="0">优于当前</option><option value="5">至少高 5%</option><option value="10">至少高 10%</option><option value="20">至少高 20%</option><option value="30">至少高 30%</option></select></label><label><input id="ls-bonus" type="checkbox">须有帮手奖励</label></div>'+
    '<div id="ls-result" role="status"></div><p id="ls-explain"></p>'+
    '<div id="ls-hunt"><h4>去哪里遇到它</h4><div class="ls-settings"><label>卡比兽能量<input id="ls-energy" inputmode="numeric" type="text"></label><button type="button" id="ls-sync">沿用单晚速查</button></div><p id="ls-hint"></p><div id="ls-pools"></div></div><p id="ls-nodata"></p></div>';
@@ -43,9 +43,9 @@
     const r=engine.screening(p,state.config,higher,hb);
     if(!r)return;
     const msg=byPanel('result'),note=byPanel('explain');
-    const val=document.createElement('b');val.textContent=r.count?(100*r.count/r.samples).toFixed(2)+'%':'样本中未出现';
-    msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 只符合');
-    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。仅估算性格与副技能组合，不含遇见、捕获或抽到指定食材的概率。'+(r.count===0?'样本中未出现也可能是组合稀少。':'');
+    const val=document.createElement('b');val.textContent=r.probability>0&&r.probability<0.0001?'<0.01%':(100*r.probability).toFixed(2)+'%';
+    msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 组符合');
+    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
   }
   function update(){
     p=dex.get(state.id);
@@ -70,14 +70,7 @@
   energy.onblur=()=>{const v=energy.value.replace(/[,， ]/g,'');if(/^\d+$/.test(v)&&Number.isSafeInteger(+v))energy.value=fmt(+v)};
   byPanel('sync').onclick=sync;
   byPanel('team').onclick=()=>window.addTeamMember(state.id,state.config);
-  byPanel('compare').onclick=()=>{
-    by('sr-reset').click();
-    const axis=({技能:'skills',食材:'foodCount',树果:'berryEnergy'})[p.specialty]||'total';
-    document.querySelector('#strength [data-axis="'+axis+'"]').click();
-    by('sr-stage').value='all';by('sr-role').value=p.specialty;
-    by('sr-role').dispatchEvent(new Event('change',{bubbles:true}));
-    document.querySelector('#lab-nav [href="#strength"]').click();
-  };
+  byPanel('compare').onclick=()=>by('sr-matrix')?.scrollIntoView({block:'start'});
   document.addEventListener('atlas:rating',event=>{state=event.detail;update()});
   update();
 })();

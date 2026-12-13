@@ -105,8 +105,8 @@
  #team .tm-vacant span::after{font-size:12px;content:"添加"}
  #tm-cards strong{font-size:11px;max-width:100%}
  #team .tm-power{font-size:12px}
- #team .tm-hero button[data-tm=night]{font-size:0}
- #team .tm-hero button[data-tm=night]::after{content:"查相遇 →";font-size:12px}
+
+
 }
 @media(max-width:925px) and (max-height:480px){
  #lab-nav,#lab #rating .rt-summary,.night-tabs{position:static}

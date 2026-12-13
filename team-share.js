@@ -6,14 +6,14 @@ const el=k=>document.getElementById('ts-'+k);
 const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
-const localMember=m=>({id:m.id,name:m.name,config:m.config});
+const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
 const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
 function pack(m) {
  const p=dex.get(m.id);
- return {id:m.id,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
+ return {id:m.id,inventory:m.inventory,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
 }
 function encode(t,m) {
  const data=m?{v:1,member:pack(m)}:{v:1,team:{...localTeam(t),members:t.members.map(pack),env:diff(t.env,A.env()),cook:diff(t.cook,A.M.normalize())}};
@@ -59,7 +59,8 @@ function member(m) {
  ok(own(m)&&typeof m.id==='string'&&dex.has(m.id));
  const p=dex.get(m.id),cfg=E.defaultConfig(p);
  optionsFor(m.config,cfg);
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30));
+ ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -149,7 +150,7 @@ function share(m){
  const t=team(),code=encode(t,m);
  dialog(m?'分享伙伴':'分享队伍',(m?card(m):row(t))+
   '<label for="ts-out">'+(m?'伙伴':'队伍')+'分享码</label><textarea id="ts-out" rows="3" readonly spellcheck="false"></textarea>'+
-  '<div class="tm-opts">'+action('Copy','复制分享码',true)+action('Link','复制链接')+(m?'':action('Picture','保存分析图'))+action('Return','导入其他分享')+'</div>'+
+  '<div class="tm-opts">'+action('Copy','复制分享码',true)+action('Link','复制链接')+(m?'':action('Picture','预览高清分享图'))+action('Return','导入其他分享')+'</div>'+
   '<small>分享内容包含昵称与配置，不含盒子关联。导入后可独立编辑。</small>');
  el('out').value=code;el('out').onclick=e=>e.target.select();
  el('out').dataset.code=code;
@@ -162,58 +163,8 @@ async function copy(link){
  catch{if(!out.isConnected)return;out.focus();out.select();try{done=document.execCommand('copy')}catch{}}
  notify(done?(link?'已复制链接':'已复制分享码'):'请长按或使用 Ctrl / ⌘ + C 复制选中内容。',target);
 }
-async function picture(){
- const squad=team(),n=A.period,b=A.data.totals,tot=A.total(),span=n===7?'一周':'每日',hero=E.maps[squad.env.map]?.name||'自选喜好';
- const rows=A.data.members.map((r,i)=>({r,h:squad.members[i],i})).sort((a,b)=>b.r.total-a.r.total);
- const width=1120,height=434+Math.max(rows.length,1)*100;
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
- const g=canvas.getContext('2d'),ink='#1b3059',soft='#536a8a';
- function box(x,y,w,h,c,r=0){
-   g.fillStyle=c;g.beginPath();
-   if(r&&g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);
-   g.fill();
- }
- function text(s,x,y,size,color=ink,weight=650,align='left',w=1000){
-   g.fillStyle=color;g.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif';
-   g.textAlign=align;g.fillText(s,x,y,w);
- }
- const images=await Promise.all(rows.map(async x=>{
-   const h=new Image();h.src=A.art.pokemon[x.h.id]||'';
-   try{await h.decode();return h}catch{return null}
- }));
- box(0,0,width,height,'#f0f5ff');
- const gradient=g.createLinearGradient(0,0,width,295);gradient.addColorStop(0,'#1b356f');gradient.addColorStop(1,'#385ed3');
- box(24,24,width-48,260,gradient,28);
- text(squad.name,57,87,37,'#fff',770,'left',690);
- text(span+'能量预测',1056,85,25,'#dbe6ff',600,'right');
- text(hero+'    场地 +'+squad.env.bonus+'%    '+squad.sessions.length+' 个时段',58,133,23,'#dbe6ff');
- text(f(tot),1058,153,56,'#fff',800,'right',500);
- const scores=[b.berryEnergy*n,squad.cooked?A.plan.mean*n/7:b.foodEnergy*n,b.skillEnergy*n];
- let left=58;
- scores.forEach((s,i)=>{
-   const w=tot?s/tot*1000:0;
-   const c=['#98b8ff','#6fe8bc','#ffd591'][i];
-   box(left,185,w,13,c);left+=w;
-   box(58+i*350,229,15,15,c,5);
-   text(['树果',squad.cooked?'料理':'食材','技能'][i]+'   '+f(s),87+i*350,246,24,'white');
- });
- text('伙伴',62,334,21,soft);
- ['食材数','技能触发','原料总能量'].forEach((label,i)=>text(label,[626,811,1054][i],334,21,soft,600,'right'));
- rows.forEach(({r,h,i},k)=>{
-   const y=356+100*k;
-   box(24,y,width-48,90,'white',17);
-   if(images[k])g.drawImage(images[k],48,y+8,74,74);
-   text(h.name,151,y+39,27,ink,720,'left',323);
-   text('Lv.'+h.config.level+' · '+r.p.name+' · '+r.p.specialty,153,y+69,19,soft,540,'left',323);
-   text(f(r.foodCount*n,1),626,y+56,26,ink,590,'right');
-   text(f(r.skills*n,1),811,y+56,26,ink,590,'right');
-   text(f(r.total*n),1054,y+56,28,'#355ed6',740,'right');
- });
- if(!rows.length)text('还没有上场伙伴',56,422,26,soft);
- text('队伍分析   /   '+span+'预估 · 成员能量按树果、食材原料及直接技能计算',49,height-32,18,soft);
- canvas.toBlob(blob=>{
-   if(blob)download(blob,squad.name+'-'+span+'分析.png');else notify('无法生成图片，请换用其他浏览器。');
- },'image/png');
+function picture(){
+  AtlasGradeArt.team(team(),A.periodView);
 }
 Object.assign(A.actions,{
  manage:()=>manage(),share:()=>share(),

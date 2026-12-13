@@ -19,7 +19,7 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,selected.config,revision.row.uid,revision.name);
+ copy.members[revision.i]=newMember(selected.id,selected.config,revision.row.uid,revision.name,revision.row.inventory);
  const delta=sim(copy).totals.total-A.data.totals.total;
  handoff.firstElementChild.textContent=revision.name+' · 队伍日能量 '+(delta>0?'+':'')+f(delta);
 }
@@ -32,7 +32,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,selected.config,v.row.uid,v.name),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,selected.config,v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -60,6 +60,7 @@ function member(){
  <div class="tm-fields">
  <label>昵称<input id="te-name" maxlength="30" value="${esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
+ ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
  ${field('性格','nature',E.natures.map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
  ${number('主技能等级','skillLevel',c.skillLevel,1,8)}
  ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i+' 次',c.evolutions)).join(''))}
@@ -77,12 +78,13 @@ function member(){
    c.subskills=E.levels.map((v,i)=>by('sub'+i).value);
    E.levels.forEach((v,i)=>{for(const x of by('sub'+i).options)x.disabled=!!x.value&&c.subskills.some((q,j)=>i!==j&&q===x.value)});
    editing.name=by('name').value.trim()||p.name;
-   const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name);
+   editing.inventory=by('bag').value||undefined;
+   const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory);
    const result=sim(temp);const diff=result.totals.total-A.data.totals.total;
    by('diff').innerHTML='日能量 '+small(result.members[active].total)+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+'　日触发 '+small(result.members[active].skills);
  }
  by('member').oninput=preview;
- by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name),'伙伴配置已更新')};
+ by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory),'伙伴配置已更新')};
  preview();
 }
 const types=Object.keys(E.berryBase),favorites=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
@@ -99,10 +101,12 @@ function environment(a){
  <label>起床时间<input type="time" id="te-wake" value="${time(d.wake)}" required></label>
  ${number('睡眠时长 · 小时','sleepHours',d.sleepHours,0,24,.25)}
  ${number('清醒时收取间隔 · 小时','checkHours',d.checkHours,.25,24,.25)}
- ${field('背包模式','inventory',options({normal:'正常收取',full:'始终满包',infinite:'无上限'},d.inventory))}
+ ${field('默认背包模式','inventory',options(A.inventoryModes,d.inventory))}
  ${field('活力模式','dynamicEnergy',options({1:'按时间与回复变化',0:'固定活力'},+d.dynamicEnergy))}
  ${number('起始或固定活力 %','startEnergy',d.dynamicEnergy?d.startEnergy:d.energy,0,150)}
  ${bool('技能计入保底','pityMode',d.pityMode)}</div>
+ <p>始终满包时，常规帮忙只收树果，不采食材、不触发技能。无上限时忽略容量。</p>
+ ${team().members.some(h=>h.inventory)?bool('将单独设置的 '+team().members.filter(h=>h.inventory).length+' 只伙伴也改为跟随队伍','reset-bags',false):''}
  <details><summary>活动加成与已解锁食材</summary>
  <div class="tm-fields">${number('每次树果额外数量','berryBonus',d.berryBonus,0,10)}${number('每次食材额外数量','foodBonus',d.foodBonus,0,10)}</div>
  <div class="tm-row">随机获取的食材范围 ${btn('foods-all','全选')}</div>
@@ -126,7 +130,10 @@ function environment(a){
    }
  }
  by('map').onchange=fruit;fruit();
- by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;close();edit(t=>t.env=env(draft),'队伍设定已应用')};
+ by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;const reset=by('reset-bags')?.checked;close();edit(t=>{
+   t.env=env(draft);
+   if(reset)t.members.forEach(h=>{h.inventory=undefined});
+ },'队伍设定已应用')};
 }
 function collect(){
  if(!by('env').reportValidity())return false;
@@ -171,19 +178,19 @@ Object.assign(actions,{
      if(reserve||replace>=0&&!line().idx.includes(replace)||replace<0&&line().idx.length>=5){start(h.idx);return}
      close();edit(()=>{if(replace<0)line().idx.push(h.idx);else line().idx[line().idx.indexOf(replace)]=h.idx},'阵容已更新');return
    }
-   if(add(newMember(h.id,h.config,h.uid,h.name),replace,reserve))close();
+   if(add(newMember(h.id,h.config,h.uid,h.name,h.inventory),replace,reserve))close();
  },
  rated:()=>{const {id,config}=getRating();if(add(newMember(id,config),replace,reserve))close()},
  remove:()=>{close();edit(t=>discard(t,active),'已从所有时段移除该伙伴')},
- double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name),-1,line().idx.length===5))close()},
+ double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name,editing.inventory),-1,line().idx.length===5))close()},
  left:()=>move(-1),right:()=>move(1),shareone:()=>A.shareMember(active),
  inspect:()=>{close();revision={t:team(),row:team().members[active],i:active,id:editing.id,name:editing.name};visitRating(editing.id,{...editing.config,...props(team().env,A.fields),hb:Math.min(4,A.data.bonuses.hb-(A.data.members[active].active.includes('helperBonus')?1:0))},editing.uid)},
  form:id=>{
    const before=dex.get(editing.id),p=dex.get(id),c=editing.config;
    const diff=E.defaultConfig(p).evolutions-E.defaultConfig(before).evolutions;
-   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name);member();
+   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory);member();
  },
- savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name),'已关联新存档')}},
+ savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
  'foods-all':()=>{M.keys.forEach(k=>by('unlock'+k).checked=true);by('unlock1').setCustomValidity('')},
  settings:()=>environment(team().env),pull:()=>{const cfg=getRating().config;environment(env({...team().env,...props(cfg,A.fields),startEnergy:cfg.energy}))},
  push:()=>{if(!collect())return;const cur=getRating();openRating(cur.id,{...cur.config,...props(env(draft),A.fields)});close();edit(t=>t.env=env(draft),'已同步到个体评级')},

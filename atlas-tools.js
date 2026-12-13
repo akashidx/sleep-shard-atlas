@@ -427,6 +427,7 @@
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 })();
+
 ;
 /* xp-core.js */
 /* Pokémon Sleep / helper EXP. Values and event dates are documented in xp-sources.md. */
@@ -532,6 +533,7 @@
   }
   return Object.freeze({cap, modes, need, create, applyExp, candy, target});
 });
+
 ;
 /* xp-nap.js */
 /* Pokémon Sleep — Munchlax's Nap Island. See xp-nap-sources.md. */
@@ -632,6 +634,7 @@
   return Object.freeze({calculate, minutesBetween, minutesFromDays,
     DAY_MINUTES: DAY, TICKET_MINUTES: TICKET, MAX_STAY_MINUTES: MAX_STAY});
 });
+
 ;
 /* xp-ui.js */
 (() => {
@@ -983,6 +986,7 @@
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
 ;
 /* dex.js */
 (() => {
@@ -1123,8 +1127,8 @@
   }
   function ingredients(p, lv) {
     return '<span class="dex-foods">' + p.ingredients[lv].map(([id, qty]) =>
-      '<span class="dex-food"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
-      ' <b>×' + qty + '</b></span>'
+      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
+      ' <b>×' + qty + '</b></button>'
     ).join('') + '</span>';
   }
   function mapNames(p) {
@@ -1160,7 +1164,7 @@
   const stats = [
     ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', carry],
     ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
-    ['树果', p => p.fruit + ' ×' + p.berryQty], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
+    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+p.fruit + ' ×' + p.berryQty+'</button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
     ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
   ];
   function showSheet(title, content) {
@@ -1226,6 +1230,7 @@
   }
   window.findIngredientHelpers = id => {
     if (!foods[id]) return;
+    window.openDexResource?.('pokemon');
     navigate('dex');
     reset();
     get('food').value = id;
@@ -1296,6 +1301,12 @@
     const button = e.target.closest('button');
     if (!button) return;
     const {spec, entry, pick, drop, encounter} = button.dataset;
+    const {dexBerry,dexFood}=button.dataset;
+    if (dexBerry || dexFood) {
+      sheet.close();
+      window.openDexResource?.(dexBerry?'berry':'food',dexBerry||dexFood);
+      return;
+    }
     const {map,energy,mon,star,train,rate}=button.dataset;
     if(rate) {
       sheet.close();
@@ -1339,6 +1350,244 @@
   }).observe(root, {attributes:true, attributeFilter:['hidden']});
   filter();
 })();
+
+;
+/* dex-resources.js */
+// Shared catalogue tabs. Keep the Pokémon grid, filters and comparison picks mounted.
+(() => {
+  'use strict';
+  const root=document.getElementById('dex'), title=document.getElementById('dex-title');
+  const {AtlasDex:dex, AtlasArt:art, KitchenData:kitchen, AtlasEval:engine}=window;
+  if (!root || !title || !dex || !art || !kitchen || !engine) return;
+  const short=title.nextElementSibling, intro=short.textContent;
+  const types=['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
+  const colors=['#f7edda','#ffe4d8','#d9edff','#fff0b9','#dcf4d7','#dcf3fb','#ffdfdc','#f1e2ff','#f6e6d8','#deebff','#fce2eb','#ebf3ce','#f7e8d1','#e9e2ff','#dce7ff','#e8e7f5','#dfedf4','#ffe4ef'];
+  const aliases=['','','','','土豆 马铃薯','','','香肠 豆肉','牛奶','蜂蜜','','','西红柿','','','','','','','牛油果 鳄梨'];
+  const groups=['全部','咖喱与浓汤','沙拉','点心与饮料'];
+  const berryPower=(base,level)=>Math.round(Math.max(base+level-1,base*Math.pow(1.025,level-1)));
+  const number=n=>n.toLocaleString('zh-CN');
+  const photo=(src,w)=>'<img alt="" width="'+w+'" height="'+w+'" src="'+src+'">';
+  const button=(attr,label)=>'<button type="button" '+attr+'>'+label+'</button>';
+  const helperOrder=(a,b)=>b.berryQty-a.berryQty || a.seconds-b.seconds || a.number-b.number;
+  const slots=(p,id)=>[1,30,60].map(lv=>p.ingredients[lv]?.find(row=>row[0]===id)?.[1] || 0);
+  const firstSlot=(p,id)=>slots(p,id).findIndex(Boolean);
+  const lists={
+    berry:types.map((type,i)=>{
+      const sources=dex.filter(p=>p.type===type).sort(helperOrder);
+      return {id:type,type,art:art.berry[i+1],name:sources[0].fruit,base:engine.berryBase[type],sources,color:colors[i]};
+    }),
+    food:Object.entries(kitchen.foods).map(([key,name])=>{
+      const id=Number(key);
+      const sources=dex.filter(p=>firstSlot(p,id)!==-1).sort((a,b)=>firstSlot(a,id)-firstSlot(b,id) ||
+        (b.specialty==='食材')-(a.specialty==='食材') || b.foodRate-a.foodRate || a.number-b.number);
+      const recipes=kitchen.recipes.filter(r=>r.ingredients.some(([i])=>i===id)).sort((a,b)=>b.energy-a.energy);
+      return {id:key,name,art:art.food[id],base:engine.foodBase[id],sources,recipes,color:['#e4f4dc','#f9e7d8','#ffefc8','#dbeeff'][id%4]};
+    })
+  };
+  const books={pokemon:['宝可梦',dex.length],berry:['树果',lists.berry.length],food:['食材',lists.food.length]};
+  const selected={berry:lists.berry.find(p=>p.type==='电'),food:lists.food[0]};
+  let book='pokemon',level=60,category=0,section='recipes',filterText='',order='default',sourceLimit=12;
+  const tabs=document.createElement('div');
+  document.getElementById('dex-notes')?.insertAdjacentHTML('beforeend',
+    '<p>树果基础能量由帮手属性决定。每升一级按基础值加 1 或从基础值起每级增长 2.5% 复利计算，取两者中较高的数值并四舍五入。卡比兽喜好的树果再乘 2。可对照 <a href="https://www.serebii.net/pokemonsleep/berries/grepaberry.shtml" target="_blank" rel="noopener noreferrer">Serebii 逐级能量表</a>。</p>'+
+    '<p>食材的基础能量为单个食材的能量。料理按初始等级列出，不含额外食材、场地和大成功加成。来源宝可梦按食材槽筛选，不含通过主技能获取的食材。</p>');
+  tabs.className='dr-tabs';
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','切换图鉴');
+  tabs.innerHTML=Object.entries(books).map(([key,[name,count]],i)=>
+    button('data-book="'+key+'" aria-pressed="'+(i===0)+'"',photo([art.pokemon['25'],art.berry[4],art.food[5]][i],30)+
+      '<span>'+name+'</span><small>'+count+'</small>')).join('');
+  const panel=document.createElement('div');
+  panel.id='dr-panel';
+  panel.hidden=true;
+  panel.innerHTML='<aside id="dr-index" class="dr-index"><div class="dr-search"><input id="dr-query" type="search" autocomplete="off">'+
+    '<select id="dr-sort" aria-label="图鉴排序"><option value="default">默认顺序</option><option value="power">能量优先</option><option value="sources">来源最多</option></select></div>'+
+    '<div class="dr-list"></div></aside><div class="dr-main"><div class="dr-picker">'+
+    button('data-move="-1" aria-label="上一项"','‹')+'<select id="dr-pick" aria-label="选择图鉴条目"></select>'+
+    button('data-move="1" aria-label="下一项"','›')+button('class="dr-all" aria-expanded="false" aria-controls="dr-index"','总览')+
+    '</div><div class="dr-detail"></div><div class="dr-results"></div></div>';
+  document.getElementById('dex-filters').before(tabs,panel);
+  const get=selector=>panel.querySelector(selector);
+  const search=get('#dr-query'), picker=get('#dr-pick'), list=get('.dr-list'), detail=get('.dr-detail'), results=get('.dr-results');
+  const power=x=>book==='berry'?berryPower(x.base,level):x.base;
+  const show=key=>{for (const b of tabs.children) b.setAttribute('aria-pressed',String(key===b.dataset.book));};
+  function matches(x){
+    if (!filterText) return true;
+    const names=x.sources.map(p=>p.name+' '+p.english+' '+p.traditional).join(' ');
+    return [x.name,x.type||aliases[Number(x.id)],names].join(' ').toLowerCase().includes(filterText);
+  }
+  function entries(){
+    const rows=lists[book].filter(matches);
+    if (order==='power') rows.sort((a,b)=>power(b)-power(a));
+    if (order==='sources') rows.sort((a,b)=>b.sources.length-a.sources.length);
+    return rows;
+  }
+  function renderList(){
+    const rows=entries();
+    list.innerHTML=rows.map(x=>button('data-pick-resource="'+x.id+'" aria-pressed="'+(x===selected[book])+'"',
+      photo(x.art,38)+'<span><strong>'+x.name+'</strong><small>'+(x.type?x.type+' · Lv.'+level+' · ':'基础 ')+
+      '<b>'+power(x)+'</b></small></span>')).join('') ||
+      '<p class="dr-none">没有匹配项。'+button('data-reset-resources','清除搜索')+'</p>';
+    picker.innerHTML=lists[book].map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
+    picker.value=selected[book].id;
+  }
+  function levelCells(){
+    return Array.from({length:100},(_,i)=>button('data-choose-level="'+(i+1)+'" aria-pressed="'+(level===i+1)+'"',
+      '<small>Lv.'+(i+1)+'</small><b>'+berryPower(selected.berry.base,i+1)+'</b>')).join('');
+  }
+  function renderDetail(){
+    const x=selected[book], berry=book==='berry';
+    const badge=berry ? x.type+'属性' : x.recipes.length+' 道料理';
+    const meta=berry ? '<div><span>单颗能量</span><b id="dr-energy">'+power(x)+'</b></div>'+
+      '<div><span>喜好 ×2</span><b id="dr-loved">'+2*power(x)+'</b></div>' :
+      '<div><span>基础能量</span><b>'+x.base+'</b></div><div><span>来源宝可梦</span><b>'+x.sources.length+'</b></div>';
+    detail.style.setProperty('--dr-color',x.color);
+    detail.innerHTML='<div class="dr-lead">'+photo(x.art,90)+'<div class="dr-title"><small>'+badge+'</small><h2>'+x.name+'</h2></div>'+
+      '<div class="dr-figures" aria-live="polite">'+meta+'</div></div>'+
+      (berry?'<div class="dr-level"><div class="dr-row"><label for="dr-lv">帮手等级</label>'+
+      '<div class="dr-number">'+button('data-step="-1" aria-label="降低一级"','−')+
+      '<input id="dr-lv" type="number" inputmode="numeric" min="1" max="100" value="'+level+'">'+button('data-step="1" aria-label="提升一级"','+')+'</div>'+
+      '<div class="dr-jumps">'+[1,30,50,60,70,80,100].map(v=>button('data-choose-level="'+v+'" aria-pressed="'+(v===level)+'"',v)).join('')+'</div></div>'+
+      '<input id="dr-range" type="range" min="1" max="100" value="'+level+'" aria-label="拖动选择帮手等级">'+
+      '<details class="dr-chart"><summary>查看全部 100 级能量表</summary><div>'+levelCells()+'</div></details>'+
+      '<p class="dr-note">不含场地加成。Lv.71–100 为推算值。</p></div>':'');
+    if (berry) updateLevel(level);
+  }
+  function updateLevel(v,editing=false){
+    level=Math.max(1,Math.min(100,Math.round(v)||1));
+    if (!editing) get('#dr-lv').value=level;
+    get('#dr-range').value=level;
+    get('#dr-energy').textContent=power(selected.berry);
+    get('#dr-loved').textContent=2*power(selected.berry);
+    get('[data-step="-1"]').disabled=level===1;
+    get('[data-step="1"]').disabled=level===100;
+    for (const b of panel.querySelectorAll('[data-choose-level]')) b.setAttribute('aria-pressed',String(Number(b.dataset.chooseLevel)===level));
+    const rows=entries();
+    if (order==='power') renderList();
+    else rows.forEach((x,i)=>{list.children[i].querySelector('small').innerHTML=x.type+' · Lv.'+level+' · <b>'+power(x)+'</b>';});
+  }
+  function renderSources(x){
+    const berry=book==='berry', id=Number(x.id);
+    const row=p=>{
+      const meta=berry ? p.specialty+'专长' : 'Lv.'+[1,30,60][firstSlot(p,id)]+' 起';
+      const values=berry ? '<b>×'+p.berryQty+'</b>' : slots(p,id).map(n=>'<b>'+(n?'×'+n:'–')+'</b>').join('');
+      return button('class="dr-helper" data-entry="'+p.id+'" aria-haspopup="dialog"',photo(art.pokemon[p.id],44)+
+        '<span><strong>'+p.name+'</strong><small>'+meta+'</small></span><span class="dr-qty">'+values+'</span>');
+    };
+    return '<div class="dr-head"><h3>来源宝可梦 <small>'+x.sources.length+'</small></h3>'+
+      button('data-find-helpers','在图鉴中筛选 ›')+'</div><p class="dr-note">'+
+      (berry?'每次树果帮忙的基础数量，未计入树果数量 S。':'每次帮忙可能获得的数量，按可解锁的食材槽列出。')+'</p>'+
+      (berry?'':'<div class="dr-caption">食材槽 <span class="dr-qty"><b>Lv.1</b><b>Lv.30</b><b>Lv.60</b></span></div>')+
+      '<div class="dr-sources '+(berry?'dr-berries':'')+'">'+x.sources.slice(0,sourceLimit).map(row).join('')+'</div>'+
+      (sourceLimit<x.sources.length?button('class="dr-more" data-more-helpers','再看 '+Math.min(12,x.sources.length-sourceLimit)+' 只 · 还有 '+(x.sources.length-sourceLimit)+' 只'):'');
+  }
+  function renderFood(x){
+    const matches=x.recipes.filter(r=>!category||r.type===category);
+    const cards=matches.map(r=>{
+      const count=r.ingredients.find(([id])=>id===Number(x.id))[1];
+      return '<details class="dr-dish"><summary>'+photo(art.food[r.id],54)+'<span><strong>'+r.name+'</strong><small>'+
+        groups[r.type]+' · 基础能量 '+number(r.energy)+'</small></span><b>×'+count+'</b></summary>'+
+        '<div class="dr-needs">'+r.ingredients.map(([id,n])=>button('data-ingredient="'+id+'"',photo(art.food[id],24)+kitchen.foods[id]+' ×'+n)).join('')+
+        '</div><div class="dr-foot"><span>所需锅量 '+r.size+'</span>'+button('data-dish="'+r.id+'"','在料理规划中查看 ›')+'</div></details>';
+    }).join('');
+    return '<div class="dr-subfilters">'+groups.map((name,i)=>button('data-cuisine="'+i+'" aria-pressed="'+(category===i)+'"',name)).join('')+
+      '</div><p class="dr-note">'+matches.length+' 道料理 · 右侧为每份所需的'+x.name+'数量</p>'+
+      (cards||'<p class="dr-none">这类料理暂时不需要该食材。</p>');
+  }
+  function renderResults(){
+    if (book==='berry'){results.innerHTML=renderSources(selected.berry);return;}
+    const x=selected.food;
+    results.innerHTML='<div class="dr-sections">'+button('data-section="recipes" aria-pressed="'+(section==='recipes')+'"','可做料理 '+x.recipes.length)+
+      button('data-section="sources" aria-pressed="'+(section==='sources')+'"','来源宝可梦 '+x.sources.length)+'</div>'+
+      (section==='recipes'?renderFood(x):renderSources(x));
+  }
+  function choose(item,scroll=false){
+    selected[book]=item;sourceLimit=12;
+    renderList();renderDetail();renderResults();
+    if (scroll) tabs.scrollIntoView({block:'start',behavior:'instant'});
+  }
+  function toggleIndex(open){
+    get('.dr-all').setAttribute('aria-expanded',String(open));
+    get('.dr-index').classList.toggle('is-visible',open);
+  }
+  function switchBook(key,id,scroll=false){
+    if (!Object.hasOwn(books,key)) return;
+    const item=lists[key]?.find(x=>x.id===String(id)||x.name===id);
+    book=key;root.dataset.drBook=book;
+    show(book);
+    title.textContent=books[book][0]+'图鉴';
+    short.textContent=book==='pokemon'?intro:book==='berry'?'按帮手等级查单颗能量，找到采集它的宝可梦。':'查找食材来源和可用食谱。';
+    panel.hidden=book==='pokemon';
+    toggleIndex(false);
+    if (panel.hidden) return;
+    search.value=filterText='';
+    order=get('#dr-sort').value='default';
+    search.placeholder=key==='berry'?'树果、属性或宝可梦':'食材或宝可梦';
+    search.setAttribute('aria-label','搜索'+search.placeholder);
+    if (item) {category=0;section='recipes';}
+    choose(item||selected[book],scroll);
+  }
+  window.openDexResource=(key,id)=>{
+    if (root.hidden) document.querySelector('a[href="#dex"]')?.click();
+    if (root.hidden) location.hash='dex';
+    switchBook(key,id);
+    requestAnimationFrame(()=>{if (!root.hidden) tabs.scrollIntoView({block:'start',behavior:'instant'});});
+  };
+  tabs.addEventListener('click',event=>{
+    const b=event.target.closest('button');
+    if (b && book!==b.dataset.book) switchBook(b.dataset.book);
+  });
+  search.addEventListener('input',()=>{filterText=search.value.trim().toLowerCase();renderList();});
+  get('#dr-sort').addEventListener('change',e=>{order=e.target.value;renderList();});
+  picker.addEventListener('change',()=>choose(lists[book].find(x=>x.id===picker.value)));
+  panel.addEventListener('input',e=>{
+    if (e.target.id==='dr-range') updateLevel(Number(e.target.value));
+    if (e.target.id==='dr-lv' && e.target.value) updateLevel(Number(e.target.value),true);
+  });
+  panel.addEventListener('change',e=>{if (e.target.id==='dr-lv') updateLevel(Number(e.target.value)||level);});
+  panel.addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if (!b) return;
+    const d=b.dataset;
+    if (b.classList.contains('dr-all')) toggleIndex(b.getAttribute('aria-expanded')!=='true');
+    if (d.pickResource) {
+      const item=lists[book].find(x=>x.id===d.pickResource);
+      toggleIndex(false);
+      choose(item,detail.getBoundingClientRect().top<0);
+      list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    }
+    if (d.move){
+      const array=lists[book];
+      choose(array[(array.indexOf(selected[book])+Number(d.move)+array.length)%array.length]);
+    }
+    if (d.resetResources!=null) {search.value=filterText='';renderList();search.focus();}
+    if (d.chooseLevel) updateLevel(Number(d.chooseLevel));
+    if (d.step) updateLevel(level+Number(d.step));
+    if (d.cuisine) {category=Number(d.cuisine);renderResults();}
+    if (d.section) {section=d.section;sourceLimit=12;renderResults();}
+    if (d.moreHelpers!=null) {sourceLimit+=12;renderResults();}
+    if (d.ingredient) switchBook('food',d.ingredient,true);
+    if (d.findHelpers!=null){
+      if (book==='food') {window.findIngredientHelpers(selected.food.id);return;}
+      switchBook('pokemon');
+      document.getElementById('dex-reset').click();
+      const type=document.getElementById('dex-type');
+      type.value=selected.berry.type;
+      type.dispatchEvent(new Event('change',{bubbles:true}));
+      tabs.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    if (d.dish){
+      const dish=kitchen.recipes.find(r=>r.id===Number(d.dish));
+      const link=document.querySelector('a[href="#kitchen"]');
+      if(link) link.click();else location.hash='kitchen';
+      document.getElementById('meal-reset').click();
+      const q=document.getElementById('meal-query');
+      q.value=dish.name;q.dispatchEvent(new Event('input',{bubbles:true}));
+      requestAnimationFrame(()=>q.scrollIntoView({block:'center',behavior:'instant'}));
+    }
+  });
+})();
+
 ;
 /* kitchen.js */
 (function initKitchen() {
@@ -1697,6 +1946,7 @@
   });
   render(false);
 })();
+
 ;
 /* style-book.js */
 (() => {
@@ -1974,6 +2224,7 @@
   };
   buildRows();
 })();
+
 ;
 /* finder.js */
 (() => {
@@ -2167,6 +2418,7 @@
   restore();
   render();
 })();
+
 ;
 /* hunt.js */
 (() => {
@@ -2243,6 +2495,347 @@
   });
   selectIsland();
 })();
+
+;
+/* graduate-rules.js */
+// 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
+// 产量试算和个体排名有自己的输入，这里的毕业线只随该个体和指定口径变化。
+(() => {
+  'use strict';
+  // [tables]
+  const evolutions = {"1":"3","2":"3","4":"6","5":"6","7":"9","8":"9","10":"12","11":"12","19":"20","23":"24","27":"28","35":"36","37":"38","7006":"7007","39":"40","50":"51","52":"53","54":"55","56":"57","58":"59","69":"71","70":"71","74":"76","75":"76","79":"80","81":"462","82":"462","84":"85","92":"94","93":"94","104":"105","133":"134","147":"149","148":"149","152":"154","153":"154","155":"157","156":"157","158":"160","159":"160","172":"26","173":"36","174":"40","175":"468","176":"468","177":"178","179":"181","180":"181","194":"195","7054":"980","198":"430","215":"461","228":"229","246":"248","247":"248","252":"254","253":"254","255":"257","256":"257","258":"260","259":"260","280":"282","281":"282","287":"288","304":"306","305":"306","316":"317","328":"330","329":"330","333":"334","353":"354","360":"202","363":"365","364":"365","371":"373","372":"373","387":"389","388":"389","390":"392","391":"392","393":"395","394":"395","403":"405","404":"405","425":"426","438":"185","439":"122","440":"113","447":"448","453":"454","459":"460","517":"518","546":"547","557":"558","590":"591","627":"628","696":"697","710":"711","710-2":"711-2","710-3":"711-3","710-4":"711-4","714":"715","736":"738","737":"738","742":"743","759":"760","848":"849","906":"908","907":"908","909":"911","910":"911","912":"914","913":"914","921":"923","922":"923","957":"959","958":"959","974":"975"};
+  const discouraged = new Set(["10","11","12","19","20","23","24","9001","9001-2","9002","9007","27","28","35","36","39","40","50","51","52","53","54","55","56","57","58","59","79","80","104","105","115","122","132","9004","9005","9005-2","134","135","173","174","175","176","185","197","198","199","202","228","229","287","288","289","302","303","311","312","333","334","353","354","360","380","430","438","439","468","470","475","517","518","557","558","700","701","764","777","848","8001","849"]);
+  const usable = {"1":"AAA","2":"AAA","3":"AAA","4":"AAA","5":"AAA","6":"AAA","7":"AAA+ABB","8":"AAA+ABB","9":"AAA+ABB","50":"","51":"","69":"AAA","70":"AAA","71":"AAA","74":"AAA","75":"AAA","76":"AAA","83":"AAA","92":"ABB","93":"ABB","94":"ABB","113":"AAA","115":"","122":"","127":"AAA","132":"","147":"AAA+ABB","148":"AAA+ABB","149":"AAA+ABB","194":"AAA","7054":"AAA","195":"AAA","225":"AAA","242":"AAA","246":"AAA+ABB","247":"AAA+ABB","248":"AAA+ABB","303":"","304":"AAA","305":"AAA","306":"AAA","328":"AAA","329":"AAA","330":"AAA","359":"AAA","403":"AAA+ABB","404":"AAA+ABB","405":"AAA+ABB","439":"","440":"AAA","442":"AAA","453":"AAA","454":"AAA","459":"AAA","460":"AAA","546":"AAA","547":"AAA","590":"AAA","591":"AAA","710":"AAA","710-2":"AAA","710-3":"AAA","710-4":"AAA","711":"AAA","711-2":"AAA","711-3":"AAA","711-4":"AAA","736":"AAA+ABB","737":"AAA+ABB","738":"AAA+ABB","742":"AAA+ABB","743":"AAA+ABB","759":"AAA+ABB","760":"AAA+ABB","764":"","780":"AAA","845":"AAA","906":"AAA","907":"AAA","908":"AAA","909":"AAA","910":"AAA","911":"AAA","912":"AAA","913":"AAA","914":"AAA","974":"AAA","975":"AAA","980":"AAA"};
+  const demand = {"咖啡":84,"肠":84,"油":96,"土豆":90,"蛋":105,"苹果":105,"番茄":99,"奶":123,"叶子":90,"玉米":84,"豆":84,"牛油果":84,"南瓜":60,"蘑菇":93,"姜":117,"葱":81,"蜜":114,"可可":90,"坚果":90};
+  // ID → 基础间隔、食材率、技能率、A/B/C 食材、A1/A30/A60/B30/B60/C60 数量
+  const production = {
+    "3": [2800,0.266,0.021,"蜜","番茄","土豆",2,5,7,4,7,6],
+    "6": [2400,0.224,0.016,"肠","姜","叶子",2,5,7,4,7,6],
+    "9": [2800,0.275,0.021,"奶","可可","肠",2,5,7,3,5,7],
+    "28": [2800,0.108,0.043,"南瓜","玉米","土豆",1,2,4,4,6,7],
+    "51": [2650,0.19,0.02,"番茄","葱","豆",2,5,7,3,4,8],
+    "71": [2800,0.233,0.039,"番茄","土豆","葱",2,5,7,4,6,4],
+    "76": [3100,0.28,0.052,"豆","土豆","蘑菇",2,5,7,4,6,4],
+    "83": [3000,0.16,0.043,"葱","肠","姜",2,5,7,8,13,12],
+    "94": [2200,0.166,0.024,"叶子","蘑菇","油",2,5,7,4,6,8],
+    "113": [3300,0.236,0.023,"蛋","土豆","蜜",2,5,7,4,7,8],
+    "115": [2650,0.222,0.032,"姜","土豆","豆",2,5,7,4,6,8],
+    "122": [2800,0.216,0.039,"番茄","土豆","葱",2,5,7,4,6,4],
+    "127": [2400,0.216,0.031,"蜜","苹果","肠",2,5,7,5,8,7],
+    "132": [3500,0.201,0.036,"油","葱","尾巴",2,5,7,3,5,3],
+    "149": [2600,0.264,0.026,"叶子","玉米","油",2,5,7,4,7,8],
+    "195": [3400,0.19,0.032,"蘑菇","土豆","肠",2,5,7,6,10,12],
+    "225": [2500,0.188,0.03,"蛋","苹果","可可",2,5,7,6,9,5],
+    "242": [3100,0.238,0.023,"蛋","土豆","蜜",2,5,7,4,7,8],
+    "248": [2700,0.266,0.052,"姜","豆","肠",2,5,7,5,8,8],
+    "303": [3200,0.204,0.038,"油","玉米","番茄",2,5,7,4,6,8],
+    "306": [3000,0.285,0.052,"肠","咖啡","豆",2,5,7,3,5,7],
+    "330": [2700,0.172,0.039,"牛油果","叶子","豆",2,5,7,6,9,12],
+    "359": [2950,0.178,0.038,"可可","苹果","蘑菇",2,5,7,8,12,7],
+    "405": [2400,0.2,0.023,"番茄","油","咖啡",2,5,7,4,7,5],
+    "430": [3200,0.143,0.067,"咖啡","豆","叶子",1,2,4,3,6,4],
+    "442": [3500,0.198,0.036,"蘑菇","南瓜","葱",2,5,7,3,5,6],
+    "454": [3400,0.229,0.043,"油","肠","肠",2,5,7,5,8,null],
+    "460": [3000,0.25,0.044,"番茄","蛋","蘑菇",2,5,7,4,7,5],
+    "547": [2400,0.199,0.038,"坚果","牛油果","番茄",2,5,7,3,5,7],
+    "558": [3200,0.239,0.064,"牛油果","土豆","油",1,2,4,3,5,5],
+    "591": [3500,0.204,0.047,"蘑菇","蛋","番茄",2,5,7,7,10,11],
+    "701": [2400,0.192,0.052,"叶子","姜","肠",1,2,4,3,4,5],
+    "711-2": [3100,0.13,0.049,"南瓜","豆","土豆",2,5,7,11,18,15],
+    "711": [3200,0.13,0.049,"南瓜","豆","土豆",2,5,7,11,18,15],
+    "711-3": [3300,0.13,0.049,"南瓜","豆","土豆",2,5,7,11,18,15],
+    "711-4": [3400,0.13,0.049,"南瓜","豆","土豆",2,5,7,11,18,15],
+    "738": [2800,0.194,0.051,"咖啡","蘑菇","蜜",2,5,7,4,7,11],
+    "743": [2300,0.194,0.025,"蜜","油","玉米",2,5,7,4,6,5],
+    "760": [2800,0.229,0.013,"玉米","肠","蛋",2,5,7,6,10,9],
+    "764": [2500,0.167,0.035,"玉米","姜","可可",2,5,7,6,9,7],
+    "780": [3500,0.294,0.046,"豆","牛油果","肠",2,5,7,3,4,7],
+    "845": [2700,0.165,0.039,"油","土豆","蛋",2,5,7,4,7,8],
+    "908": [2600,0.19,0.022,"土豆","奶","姜",2,5,7,6,9,8],
+    "911": [2700,0.268,0.062,"苹果","肠","叶子",2,5,7,4,6,5],
+    "914": [2600,0.232,0.024,"豆","葱","油",2,5,7,2,4,6],
+    "975": [2800,0.209,0.042,"土豆","肠","南瓜",2,5,7,5,9,4],
+    "980": [3500,0.208,0.055,"可可","咖啡","土豆",2,5,7,4,7,9],
+  };
+  // [/tables]
+  const names = new Map(window.AtlasDex.map(p=>[String(p.id),p.name]));
+  const natures = window.AtlasEval.natures;
+  const modifiable = {speedS:'speedM',skillS:'skillM',ingS:'ingM'};
+  const skillLabels = {speedS:'帮忙速度',skillS:'技能概率',ingS:'食材概率'};
+  const lowered = new Set(['702','243','244','245','488','150']);
+  const berryPromotion = new Set(['243','244','245','488','380','150']);
+  const grades = ['不合格','和解','毕业','大毕业','超级毕业'];
+  const cutoffs = {
+    fruit: [[1.70,1.80,null,2],[null,1.55,1.75,2]],
+    skill: [[1.60,1.75,1.84,2],[1.55,1.60,1.70,1.90]],
+    special:[[1.55,1.60,1.84,2],[1.50,1.55,1.70,1.90]],
+    food:  [[1.58,1.63,1.75,2],[1.48,1.55,1.70,1.90]]
+  };
+  const energyLimits = [[30,20,10,3],[50,30,15,5]];
+  // 按最终形态给出间隔与技能率。树果型技能按方向折成等量树果，固定技能按档位换算。
+  const energy = {
+    778: {time:2500, base:.035, normal:56.17, reverse:40.278},
+    254: {time:2300, base:.030, normal:50, reverse:36.6},
+    392: {time:2400, base:.033, normal:50, reverse:37.2},
+    628: {time:2400, base:.035, normal:50, reverse:39},
+    715: {time:2700, base:.048, berry:[234,300,384,492]},
+    196: {time:2400, base:.044, berry:[174,224,286,366]},
+    181: {time:2500, base:.047, berry:[168,214,274,352]},
+    381: {time:2800, base:.030, dragons:[51.6,57.6,65.4,71.5,78]}
+  };
+  const noData = new Set(['54','55','185','438']);
+  const idOf = p => String(p.id ?? p.number);
+  const finalOf = id => evolutions[id] || id;
+  function kind(p) {
+    const id=idOf(p);
+    if (energy[finalOf(id)] || noData.has(id)) return 'energy';
+    if (id==='491' || p.specialty==='树果') return 'fruit';
+    return p.specialty==='食材' ? 'food' : 'skill';
+  }
+  function perHelp(p, seconds, pity) {
+    return pity ? p / (1 - (1-p) ** Math.ceil(144000/seconds)) : p;
+  }
+  function energyProfile(final, level, config){
+    const e=energy[final];
+    if (!e) return null;
+    const d=Math.max(config.latiasActive ? 2 : 1,Number(String(config.dragonCount ?? 1).replace(/^d/,''))||1);
+    const weight=e.berry ? 6858/e.berry[level/10-5] :
+      e.dragons ? (e.dragons[d-1] ?? e.dragons[0])+(config.latiasActive ? 10 : 0) :
+      config.direction==='reverse' ? e.reverse : e.normal;
+    const rate = factor => perHelp(e.base*factor,e.time,config.pityOn);
+    const baseline = 1+rate(1)*weight;
+    return {key:[e.time,e.base,weight,!!config.pityOn].join('/'),
+      scale:(proc,fruit)=>(1+Number(fruit)+weight*rate(proc))/baseline};
+  }
+  const tierOf = level => level>=80 ? 80 : level>=70 ? 70 : level>=60 ? 60 : 50;
+  function setup(p,c){
+    const id=idOf(p), final=finalOf(id), type=kind(p);
+    const level=tierOf(c.level);
+    const count=Number.isInteger(c.slotCount) ? Math.min(5,Math.max(0,c.slotCount)) : Math.max(3,level/10-3);
+    const all=(c.subskills || []).slice(0,5);
+    const upgraded=[];
+    const active=all.slice(0,count).map(x=>{
+      if (c.seed===false || !modifiable[x] || all.includes(modifiable[x]) || c.seedSkip?.includes(x)) return x;
+      upgraded.push(skillLabels[x]);
+      return modifiable[x];
+    });
+    const nature=natures.find(n=>n.id===c.nature || n.name===c.nature) || natures[0];
+    const profile=energyProfile(final,level,c);
+    return {id,final,type,level,count,active,nature,profile,upgraded,gold:active.includes('helperBonus')};
+  }
+  function value(type,skills,n,profile){
+    const has=s=>Number(skills.includes(s));
+    const interval=(100-14*has('speedM')-7*has('speedS')-5*has('helperBonus'))*n.speed;
+    if (type==='fruit') return (100+50*has('fruitS'))/interval;
+    if (type==='food') return (100+36*has('ingM')+18*has('ingS'))*n.food/interval;
+    const proc=(100+36*has('skillM')+18*has('skillS'))*n.proc;
+    return type==='skill' ? proc/interval :
+      profile ? profile.scale(proc/100,has('fruitS'))*100/interval : null;
+  }
+  function ratio(p,c={}){
+    const x=setup(p,c);
+    return value(x.type,x.active,x.nature,x.profile);
+  }
+  // 所有合法五槽面板按生效的增益去重。未解锁的剩余槽可容纳同类 M，
+  // 因此只有未配对 S 的数量超过剩余槽数时，才一定会发生银色种子升档。
+  const panels = {
+    fruit:['speedM','speedS','fruitS'],
+    food:['speedM','speedS','ingM','ingS'],
+    skill:['speedM','speedS','skillM','skillS'],
+    energy:['speedM','speedS','skillM','skillS','fruitS']
+  };
+  const comparisonCache=new Map();
+  function distribution(type,count,gold,profile){
+    const key=[type,count,gold,profile?.key].join(':');
+    if (!comparisonCache.has(key)){
+      const keys=panels[type], distinct=new Map();
+      for (let m=0;m<(1<<keys.length);m++){
+        const panel=keys.filter((_,i)=>m & (1<<i));
+        if (gold) panel.push('helperBonus');
+        const need=panel.filter(s=>modifiable[s] && !panel.includes(modifiable[s])).length;
+        if (panel.length>count || need>5-count) continue;
+        for (const n of natures) {
+          const v=value(type,panel,n,profile);
+          distinct.set(v.toPrecision(12),v);
+        }
+      }
+      comparisonCache.set(key,[...distinct.values()].sort((a,b)=>b-a));
+    }
+    return comparisonCache.get(key);
+  }
+  function label(type,gold,score,raw=false){
+    // 通用版的树果型显示名称有独立映射，尤其是非金帮的两个和解区间。
+    if (type==='fruit' && !raw) score=(gold?[0,1,1,3,4]:[0,1,1,2,3])[score];
+    return (gold?'金帮':'')+grades[score];
+  }
+  function boundaries(x,standard){
+    const {type,id,gold}=x;
+    let ranks=[];
+    let lines;
+    if (type==='energy'){
+      const initial=distribution(type,3,gold,standard);
+      ranks=energyLimits[Number(gold)];
+      lines=ranks.map(rank=>initial[rank-1]);
+    } else {
+      const table=type==='skill' && lowered.has(id) ? 'special' : type;
+      lines=cutoffs[table][Number(gold)];
+    }
+    return lines.map((ratio,i)=>({grade:label(type,gold,i+1),rawGrade:label(type,gold,i+1,true),
+      ratio,score:i+1,rank:ranks[i]})).filter(line=>line.ratio!=null);
+  }
+  const skillFood={
+    28:[6,'玉米','土豆','南瓜'], 558:[6,'牛油果','土豆','油'], 701:[6,'叶子','肠','姜'],
+    430:[3.87,'蘑菇','肠','豆','咖啡'],303:[1.4585,'土豆','油','番茄','玉米'],743:[2,'蜜','油','玉米']
+  };
+  function patternOf(c){
+    const s=c.slots;
+    if (!s || ![0,1].includes(s[1]) || ![0,1,2].includes(s[2])) return '';
+    return 'A'+'AB'[s[1]]+'ABC'[s[2]];
+  }
+  // 该食材表中只有吉利蛋按徽章形态计算。
+  const helps=(seconds,level,id)=>86400/(seconds*.45*(1-.002*(level-1))*(id==='113'?.88:1));
+  // 参考标准默认按无限持有、无露营券计算。单食材列榜首是食材 M + 冷静的同级日产。
+  const columnCache={};
+  function topOutputs(level){
+    if (columnCache[level]) return columnCache[level];
+    const result={}, n=level===50?2:3;
+    for (const [id,row] of Object.entries(production)){
+      if (id==='430') continue;
+      const [seconds,f,s,a,b,c,a0,a1,a2,b1,b2,c2]=row;
+      const units={[a]:a0+a1+(n===3?a2:0),[b]:b1+(n===3?b2:0)};
+      if (c && c!==b && c!==a) units[c]=n===3 ? c2 : 0;
+      const special=skillFood[id]||[];
+      for (const name of new Set([a,b,c,...special.slice(1)])){
+        if (!demand[name]) continue;
+        const expected=(units[name]||0)*f*1.632/n + (special.includes(name)?special[0]*s:0);
+        result[name]=Math.max(result[name]||0,expected*helps(seconds,level,id));
+      }
+    }
+    return columnCache[level]=result;
+  }
+  function coverage(x,pattern,level,c){
+    const r=production[x.final];
+    if (!r) return [];
+    const n=level===50 ? 2 : 3, actual={};
+    const help=helps(r[0],level,x.final);
+    const perSlot=help*r[1]*value('food',x.active,x.nature)/n;
+    const top=topOutputs(level);
+    for (let i=0;i<n&&pattern;i++){
+      const letter=pattern[i], name=r['ABC'.indexOf(letter)+3];
+      if (!name) continue;
+      const quantity=r[letter==='A'?i+6:letter==='B'?i+8:11];
+      actual[name]=(actual[name]||0)+perSlot*quantity;
+    }
+    const special=skillFood[x.final];
+    if (special && x.type==='skill'){
+      const bonus=value('skill',x.active,x.nature);
+      const speed=value('fruit',x.active.filter(s=>s!=='fruitS'),x.nature);
+      const amount=help*speed*perHelp(r[2]*bonus/speed,r[0],c.pityOn)*special[0];
+      for (const name of special.slice(1)) actual[name]=(actual[name]||0)+amount;
+    }
+    return Object.entries(actual).filter(([name])=>demand[name]).map(([name,count])=>({
+      name, count, ratio:count/demand[name], yieldRatio:top[name]?count/top[name]:null,
+      letter:'ABC'[r.indexOf(name)-3] || ''
+    })).sort((a,b)=>b.ratio-a.ratio);
+  }
+  function foodDecision(x,c,result,score){
+    const pattern=patternOf(c), food=x.type==='food', rows=coverage(x,pattern,x.level,c);
+    const best=rows[0], third=rows.find(r=>r.letter==='C');
+    const valid=usable[x.id]?.includes(pattern);
+    result.pattern=pattern;
+    result.coverage=rows;
+    if (food && !pattern) {
+      result.pending=true;
+      result.grade='待填写';
+      result.warning='请选完整三个食材槽';
+      return;
+    }
+    const special=grade=>{ result.grade=grade; result.warning=''; };
+    if (food && pattern.endsWith('C') && result.ratio>2+1e-12 && third?.ratio>1.2 &&
+        (third.yieldRatio==null || third.yieldRatio>=.9)){
+      result.notes.push('C 位覆盖率超过 120%，产量达到该食材标杆的 90%');
+      return special('极致完美闪 G 金帮超级毕业');
+    }
+    const eligible=!food || (pattern!=='ABA' && (discouraged.has(x.id) || pattern==='ABC' ||
+      (['AAA','ABB'].includes(pattern) && !valid)));
+    if (eligible && score>=1 && best?.ratio>=1.2 && (best.yieldRatio==null || best.yieldRatio>=.88)){
+      result.notes.push(best.name+'覆盖率 '+(best.ratio*100).toFixed(1)+'%');
+      return special(best.ratio>=1.4 && (best.yieldRatio==null || best.yieldRatio>1) ? '极致邪修' : '邪修');
+    }
+    if (!food) return;
+    if (pattern==='ABC' || pattern==='ABA'){
+      result.notes.push(pattern+' 食材组合按独立规则判为不合格');
+      return special('不合格');
+    }
+    if (pattern==='AAB' || pattern==='AAC'){
+      const early=value('food',x.active.slice(0,2),x.nature);
+      const works=usable[x.id]?.includes('AAA') && (early>=1.63 || rows.some(r=>r.letter==='A' && r.ratio>=1.2));
+      result.notes.push(pattern+' 按前两槽效率与 A 食材覆盖率判断过渡价值');
+      return special(works?'aax打工':'不合格');
+    }
+    if (!valid && !result.warning) result.warning=pattern+' 组合不可用';
+    if (x.final==='149' || x.final==='248') {
+      result.notes.push('大器晚成型，食谱覆盖率不调整档位');
+      return;
+    }
+    const testLevel=Math.max(60,x.level);
+    const leader=testLevel===x.level?best:coverage(x,pattern,testLevel,c)[0];
+    if (!leader) return;
+    result.decisionCoverage=leader;
+    const factor=leader.ratio;
+    const revised=score>0 && factor<1 ? 0 : score===1 && factor>=1.2 ? 2 : score>=2 && factor<1.05 ? 1 : score;
+    if (revised!==score){
+      result.grade=label(x.type,x.gold,revised);
+      result.notes.push('Lv.'+testLevel+' '+leader.name+'覆盖率 '+(factor*100).toFixed(1)+'%，由'+label(x.type,x.gold,score)+'调整');
+    }
+  }
+  function evaluate(p,c={}){
+    const x=setup(p,c);
+    const {id,type,level,count,active,nature,gold,profile,final}=x;
+    const notes=[];
+    const result={kind:type,level,slotCount:count,basis:names.get(final)||p.name,gold,notes,grade:'待填写',
+      pending:true,graduated:false,rawGrade:'',ratio:null,gradeRatio:null,rank:null,total:0,thresholds:[],warning:''};
+    if (id==='7045' || id==='7046') notes.push('参考站未列此地区形态，采用功能型通用规则');
+    if (discouraged.has(id)) result.warning=id==='380' ? '如无毕业拉帝欧斯，不推荐使用' : '不推荐使用';
+    if (noData.has(id)){
+      result.grade='不推荐使用';
+      result.warning='参考站未提供该种能量参数';
+      return result;
+    }
+    if (x.upgraded.length) notes.push('银色种子模拟升级'+x.upgraded.join('、')+' S → M');
+    const standard=type==='energy'?energyProfile(final,50,c):null;
+    const lines=boundaries(x,standard);
+    result.thresholds=lines;
+    if (!c.subskills?.some(Boolean)) {
+      result.warning=result.warning || '请先选择副技能';
+      return result;
+    }
+    const values=distribution(type,count,gold,profile);
+    result.ratio=value(type,active,nature,profile);
+    result.gradeRatio=standard?value(type,active,nature,standard):result.ratio;
+    result.total=values.length;
+    result.rank=values.filter(v=>v>result.ratio+1e-12).length+1;
+    let score=0;
+    for (const line of lines) if (result.gradeRatio>=line.ratio-1e-12) score=line.score;
+    result.rawGrade=label(type,gold,score,true);
+    if (lowered.has(id)) notes.push('该种使用专属功能型门槛');
+    if (berryPromotion.has(id) && active.includes('fruitS') && score<4){
+      score++;
+      notes.push('树果数量 S 生效，评价上调一档');
+    }
+    result.pending=false;
+    result.grade=label(type,gold,score);
+    if (type==='energy'){
+      if (!active.includes('fruitS')) result.warning='建议严选树果数量 S';
+      if (level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
+    }
+    if (type==='food' || (type==='skill' && skillFood[final])) foodDecision(x,c,result,score);
+    result.graduated=!result.pending && !result.warning && result.grade.endsWith('毕业');
+    return result;
+  }
+  window.AtlasGraduation={kind,ratio,evaluate};
+})();
+
 ;
 /* lab.js */
 (() => {
@@ -2359,7 +2952,8 @@
  }
  function card(h){
    const p=mons.get(h.id),v=result(h),c=h.config,article=make('article',null,'lb-card');
-   const header=make('div',null,'lb-head'),body=make('div'),grade=make('b',v.grade);
+   const header=make('div',null,'lb-head'),body=make('div'),rating=AtlasGraduation.evaluate(p,c),grade=make('b',rating.grade);
+   if(rating.warning&&!rating.pending){grade.className='lb-flag';grade.title=rating.warning}
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
    header.append(photo(h.id),body,grade);
    const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
@@ -2440,6 +3034,7 @@
  document.addEventListener('atlas:rating',compare);
  render();
 })();
+
 ;
 /* settings.js */
 (() => {
@@ -2505,7 +3100,12 @@
     const r=engine.evaluate(p,c);
     if(!r.valid)return;
     const whistle=c.hours===3,island=maps[c.map];
-    get('brief').textContent=[island?.name||(c.favorite?'喜好树果':'普通树果'),c.hours===3?'帮手哨':c.hours===168?'一周':'一天','技能 Lv.'+r.skillLevel].join(' · ');
+    const own=Number(r.active.includes('helperBonus'));
+    const skill=r.skillLevel===r.skillCap?'技能满级':'技能 Lv.'+r.skillLevel;
+    get('brief').textContent=[(island?.name||'岛屿')+' +'+c.bonus+'%',whistle?'帮手哨':c.energy===100?'满活力':'活力 '+c.energy+'%',whistle?'3 小时':skill,c.hours===168?'一周':''].filter(Boolean).join(' · ');
+    get('helpers').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.helpers===c.hb)));
+    get('helper-note').textContent=own?'自己另计 1 层':'不含自己';
+    get('helper-total').textContent='队友 '+c.hb+' 层 + 自己 '+own+' 层，共 '+(c.hb+own)+' 层帮手奖励。计入帮忙速度副技能后，帮忙间隔缩短 '+r.reduction+'%（上限 35%）。';
     get('period-note').hidden=!whistle;
     get('period').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.hours)===c.hours));
     get('shine').hidden=!engine.canShine(p);
@@ -2514,12 +3114,17 @@
     const evoMax=engine.defaultConfig(p).evolutions;
     setOptions(get('evolutions'),Array.from({length:evoMax+1},(_,n)=>option(n,n+' 次')).join(''));
     get('evolutions').disabled=!evoMax;
-    setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n>=r.skillCap?'（超上限）':''))).join(''));
+    setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n+1===r.skillCap?'（满级）':n>=r.skillCap?'（超上限）':''))).join(''));
     get('alternate').hidden=String(p.id)!=='151';
-    get('skill').textContent=r.skillName+' · Lv.'+r.skillLevel;
+    get('skill').textContent=r.skillSummary;
     get('speed').textContent='每 '+interval(r.interval)+' 帮忙一次';
     pack.textContent='基础持有量填 0 时使用图鉴值 '+engine.baseCarry(p)+'。实际可携带 '+r.carry+' 个'+(r.ribbon.speed?'，缎带缩短 '+r.ribbon.speed+'% 帮忙间隔':'')+'。';
-    get('judge').options[0].textContent='按专长 · '+({树果:'树果能量',食材:'采集食材数',技能:'主技能触发',全能:'综合能量'}[p.specialty]||'综合能量');
+    const auto=engine.evaluate(p,{...c,judge:'auto'});
+    get('judge').options[0].textContent='自动 · '+engine.judgeOptions[auto.metricKey];
+    for(const option of get('judge').options)option.disabled=whistle&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(option.value);
+    const available={energy:AtlasGraduation.kind(p)==='energy',direction:[252,253,254,390,391,392,627,628,778].includes(+p.id),dragon:+p.id===381};
+    root.querySelectorAll('[data-gv]').forEach(el=>el.hidden=!available[el.dataset.gv]);
+    root.querySelector('[data-key=dragonCount] option').disabled=!!c.latiasActive;
     for(const field of root.querySelectorAll('.rt-form [data-key]')){
       const k=field.dataset.key;
       if(field.type==='checkbox')field.checked=!!c[k];
@@ -2535,16 +3140,18 @@
   }
   function change(key,value) {
     const patch={[key]:value};
+    if(key==='hours'&&value===3&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(c.judge))patch.judge='auto';
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];
       patch.exFood=[];patch.exBerry=[];
       if(!island)patch.favorite=false;
     }else if(key==='evolutions'){
-      patch.skillLevel=Math.max(1,c.skillLevel-c.evolutions+Number(value));
+      const cap=engine.skillCap(p,c.skillId);
+      patch.skillLevel=c.skillLevel>=cap?cap:Math.min(cap,Math.max(1,c.skillLevel-c.evolutions+Number(value)));
     }else if(key==='skillId'){
-      const newSkill=engine.evaluate(p,{...c,skillId:value});
-      patch.skillLevel=Math.min(c.skillLevel,newSkill.skillCap);
+      const cap=engine.skillCap(p,value);
+      patch.skillLevel=c.skillLevel>=engine.skillCap(p,c.skillId)?cap:Math.min(c.skillLevel,cap);
     }
     onEdit(patch);
   }
@@ -2556,14 +3163,15 @@
     area.scrollIntoView({block:'center'});
   };
   get('default').onclick=()=>{
-    const fresh=engine.defaultConfig(p);
+    const fresh=engine.ratingDefaults(p);
     for(const k of ['nature','slots','subskills','level','shiny','judge'])delete fresh[k];
     onEdit(fresh);
   };
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button)return;
-    const {hours,list,type,quick}=button.dataset;
+    const {hours,list,type,quick,helpers}=button.dataset;
+    if(helpers!==undefined){change('hb',Number(helpers));return;}
     if(hours)change('hours',Number(hours));
     if(list&&type)change(list,c[list].includes(type)?c[list].filter(t=>t!==type):[...c[list],type]);
     if(quick){
@@ -2574,6 +3182,396 @@
   });
   return {render,change};
  };
+})();
+
+;
+/* grade-view.js */
+// Same-species output distribution and training recommendation use separate baselines.
+(()=>{
+  'use strict';
+  const E=AtlasEval;
+  const kindNames={fruit:'树果型',food:'食材型',skill:'功能型',energy:'能量型'};
+  const basisNames={fruit:'树果效率',food:'食材效率',skill:'发动效率',energy:'总能量加成'};
+  const labels={total:'总能量',berryEnergy:'树果能量',foodEnergy:'食材能量',skills:'发动次数',skillEnergy:'技能能量',skillRate:'技能发动率',foodRate:'食材发现率',foodCount:'食材数量',berryCount:'树果数量',effectiveSkillRate:'含保底发动率',helps:'帮忙次数',carry:'携带上限'};
+  const digits={total:0,berryEnergy:0,foodEnergy:0,skillEnergy:0,skills:2,skillRate:2,foodRate:2,effectiveSkillRate:2,carry:0};
+  const num=(v,n=0)=>Number.isFinite(v)?v.toLocaleString('zh-CN',{maximumFractionDigits:n}):'—';
+  const metric=(k,v)=>num(v,digits[k]??1)+(k.endsWith('Rate')?'%':'');
+  const delta=(n,d=1)=>!Number.isFinite(n)?'—':(n>0.0001?'+':'')+num(n,d)+'%';
+  const boost=r=>r==null?'—':delta((r-1)*100,2);
+  const star='<svg aria-hidden="true" viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="23" fill="#fff2" stroke="#ffeda4" stroke-width="1.4" stroke-dasharray="2 3"/><path fill="#ffdb83" stroke="#fff7ca" stroke-width="1.1" d="M26 8q3 14 16 17-13 3-16 18-4-15-17-18 13-3 17-17Z"/><path fill="#fff8d6" d="m36 8 1.6 4.4L42 14l-4.4 1.6L36 20l-1.6-4.4L30 14l4.4-1.6Z"/></svg>';
+  const api={mode:'rank',expanded:false,labels,num,metric,delta,boost,render};
+  function render(p,c,r){
+    const g=r.graduation||AtlasGraduation.evaluate(p,c);
+    const kind=kindNames[g.kind],criterion=basisNames[g.kind];
+    const ranks=E.ranks(p,c);
+    const ref=E.evaluate(p,{...c,subskills:['','','','',''],nature:'neutral'});
+    const k=r.metricKey, row=ranks[k], tier=api.mode==='tier';
+    const rankOf=x=>tier?x.denseRank:x.rank;
+    const sizeOf=x=>tier?x.distinct:x.samples;
+    const effect=key=>ref[key]?100*(r[key]/ref[key]-1):null;
+    const bonuses=[['总能量',delta(effect('total'))],['帮忙速度',delta((ref.interval/r.interval-1)*100)],['树果能量',delta(effect('berryEnergy'))],['食材能量',delta(effect('foodEnergy'))],['技能发动率',delta(effect('skillRate'))],['食材发现率',delta(effect('foodRate'))],['技能次数',delta(effect('skills'))],['携带上限',delta(effect('carry'))]];
+    const nature=E.natures.find(n=>n.id===c.nature)||E.natures[0];
+    const skills=c.subskills.map(id=>E.subskills.find(s=>s.id===id)||E.subskills[0]);
+    const missing=c.subskills.slice(0,g.slotCount).filter(s=>!s).length;
+    const partial=!!missing||c.nature==='neutral';
+    const provisional=partial&&!g.pending;
+    const title=(g.warning&&!g.pending?'<s>'+g.grade+'</s>':g.grade)+(provisional?' · 试算':'');
+    const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
+    api.current={p,c,r,g,tier,kind,criterion,ranks,bonuses,nature,skills,partial,provisional,period};
+    const header=star+`<span class="gv-title"><small>${p.name} · Lv.${c.level} · ${kind}</small><b>${title}</b></span>`;
+    const byGroup=g.gold?'含帮手奖励':'无帮手奖励';
+    const reason=g.kind==='energy'
+      ?'按树果和技能的总能量增幅判断。用已选副技能折算为 Lv.50 的效率，与同组能量档比较。'
+      :g.kind==='fruit'?'看树果数量与帮忙速度。通用版将部分相邻效率档合并显示。'
+      :g.kind==='skill'?'按技能概率与帮忙速度计算。部分种类另有专属门槛，或因树果数量 S 上调一档。'
+      :'按食材概率与帮忙速度计算，再检查食材组合和食谱覆盖率。';
+    const lines=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade).map(t=>`<li class="${g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12?'gv-met':''}"><span>${t.grade.replace(/^金帮/,'')}</span>${t.rank?'<small>第 '+t.rank+' 档</small>':''}<b>${boost(t.ratio)}</b></li>`).join('');
+    const info=g.notes.filter(Boolean).map(n=>`<p>${n}</p>`).join('');
+    const projection=g.basis!==p.name&&g.thresholds.length?'按'+g.basis+'推演 · ':'';
+    const prompt=g.warning||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
+    const step=g.thresholds.find(t=>t.grade!==g.grade&&t.ratio>g.gradeRatio+1e-12);
+    const foodHint=g.decisionCoverage?'<p>食材组合 '+g.pattern+' · '+g.decisionCoverage.name+'覆盖率 '+num(g.decisionCoverage.ratio*100,1)+'%</p>':'';
+    const gradeBlock=`<div class="gv-why">
+        <div><h3>${kind} <small>${p.specialty}专长</small></h3>
+        <span>${projection}Lv.${g.level} · 前 ${g.slotCount} 槽</span></div>
+        <div class="gv-gain"><b>${g.gradeRatio==null?'—':boost(g.gradeRatio)}</b><span>${criterion}${g.kind==='energy'?' · Lv.50':''}</span></div>
+      </div>
+      ${prompt?'<p class="gv-prompt">'+prompt+'</p>':''}
+      ${!g.pending&&step&&!g.warning&&!g.decisionCoverage&&!g.notes.some(n=>n.includes('上调'))?'<p class="gv-next">'+step.grade+'的基础线为 '+boost(step.ratio)+'，还差 '+num((step.ratio-g.gradeRatio)*100,2)+' 个百分点。</p>':''}
+      <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
+      <p>${g.thresholds.length?byGroup+' · '+reason:g.warning}</p>
+      ${g.thresholds.length?'<ul>'+lines+'</ul>':''}
+      ${g.rank?'<p>Lv.'+g.level+' 效率 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。</p>':''}
+      ${foodHint}${info}
+      <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的通用版规则。切换排名维度不改变毕业结论。</p>
+      </details>`;
+    const rankText=row.rank==null?'全部并列':(row.estimated?'约':'')+'第 '+num(rankOf(row))+' / '+num(sizeOf(row));
+    const f=key=>delta(effect(key));
+    const list=Object.keys(labels).map((key,i)=>{
+      const x=ranks[key],value=metric(key,x.value),rank=rankOf(x);
+      const mute=c.hours===3&&['skillRate','skills','skillEnergy','effectiveSkillRate'].includes(key);
+      return `<button type="button" class="gv-row" data-sort="${key}" ${i>=6&&!api.expanded&&key!==k?'hidden':''} ${mute?'disabled':''} aria-pressed="${key===k}">
+        <span>${labels[key]}</span><span>${mute?'—':value}</span><span class="${effect(key)>0?'gv-up':effect(key)<0?'gv-down':''}">${mute?'—':f(key)}</span>
+        <b>${mute?'不发动':rank==null?'并列':(x.estimated?'≈':'')+num(rank)}</b></button>`;
+    }).join('');
+    const details=`<div class="rt-row"><h3>同种排名</h3><div class="gv-switch" role="group" aria-label="名次算法">
+      <button type="button" data-rank-mode="rank" aria-pressed="${!tier}">组合名次</button><button type="button" data-rank-mode="tier" aria-pressed="${tier}">效率档位</button></div></div>
+      <div class="gv-summary">
+        <div><span>${labels[k]} · ${tier?'效率档位':'组合名次'}</span><strong>${rankText}</strong></div>
+        <div><span>同种百分位</span><strong>${row.percentile==null?'—':num(row.percentile,2)+'%'}</strong></div>
+        <div class="gv-track"><i style="width:${row.percentile??0}%"></i></div>
+        <small>${p.name} · ${period} · 中位 ${metric(k,row.reference)} · 最高 ${metric(k,row.best)}</small>
+      </div>
+      <div class="gv-row gv-cols"><span>选择维度</span><span>当前</span><span>加成</span><span>${tier?'档位':'名次'}</span></div>
+      ${list}
+      <button id="sr-open-matrix" type="button" aria-expanded="${api.expanded}">${api.expanded?'收起部分指标 ︿':'展开全部 12 项  ˅'}</button>
+      <details class="rt-how"><summary>排名和加成怎么算</summary>
+      <p>只比较 Lv.${c.level} 的${p.name}，固定食材和计算环境。25 种性格 × ${num(row.samples/25)} 组不重复的已解锁副技能${c.goldLocks?'（前 '+c.goldLocks+' 槽锁金）':''}。副技能顺序不影响当前产出。</p>
+      <p>${num(row.better)} 组更高，${num(row.ties)} 组同分，${num(row.lower)} 组更低。组合名次按更高的组数加一计算，效率档位模式每种数值只占一个档位。百分位计入一半同分组合。</p>
+      <p>加成与同环境下无性格修正、无副技能的同种个体比较。≈ 表示当前数值在可选组合中没有精确匹配。排名使用实际技能，不含种子推演。</p></details>`;
+    return {header,html:`<section class="rt-card gv-verdict">${gradeBlock}</section><section id="sr-matrix" class="rt-card rt-verdict">${details}`};
+  }
+  window.AtlasGradeView=api;
+})();
+
+;
+/* grade-art.js */
+// Local high-resolution stationery for both rating and team reports.
+(()=>{
+  'use strict';
+  const $=s=>document.getElementById('ga-'+s);
+  const dialog=$('dialog'),img=$('img'),save=$('save'),send=$('send');
+  document.body.append(dialog);
+  const V=AtlasGradeView,{num,labels,boost}=V;
+  const palette={
+    dusk:{bg:['#101c4b','#343d85','#7074b6','#ebb7b4'],paper:'#fafbff',ink:'#1c2b53',quiet:'#566788',tint:'#edf1fc',blue:'#364f9d',accent:'#ffda87',sea:'#202e64',mist:'#b4c9ff',star:'#fff1bc',rule:'#d9e0f0'},
+    dawn:{bg:['#114457','#247375','#68b9ab','#ffe59f'],paper:'#fffdf5',ink:'#173e43',quiet:'#506f70',tint:'#eaf4ed',blue:'#186861',accent:'#ffe19a',sea:'#145658',mist:'#b9f1df',star:'#fff6c4',rule:'#d4e9dd'}
+  };
+  let request=0,active,url,file,theme='dusk',faceSet;
+  async function loadFaces(){
+    if(window.AtlasFaces)return;
+    // Optional larger originals. The atlas has embedded thumbnails for offline fallback.
+    if(!faceSet)faceSet=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='./atlas-faces.js';
+      script.onload=script.onerror=()=>resolve();
+      setTimeout(resolve,5500);
+      document.head.append(script);
+    });
+    await faceSet;
+  }
+  async function face(p){
+    const src=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
+    for(const key of [src,AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number]]){
+      if(!key)continue;
+      const im=new Image();
+      try{im.src=key;await im.decode();return im;}catch{}
+    }
+  }
+  function studio(c,scale){
+    const surface=document.createElement('canvas');
+    surface.width=1080*scale;surface.height=1440*scale;
+    const g=surface.getContext('2d');
+    if(!g)throw Error('canvas');
+    g.scale(scale,scale);
+    g.imageSmoothingEnabled=true;
+    g.imageSmoothingQuality='high';
+    const fill=color=>{g.fillStyle=color;g.fill()};
+    function rect(x,y,w,h,color,r=0){
+      g.beginPath();
+      if(r&&g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);
+      fill(color);
+    }
+    function gradient(x,y,u,v,colors){
+      const a=g.createLinearGradient(x,y,u,v);
+      colors.forEach((col,i)=>a.addColorStop(i/(colors.length-1),col));return a;
+    }
+    function dot(x,y,r,color){
+      g.beginPath();g.arc(x,y,r,0,2*Math.PI);fill(color);
+    }
+    function ring(x,y,r,color,w=2){
+      g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.lineWidth=w;g.strokeStyle=color;g.stroke();
+    }
+    function text(s,x,y,size,color=c.ink,weight=700,width=1000,align='left'){
+      g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;
+      g.font=weight+' '+size+'px "Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      g.fillText(String(s),x,y,width);
+    }
+    const center=(s,x,y,size,col,weight,w)=>text(s,x,y,size,col,weight,w,'center');
+    const right=(s,x,y,size,col,weight,w)=>text(s,x,y,size,col,weight,w,'right');
+    function star(x,y,r,color=c.star){
+      g.save();g.translate(x,y);g.beginPath();
+      for(let i=0;i<4;i++){
+        g.lineTo(0,-r);g.quadraticCurveTo(.14*r,-.14*r,r,0);g.rotate(Math.PI/2);
+      }
+      fill(color);g.restore();
+    }
+    function faceIn(im,x,y,r,bg='#fff8e9',glow=false){
+      if(glow){
+        const halo=g.createRadialGradient(x,y,r*.6,x,y,r*1.5);
+        halo.addColorStop(0,'#ffeabda6');halo.addColorStop(1,'#fff2b100');
+        dot(x,y,r*1.5,halo);ring(x,y,r+14,'#fff4c977',2);
+        ring(x,y,r+28,'#fff4c936',2);
+        dot(x+(r+14)*.8,y+(r+14)*.6,6,c.star);
+      }
+      dot(x,y,r,bg);
+      if(im){
+        g.save();g.clip();
+        const f=1.78*r/Math.max(im.width,im.height);
+        g.drawImage(im,x-f*im.width/2,y+r*.055-f*im.height/2,im.width*f,im.height*f);g.restore();
+      }
+      ring(x,y,r,'#fffdf4',glow?6:3);
+    }
+    function backdrop(tag){
+      rect(0,0,1080,1440,c.sea);
+      rect(0,0,1080,650,gradient(0,0,160,620,c.bg));
+      let seed=1337;
+      const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+      for(let i=0;i<195;i++){
+        const x=1080*rand(),y=540*rand();
+        if(x<580&&y>100&&y<395)continue;
+        dot(x,y,rand()*2.5+.3,['#ffffff5c','#ffffff33','#fff8bba8'][i%3]);
+      }
+      for(const [x,y,r] of [[472,69,9],[576,113,15],[990,201,13],[660,345,12],[1010,356,22],[551,332,8],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
+      for(const [x,y,n] of [[507,205,180],[698,110,116],[879,363,160]]){
+        g.save();g.translate(x,y);g.rotate(-.46);
+        rect(0,0,n,2,gradient(0,0,n,0,['#fff6cd97','#fff6cd00']));dot(0,1,2.8,'#ffedce');g.restore();
+      }
+      // Layers of the island silhouette behind the foreground.
+      for(let j=0;j<3;j++){
+        g.beginPath();g.moveTo(0,680);
+        for(let x=0;x<=1090;x+=12){
+          let y=424+j*48+20*Math.sin(x*.013+j)+12*Math.sin(x*.022-2*j)+14*rand()+28*Math.sin(x*.006+j);
+          g.lineTo(x,y);
+          if(j>0&&rand()>.58){const a=8+rand()*25;g.lineTo(x+6,y-a);g.lineTo(x+11,y+7);}
+        }
+        g.lineTo(1090,680);fill([c.sea+'3a',c.sea+'6d',c.sea][j]);
+      }
+      g.beginPath();g.arc(78,65,22,Math.PI*.34,Math.PI*1.61);g.bezierCurveTo(62,69,86,78,100,71);fill(c.accent);
+      star(93,55,11);
+      text('眠岛手记',118,66,29,'#fff',780);
+      text('S L E E P   A T L A S',257,68,18,c.mist,800);
+      right(tag,1022,65,24,'#fff',650,430);
+      rect(36,470,1008,903,c.paper,44);
+      center('✦    P O K É M O N   S L E E P      /      眠 岛 手 记    ✦',540,1406,20,'#e6edf7',700);
+    }
+    return {g,surface,rect,gradient,dot,ring,text,center,right,star,faceIn,backdrop};
+  }
+  async function rating(ctx,c,d){
+    const {p,r,g,tier,kind,criterion,ranks,bonuses,skills,nature,c:cfg,period,provisional}=d;
+    const {text,center,right,dot,rect,star,faceIn,backdrop,gradient}=ctx;
+    const picked=r.metricKey,rank=ranks[picked],hero=await face(p);
+    backdrop('个体评价    /    No. '+String(p.number).padStart(3,'0'));
+    text(p.name+(cfg.shiny?' ✦':''),64,160,70,'#fff',850,570);
+    text('Lv.'+cfg.level+'   ·   '+p.type+'系   ·   '+p.specialty+'专长   /   '+kind,68,226,29,'#f1f5ff',650,570);
+    const flagged=g.warning&&!g.pending;
+    const compact=provisional||flagged;
+    text(g.grade,60,318,82,c.accent,900,compact?445:555);
+    if(flagged){rect(62,315,Math.min(g.grade.length*82,440),5,'#ffe6bd');}
+    if(provisional){rect(524,283,94,48,'#fff2c030',16);center('试算',571,307,25,'#fff6d0',700);}
+    text(g.gradeRatio==null?(g.warning||'待补全个体信息'):criterion+'  '+boost(g.gradeRatio)+'   ·   '+(g.basis!==p.name?g.basis+' ':'')+'Lv.'+(g.kind==='energy'?50:g.level)+' 基准',68,392,27,'#fff',650,610);
+    faceIn(hero,832,255,149,gradient(870,100,799,400,['#fffce8','#ffe5aa']),true);
+    star(696,121,23);star(985,292,16);star(708,388,10);
+    rect(36,448,1008,154,c.tint,39);
+    rect(36,545,1008,57,c.tint);
+    const dotKey=[picked,...['total','foodEnergy','skillRate','berryEnergy'].filter(a=>a!==picked)].slice(0,3);
+    if(cfg.hours===3)dotKey.splice(0,3,...[picked,...['total','berryEnergy','foodEnergy','foodCount'].filter(a=>a!==picked)].slice(0,3));
+    dotKey.forEach((key,i)=>{
+      const x=[233,570,878][i],row=ranks[key];
+      if(i>0)rect([0,421,721][i],478,2,93,c.rule);
+      center(labels[key]+(tier?' · 同种档位':' · 同种排名'),x,488,26,c.quiet,650,i?265:350);
+      center(row.rank==null?'全体并列':(row.estimated?'≈':'')+num(tier?row.denseRank:row.rank)+' / '+num(tier?row.distinct:row.samples),x,548,i?36:43,i?c.ink:c.blue,850,i?268:347);
+    });
+    text('性格',77,663,29,c.quiet,650);
+    text(nature.id==='neutral'?'未指定':nature.name,166,661,39,c.ink,800,176);
+    const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:'技能发动率',E:'经验获取'};
+    if(nature.up){
+      rect(381,628,300,68,'#d9f4e8',19);rect(696,628,307,68,'#fce8e3',19);
+      center('↑  '+traits[nature.up],531,662,29,'#116852',750);
+      center('↓  '+traits[nature.down],850,662,29,'#b14336',750);
+    }else right('能力无加减',996,665,30,c.quiet,600);
+    rect(73,722,934,2,c.rule);
+    text('副技能',77,770,32,c.ink,800);
+    right('主技能  '+r.skillSummary,1001,770,24,c.quiet,650,715);
+    skills.forEach((s,i)=>{
+      const x=74+189*i,y=811,lv=AtlasEval.levels[i],locked=lv>cfg.level;
+      const [bg,ink]=locked||!s.id?['#e9edf3','#62728c']:s.rarity==='金'?['#ffedbc','#79511c']:s.rarity==='蓝'?['#deeaff','#2855a5']:['#e6e9f7','#485787'];
+      rect(x,y,175,154,bg,22);
+      center((locked?'未开 ':'')+'Lv.'+lv,x+87,y+33,23,ink,800);
+      const lines=s.name.length<=5?[s.name]:[s.name.slice(0,4),s.name.slice(4)];
+      lines.forEach((s,j)=>center(s,x+87,y+(lines.length===1?95:76+j*37),29,ink,800,158));
+    });
+    text('能力加成',77,1024,32,c.ink,800);
+    right('对照同种无修正个体',1002,1025,24,c.quiet,600);
+    bonuses.forEach(([label,value],i)=>{
+      const x=77+239*(i%4),y=1087+Math.floor(i/4)*96;
+      if(i%4>0)rect(x-24,y-17,2,70,c.rule);
+      text(label,x,y,24,c.quiet,650);
+      text(value,x,y+42,37,value[0]==='-'?'#bb5746':value[0]==='+'?c.blue:c.ink,850,197);
+    });
+    rect(72,1262,936,2,c.rule);
+    text(period+'总能量  '+num(r.total),77,1304,31,c.blue,780,456);
+    right(labels[picked]+'同种百分位  '+(rank.percentile==null?'全部并列':num(rank.percentile,2)+'%'),1000,1304,26,c.ink,700,505);
+    const note=[flagged?g.warning:'',g.notes.some(t=>t.includes('种子'))?'判定含种子推演':'',cfg.goldLocks?'前 '+cfg.goldLocks+' 槽锁金':'','排名按当前等级与实际副技能',cfg.level>70?'等级推演':''].filter(Boolean);
+    text(note.join('  ·  '),78,1344,21,c.quiet,550,920);
+  }
+  async function teamReport(ctx,c,{t,v}){
+    const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
+    const {id,label,n,data,cooked,parts,total,scores,hours}=v;
+    const whistle=id==='whistle';
+    const rows=data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s);
+    const images=await Promise.all(rows.map(({r})=>face(r.p)));
+    const island=AtlasEval.maps[t.env.map]?.name||'自选喜好';
+    const colours=['#809ff1','#57caab','#ffbb50'];
+    backdrop('队伍分析    /    '+label+'  '+hours+'h');
+    text(t.name,60,152,56,'#fff',840,644);
+    text(island+'    ·    场地 +'+t.env.bonus+'%'+(!whistle&&t.env.camp?'    ·    露营中':''),66,212,28,'#f1f6ff',630,590);
+    text(num(total),59,313,99,c.accent,900,615);
+    text(label+'预计能量',67,392,30,'#fff',720,500);
+    let offset=66;
+    for(let i=0;i<3;i++){
+      const w=total?parts[i]/total*910:0;
+      if(w>0)rect(offset,488,Math.max(2,w-Math.min(w*.12,4)),17,colours[i],8);
+      offset+=w;
+    }
+    for(let i=0;i<3;i++){
+      const x=85+i*317;
+      dot(x+12,543,12,colours[i]);
+      text(['树果',cooked?'料理':'食材','技能'][i],x+37,544,27,c.quiet,660);
+      text(num(parts[i]),x,594,43,c.ink,820,280);
+    }
+    const hero=rows.slice(0,5);
+    const layouts=[[],[[843,256,128]],[[785,190,100],[912,318,88]],[[835,173,101],[738,327,78],[934,327,78]],[[744,177,85],[925,177,85],[755,352,81],[918,352,76]],[[748,162,76],[920,162,76],[739,355,75],[929,355,74],[838,260,93]]];
+    const jewels=['#ffefc9','#e3f0ff','#ffdfcc','#d4f7e8','#fff2cc'];
+    layouts[hero.length].forEach(([x,y,r],i)=>faceIn(images[(i+1)%hero.length],x,y,r,jewels[i],i===hero.length-1));
+    star(676,258,17);star(990,110,15);
+    rect(73,638,934,2,c.rule);
+    text('上场伙伴',77,688,30,c.ink,800);
+    ['食材份数','技能次数','能量贡献'].forEach((l,i)=>right(l,[591,754,1000][i],689,25,c.quiet,690));
+    const rowHeight=535/Math.max(5,rows.length);
+    const dense=rows.length>7;
+    if(!rows.length)center('还没有上场的伙伴',540,927,33,c.quiet,680);
+    rows.forEach(({r,h,s},k)=>{
+      const y=730+k*rowHeight,mid=y+(rowHeight-6)*.5;
+      rect(67,y,946,rowHeight-7,k%2?c.paper:c.tint,15);
+      faceIn(images[k],119,mid,Math.min(38,rowHeight*.36),jewels[k%5]);
+      const flag=whistle?'':r.inventory==='full'?'满包':r.inventory==='infinite'?'无限':'';
+      text(h.name,174,dense?mid:mid-15,dense?23:29,c.ink,770,dense?168:235);
+      text('Lv.'+h.config.level+(dense?'':' · '+r.p.specialty)+(flag?' · '+flag:''),dense?351:175,dense?mid:mid+19,dense?19:21,c.quiet,600,dense?122:272);
+      right(num(r.foodCount*n,1),591,mid,dense?23:29,c.ink,690,115);
+      right(num(r.skills*n,1),754,mid,dense?23:29,c.ink,690,130);
+      right(num(s),998,mid,dense?26:33,c.blue,830,214);
+    });
+    const totalScore=scores.reduce((a,b)=>a+b,0);
+    text(whistle?'满活力帮忙 3 小时 · 不触发技能，不受背包上限影响':(cooked?'按三餐排程计入料理，依原料贡献分摊':'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段',76,1300,25,c.blue,710,930);
+    text('共 '+rows.length+' 只上场   ·   树果 '+num(data.totals.berryCount*n,1)+' 颗   ·   食材 '+num(data.totals.foodCount*n,1)+' 份'+(Math.abs(totalScore-total)>1?'   ·   未分摊 '+num(total-totalScore):''),76,1342,23,c.quiet,600,931);
+  }
+  async function exportPng(style,task,scale){
+    const ctx=studio(style,scale);
+    try{
+      await (task.team?teamReport:rating)(ctx,style,task.payload);
+      return await new Promise((resolve,reject)=>ctx.surface.toBlob(b=>b?resolve(b):reject(Error('encode')),'image/png'));
+    }finally{ctx.surface.width=ctx.surface.height=1}
+  }
+  function release(){
+    if(url)URL.revokeObjectURL(url);
+    url=null;file=null;save.removeAttribute('href');img.removeAttribute('src');img.hidden=true;
+  }
+  async function draw(){
+    const id=++request,task=active,style=palette[theme];
+    const busy=$('busy');
+    busy.textContent='正在绘制评价图…';busy.hidden=false;
+    save.setAttribute('aria-disabled','true');save.removeAttribute('href');
+    send.hidden=true;
+    for(const b of $('styles').children)b.setAttribute('aria-pressed',String(b.dataset.theme===theme));
+    try{
+      await Promise.all([loadFaces(),document.fonts.ready]);
+      if(request!==id)return;
+      let scale=3,blob;
+      try{blob=await exportPng(style,task,scale)}catch{
+        if(request!==id)return;
+        scale=2;blob=await exportPng(style,task,scale);
+      }
+      if(request!==id)return;
+      release();
+      const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+'.png';
+      url=URL.createObjectURL(blob);img.alt=task.title;img.src=url;img.hidden=false;
+      save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
+      busy.hidden=true;
+      $('note').textContent=1080*scale+' × '+1440*scale+'  ·  手机可长按图片保存';
+      if(typeof File!=='undefined'&&navigator.share&&navigator.canShare){
+        try{file=new File([blob],fileName,{type:'image/png'});send.hidden=!navigator.canShare({files:[file]})}catch{}
+      }
+    }catch(err){
+      if(request===id){release();busy.textContent='生成失败，请切换主题重试。';$('note').textContent='无法导出图片。'}
+    }
+  }
+  function present(task){
+    active=task;
+    $('heading').textContent=task.team?'分享队伍分析':'分享个体评价';
+    if(!dialog.open)dialog.showModal();
+    draw();
+  }
+  $('close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{if(e.target===dialog){
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+  }};
+  dialog.onclose=()=>{request++;release();active=null};
+  $('styles').onclick=e=>{
+    const choice=e.target.closest('[data-theme]')?.dataset.theme;
+    if(choice&&choice!==theme){theme=choice;draw();}
+  };
+  send.onclick=async()=>{
+    if(!file)return;
+    try{await navigator.share({files:[file],title:active.title})}catch(e){
+      if(e.name!=='AbortError')$('note').textContent='此设备无法直接分享，请先下载图片。';
+    }
+  };
+  window.AtlasGradeArt={
+    open:d=>present({title:'眠岛手记-'+d.p.name+'-Lv.'+d.c.level+'-'+d.g.grade,payload:d}),
+    team:(t,v)=>present({team:true,title:'眠岛手记-'+t.name+'-'+v.label+'分析',payload:{t,v}})
+  };
 })();
 ;
 /* rating.js */
@@ -2610,7 +3608,7 @@
   const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();});
   const snapshot = () => ({id:String(p.id),config:copy(config)});
   const sameEntry = () => !!uid && p.id===boundId;
-  const source = () => engine.defaultConfig(p);
+  const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
   const timer = s => Number.isFinite(s) ? Math.floor(Math.round(s)/60)+'分'+Math.round(s)%60+'秒' : '—';
   const selected = item => '<option value="'+item.id+'">'+(item.id==='neutral'?'未指定（无修正）':item.name+(item.description?'　'+item.description:''))+'</option>';
@@ -2691,7 +3689,9 @@
   function changeForm(id, c, boxUid) {
     const mon=byId.get(String(id));
     if (!mon) return false;
-    p=mon; config=engine.normalize(p,c||source()); uid=boxUid; boundId=uid?p.id:null;
+    p=mon;
+    config=engine.normalize(p,{...source(),...c,skillLevel:c?.skillLevel??engine.skillCap(p,c?.skillId)});
+    uid=boxUid; boundId=uid?p.id:null;
     renderPokemon(); update();
     return true;
   }
@@ -2700,18 +3700,21 @@
     if (!mon||mon===p) return;
     const delta=engine.defaultConfig(mon).evolutions - source().evolutions;
     const evo=Math.max(0,config.evolutions+delta);
-    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel:config.skillLevel+evo-config.evolutions});
+    const cap=engine.skillCap(mon,config.skillId);
+    const atMax=config.skillLevel>=engine.skillCap(p,config.skillId);
+    const skillLevel=atMax?cap:Math.min(cap,config.skillLevel+evo-config.evolutions);
+    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel});
     p=mon;
     renderPokemon(); update();
   }
   function search() {
     const q=norm(get('query').value);
-    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty)&&
-      [mon.name,mon.traditional,mon.english,code(mon)].some(name=>name&&norm(name).includes(q)));
+    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty||(specialty==='能量型'&&AtlasGraduation.kind(mon)==='energy'))&&
+      [mon.name,mon.traditional,mon.english,code(mon),mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':null].some(name=>name&&norm(name).includes(q)));
     const grid=get('grid');
-    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+mon.specialty+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
+    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+(AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty)+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
     grid.scrollTop=0;
-    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty))].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
+    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
   }
 
   function pct(value, reference) {
@@ -2732,17 +3735,11 @@
         const active=level===config.level;
         const result=active?r:engine.percentile(p,{...config,level});
         return '<button type="button" data-target="'+level+'"'+pressed(active)+' aria-label="'+
-          (active?'当前':'采用')+'等级 '+level+(level>70?' 模拟':'')+'，评级 '+result.grade+'，同种百分位 '+num(result.percentile)+'%，'+
+          (active?'当前':'采用')+'等级 '+level+(level>70?' 模拟':'')+'，评级 '+result.graduation.grade+'，同种百分位 '+(result.ties===result.samples?'并列':num(result.percentile)+'%')+'，'+
           result.metricLabel+' '+num(result.metric,2)+'"><span>Lv.'+level+
-          (level>70?'<small>推演</small>':'')+'</span><b>'+result.grade+'</b><span>'+num(result.percentile)+'%</span><span>'+
+          (level>70?'<small>推演</small>':'')+'</span><b>'+result.graduation.grade+'</b><span>'+(result.ties===result.samples?'并列':num(result.percentile)+'%')+'</span><span>'+
           num(result.metric,result.metricKey==='skills'||result.metricKey.endsWith('Rate')?2:1)+(result.metricKey.endsWith('Rate')?'%':'')+'</span></button>';
       }).join('')+'</div><p>点选一行即可按该等级重新评估。未填的副技能按无加成计算，超过 Lv.70 的等级仅供推演。</p>';
-  }
-  function comparison(r) {
-    const better=r.samples-r.lower-r.ties;
-    const share=(n)=>num(n/r.samples*100,2)+'%';
-    return '<p>同条件下，'+num(r.samples,0)+' 个样本中有 '+num(better,0)+' 个产出更高（'+share(better)+'），'+
-      num(r.ties,0)+' 个持平（'+share(r.ties)+'）。百分位把持平样本的一半算在内。</p>';
   }
   function suggestions(r) {
     const nextLevel=[10,25,30,50,60,70,80].find(n=>n>config.level);
@@ -2772,19 +3769,14 @@
   function renderResult() {
     const r=engine.percentile(p,config);
     const results=get('results');
-    if (!r.valid || !Number.isFinite(r.percentile)) {
+    get('share').disabled=!r.valid;
+    if (!r.valid) {
       get('grade').innerHTML='<span>暂不评级</span>';
       results.innerHTML='<div class="rt-card"><h4>'+p.name+'</h4><p>'+(r.reason||'暂缺计算所需的基础数据。')+'</p></div>';
       return;
     }
-    const pr=Math.min(100,Math.max(0,r.percentile));
-    const pending=engine.levels.some((lv,i)=>checkedSub(i)&&!config.subskills[i]);
-    const label=r.ties===r.samples?'全员同分':r.decision.split('，')[0]+(config.level>70?' · 推演':pending?' · 试算':r.graduated?' · 已毕业':'');
-    get('grade').innerHTML='<span class="rt-ring" style="--pr:'+pr+'%"><b>'+r.grade+'</b></span>'+
-      '<span class="rt-conclusion"><small>'+p.name+' · Lv.'+config.level+'</small><b>'+label+'<i>⌄</i></b><span>同种百分位 '+num(pr,1)+'%</span></span>';
-    const rateUnit=r.metricKey.endsWith('Rate')?'%':'';
-    const meter=(label,n,first)=>'<div class="rt-bar'+(first?' rt-mine':'')+'"><span>'+label+'</span><i><em style="width:'+
-      (100*n/Math.max(1,r.metric,r.reference))+'%"></em></i><b>'+num(n,2)+rateUnit+'</b></div>';
+    const view=AtlasGradeView.render(p,config,r);
+    get('grade').innerHTML=view.header;
     const foodList=Object.entries(r.ingredients||{}).filter(([,q])=>q>0)
       .map(([id,q])=>'<span>'+foodImg(id)+(foods[id]||'随机食材')+' × '+num(q)+'</span>').join('');
     const numeric=(name,value,detail)=>'<div><small>'+name+'</small><b>'+value+'</b><small>'+detail+'</small></div>';
@@ -2792,24 +3784,15 @@
     const parts=[[r.berryEnergy,'树果'],[r.foodEnergy,'食材'],[r.skillEnergy,'技能']];
     const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
     const speedRef=()=>{
-      const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','',''],hb:0,ribbon:0});
+      const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','','']});
       const step=n=>engine.evaluate(p,{...config,level:n});
       const later=[25,30,50,60,70,80,100].filter(n=>n>config.level);
       return '<dl>'+[['图鉴基础间隔',timer(p.seconds)],['当前面板间隔',timer(r.displayInterval)],['活力修正后',timer(r.interval)],['同等级无性格与副技能',timer(base.interval)],['间隔变化',pct(r.interval,base.interval)],...later.map(lv=>['Lv.'+lv+(lv>70?' 推演':''),timer(step(lv).interval)])].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>';
     };
     const notes=[...new Set(r.warnings||[])].filter(note=>note&&!note.includes('副技能留空'));
     const expanded=[...results.querySelectorAll('details')].map(d=>d.open);
-    results.innerHTML='<div class="rt-card rt-verdict">'+
-      '<div class="rt-row"><h3>'+r.metricLabel+'</h3><b class="rt-delta">相对中位数 '+pct(r.metric,r.reference)+'</b></div>'+
-      meter('当前个体',r.metric,true)+meter('同种中位',r.reference,false)+
-      '<div class="rt-note"><strong>'+r.decision+'</strong>'+
-      (pending?'<p>有已解锁的副技能尚未填写，暂按无加成试算。</p>':'')+suggestions(r)+'</div>'+
-      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details>'+
-      '<details class="rt-how"><summary>同种样本与毕业标准</summary>'+comparison(r)+
-      '<p>比较'+r.metricLabel+'，固定种类、等级、食材和帮忙条件，随机生成性格与不重复的副技能。</p>'+
-      '<p>25 种性格机会均等。每个金、蓝、白副技能的抽取权重分别为 2、6、12.5。对照组'+(config.goldLocks?'前 '+config.goldLocks+' 槽保底金技':'无金技保底')+'。活力固定，经验与回复类效果不会改变当前产能。</p>'+
-      '<p>S+ ≥ 99%　 S ≥ 95%　 A ≥ 85%　 B ≥ 60%　 C ≥ 30%　 D &lt; 30%</p>'+
-      '<p>本站以 Lv.50 起、评级 A 及以上为毕业参考。等级超过 70 的结果为模拟推算。</p></details></div>'+
+    results.innerHTML=view.html+
+      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></div>'+
       '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+config.hours+' 小时估算</span></div>'+
       '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,0))+
       numeric('食材 · 份',num(r.foodCount),'食材率 '+num(r.foodRate,2)+'%')+
@@ -2819,15 +3802,15 @@
       '<div class="rt-stacked">'+parts.map(([n])=>'<i style="width:'+Math.max(0,100*(n||0)/total)+'%"></i>').join('')+'</div>'+
       '<div class="rt-legend">'+parts.map(([n,label])=>'<span>'+label+' '+num(n,0)+'</span>').join('')+'</div>'+
       (r.skillOutput&&config.hours!==3?'<p>'+r.skillName+' · '+period+r.skillOutput.label+'约 '+num(r.skillOutput.count)+'。</p>':'')+
-      '<p>食材按基础能量计，技能只计可直接折算的能量。</p>'+
+      '<p>食材按基础能量计，技能含可折算的树果，不重复计入采集。</p>'+
       '<details class="rt-how"><summary>帮忙与技能明细</summary><dl>'+
-      [['主技能',r.skillName+' · Lv.'+r.skillLevel],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
+      [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
       '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
     const growth=results.querySelector('.rt-growth');
     function renderGrowth() {
-      if (growth.open&&!growth.querySelector('.rt-levels')) growth.lastElementChild.innerHTML=progression(r);
+      if (growth.open&&!growth.querySelector('.rt-levels')) growth.lastElementChild.innerHTML=progression(r)+suggestions(r);
     }
     growth.ontoggle=renderGrowth;
     renderGrowth();
@@ -2836,10 +3819,11 @@
     config=engine.normalize(p,config);
     renderChoices(); settings.render(p,config); renderSave(); renderResult();
     const state=snapshot();
-    try {localStorage.setItem(key,JSON.stringify(state));} catch {}
+    try {localStorage.setItem(key,JSON.stringify({...state,defaultsVersion:2}));} catch {}
     document.dispatchEvent(new CustomEvent('atlas:rating',{detail:state}));
   }
 
+  get('share').onclick=()=>AtlasGradeArt.open(AtlasGradeView.current);
   get('grade').onclick=()=>{get('results').focus({preventScroll:true});get('results').scrollIntoView({block:'start'});};
   get('choose').onclick=()=>{specialty=''; get('query').value='';search();picker.showModal();get('query').focus();};
   get('close').onclick=()=>picker.close();
@@ -2860,9 +3844,19 @@
     if (d.pick) {
       picker.close();
       if (d.pick===p.id) return;
-      const fresh=engine.defaultConfig(byId.get(d.pick));
-      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','hours','skillBoost','judge','pityMode']) fresh[k]=config[k];
+      const fresh=engine.ratingDefaults(byId.get(d.pick));
+      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','hours','skillBoost','judge','pityMode','pityOn','seed']) fresh[k]=config[k];
       changeForm(d.pick,fresh);
+    }
+    if (d.sort || d.rankMode || btn.id==='sr-open-matrix') {
+      const before=btn.getBoundingClientRect().top;
+      const selector=d.sort?'[data-sort="'+d.sort+'"]':d.rankMode?'[data-rank-mode="'+d.rankMode+'"]':'#sr-open-matrix';
+      if (d.sort) config.judge=d.sort;
+      else if(d.rankMode) AtlasGradeView.mode=d.rankMode;
+      else AtlasGradeView.expanded=!AtlasGradeView.expanded;
+      update();
+      const next=get('results').querySelector(selector);
+      if(next){next.focus({preventScroll:true});window.scrollBy({top:next.getBoundingClientRect().top-before,behavior:'instant'});}
     }
     if (d.evo) evolve(d.evo);
     if (d.level) targetLevel(Number(d.level));
@@ -2909,8 +3903,19 @@
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};
   let restored;
   try {restored=JSON.parse(localStorage.getItem(key));} catch {}
+  // Migrate only the old working draft. Saved box members and squads retain
+  // their exact values, as do manual settings made under the new defaults.
+  const previous=byId.get(String(restored?.id));
+  if(previous&&restored?.config&&typeof restored.config==='object'&&!restored.defaultsVersion){
+    const old=engine.defaultConfig(previous),fresh=engine.ratingDefaults(previous);
+    for(const field of ['bonus','energy','skillLevel']){
+      if(restored.config[field]===old[field]||restored.config[field]==null)
+        restored.config[field]=field==='skillLevel'?engine.skillCap(previous,restored.config.skillId):fresh[field];
+    }
+  }
   if (!changeForm(restored?.id,restored?.config)) changeForm('25');
 })();
+
 ;
 /* strength.js */
 (() => {
@@ -2959,7 +3964,7 @@ function boot(){
  const skillAxes=new Set(['skills','skillRate','effectiveSkillRate','skillEnergy']);
  const fixed=new Set(['skillRate','effectiveSkillRate','foodRate','carry']);
  const tabs=root.querySelectorAll('[data-axis]');
- let axis='total', input=window.getRating?.(), page=0, pinned=null, data=[], shown=[], focus=null, score, measure, label, digits, unit, top, target, boxMode, level, mode, counters, matrixExpanded=false;
+ let axis='total', input=window.getRating?.(), page=0, pinned=null, data=[], shown=[], focus=null, score, measure, label, digits, unit, top, target, boxMode, level, mode, counters;
  const size=8;
  const duration=()=>Number(input?.config?.hours)||24;
  const noProc=k=>duration()===3&&skillAxes.has(k);
@@ -2995,7 +4000,7 @@ function boot(){
    const list=Object.entries(r.out.ingredients||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
    return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
  }
- // Re-use the same reference population across the matrix and all sorts.
+ // Keep the reference population stable across sorts.
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
@@ -3035,58 +4040,6 @@ function boot(){
    }
    return winner;
  }
- const card=document.createElement('section');
- card.id='sr-matrix';card.className='rt-card';card.setAttribute('aria-label','全图鉴多维排名');
- function matrix(){
-   const results=document.getElementById('rt-results');
-   const p=entries.get(String(input?.id));
-   if(!p||!results)return;
-   const cfg=cur(),v=engine.evaluate(p,cfg);
-   if(!v.valid)return;
-   const peers=population(cfg.level);
-   const pct=engine.percentiles?.(p,cfg,keys)||{};
-   const note='其他形态采用同等级、中性性格、无副技能，各项取最优食材组合。横线表示同种样本全同分。';
-   card.innerHTML='<div class="rt-row"><h3>多维排名</h3><button type="button" class="rt-link" id="sr-open-matrix" aria-expanded="'+matrixExpanded+'">'+(matrixExpanded?'收起':'全部 '+keys.length+' 项')+'</button></div>'+
-     '<p>'+durationName()+(duration()===3?'不触发技能':'')+' · 点击指标查看排行</p>'+
-     '<div class="sm-grid sm-head"><span>指标</span><span>当前值</span><span>同种百分位</span><span>全图鉴</span></div>'+
-     keys.map(k=>{
-       const [name,d]=axes[k];
-       const n=rounded(v[k],d);
-       let ahead=0,pool=1;
-       for(const [id,options] of peers){
-         if(id===p.id)continue;
-         const best=Math.max(...options.map(o=>o[k]));
-         if(!Number.isFinite(best))continue;
-         pool++;
-         if(rounded(best,d)>n)ahead++;
-       }
-       const rank=ahead+1;
-       const percent=Number.isFinite(pct[k])?fmt(pct[k],1)+'%':'—';
-       const content=axisValue(v[k],k);
-       const position=noProc(k)?'<span class="sm-pos"><small>全员并列</small></span>':'<span class="sm-pos'+(rank<=Math.ceil(pool/10)?' sm-lead':'')+'"><b>'+rank+'</b><small> / '+pool+'</small></span>';
-       return '<button type="button" class="sm-grid sm-row" data-sort="'+k+'" data-rank="'+rank+'" '+(!matrixExpanded&&!primary.includes(k)?'hidden ':'')+'aria-label="'+name+' '+content+'，同种百分位 '+percent+'，'+(noProc(k)?'全员并列':'全图鉴第 '+rank+' 名')+'，查看排行">'+
-         '<span>'+name+'</span><strong>'+content+'</strong><span class="sm-pct"><span>'+percent+'</span>'+
-         '<i><em style="width:'+Math.max(0,Math.min(100,pct[k]||0))+'%"></em></i></span>'+
-         position+'</button>';
-     }).join('')+'<p class="sm-explain"'+(matrixExpanded?'':' hidden')+'>'+note+'</p>';
-   const verdict=results.querySelector('.rt-verdict');
-   if(verdict)verdict.after(card);else results.append(card);
- }
- card.addEventListener('click',e=>{
-   if(e.target.closest('#sr-open-matrix')){
-     matrixExpanded=!matrixExpanded;
-     by('open-matrix').setAttribute('aria-expanded',String(matrixExpanded));
-     by('open-matrix').textContent=matrixExpanded?'收起':'全部 '+keys.length+' 项';
-     card.querySelectorAll('.sm-row').forEach(b=>b.hidden=!matrixExpanded&&!primary.includes(b.dataset.sort));
-     card.querySelector('.sm-explain').hidden=!matrixExpanded;
-     return;
-   }
-   const b=e.target.closest('button[data-sort]');if(!b)return;
-   reset(b.dataset.sort);
-   const i=shown.findIndex(x=>x.current);
-   if(i>=0){page=Math.floor(i/size);rows();}
-   document.querySelector('#lab-nav [href="#strength"]')?.click();
- });
  function paint(){
    page=0;
    mode=by('mode').value;
@@ -3294,14 +4247,15 @@ function boot(){
  by('reset').onclick=()=>reset();
  document.addEventListener('atlas:rating',e=>{
    input=e.detail;
-   matrix();
+   
    paint();
  });
  document.addEventListener('atlas:box',paint);
- setAxis('total');matrix();paint();
+ setAxis('total');paint();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
+
 ;
 /* screening.js */
 (() => {
@@ -3310,7 +4264,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const fmt=(n,d=0)=>n.toLocaleString('zh-CN',{maximumFractionDigits:d});
   const panel=document.createElement('div');
   panel.className='ls-panel';
-  panel.innerHTML='<div class="ls-links"><button type="button" id="ls-toggle" aria-expanded="false" aria-controls="ls-body">值得继续抓吗？ <span>⌄</span></button><button type="button" id="ls-compare">同专长排行</button><button id="ls-team" type="button">加入队伍</button></div>'+
+  panel.innerHTML='<div class="ls-links"><button type="button" id="ls-toggle" aria-expanded="false" aria-controls="ls-body">值得继续抓吗？ <span>⌄</span></button><button type="button" id="ls-compare">同种排名</button><button id="ls-team" type="button">加入队伍</button></div>'+
    '<div id="ls-body" hidden><h4>下一只超过当前个体的机会</h4><div class="ls-settings"><label>产出目标<select id="ls-goal"><option value="0">优于当前</option><option value="5">至少高 5%</option><option value="10">至少高 10%</option><option value="20">至少高 20%</option><option value="30">至少高 30%</option></select></label><label><input id="ls-bonus" type="checkbox">须有帮手奖励</label></div>'+
    '<div id="ls-result" role="status"></div><p id="ls-explain"></p>'+
    '<div id="ls-hunt"><h4>去哪里遇到它</h4><div class="ls-settings"><label>卡比兽能量<input id="ls-energy" inputmode="numeric" type="text"></label><button type="button" id="ls-sync">沿用单晚速查</button></div><p id="ls-hint"></p><div id="ls-pools"></div></div><p id="ls-nodata"></p></div>';
@@ -3349,9 +4303,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const r=engine.screening(p,state.config,higher,hb);
     if(!r)return;
     const msg=byPanel('result'),note=byPanel('explain');
-    const val=document.createElement('b');val.textContent=r.count?(100*r.count/r.samples).toFixed(2)+'%':'样本中未出现';
-    msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 只符合');
-    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。仅估算性格与副技能组合，不含遇见、捕获或抽到指定食材的概率。'+(r.count===0?'样本中未出现也可能是组合稀少。':'');
+    const val=document.createElement('b');val.textContent=r.probability>0&&r.probability<0.0001?'<0.01%':(100*r.probability).toFixed(2)+'%';
+    msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 组符合');
+    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
   }
   function update(){
     p=dex.get(state.id);
@@ -3376,17 +4330,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   energy.onblur=()=>{const v=energy.value.replace(/[,， ]/g,'');if(/^\d+$/.test(v)&&Number.isSafeInteger(+v))energy.value=fmt(+v)};
   byPanel('sync').onclick=sync;
   byPanel('team').onclick=()=>window.addTeamMember(state.id,state.config);
-  byPanel('compare').onclick=()=>{
-    by('sr-reset').click();
-    const axis=({技能:'skills',食材:'foodCount',树果:'berryEnergy'})[p.specialty]||'total';
-    document.querySelector('#strength [data-axis="'+axis+'"]').click();
-    by('sr-stage').value='all';by('sr-role').value=p.specialty;
-    by('sr-role').dispatchEvent(new Event('change',{bubbles:true}));
-    document.querySelector('#lab-nav [href="#strength"]').click();
-  };
+  byPanel('compare').onclick=()=>by('sr-matrix')?.scrollIntoView({block:'start'});
   document.addEventListener('atlas:rating',event=>{state=event.detail;update()});
   update();
 })();
+
 ;
 /* team-meals.js */
 (() => {
@@ -3531,6 +4479,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  }
  window.TeamMeals={plan,normalize,bonuses,modeLabels,distribution,menu,keys,days,times};
 })();
+
 ;
 /* team-engine.js */
 // Expected production model, from wake through the next morning. Inputs are never mutated.
@@ -3623,7 +4572,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const mean=qty+(foods.reduce((a,b)=>a+b[1],0)/foods.length-qty)*v.foodRate/100;
     const startEnergy=clamp(row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
     const publicConfig={...v.config,energy:startEnergy};
-    const result={id:p.id,p,index,name:row.name||p.name,uid:row.uid,config:publicConfig,skillName:v.skillName,
+    const modes=['normal','full','infinite'];
+    const inventory=modes.includes(row.inventory)?row.inventory:modes.includes(opts.inventory)?opts.inventory:'normal';
+    const result={id:p.id,p,index,inventory,name:row.name||p.name,uid:row.uid,config:publicConfig,skillName:v.skillName,
       active:v.active,carry:v.carry,stock:v.stock,skillRate:v.skillRate,effectiveSkillRate:v.effectiveSkillRate,foodRate:v.foodRate,
       skillLevel:v.skillLevel,unitBerry:v.unitBerry,berryQty:qty,startEnergy,wakeReady:0,awake:stats(),asleep:stats(),hourly:[]};
     return {p,index,v,c,result,foods,qty,mean,eventBerry,room:v.carry/mean,rate:v.effectiveSkillRate/100,
@@ -3800,7 +4751,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }
     }
     s.activeHours+=duration/perHour;
-    const occupied=ctx.inventory==='full'?0:ctx.inventory==='infinite'?helps:Math.min(helps,Math.max(0,h.room-h.rolls));
+    // Bag limits apply to this partner's regular rolls. Support from teammates is accounted separately.
+    const mode=h.result.inventory;
+    const occupied=mode==='full'?0:mode==='infinite'?helps:Math.min(helps,Math.max(0,h.room-h.rolls));
     h.rolls+=occupied;
     production(h,occupied,helps-occupied,ctx.zone);
   }
@@ -3831,7 +4784,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     team.push(pt);
   }
-  function finish(h,ctx){
+  function finish(h){
     const m=h.result;
     for(const s of [m.awake,m.asleep]){
       if(s.helps)s.interval=s.activeHours*perHour/s.helps;
@@ -3841,7 +4794,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     m.endEnergy=m.hourly.at(-1)?.energy??h.energy;
     m.energyAvg=secs?h.energyArea/secs:m.startEnergy;
     m.energyMultiplier=secs?h.multArea/secs:1;
-    m.timeToFull=!secs||ctx.inventory==='infinite'?null:ctx.inventory==='full'?0:h.room*(m.awake.interval||m.interval)/perHour;
+    m.timeToFull=!secs||m.inventory==='infinite'?null:m.inventory==='full'?0:h.room*(m.awake.interval||m.interval)/perHour;
     m.distribution=[{kind:'berry',id:h.p.fruit,qty:h.qty,probability:100-m.foodRate,helps:m.berryHelps},
       ...h.foods.map(([id,qty])=>({kind:'food',id,qty,probability:m.foodRate/h.foods.length,helps:m.foodHelps/h.foods.length}))];
     return m;
@@ -3850,7 +4803,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const sleep=clamp(opts.sleepHours,0,24,8.5),awake=Math.round((24-sleep)*perHour);
     const every=Math.round(perHour*clamp(opts.checkHours,.25,24,3)),warnings=new Set();
     const foods=[...new Set((Array.isArray(opts.unlockedFoods)?opts.unlockedFoods:[]).map(Number).filter(i=>E.foodBase[i]))];
-    const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false,inventory:opts.inventory||'normal'};
+    const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false};
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
     for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
@@ -3888,16 +4841,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         prev=t;
       }
     }
-    const members=helpers.map(h=>finish(h,ctx));
+    const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
-    if(totals.overflowHelps>.01&&ctx.inventory==='normal')warnings.add('预计满包后仍会帮忙 '+totals.overflowHelps.toFixed(1)+' 次，这部分只计树果。');
+    const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
+    if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');
     return {members,totals,hourly,bonuses,warnings:[...warnings]};
   }
   window.AtlasTeam={analyze};
 })();
+
 ;
 /* team.js */
 (() => {
@@ -3921,12 +4876,48 @@ function env(c={}){
  unlockedFoods:M.keys.map(Number).filter(i=>!Array.isArray(c.unlockedFoods)||!c.unlockedFoods.length||c.unlockedFoods.includes(i)),
  inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy:clamp(c.startEnergy,0,150,100),wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
 }
-const newMember=(id,c,uid,name)=>{
+const inventoryModes={normal:'正常收取',full:'始终满包',infinite:'无上限'};
+const inventoryOptions=(value,mode=team().env.inventory)=>options({'':'跟随队伍 · '+inventoryModes[mode],...inventoryModes},value||'');
+const levelOptions=Array.from({length:100},(_,i)=>opt(i+1,'Lv.'+(i+1))).join('');
+const shortMode={normal:'正常',full:'满包',infinite:'无限'};
+function adjustments(h,i,s){
+ const mode=h.inventory||s.inventory,name=esc(h.name),level=h.config.level;
+ const inventory=(h.inventory?'单独设置':'跟随队伍')+' · '+inventoryModes[mode];
+ return `<div class="tm-adjust">
+  <label title="${name} · 更改等级">
+   <span aria-hidden="true">Lv.${level}</span>
+   <select data-adjust="level" data-i="${i}" aria-label="${name}的等级">${levelOptions.replace('value="'+level+'"','value="'+level+'" selected')}</select>
+  </label>
+  <label title="${name} · ${inventory}" class="tm-bag tm-bag-${mode}${h.inventory?' tm-own-bag':''}">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4a3 3 0 0 1 6 0v2M5 21a2 2 0 0 1-2-2v-8a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v8a2 2 0 0 1-2 2H5ZM7 21v-6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6M11 9h2"/></svg>
+   <span aria-hidden="true">${shortMode[mode]}</span>
+   <select data-adjust="inventory" data-i="${i}" aria-label="${name}的背包模式">${inventoryOptions(h.inventory,s.inventory)}</select>
+  </label>
+ </div>`;
+}
+tm('cards').addEventListener('change',e=>{
+ const control=e.target.closest('select[data-adjust]');
+ if(!control)return;
+ const {adjust,i}=control.dataset,h=team().members[i];
+ if(!h||!line().idx.includes(+i))return;
+ if(adjust==='level'){
+  const value=+control.value;
+  if(!Number.isInteger(value)||value<1||value>100||value===h.config.level)return;
+  edit(()=>{h.config.level=value},h.name+' 已调至 Lv.'+value);
+ }else if(adjust==='inventory'){
+  const value=control.value||undefined;
+  if(value===h.inventory||value&&!Object.hasOwn(inventoryModes,value))return;
+  edit(()=>{h.inventory=value},h.name+' · '+(inventoryModes[value]||'跟随队伍'));
+ }
+ tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
+});
+const newMember=(id,c,uid,name,inventory)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
- return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30)};
+ return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ inventory:Object.hasOwn(inventoryModes,inventory)?inventory:undefined};
 };
 function squad(a={}){
- const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name));
+ const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory));
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
@@ -3988,7 +4979,77 @@ function rank(power,map=team().env.map){
  const next=list.find(x=>x[1]>power),i=next?list.indexOf(next)-1:list.length-1;
  return {name:list[i]?.[0]||'未选岛屿',next:next?.[0],remaining:next?next[1]-power:null};
 }
+// Daily simulations and the 21-meal plan remain the source of truth for
+// editors. Every display (including the downloadable card) uses this projection.
+const periodNames={day:'单日',week:'一周',sunday:'周日',whistle:'帮手哨'};
+let periodId='week',periodView,sundayCooks=true;
+function whistleReport(t,raw,which){
+ const active=new Set((t.sessions[which]||t.sessions[0]).idx);
+ const hb=raw.members.filter((m,i)=>active.has(i)&&m.active.includes('helperBonus')).length;
+ const numeric=Object.keys(raw.totals.awake).filter(k=>typeof raw.totals.awake[k]==='number');
+ const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{}});
+ const timeline=(row,enabled)=>Array.from({length:4},(_,hour)=>({
+   hour,energy:enabled?100:0,active:enabled,ready:0,skills:0,skillEnergy:0,
+   total:row.total*hour/3,berryEnergy:row.berryEnergy*hour/3,foodEnergy:row.foodEnergy*hour/3,helps:row.helps*hour/3
+ }));
+ const sums=empty();
+ const members=raw.members.map((m,i)=>{
+   const awake=empty(),asleep=empty(),present=active.has(i);
+   const external=hb-Number(m.active.includes('helperBonus'));
+   const v=E.evaluate(m.p,{...t.members[i].config,...t.env,hb:Math.max(0,external),energy:100,hours:3});
+   const rows=E.foodLevels.filter(l=>l<=v.config.level).map((lv,j)=>m.p.ingredients[lv][v.config.slots[j]]);
+   if(present){
+     for(const k of ['berryCount','berryEnergy','foodCount','foodEnergy','total','helps','interval'])awake[k]=v[k];
+     Object.assign(awake,{activeHours:3,normalHelps:v.helps,foodHelps:v.foodRolls,berryHelps:v.helps-v.foodRolls,
+       berries:{[m.p.fruit]:v.berryCount},ingredients:v.ingredients});
+     for(const k of numeric)sums[k]+=awake[k];
+     for(const type of ['berries','ingredients'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
+   }
+   const distribution=[{kind:'berry',id:m.p.fruit,qty:v.berryQty,probability:100-v.foodRate,helps:awake.berryHelps},
+     ...rows.map(([id,qty])=>({kind:'food',id,qty,probability:v.foodRate/rows.length,helps:awake.foodHelps/rows.length}))];
+   return {...m,...awake,awake,asleep,config:v.config,inventory:'infinite',hourly:timeline(awake,present),
+     startEnergy:100,endEnergy:100,energyAvg:100,energyMultiplier:1/.45,skillRate:0,effectiveSkillRate:0,
+     wakeReady:0,timeToFull:null,berryQty:v.berryQty,unitBerry:v.unitBerry,distribution};
+ });
+ sums.interval=sums.helps?sums.activeHours*3600/sums.helps:0;
+ return {members,totals:{...sums,awake:sums,asleep:empty()},hourly:timeline(sums,!!active.size),
+   bonuses:{hb},warnings:active.size?[]:['本时段没有上场伙伴，请先添加伙伴。']};
+}
+function project(t,raw,planned,id=periodId,which=slot){
+ const whistle=id==='whistle',sunday=id==='sunday',week=id==='week';
+ const data=whistle?whistleReport(t,raw,which):raw;
+ const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?sundayCooks:t.cooked);
+ const a=data.totals;
+ const meals=[];
+ if(cooked){
+   planned=planned||M.plan(raw,t.env,t.cook);
+   if(id==='day'){
+     for(let i=0;i<3;i++){
+       const expected=planned.slots.filter(x=>x.i%3===i).reduce((s,x)=>s+x.expected,0)/7;
+       meals.push({at:t.env.meals[i],expected});
+     }
+   }else{
+     for(const x of planned.slots.slice(sunday?18:0)){
+       meals.push({...x,at:(sunday?0:24*Math.floor(x.i/3))+t.env.meals[x.i%3]});
+     }
+   }
+ }
+ const meal=meals.reduce((s,x)=>s+x.expected,0);
+ const parts=[a.berryEnergy*n,cooked?meal:a.foodEnergy*n,a.skillEnergy*n];
+ const total=parts[0]+parts[1]+parts[2];
+ const foodFactor=cooked?(a.foodEnergy?meal/a.foodEnergy:0):n;
+ const score=x=>(x.berryEnergy+x.skillEnergy)*n+x.foodEnergy*foodFactor;
+ const scores=data.members.map(score);
+ return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,foodFactor,
+   unassigned:cooked&&!a.foodEnergy?meal:0};
+}
+function refreshPeriod(){
+ periodView=project(team(),report,plan);
+ period=periodView.n;
+ summary();lineup();paint();
+}
 function total(r=report,m=plan,t=team(),n=period){
+ if(!arguments.length&&periodView)return periodView.total;
  const b=r.totals;
  return (b.berryEnergy+b.skillEnergy)*n+(t.cooked?m.mean*n/7:b.foodEnergy*n);
 }
@@ -4000,11 +5061,21 @@ const stack=(values,colors=['#7d9bff','#4fd0b4','#ffc16b'])=>{
 const foodList=items=>Object.entries(items||{}).filter(([,n])=>n>.001).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span class="tm-food" title="${KitchenData.foods[k]}">${img(k,24,'food')}${KitchenData.foods[k]} <b>${f(n,1)}</b></span>`).join('');
 const tabs=(key,values,active)=>`<div class="tm-switch">${Object.entries(values).map(([v,t])=>`<button data-tm="${key}" data-i="${v}" aria-pressed="${String(active)===v}">${t}</button>`).join('')}</div>`;
 function summary(){
- const t=team(),a=report.totals,n=period,p=total(),r=rank(p),v=[a.berryEnergy*n,t.cooked?plan.mean*n/7:a.foodEnergy*n,a.skillEnergy*n], labels=['树果',t.cooked?'料理':'食材','技能'];
- tm('summary').innerHTML=`<div class="tm-hero">
- <div class="tm-power"><div class="tm-opts">${tabs('period',{1:'日均',7:'一周'},n)}<button data-tm="basis" title="切换食材与料理统计方式">${t.cooked?'按料理排程':'按食材原料'} ⇄</button>${actions.night?btn('night','今晚能遇见谁 →'):''}</div>
- <div class="tm-powerline"><b>${f(p)}</b><span>预计总能量</span></div>
- <div>${E.maps[t.env.map]?.name||'自选喜好'} · ${r.name}${r.next?'　距'+r.next+' 还差 '+f(r.remaining):''}</div></div>
+ const t=team(),{id,total:p,cooked,parts:v}=periodView,r=rank(p);
+ const labels=['树果',cooked?'料理':'食材','技能'];
+ const tips=id==='whistle'?'仅当前上场伙伴 · 满活力 3 小时 · 不发动技能':
+   id==='sunday'&&cooked?'周日三餐 · '+(t.cook.bottomless?'不限锅量':'每餐 '+f(plan.cap(18))+' 格')+' · 基础大成功率 '+f(t.cook.sunRate,1)+'% · 大成功 ×3':
+   id==='day'&&cooked?'按整周排程取日均料理能量':id==='week'&&cooked?'本周 '+plan.mealCount+' 餐 · 含周日大成功加成':
+   id==='sunday'?'按原料价值统计 · 切换料理查看周日加成':'';
+ tm('summary').innerHTML=`<div class="tm-hero tp-hero" data-period="${id}">
+ <div class="tp-controls">
+ ${tabs('period',periodNames,id)}
+ <div class="tm-opts">${id==='whistle'?'':btn('basis',(cooked?'按料理排程':'按食材原料')+' ⇄')}${actions.night?btn('night','今晚相遇'):''}${btn('tsPicture','分享图')}</div>
+ </div>
+ <div class="tm-power" aria-live="polite">
+ <div class="tm-powerline"><b>${f(p)}</b><span>${periodView.label}预计能量</span></div>
+ <div>${E.maps[t.env.map]?.name||'自选喜好'} · ${r.name}${r.next?'　距'+r.next+' 还差 '+f(r.remaining):''}</div>
+ ${tips?'<div class="tp-tips">'+tips+'</div>':''}</div>
  <div class="tm-break">${stack(v)}<div>${v.map((val,i)=>stats(labels[i],f(val),f(p?100*val/p:0,1)+'%')).join('')}</div></div>
  </div>`;
 }
@@ -4016,13 +5087,16 @@ function lineup(){
  tm('cards').innerHTML=Array.from({length:5},(_,j)=>{
    const i=group.idx[j],h=t.members[i],r=report.members[i];
    if(!h||!r)return `<button class="tm-vacant" data-tm="pick"><b>＋</b><span>添加伙伴</span></button>`;
-   return `<button data-tm="member" data-i="${i}" class="tm-card" style="--accent:${tint[i]}" draggable="true" title="编辑 ${esc(h.name)}">
-   <span class="tm-lv">Lv.${h.config.level}${h.config.shiny?' ✦':''}</span>
-   ${img(h.id,70)}<strong>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(r.total*period)}</small>
-   <i style="width:${report.totals.total?Math.min(100,r.total/report.totals.total*100):0}%"></i></button>`;
+  return `<div class="tm-partner" data-i="${i}" style="--accent:${tint[i]}">
+   <button type="button" data-tm="member" data-i="${i}" class="tm-card" draggable="true" title="编辑 ${esc(h.name)}">
+   ${h.config.shiny?'<span class="tm-shiny" aria-label="闪光">✦</span>':''}
+   ${img(h.id,70)}<strong>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(periodView.scores[i])}</small>
+   <i style="width:${periodView.total?Math.min(100,periodView.scores[i]/periodView.total*100):0}%"></i></button>
+   ${adjustments(h,i,s)}</div>`;
  }).join('');
- tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${s.camp?'好露营券 · ':''}每 ${f(s.checkHours,2)} 小时收取 · 睡眠 ${s.sleepHours} 小时</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
- tm('warnings').innerHTML=[...new Set(report.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
+ const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
+ tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
+ tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
  for(const b of tm('tabs').children)b.setAttribute('aria-pressed',String(tab===b.dataset.pane));
@@ -4031,17 +5105,26 @@ function paint(){
 }
 function show(){
  report=sim();plan=M.plan(report,team().env,team().cook);
- summary();lineup();paint();
+ refreshPeriod();
 }
 function go(v){tab=v;paint()}
 Object.assign(actions,{
- period:i=>{period=+i;summary();lineup();paint()},
- basis:()=>edit(t=>t.cooked=!t.cooked),session:i=>{slot=+i;lineup();paint()},
+ period:i=>{
+   const next=({1:'day',7:'week'})[i]||i;
+   if(!Object.hasOwn(periodNames,next))return;
+   periodId=next;
+   refreshPeriod();
+   tm('summary').querySelector('[data-tm="period"][data-i="'+next+'"]')?.focus({preventScroll:true});
+ },
+ basis:()=>{
+   if(periodId==='sunday'){sundayCooks=!sundayCooks;refreshPeriod()}
+   else if(periodId!=='whistle')edit(t=>t.cooked=!t.cooked);
+ },session:i=>{slot=+i;refreshPeriod()},
  new:()=>create({name:'队伍 '+(teams.length+1),env:team().env},'已新建空队伍'),
  sync:()=>{
    const box=getAtlasHelpers(),list=team().members.map(h=>box.find(a=>a.uid===h.uid));
    if(!list.some(Boolean))return toast('没有已关联的盒中个体。可在成员编辑中存入盒子。');
-   edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,h.config,h.uid,h.name)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
+ edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,h.config,h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
  }
 });
 tm('select').onchange=e=>select(+e.target.value);
@@ -4053,14 +5136,15 @@ root.addEventListener('click',e=>{
 });
 tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.dataset.i;e.dataTransfer.setData('text/plain',String(drag))}};
 tm('cards').ondragover=e=>e.preventDefault();
-tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-card');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
+tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
- setSlot:v=>slot=v,fields};
+ setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};
 document.addEventListener('DOMContentLoaded',()=>{show();api.handleLink?.()});
 })();
+
 ;
 /* team-edit.js */
 (() => {
@@ -4084,7 +5168,7 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,selected.config,revision.row.uid,revision.name);
+ copy.members[revision.i]=newMember(selected.id,selected.config,revision.row.uid,revision.name,revision.row.inventory);
  const delta=sim(copy).totals.total-A.data.totals.total;
  handoff.firstElementChild.textContent=revision.name+' · 队伍日能量 '+(delta>0?'+':'')+f(delta);
 }
@@ -4097,7 +5181,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,selected.config,v.row.uid,v.name),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,selected.config,v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -4125,6 +5209,7 @@ function member(){
  <div class="tm-fields">
  <label>昵称<input id="te-name" maxlength="30" value="${esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
+ ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
  ${field('性格','nature',E.natures.map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
  ${number('主技能等级','skillLevel',c.skillLevel,1,8)}
  ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i+' 次',c.evolutions)).join(''))}
@@ -4142,12 +5227,13 @@ function member(){
    c.subskills=E.levels.map((v,i)=>by('sub'+i).value);
    E.levels.forEach((v,i)=>{for(const x of by('sub'+i).options)x.disabled=!!x.value&&c.subskills.some((q,j)=>i!==j&&q===x.value)});
    editing.name=by('name').value.trim()||p.name;
-   const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name);
+   editing.inventory=by('bag').value||undefined;
+   const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory);
    const result=sim(temp);const diff=result.totals.total-A.data.totals.total;
    by('diff').innerHTML='日能量 '+small(result.members[active].total)+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+'　日触发 '+small(result.members[active].skills);
  }
  by('member').oninput=preview;
- by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name),'伙伴配置已更新')};
+ by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory),'伙伴配置已更新')};
  preview();
 }
 const types=Object.keys(E.berryBase),favorites=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
@@ -4164,10 +5250,12 @@ function environment(a){
  <label>起床时间<input type="time" id="te-wake" value="${time(d.wake)}" required></label>
  ${number('睡眠时长 · 小时','sleepHours',d.sleepHours,0,24,.25)}
  ${number('清醒时收取间隔 · 小时','checkHours',d.checkHours,.25,24,.25)}
- ${field('背包模式','inventory',options({normal:'正常收取',full:'始终满包',infinite:'无上限'},d.inventory))}
+ ${field('默认背包模式','inventory',options(A.inventoryModes,d.inventory))}
  ${field('活力模式','dynamicEnergy',options({1:'按时间与回复变化',0:'固定活力'},+d.dynamicEnergy))}
  ${number('起始或固定活力 %','startEnergy',d.dynamicEnergy?d.startEnergy:d.energy,0,150)}
  ${bool('技能计入保底','pityMode',d.pityMode)}</div>
+ <p>始终满包时，常规帮忙只收树果，不采食材、不触发技能。无上限时忽略容量。</p>
+ ${team().members.some(h=>h.inventory)?bool('将单独设置的 '+team().members.filter(h=>h.inventory).length+' 只伙伴也改为跟随队伍','reset-bags',false):''}
  <details><summary>活动加成与已解锁食材</summary>
  <div class="tm-fields">${number('每次树果额外数量','berryBonus',d.berryBonus,0,10)}${number('每次食材额外数量','foodBonus',d.foodBonus,0,10)}</div>
  <div class="tm-row">随机获取的食材范围 ${btn('foods-all','全选')}</div>
@@ -4191,7 +5279,10 @@ function environment(a){
    }
  }
  by('map').onchange=fruit;fruit();
- by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;close();edit(t=>t.env=env(draft),'队伍设定已应用')};
+ by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;const reset=by('reset-bags')?.checked;close();edit(t=>{
+   t.env=env(draft);
+   if(reset)t.members.forEach(h=>{h.inventory=undefined});
+ },'队伍设定已应用')};
 }
 function collect(){
  if(!by('env').reportValidity())return false;
@@ -4236,25 +5327,26 @@ Object.assign(actions,{
      if(reserve||replace>=0&&!line().idx.includes(replace)||replace<0&&line().idx.length>=5){start(h.idx);return}
      close();edit(()=>{if(replace<0)line().idx.push(h.idx);else line().idx[line().idx.indexOf(replace)]=h.idx},'阵容已更新');return
    }
-   if(add(newMember(h.id,h.config,h.uid,h.name),replace,reserve))close();
+   if(add(newMember(h.id,h.config,h.uid,h.name,h.inventory),replace,reserve))close();
  },
  rated:()=>{const {id,config}=getRating();if(add(newMember(id,config),replace,reserve))close()},
  remove:()=>{close();edit(t=>discard(t,active),'已从所有时段移除该伙伴')},
- double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name),-1,line().idx.length===5))close()},
+ double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name,editing.inventory),-1,line().idx.length===5))close()},
  left:()=>move(-1),right:()=>move(1),shareone:()=>A.shareMember(active),
  inspect:()=>{close();revision={t:team(),row:team().members[active],i:active,id:editing.id,name:editing.name};visitRating(editing.id,{...editing.config,...props(team().env,A.fields),hb:Math.min(4,A.data.bonuses.hb-(A.data.members[active].active.includes('helperBonus')?1:0))},editing.uid)},
  form:id=>{
    const before=dex.get(editing.id),p=dex.get(id),c=editing.config;
    const diff=E.defaultConfig(p).evolutions-E.defaultConfig(before).evolutions;
-   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name);member();
+   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory);member();
  },
- savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name),'已关联新存档')}},
+ savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
  'foods-all':()=>{M.keys.forEach(k=>by('unlock'+k).checked=true);by('unlock1').setCustomValidity('')},
  settings:()=>environment(team().env),pull:()=>{const cfg=getRating().config;environment(env({...team().env,...props(cfg,A.fields),startEnergy:cfg.energy}))},
  push:()=>{if(!collect())return;const cur=getRating();openRating(cur.id,{...cur.config,...props(env(draft),A.fields)});close();edit(t=>t.env=env(draft),'已同步到个体评级')},
  default:()=>environment(env()),draft:recommend
 });
 })();
+
 ;
 /* team-report.js */
 (() => {
@@ -4265,79 +5357,138 @@ Object.assign(actions,{
  const table=(cols,rows)=>`<div class="tm-scroll"><table><thead><tr>${cols.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
  A.table=table;
  const hmin=v=>Number.isFinite(v)?Math.floor(v)+' 时 '+Math.floor(v%1*60)+' 分':'—';
- function breakdown(){
-   const b=A.data, grouped={};
+ function breakdown(v,state){
+   const grouped={};
    function add(k,n){grouped[k]=(grouped[k]||0)+n}
-   for(const [i,m]of b.members.entries()){
+   for(const [i,m] of v.data.members.entries()){
      const x=state==='all'?m:m[state];
-     if(source==='member')add((i+1)+' · '+m.name,x.total);
-     if(source==='skill')add(m.skillName||m.p.skill,x.skillEnergy);
-     if(source==='food')for(const [k,n] of Object.entries(x.ingredients))add(KitchenData.foods[k],n*AtlasEval.foodBase[k]*(1+team().env.bonus/100));
-     if(source==='berry')add(m.p.fruit,x.berryEnergy);
+     if(source==='member')add((i+1)+' · '+m.name,v.score(x));
+     if(source==='skill')add(m.skillName||m.p.skill,x.skillEnergy*v.n);
+     if(source==='food')for(const [k,n] of Object.entries(x.ingredients))add(KitchenData.foods[k],n*AtlasEval.foodBase[k]*(1+team().env.bonus/100)*v.foodFactor);
+     if(source==='berry')add(m.p.fruit,x.berryEnergy*v.n);
    }
+   if((source==='member'||source==='food')&&state==='all'&&v.unassigned)add('库存料理',v.unassigned);
    const entries=Object.entries(grouped).sort((a,b)=>b[1]-a[1]).filter(([,n])=>n>0);
    const total=entries.reduce((a,b)=>a+b[1],0);
-   return '<div class="tm-bars">'+entries.map(([k,n],i)=>`<div><span>${esc(k)}</span><i><em style="background:${tint[i%10]};width:${100*n/entries[0][1]}%"></em></i><strong>${f(n*A.period)}</strong><small>${f(n/total*100,1)}%</small></div>`).join('')+'</div>'+(entries.length?'':'<p>此分类没有直接能量贡献。</p>');
+   return '<div class="tm-bars">'+entries.map(([k,n],i)=>`<div><span>${esc(k)}</span><i><em style="background:${tint[i%10]};width:${100*n/entries[0][1]}%"></em></i><strong>${f(n)}</strong><small>${f(n/total*100,1)}%</small></div>`).join('')+'</div>'+(entries.length?'':'<p>此分类没有直接能量贡献。</p>');
  }
  function report(){
-   const b=A.data,a=state==='all'?b.totals:b.totals[state],n=A.period,ms=b.members;
-   const cols=['成员','原料能量','树果','食材','技能触发','帮忙次数'];
-   if(details)cols.push('树果能量','食材能量','技能能量','协助贡献¹','间隔','活力系数','持有','满包时间','醒来有技能','平均活力','净回复','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率');
-   const rows=ms.map((m,i)=>{
-     const x=state==='all'?m:m[state];
-     const r=[`<button class="tm-name" data-tm="member" data-i="${i}">${img(m.id,30)}${esc(m.name)}</button>`,f(n*x.total),f(n*x.berryCount,1),f(n*x.foodCount,1),f(n*x.skills,2),f(n*x.helps,1)];
-     if(details)r.push(f(n*x.berryEnergy),f(n*x.foodEnergy),f(n*x.skillEnergy),f(n*x.indirect),f(x.interval,1)+' 秒',f(m.energyMultiplier,2),f(m.carry),hmin(m.timeToFull),f(m.wakeReady,1)+'%',f(m.energyAvg,1)+'%',f(n*x.healing,1),f(n*x.shards),f(n*x.eventBerries,1),f(n*x.eventBerryEnergy),f(n*x.extraHelps,1),f(n*x.overflowHelps,1),f(n*x.skillBerryCount,1),f(n*x.skillFoodCount,1),f(m.skillRate,2)+'%',f(m.effectiveSkillRate,2)+'%');
+   const v=A.periodView,whistle=v.id==='whistle',s=whistle?'all':state;
+   if(whistle&&source==='skill')source='member';
+   const b=v.data,a=s==='all'?b.totals:b.totals[s],n=v.n,ms=b.members.filter(m=>!whistle||m.activeHours);
+   const cols=['成员',v.cooked?'折算能量':'总能量','树果','食材',...(whistle?[]:['技能触发']),'帮忙次数'];
+   if(details)cols.push('树果能量','食材原值','间隔',...(whistle?['食材率']:['技能能量','协助贡献¹','活力系数','持有','满包时间','醒来有技能','平均活力','净回复','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率']));
+   const rows=ms.map(m=>{
+     const x=s==='all'?m:m[s];
+     const r=[`<button class="tm-name" data-tm="member" data-i="${m.index}">${img(m.id,30)}${esc(m.name)}</button>`,f(v.score(x)),f(n*x.berryCount,1),f(n*x.foodCount,1),...(whistle?[]:[f(n*x.skills,2)]),f(n*x.helps,1)];
+     if(details){
+       r.push(f(n*x.berryEnergy),f(n*x.foodEnergy),x.interval?f(x.interval,1)+' 秒':'—');
+       if(whistle)r.push(f(m.foodRate,2)+'%');
+       else r.push(f(n*x.skillEnergy),f(n*x.indirect),f(m.energyMultiplier,2),f(m.carry),m.inventory==='full'?'已满':m.inventory==='infinite'?'不限':hmin(m.timeToFull),f(m.wakeReady,1)+'%',f(m.energyAvg,1)+'%',f(n*x.healing,1),f(n*x.shards),f(n*x.eventBerries,1),f(n*x.eventBerryEnergy),f(n*x.extraHelps,1),f(n*x.overflowHelps,1),f(n*x.skillBerryCount,1),f(n*x.skillFoodCount,1),f(m.skillRate,2)+'%',f(m.effectiveSkillRate,2)+'%');
+     }
      return r;
    });
    const extras=[['帮手奖励',b.bonuses.hb],['活力回复',b.bonuses.energy],['碎片奖励',b.bonuses.dream],['研究经验',b.bonuses.expR],['睡眠经验',b.bonuses.expSleep]].filter(([,v])=>v).map(([k,v])=>k+' ×'+v);
-   pane.innerHTML=`<div class="tm-row">${tabs('state',{all:'全部',awake:'清醒',asleep:'睡眠'},state)}${btn('details',details?'收起细节':'全部指标')}</div>
-   <div class="tm-metrics">${stats('树果 · 颗',f(n*a.berryCount,1))}${stats('食材 · 份',f(n*a.foodCount,1))}${stats('技能 · 次',f(n*a.skills,1))}${stats('帮忙 · 次',f(n*a.helps))}</div>
+   const menu=v.id==='sunday'&&v.cooked?`<div class="tp-menu">${v.meals.map((x,i)=>`<div><small>${M.times[i]}餐 · 大成功 ${f(x.chance*100,1)}%</small><strong>${esc(x.r?.name||(x.filled?'散装食材':'未安排'))}</strong><span>${f(x.expected)} 能量</span></div>`).join('')}</div>`:'';
+   const groups={member:'成员',berry:'树果',food:'食材'};
+   if(!whistle)groups.skill='技能';
+   pane.innerHTML=`<div class="tm-row">${whistle?'<h3>一次帮手哨</h3>':tabs('state',{all:'全部',awake:'清醒',asleep:'睡眠'},s)}${btn('details',details?'收起细节':'全部指标')}</div>
+   <div class="tm-metrics">${stats('树果 · 颗',f(n*a.berryCount,1))}${stats('食材 · 份',f(n*a.foodCount,1))}${whistle?stats('当前出场',ms.length+' / 5'):stats('技能 · 次',f(n*a.skills,1))}${stats('帮忙 · 次',f(n*a.helps,1))}</div>
+   ${whistle?'<p>树果和每档食材分别取整。计入帮手奖励，不计露营、满包、活动增量或主技能。</p>':''}
+   ${menu}
    ${extras.length?'<p>同时生效上限　'+extras.join('　')+'</p>':''}
    ${rows.length?table(cols,rows):'<p>添加伙伴后即可查看产出。</p>'}
-   ${details?'<p>¹ 间接帮忙、技能产物与活动增量已计入树果和食材。活力、满包与醒来状态为单日参考。横向滚动可查看全部指标。</p>':''}
-   <div class="tm-row tm-gap"><h4>能量贡献</h4>${tabs('group',{member:'成员',berry:'树果',food:'食材',skill:'技能'},source)}</div>
-   ${breakdown()}
-   <details><summary>食材清单与帮忙概率</summary><div class="tm-opts">${foodList(Object.fromEntries(Object.entries(a.ingredients).map(([k,v])=>[k,n*v])))||'暂无食材'}</div>
-   ${ms.map((m,i)=>`<h4>${esc(m.name)} · 食材率 ${f(m.foodRate,2)}% · 技能率 ${f(m.skillRate,2)}%</h4>`+table(['一次帮忙','数量','概率','日均次数'],m.distribution.map(x=>[x.kind==='berry'?x.id:KitchenData.foods[x.id],f(x.qty,2),f(x.probability,2)+'%',f(x.helps,2)]))).join('')}</details>
-   <details><summary>技能效果与估算范围</summary>${table(['成员','主技能','日触发','日扩锅','大成功加成','额外帮忙'],ms.map(m=>[esc(m.name),esc(m.skillName||m.p.skill)+' Lv.'+m.skillLevel,f(m.skills,2),f(m.pot,1),f(m.crit,1)+'%',f(m.extraHelps,1)]))}<p>${(b.warnings||[]).map(esc).join('　')}</p></details>`;
+   ${v.cooked?'<p>料理能量按各成员的原料能量占比分摊。'+(v.unassigned?'当前仅使用库存或额外补给，料理能量不分摊给队员。':'')+'</p>':''}
+   ${details&&!whistle?'<p>¹ 间接帮忙、技能产物与活动增量已计入树果和食材。活力、满包与醒来状态为单日参考。</p>':''}
+   <div class="tm-row tm-gap"><h4>${v.label}能量贡献</h4>${tabs('group',groups,source)}</div>
+   ${breakdown(v,s)}
+   <details><summary>食材清单与帮忙概率</summary><div class="tm-opts">${foodList(Object.fromEntries(Object.entries(a.ingredients).map(([k,q])=>[k,n*q])))||'暂无食材'}</div>
+   ${ms.map(m=>{
+     const x=s==='all'?m:m[s];
+     return `<h4>${esc(m.name)} · 食材率 ${f(m.foodRate,2)}%${whistle?'':' · 技能率 '+f(m.skillRate,2)+'%'}</h4>`+table(['一次帮忙','数量','概率',v.label+'次数'],m.distribution.map(d=>[d.kind==='berry'?d.id:KitchenData.foods[d.id],f(d.qty,2),f(d.probability,2)+'%',f(n*(d.kind==='berry'?x.berryHelps:x.foodHelps/(m.distribution.length-1)),2)]));
+   }).join('')}</details>
+   ${whistle?'':`<details><summary>技能效果与估算范围</summary>${table(['成员','主技能',v.label+'触发',v.label+'扩锅','大成功加成','额外帮忙'],ms.map(m=>{
+     const x=s==='all'?m:m[s];
+     return [esc(m.name),esc(m.skillName||m.p.skill)+' Lv.'+m.skillLevel,f(n*x.skills,2),f(n*x.pot,1),f(n*x.crit,1)+'%',f(n*x.extraHelps,1)];
+   }))}<p>${(b.warnings||[]).map(esc).join('　')}</p></details>`}`;
  }
+ // The team engine returns one day. Repeat cumulative counters at daily
+ // boundaries while keeping instantaneous energy and skill readiness intact.
+ function atHour(v,h,key='total',member=-1,dayOverride=null){
+   const a=member<0?v.data:v.data.members[member],raw=member<0?a.totals:a;
+   const days=Math.max(0,Math.ceil(h/24)-1),local=h-24*days;
+   const lo=Math.floor(local),frac=local-lo;
+   const start=a.hourly[lo],end=a.hourly[lo+1]||start;
+   const sample=k=>start[k]+(end[k]-start[k])*frac;
+   if(key==='energy'||key==='ready')return sample(key);
+   const sum=k=>days*raw[k]+sample(k);
+   if(key!=='total'||!v.cooked)return sum(key);
+   let meal=0;
+   if(dayOverride===null){
+     for(let from=0;from<=h;from+=v.hours){
+       for(const x of v.meals)if(from+x.at<=h&&from<h)meal+=x.expected;
+     }
+   }else{
+     const times=team().env.meals;
+     for(let i=0;i<Math.ceil(h/24);i++)for(let j=0;j<3;j++){
+       if(24*i+times[j]<=h)meal+=A.plan.slots[((dayOverride+i)%7)*3+j].expected;
+     }
+   }
+   const fraction=member<0?1:v.data.totals.foodEnergy?raw.foodEnergy/v.data.totals.foodEnergy:0;
+   return sum('berryEnergy')+sum('skillEnergy')+meal*fraction;
+ }
+ let chartPeriod='';
  function forecast(){
-   const t=team(),b=A.data, days=Math.floor(duration/24),h=duration%24,lo=Math.floor(h),a=b.hourly[lo],c=b.hourly[lo+1];
-   const at=k=>days*b.totals[k]+a[k]+(c[k]-a[k])*(h-lo);
-   const meals=Array.from({length:Math.ceil(duration/24)},(_,day)=>t.env.meals.reduce((sum,v,i)=>sum+(day*24+v<=duration?A.plan.slots[((weekday+day)%7)*3+i].expected:0),0)).reduce((s,x)=>s+x,0);
-   const energy=base+at('berryEnergy')+at('skillEnergy')+(t.cooked?meals:at('foodEnergy'));
+   const v=A.periodView;
+   const energy=base+atHour(v,duration,'total',-1,weekday<0?null:weekday);
    const r=rank(energy);
-   tm('projection').innerHTML=`<b>${f(energy)}　${r.name}</b><span>${r.next?'距'+r.next+' 还差 '+f(r.remaining):''}　${t.cooked?'计入排程料理':'按食材原料'} · 起床后 ${f(duration,2)} 小时</span>`;
+   tm('projection').innerHTML=`<b>${f(energy)}　${r.name}</b><span>${r.next?'距'+r.next+' 还差 '+f(r.remaining):''}　${v.cooked?'计入排程料理':'按食材原料'} · ${v.id==='whistle'?'使用一次帮手哨':'起床后 '+f(duration,2)+' 小时'}</span>`;
  }
  const metrics={total:'累计能量',energy:'活力',ready:'技能就绪概率',skills:'累计发动次数',helps:'累计帮忙次数',level:'等级收益'};
  function chart(){
-   const b=A.data,t=team(),lv=metric==='level',pct=['energy','ready'].includes(metric);
-   if(who>=b.members.length)who=-1;
-   const all=who<0,m=all?b:b.members[who];
+   const v=A.periodView,b=v.data,t=team(),whistle=v.id==='whistle',week=v.id==='week';
+   if(chartPeriod!==v.id){
+     chartPeriod=v.id;
+     mark=metric==='level'?8:v.hours;
+     duration=v.hours;
+     weekday=v.id==='day'?-1:v.id==='sunday'?6:0;
+   }
+   const available=whistle?{total:'累计能量',helps:'累计帮忙次数',level:'等级收益'}:metrics;
+   if(!available[metric])metric='total';
+   const lv=metric==='level',pct=['energy','ready'].includes(metric);
+   if(who>=b.members.length||whistle&&who>=0&&!b.members[who].activeHours)who=-1;
+   const all=who<0;
    const levels=[1,10,20,25,30,40,50,55,60,65,70,80,90,100];
    const vals=lv?levels.map(level=>{
      const copy=clone(t);for(const h of copy.members)h.config.level=level;
-     const r=sim(copy);return (all?r.totals:r.members[who]).total;
-   }):m.hourly.map(h=>h[metric]);
+     const result=A.project(copy,sim(copy));
+     return all?result.total:result.scores[who];
+   }):Array.from({length:v.hours+1},(_,i)=>atHour(v,i,metric,who));
    const max=Math.max(pct?100:1,...vals)*1.05;
-   const points=vals.map((v,i)=>[50+564*i/(vals.length-1),165-v*147/max]);
-   const path=points.map(v=>v.join(',')).join(' '),label=i=>lv?'Lv.'+levels[i]:clock(i);
-   const ticks=lv?[0,3,6,9,13]:[0,6,12,18,24];
+   const points=vals.map((q,i)=>[50+564*i/(vals.length-1),165-q*147/max]);
+   const path=points.map(q=>q.join(',')).join(' ');
+   const label=(i,short=false)=>lv?'Lv.'+levels[i]:whistle?i+' 小时':week?(i===168?'满 7 天':'周'+M.days[Math.floor(i/24)]+(short?'':' '+clock(i))):clock(i);
+   const ticks=lv?[0,3,6,9,13]:week?[0,24,48,72,96,120,144,168]:whistle?[0,1,2,3]:[0,6,12,18,24];
+   const sleepWidth=564*t.env.sleepHours/v.hours;
+   const shadow=whistle||lv?'':Array.from({length:v.n},(_,i)=>`<rect x="${50+(i+1)*564/v.n-sleepWidth}" y="18" width="${sleepWidth}" height="147" fill="#e9edfe"/>`).join('');
    const svg=`<svg class="tm-curve" viewBox="0 0 642 197" role="img" aria-label="${metrics[metric]}">
      <defs><linearGradient x2="0" y2="1" id="tm-fade"><stop stop-color="#719afd" stop-opacity=".3"/><stop offset="1" stop-color="#719afd" stop-opacity=".02"/></linearGradient></defs>
      ${[0,1,2,3].map(i=>`<path d="M50 ${165-49*i}h564" stroke="#e3eaf6"/><text x="44" y="${169-49*i}" text-anchor="end">${max>9999?f(i/3*max/1000,1)+'k':f(i/3*max,1)}</text>`).join('')}
-     ${lv?'':`<rect x="${614-t.env.sleepHours*23.5}" y="18" width="${t.env.sleepHours*23.5}" height="147" fill="#e9edfe"/>`}
+     ${shadow}
      <polygon points="50,165 ${path} 614,165" fill="url(#tm-fade)"/><polyline points="${path}" stroke="#4163d6" stroke-width="3" fill="none" stroke-linejoin="round"/>
-     ${ticks.map(i=>`<text x="${points[i][0]}" y="187" text-anchor="middle">${label(i)}</text>`).join('')}
+     ${ticks.map(i=>`<text x="${points[i][0]}" y="187" text-anchor="middle">${label(i,true)}</text>`).join('')}
      <line id="tm-cross" y1="17" y2="165" stroke="#5573bf" stroke-dasharray="3,4"/><circle id="tm-dot" fill="#3157d2" stroke="#fff" stroke-width="2" r="5"/></svg>`;
-   pane.innerHTML=`<div class="tm-row"><h3>${lv?'全队统一等级 · 日能量':'24 小时趋势'}</h3>
-     <div class="tm-opts"><select id="tm-metric" aria-label="报告指标">${options(metrics,metric)}</select>
-     <select id="tm-who" aria-label="查看成员">${opt(-1,'全队'+(pct?'平均':''),who)}${b.members.map((v,i)=>opt(i,v.name,who)).join('')}</select></div></div>
+   pane.innerHTML=`<div class="tm-row"><h3>${lv?'全队统一等级 · '+v.label+'能量':v.label+'趋势 · '+v.hours+' 小时'}</h3>
+     <div class="tm-opts"><select id="tm-metric" aria-label="报告指标">${options(available,metric)}</select>
+     <select id="tm-who" aria-label="查看成员">${opt(-1,'全队'+(pct?'平均':''),who)}${b.members.filter(m=>!whistle||m.activeHours).map(m=>opt(m.index,m.name,who)).join('')}</select></div></div>
      <div class="tm-chart"><strong id="tm-hover"></strong>${svg}<input aria-label="曲线取样点" id="tm-range" type="range" min="0" max="${vals.length-1}" step="1"></div>
-     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。各级均按原料口径。':'阴影为睡眠时段。累计能量按原料口径，技能就绪率显示收取前状态。'}</p>
+     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。':whistle?'按一次帮手哨的预估产量均匀展开，实际一次性领取。':'阴影为睡眠时段，技能就绪率显示收取前状态。'}${v.cooked?'计入三餐排程，队员按原料贡献分摊。':'按食材原值计入能量。'}</p>
      <h3>卡比兽能量预测</h3>
-     <div class="tm-fields"><label>起床时已有能量<input id="tm-base" type="number" min="0" max="9999999999" value="${base}"></label><label>起始日<select id="tm-day">${M.days.map((v,i)=>opt(i,'周'+v,weekday)).join('')}</select></label><label>预测时长（小时）<input id="tm-duration" type="number" min="0" step=".25" max="168" value="${duration}"></label></div><div id="tm-projection" class="tm-live"></div>`;
-   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:12;chart()};
+     <div class="tm-fields"><label>${whistle?'使用前已有能量':'起床时已有能量'}<input id="tm-base" type="number" min="0" max="9999999999" value="${base}"></label>
+     ${whistle?'':`<label>起始日<select id="tm-day">${v.id==='day'?opt(-1,'单日均值',weekday):''}${M.days.map((x,i)=>opt(i,'周'+x,weekday)).join('')}</select></label>
+     <label>预测时长（小时）<input id="tm-duration" type="number" min="0" step=".25" max="168" value="${duration}"></label>`}</div>
+     <div id="tm-projection" class="tm-live"></div>`;
+   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:v.hours;chart()};
    tm('who').onchange=e=>{who=+e.target.value;chart()};
    const probe=i=>{
      mark=Math.max(0,Math.min(vals.length-1,i));const [x,y]=points[mark];
@@ -4349,14 +5500,15 @@ Object.assign(actions,{
    svgEl.onpointermove=svgEl.onpointerdown=e=>{const box=svgEl.getBoundingClientRect();probe(Math.round(((e.clientX-box.left)/box.width*642-50)/564*(vals.length-1)))};
    tm('range').oninput=e=>probe(+e.target.value);probe(mark);
    tm('base').oninput=e=>{base=A.clamp(e.target.value,0,9999999999,0);forecast()};
-   tm('day').onchange=e=>{weekday=+e.target.value;forecast()};
-   tm('duration').oninput=e=>{duration=A.clamp(e.target.value,0,168,0);forecast()};
+   if(!whistle)tm('day').onchange=e=>{weekday=+e.target.value;forecast()};
+   if(!whistle)tm('duration').oninput=e=>{duration=A.clamp(e.target.value,0,168,0);forecast()};
    forecast();
  }
  const M=A.M;
  Object.assign(A.views,{report,chart});
  Object.assign(A.actions,{state:v=>{state=v;report()},details:()=>{details=!details;report()},group:v=>{source=v;report()}});
 })();
+
 ;
 /* team-kitchen.js */
 (() => {
@@ -4450,16 +5602,17 @@ Object.assign(actions,{
  },yespack:()=>{close();window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast('已送到料理规划。')}});
  A.views.cook=render;
 })();
+
 ;
 /* team-compare.js */
 (() => {
  'use strict';
  const A=window.TeamUI;
- const {team,tm,btn,esc,edit,f,img,sim,tabs,clock,sessions,clone,M,total,toast,modal,close,tint}=A;
+ const {team,tm,btn,esc,edit,f,img,sim,tabs,clock,sessions,clone,M,toast,modal,close,tint}=A;
  const pane=tm('pane'), minutes=x=>Math.round(x*60);
  const onDuty=(t,i)=>t.sessions.flatMap(s=>s.idx).includes(i);
- const period=()=>A.period===7?'一周':'日均';
- const basis=()=>team().cooked?'料理':'食材';
+ const period=()=>A.periodView.label;
+ const basis=()=>A.periodView.cooked?'料理':'食材';
  const delta=(v,d=0)=>Math.abs(v)<.5*10**(-d)?'持平':(v>0?'+':'−')+f(Math.abs(v),d);
  const ratio=(v,base)=>base&&Math.abs(v/base)>=.0005?' ('+delta(v/base*100,1)+'%)':'';
  const slots=(t=team())=>t.sessions.map((s,i)=>({from:minutes(s.at),to:minutes(t.sessions[i+1]?.at??24)}));
@@ -4531,7 +5684,7 @@ Object.assign(actions,{
    pane.querySelector('[data-tm="tcPick"][data-i="'+i+'"]')?.focus({preventScroll:true});
  }
  function power(t,b=sim(t)){
-   return total(b,t.cooked?M.plan(b,t.env,t.cook):null,t,1);
+   return A.project(t,b).total/A.period;
  }
  function swaps(ids,count){
    const options=[];
@@ -4546,6 +5699,7 @@ Object.assign(actions,{
  let generation=0;
  async function optimize(){
    const original=team(),t=clone(original),g=++generation,n=t.members.length;
+   t.cooked=A.periodView.cooked;
    if(!n)return toast('先添加伙伴，再优化轮换。');
    if(n<=5&&t.sessions.every(s=>s.idx.length===n))return toast('全部伙伴已全天上场。请先添加候补来尝试换班。');
    modal('轮换建议','<p role="status" id="tc-progress">正在比较各时段的阵容…</p>');
@@ -4568,7 +5722,7 @@ Object.assign(actions,{
          for(const ids of swaps(was,n)){
            s.idx=ids;
            const b=sim(t);
-           list.push({ids,b,score:b.totals.total});tests++;
+           list.push({ids,b,score:A.periodView.id==='whistle'?power(t,b):b.totals.total});tests++;
            if(performance.now()-last>18){
              if(canceled())return;
              document.getElementById('tc-progress').textContent='已试算 '+tests+' 组搭配…';
@@ -4614,12 +5768,13 @@ Object.assign(actions,{
    if(common){t.env=team().env;t.cook=team().cook}
    if(lv)t.members=src.members.map(m=>({...m,config:{...m.config,level:lv}}));
    t.cooked=team().cooked;
-   const self=i===A.index,report=self&&!lv?A.data:sim(t),r=report.totals,meal=t.cooked?(self&&!lv?A.plan:M.plan(report,t.env,t.cook)):null;
-   const n=A.period,values=[r.berryEnergy*n,meal?meal.mean*n/7:r.foodEnergy*n,r.skillEnergy*n];
-   return {i,t,self,values,r,all:total(report,meal,t,n),berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
+   const self=i===A.index,v=self&&!lv?A.periodView:A.project(t,sim(t));
+   const n=v.n,values=v.parts,r=v.data.totals;
+   return {i,t,self,values,r,all:v.total,berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
  }
  function duel(){
-   const labels={all:'总能量',berry:'树果能量',food:basis()+'能量',skill:'技能能量',skills:'技能次数',foodCount:'食材份数'};
+   const labels={all:'总能量',berry:'树果能量',food:basis()+'能量',...(A.periodView.id==='whistle'?{}:{skill:'技能能量',skills:'技能次数'}),foodCount:'食材份数'};
+   if(!labels[sort])sort='all';
    const title=labels[sort],d=['foodCount','skills'].includes(sort)?1:0;
    const list=A.teams.map(measure),base=list[A.index];
    list.sort((a,b)=>b[sort]-a[sort]||+b.self-+a.self);
@@ -4637,7 +5792,7 @@ Object.assign(actions,{
    const top=gaps.reduce((k,v,i)=>Math.abs(v)>Math.abs(gaps[k])?i:k,0);
    const hint=sort==='all'&&Math.abs(gaps[top])>=.5?'。最大差距来自'+['树果',basis(),'技能'][top]+'能量 '+delta(gaps[top]):'';
    const rows=list.map((q,i)=>{
-     const t=q.t,ids=t.members.map((_,j)=>j).filter(j=>onDuty(t,j)),v=q[sort],gain=v-base[sort],w=best[sort]?v/best[sort]*100:0;
+     const t=q.t,ids=A.periodView.id==='whistle'?(t.sessions[A.slot]||t.sessions[0]).idx:t.members.map((_,j)=>j).filter(j=>onDuty(t,j)),v=q[sort],gain=v-base[sort],w=best[sort]?v/best[sort]*100:0;
      const main=sort==='all'?A.stack(q.values):A.stack([v],['#5172db']);
      const summary=`<div class="tc-teamtitle"><span>${i+1}　${names(q.i)}</span>${q.self?'<small>本队</small>':''}</div>`;
      const info=Object.entries(labels).map(([k,l])=>{
@@ -4653,7 +5808,7 @@ Object.assign(actions,{
        <div class="tc-diff">${info}</div><div class="tc-names">${ids.map(j=>'<span>'+esc(t.members[j].name)+' Lv.'+t.members[j].config.level+'</span>').join('')}</div></details>
      </article>`;
    }).join('');
-   pane.innerHTML=intro+`<p>${common?'沿用本队的岛屿、作息和料理条件，保留各队起床后的轮换间隔':'使用各队自己的岛屿、作息和料理条件'}。按${team().cooked?'料理排程':'原料能量'}计算，预览不改存档。</p>
+   pane.innerHTML=intro+`<p>${A.periodView.id==='whistle'?'只比较各队当前时段的上场伙伴，没有对应时段时使用首发阵容':common?'沿用本队的岛屿、作息和料理条件，保留各队起床后的轮换间隔':'使用各队自己的岛屿、作息和料理条件'}。按${A.periodView.cooked?'料理排程':'原料能量'}计算，预览不改存档。</p>
      <div class="tc-insight"><b>${period()}${title}</b>　${names(winner.i)} ${lead}${hint}。</div>
      <div class="tc-teams">${rows}</div>`;
    document.getElementById('tc-level').onchange=e=>{lv=+e.target.value;duel();document.getElementById('tc-level').focus({preventScroll:true})};
@@ -4670,6 +5825,7 @@ Object.assign(actions,{
    }
  });
 })();
+
 ;
 /* team-share.js */
 (() => {
@@ -4680,14 +5836,14 @@ const el=k=>document.getElementById('ts-'+k);
 const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
-const localMember=m=>({id:m.id,name:m.name,config:m.config});
+const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
 const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
 function pack(m) {
  const p=dex.get(m.id);
- return {id:m.id,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
+ return {id:m.id,inventory:m.inventory,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
 }
 function encode(t,m) {
  const data=m?{v:1,member:pack(m)}:{v:1,team:{...localTeam(t),members:t.members.map(pack),env:diff(t.env,A.env()),cook:diff(t.cook,A.M.normalize())}};
@@ -4733,7 +5889,8 @@ function member(m) {
  ok(own(m)&&typeof m.id==='string'&&dex.has(m.id));
  const p=dex.get(m.id),cfg=E.defaultConfig(p);
  optionsFor(m.config,cfg);
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30));
+ ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -4823,7 +5980,7 @@ function share(m){
  const t=team(),code=encode(t,m);
  dialog(m?'分享伙伴':'分享队伍',(m?card(m):row(t))+
   '<label for="ts-out">'+(m?'伙伴':'队伍')+'分享码</label><textarea id="ts-out" rows="3" readonly spellcheck="false"></textarea>'+
-  '<div class="tm-opts">'+action('Copy','复制分享码',true)+action('Link','复制链接')+(m?'':action('Picture','保存分析图'))+action('Return','导入其他分享')+'</div>'+
+  '<div class="tm-opts">'+action('Copy','复制分享码',true)+action('Link','复制链接')+(m?'':action('Picture','预览高清分享图'))+action('Return','导入其他分享')+'</div>'+
   '<small>分享内容包含昵称与配置，不含盒子关联。导入后可独立编辑。</small>');
  el('out').value=code;el('out').onclick=e=>e.target.select();
  el('out').dataset.code=code;
@@ -4836,58 +5993,8 @@ async function copy(link){
  catch{if(!out.isConnected)return;out.focus();out.select();try{done=document.execCommand('copy')}catch{}}
  notify(done?(link?'已复制链接':'已复制分享码'):'请长按或使用 Ctrl / ⌘ + C 复制选中内容。',target);
 }
-async function picture(){
- const squad=team(),n=A.period,b=A.data.totals,tot=A.total(),span=n===7?'一周':'每日',hero=E.maps[squad.env.map]?.name||'自选喜好';
- const rows=A.data.members.map((r,i)=>({r,h:squad.members[i],i})).sort((a,b)=>b.r.total-a.r.total);
- const width=1120,height=434+Math.max(rows.length,1)*100;
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
- const g=canvas.getContext('2d'),ink='#1b3059',soft='#536a8a';
- function box(x,y,w,h,c,r=0){
-   g.fillStyle=c;g.beginPath();
-   if(r&&g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);
-   g.fill();
- }
- function text(s,x,y,size,color=ink,weight=650,align='left',w=1000){
-   g.fillStyle=color;g.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif';
-   g.textAlign=align;g.fillText(s,x,y,w);
- }
- const images=await Promise.all(rows.map(async x=>{
-   const h=new Image();h.src=A.art.pokemon[x.h.id]||'';
-   try{await h.decode();return h}catch{return null}
- }));
- box(0,0,width,height,'#f0f5ff');
- const gradient=g.createLinearGradient(0,0,width,295);gradient.addColorStop(0,'#1b356f');gradient.addColorStop(1,'#385ed3');
- box(24,24,width-48,260,gradient,28);
- text(squad.name,57,87,37,'#fff',770,'left',690);
- text(span+'能量预测',1056,85,25,'#dbe6ff',600,'right');
- text(hero+'    场地 +'+squad.env.bonus+'%    '+squad.sessions.length+' 个时段',58,133,23,'#dbe6ff');
- text(f(tot),1058,153,56,'#fff',800,'right',500);
- const scores=[b.berryEnergy*n,squad.cooked?A.plan.mean*n/7:b.foodEnergy*n,b.skillEnergy*n];
- let left=58;
- scores.forEach((s,i)=>{
-   const w=tot?s/tot*1000:0;
-   const c=['#98b8ff','#6fe8bc','#ffd591'][i];
-   box(left,185,w,13,c);left+=w;
-   box(58+i*350,229,15,15,c,5);
-   text(['树果',squad.cooked?'料理':'食材','技能'][i]+'   '+f(s),87+i*350,246,24,'white');
- });
- text('伙伴',62,334,21,soft);
- ['食材数','技能触发','原料总能量'].forEach((label,i)=>text(label,[626,811,1054][i],334,21,soft,600,'right'));
- rows.forEach(({r,h,i},k)=>{
-   const y=356+100*k;
-   box(24,y,width-48,90,'white',17);
-   if(images[k])g.drawImage(images[k],48,y+8,74,74);
-   text(h.name,151,y+39,27,ink,720,'left',323);
-   text('Lv.'+h.config.level+' · '+r.p.name+' · '+r.p.specialty,153,y+69,19,soft,540,'left',323);
-   text(f(r.foodCount*n,1),626,y+56,26,ink,590,'right');
-   text(f(r.skills*n,1),811,y+56,26,ink,590,'right');
-   text(f(r.total*n),1054,y+56,28,'#355ed6',740,'right');
- });
- if(!rows.length)text('还没有上场伙伴',56,422,26,soft);
- text('队伍分析   /   '+span+'预估 · 成员能量按树果、食材原料及直接技能计算',49,height-32,18,soft);
- canvas.toBlob(blob=>{
-   if(blob)download(blob,squad.name+'-'+span+'分析.png');else notify('无法生成图片，请换用其他浏览器。');
- },'image/png');
+function picture(){
+  AtlasGradeArt.team(team(),A.periodView);
 }
 Object.assign(A.actions,{
  manage:()=>manage(),share:()=>share(),
@@ -4910,6 +6017,7 @@ A.handleLink=()=>{
  preview(s);
 };
 })();
+
 ;
 /* team-night.js */
 (() => {
@@ -4951,7 +6059,7 @@ function open(){
  A.modal('今晚能遇见谁','<div class="tn-wrap"><div class="tn-form">'+
  '<label>研究岛屿<select id="tn-map">'+options+'</select></label><label>睡眠类型<select id="tn-type">'+types+'</select></label>'+
  field('energy','卡比兽能量',f(base),'placeholder="当前或目标能量"')+field('score','睡眠分数',score>0&&score<=100?score:100,'placeholder="1–100"')+
- '</div><div class="tn-baseline"><button id="tn-reset" type="button">用队伍'+(A.period===7?'一周':'日均')+'预估 '+f(base)+'</button><small id="tn-rank"></small></div>'+
+ '</div><div class="tn-baseline"><button id="tn-reset" type="button">用队伍'+A.periodView.label+'预估 '+f(base)+'</button><small id="tn-rank"></small></div>'+
  '<div id="tn-info" aria-live="polite"></div><div id="tn-links"><small id="tn-basis"></small><div><a href="#styles" id="tn-styles">本岛睡姿</a><a href="#finder" id="tn-finder">详细收益</a></div></div>'+
  '<div id="tn-filters"><input id="tn-search" type="search" placeholder="搜索名字或编号" aria-label="筛选相遇宝可梦" autocomplete="off"><select id="tn-source" aria-label="相遇数据来源"><option value="">全部来源</option><option value="rx">RaenonX 原表</option><option value="sim">本站模拟</option></select></div>'+
  '<small id="tn-results" role="status"></small><div id="tn-list"></div><button id="tn-more" type="button" hidden>展开全部</button></div>');
@@ -5028,6 +6136,7 @@ function open(){
 }
 A.actions.night=open;
 })();
+
 ;
 /* atlas-search.js */
 (() => {
@@ -5045,16 +6154,25 @@ A.actions.night=open;
     ['rating','个体评级','评分 评测 性格 词条 副技能 产能 毕业 评估 培养 潜力'],
     ['strength','宝可梦强度排行','排名 榜单 强度榜 树果 食材 技能 产量 捕捉 推荐'],
     ['box','我的盒子','个体 备份 导入 导出 伙伴 对比'],
-    ['dex','宝可梦图鉴','对比帮手 技能 树果'],
+    ['dex','宝可梦图鉴','对比帮手 技能'],
+    ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
+    ['ingredients','食材图鉴','食材能量 获取 来源'],
     ['kitchen','料理规划','料理 食谱 背包 食材'],
     ['experience','经验计算器','目标等级 反算 糖果 午睡岛 培养']
   ];
   const entries = pages.map(([id, title, words]) => ({
-    title, words, hint:'工具', action:() => go(id)
+    title, words, hint:'工具', action:() => id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
   }));
   for (const p of window.AtlasDex) {
-    entries.push({title:p.name, words:p.english + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
+    entries.push({title:p.name, words:(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
       hint:'宝可梦图鉴', image:AtlasArt.pokemon[p.id], number:p.number, action:() => window.openAtlasDex(p.id)});
+  }
+  for(const [i,type] of ['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'].entries()){
+    const fruit=AtlasDex.find(p=>p.type===type)?.fruit;
+    if(fruit)entries.push({title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>openDexResource('berry',type)});
+  }
+  for(const [id,name] of Object.entries(KitchenData.foods)){
+    entries.push({title:name, words:'食材 原料',hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>openDexResource('food',id)});
   }
   for (const recipe of KitchenData.recipes) {
     const foods = recipe.ingredients.map(([id]) => KitchenData.foods[id]);

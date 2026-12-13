@@ -31,7 +31,7 @@
   const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();});
   const snapshot = () => ({id:String(p.id),config:copy(config)});
   const sameEntry = () => !!uid && p.id===boundId;
-  const source = () => engine.defaultConfig(p);
+  const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
   const timer = s => Number.isFinite(s) ? Math.floor(Math.round(s)/60)+'分'+Math.round(s)%60+'秒' : '—';
   const selected = item => '<option value="'+item.id+'">'+(item.id==='neutral'?'未指定（无修正）':item.name+(item.description?'　'+item.description:''))+'</option>';
@@ -112,7 +112,9 @@
   function changeForm(id, c, boxUid) {
     const mon=byId.get(String(id));
     if (!mon) return false;
-    p=mon; config=engine.normalize(p,c||source()); uid=boxUid; boundId=uid?p.id:null;
+    p=mon;
+    config=engine.normalize(p,{...source(),...c,skillLevel:c?.skillLevel??engine.skillCap(p,c?.skillId)});
+    uid=boxUid; boundId=uid?p.id:null;
     renderPokemon(); update();
     return true;
   }
@@ -121,18 +123,21 @@
     if (!mon||mon===p) return;
     const delta=engine.defaultConfig(mon).evolutions - source().evolutions;
     const evo=Math.max(0,config.evolutions+delta);
-    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel:config.skillLevel+evo-config.evolutions});
+    const cap=engine.skillCap(mon,config.skillId);
+    const atMax=config.skillLevel>=engine.skillCap(p,config.skillId);
+    const skillLevel=atMax?cap:Math.min(cap,config.skillLevel+evo-config.evolutions);
+    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel});
     p=mon;
     renderPokemon(); update();
   }
   function search() {
     const q=norm(get('query').value);
-    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty)&&
-      [mon.name,mon.traditional,mon.english,code(mon)].some(name=>name&&norm(name).includes(q)));
+    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty||(specialty==='能量型'&&AtlasGraduation.kind(mon)==='energy'))&&
+      [mon.name,mon.traditional,mon.english,code(mon),mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':null].some(name=>name&&norm(name).includes(q)));
     const grid=get('grid');
-    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+mon.specialty+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
+    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+(AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty)+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
     grid.scrollTop=0;
-    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty))].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
+    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
   }
 
   function pct(value, reference) {
@@ -153,17 +158,11 @@
         const active=level===config.level;
         const result=active?r:engine.percentile(p,{...config,level});
         return '<button type="button" data-target="'+level+'"'+pressed(active)+' aria-label="'+
-          (active?'当前':'采用')+'等级 '+level+(level>70?' 模拟':'')+'，评级 '+result.grade+'，同种百分位 '+num(result.percentile)+'%，'+
+          (active?'当前':'采用')+'等级 '+level+(level>70?' 模拟':'')+'，评级 '+result.graduation.grade+'，同种百分位 '+(result.ties===result.samples?'并列':num(result.percentile)+'%')+'，'+
           result.metricLabel+' '+num(result.metric,2)+'"><span>Lv.'+level+
-          (level>70?'<small>推演</small>':'')+'</span><b>'+result.grade+'</b><span>'+num(result.percentile)+'%</span><span>'+
+          (level>70?'<small>推演</small>':'')+'</span><b>'+result.graduation.grade+'</b><span>'+(result.ties===result.samples?'并列':num(result.percentile)+'%')+'</span><span>'+
           num(result.metric,result.metricKey==='skills'||result.metricKey.endsWith('Rate')?2:1)+(result.metricKey.endsWith('Rate')?'%':'')+'</span></button>';
       }).join('')+'</div><p>点选一行即可按该等级重新评估。未填的副技能按无加成计算，超过 Lv.70 的等级仅供推演。</p>';
-  }
-  function comparison(r) {
-    const better=r.samples-r.lower-r.ties;
-    const share=(n)=>num(n/r.samples*100,2)+'%';
-    return '<p>同条件下，'+num(r.samples,0)+' 个样本中有 '+num(better,0)+' 个产出更高（'+share(better)+'），'+
-      num(r.ties,0)+' 个持平（'+share(r.ties)+'）。百分位把持平样本的一半算在内。</p>';
   }
   function suggestions(r) {
     const nextLevel=[10,25,30,50,60,70,80].find(n=>n>config.level);
@@ -193,19 +192,14 @@
   function renderResult() {
     const r=engine.percentile(p,config);
     const results=get('results');
-    if (!r.valid || !Number.isFinite(r.percentile)) {
+    get('share').disabled=!r.valid;
+    if (!r.valid) {
       get('grade').innerHTML='<span>暂不评级</span>';
       results.innerHTML='<div class="rt-card"><h4>'+p.name+'</h4><p>'+(r.reason||'暂缺计算所需的基础数据。')+'</p></div>';
       return;
     }
-    const pr=Math.min(100,Math.max(0,r.percentile));
-    const pending=engine.levels.some((lv,i)=>checkedSub(i)&&!config.subskills[i]);
-    const label=r.ties===r.samples?'全员同分':r.decision.split('，')[0]+(config.level>70?' · 推演':pending?' · 试算':r.graduated?' · 已毕业':'');
-    get('grade').innerHTML='<span class="rt-ring" style="--pr:'+pr+'%"><b>'+r.grade+'</b></span>'+
-      '<span class="rt-conclusion"><small>'+p.name+' · Lv.'+config.level+'</small><b>'+label+'<i>⌄</i></b><span>同种百分位 '+num(pr,1)+'%</span></span>';
-    const rateUnit=r.metricKey.endsWith('Rate')?'%':'';
-    const meter=(label,n,first)=>'<div class="rt-bar'+(first?' rt-mine':'')+'"><span>'+label+'</span><i><em style="width:'+
-      (100*n/Math.max(1,r.metric,r.reference))+'%"></em></i><b>'+num(n,2)+rateUnit+'</b></div>';
+    const view=AtlasGradeView.render(p,config,r);
+    get('grade').innerHTML=view.header;
     const foodList=Object.entries(r.ingredients||{}).filter(([,q])=>q>0)
       .map(([id,q])=>'<span>'+foodImg(id)+(foods[id]||'随机食材')+' × '+num(q)+'</span>').join('');
     const numeric=(name,value,detail)=>'<div><small>'+name+'</small><b>'+value+'</b><small>'+detail+'</small></div>';
@@ -213,24 +207,15 @@
     const parts=[[r.berryEnergy,'树果'],[r.foodEnergy,'食材'],[r.skillEnergy,'技能']];
     const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
     const speedRef=()=>{
-      const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','',''],hb:0,ribbon:0});
+      const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','','']});
       const step=n=>engine.evaluate(p,{...config,level:n});
       const later=[25,30,50,60,70,80,100].filter(n=>n>config.level);
       return '<dl>'+[['图鉴基础间隔',timer(p.seconds)],['当前面板间隔',timer(r.displayInterval)],['活力修正后',timer(r.interval)],['同等级无性格与副技能',timer(base.interval)],['间隔变化',pct(r.interval,base.interval)],...later.map(lv=>['Lv.'+lv+(lv>70?' 推演':''),timer(step(lv).interval)])].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>';
     };
     const notes=[...new Set(r.warnings||[])].filter(note=>note&&!note.includes('副技能留空'));
     const expanded=[...results.querySelectorAll('details')].map(d=>d.open);
-    results.innerHTML='<div class="rt-card rt-verdict">'+
-      '<div class="rt-row"><h3>'+r.metricLabel+'</h3><b class="rt-delta">相对中位数 '+pct(r.metric,r.reference)+'</b></div>'+
-      meter('当前个体',r.metric,true)+meter('同种中位',r.reference,false)+
-      '<div class="rt-note"><strong>'+r.decision+'</strong>'+
-      (pending?'<p>有已解锁的副技能尚未填写，暂按无加成试算。</p>':'')+suggestions(r)+'</div>'+
-      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details>'+
-      '<details class="rt-how"><summary>同种样本与毕业标准</summary>'+comparison(r)+
-      '<p>比较'+r.metricLabel+'，固定种类、等级、食材和帮忙条件，随机生成性格与不重复的副技能。</p>'+
-      '<p>25 种性格机会均等。每个金、蓝、白副技能的抽取权重分别为 2、6、12.5。对照组'+(config.goldLocks?'前 '+config.goldLocks+' 槽保底金技':'无金技保底')+'。活力固定，经验与回复类效果不会改变当前产能。</p>'+
-      '<p>S+ ≥ 99%　 S ≥ 95%　 A ≥ 85%　 B ≥ 60%　 C ≥ 30%　 D &lt; 30%</p>'+
-      '<p>本站以 Lv.50 起、评级 A 及以上为毕业参考。等级超过 70 的结果为模拟推算。</p></details></div>'+
+    results.innerHTML=view.html+
+      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></div>'+
       '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+config.hours+' 小时估算</span></div>'+
       '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,0))+
       numeric('食材 · 份',num(r.foodCount),'食材率 '+num(r.foodRate,2)+'%')+
@@ -240,15 +225,15 @@
       '<div class="rt-stacked">'+parts.map(([n])=>'<i style="width:'+Math.max(0,100*(n||0)/total)+'%"></i>').join('')+'</div>'+
       '<div class="rt-legend">'+parts.map(([n,label])=>'<span>'+label+' '+num(n,0)+'</span>').join('')+'</div>'+
       (r.skillOutput&&config.hours!==3?'<p>'+r.skillName+' · '+period+r.skillOutput.label+'约 '+num(r.skillOutput.count)+'。</p>':'')+
-      '<p>食材按基础能量计，技能只计可直接折算的能量。</p>'+
+      '<p>食材按基础能量计，技能含可折算的树果，不重复计入采集。</p>'+
       '<details class="rt-how"><summary>帮忙与技能明细</summary><dl>'+
-      [['主技能',r.skillName+' · Lv.'+r.skillLevel],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
+      [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
       '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
     const growth=results.querySelector('.rt-growth');
     function renderGrowth() {
-      if (growth.open&&!growth.querySelector('.rt-levels')) growth.lastElementChild.innerHTML=progression(r);
+      if (growth.open&&!growth.querySelector('.rt-levels')) growth.lastElementChild.innerHTML=progression(r)+suggestions(r);
     }
     growth.ontoggle=renderGrowth;
     renderGrowth();
@@ -257,10 +242,11 @@
     config=engine.normalize(p,config);
     renderChoices(); settings.render(p,config); renderSave(); renderResult();
     const state=snapshot();
-    try {localStorage.setItem(key,JSON.stringify(state));} catch {}
+    try {localStorage.setItem(key,JSON.stringify({...state,defaultsVersion:2}));} catch {}
     document.dispatchEvent(new CustomEvent('atlas:rating',{detail:state}));
   }
 
+  get('share').onclick=()=>AtlasGradeArt.open(AtlasGradeView.current);
   get('grade').onclick=()=>{get('results').focus({preventScroll:true});get('results').scrollIntoView({block:'start'});};
   get('choose').onclick=()=>{specialty=''; get('query').value='';search();picker.showModal();get('query').focus();};
   get('close').onclick=()=>picker.close();
@@ -281,9 +267,19 @@
     if (d.pick) {
       picker.close();
       if (d.pick===p.id) return;
-      const fresh=engine.defaultConfig(byId.get(d.pick));
-      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','hours','skillBoost','judge','pityMode']) fresh[k]=config[k];
+      const fresh=engine.ratingDefaults(byId.get(d.pick));
+      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','hours','skillBoost','judge','pityMode','pityOn','seed']) fresh[k]=config[k];
       changeForm(d.pick,fresh);
+    }
+    if (d.sort || d.rankMode || btn.id==='sr-open-matrix') {
+      const before=btn.getBoundingClientRect().top;
+      const selector=d.sort?'[data-sort="'+d.sort+'"]':d.rankMode?'[data-rank-mode="'+d.rankMode+'"]':'#sr-open-matrix';
+      if (d.sort) config.judge=d.sort;
+      else if(d.rankMode) AtlasGradeView.mode=d.rankMode;
+      else AtlasGradeView.expanded=!AtlasGradeView.expanded;
+      update();
+      const next=get('results').querySelector(selector);
+      if(next){next.focus({preventScroll:true});window.scrollBy({top:next.getBoundingClientRect().top-before,behavior:'instant'});}
     }
     if (d.evo) evolve(d.evo);
     if (d.level) targetLevel(Number(d.level));
@@ -330,5 +326,15 @@
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};
   let restored;
   try {restored=JSON.parse(localStorage.getItem(key));} catch {}
+  // Migrate only the old working draft. Saved box members and squads retain
+  // their exact values, as do manual settings made under the new defaults.
+  const previous=byId.get(String(restored?.id));
+  if(previous&&restored?.config&&typeof restored.config==='object'&&!restored.defaultsVersion){
+    const old=engine.defaultConfig(previous),fresh=engine.ratingDefaults(previous);
+    for(const field of ['bonus','energy','skillLevel']){
+      if(restored.config[field]===old[field]||restored.config[field]==null)
+        restored.config[field]=field==='skillLevel'?engine.skillCap(previous,restored.config.skillId):fresh[field];
+    }
+  }
   if (!changeForm(restored?.id,restored?.config)) changeForm('25');
 })();

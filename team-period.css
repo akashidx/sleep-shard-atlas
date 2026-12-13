@@ -1,0 +1,76 @@
+#team .tp-hero {
+  gap: 14px 28px;
+  background-position: center 45%;
+  font-variant-numeric: tabular-nums;
+}
+#team .tp-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+#team .tp-controls .tm-switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 355px);
+  padding: 3px;
+  border: 1px solid #ffffff23;
+  background: #071a4f55;
+  border-radius: 15px;
+}
+#team .tp-controls button {
+  border-radius: 11px;
+  min-height: 40px;
+  padding: 5px 8px;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+#team .tp-controls .tm-switch button { padding-inline: 2px; }
+#team .tp-controls button[aria-pressed=true] {
+  background: #fafcff;
+  color: #173c97;
+  box-shadow: 0 2px 7px #0e204c2e;
+}
+#team .tp-controls button:focus-visible { outline: 3px solid #ffe394; outline-offset: 2px; }
+#team .tp-controls .tm-opts button {
+  background: #ffffff12;
+  border: 1px solid #ffffff27;
+  padding-inline: 12px;
+}
+#team .tp-tips { color: #dceaff; font-size: 13px; line-height: 1.55; margin-top: 4px; }
+#team .tp-menu {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-block: 12px 16px;
+}
+#team .tp-menu > div {
+  display: grid;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid #f5e1bb;
+  border-radius: 14px;
+  color: #72490e;
+  background: #fff9eb;
+  font-size: 14px;
+}
+#team .tp-menu small { font-size: 12px; color: #886023; }
+#team .tp-menu strong { overflow-wrap: anywhere; }
+#team .tm-name { min-height: 40px; }
+#team .tm-chart input[type=range] { min-height: 40px; touch-action: pan-y; }
+@media(max-width: 720px) {
+  #team .tp-hero { gap: 10px; }
+  #team .tp-controls { gap: 5px; }
+  #team .tp-controls .tm-switch { width: 100%; }
+  #team .tp-controls .tm-switch button { min-height: 42px; }
+  #team .tp-controls .tm-opts { width: 100%; flex-wrap: nowrap; }
+  #team .tp-controls .tm-opts button { flex: 1; font-size: 13px; padding-inline: 4px; }
+  #team .tp-hero .tm-powerline { margin-top: 1px; }
+  #team .tp-hero .tm-powerline b { font-size: clamp(28px,8.8vw,39px); }
+  #team .tp-menu { grid-template-columns: 100%; gap: 5px; }
+  #team .tp-menu > div { grid-template-columns: 1fr auto; padding: 9px 12px; }
+  #team .tp-menu span { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+}
