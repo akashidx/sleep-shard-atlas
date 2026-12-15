@@ -3,8 +3,8 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -32,6 +32,7 @@
     }
     activeEntry = key
     activeURL = location.href
+    if(get('cal-dialog')?.open && location.hash!=='#calendar')get('cal-dialog').close()
     const previousY = fromHistory ? positions.get(key) : undefined
     const {view, anchor} = resolve()
     const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
@@ -114,6 +115,7 @@
   get('release-close').addEventListener('click',()=>news.close())
   news.querySelector('nav').addEventListener('click',e=>{
     if(e.target.closest('a'))news.close()
+    if(e.target.closest('a')?.hash==='#dex')window.openDexResource?.('pokemon')
   })
   news.addEventListener('click',e=>{
     if(e.target!==news)return
@@ -3746,7 +3748,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     return {id:'',name:p.skill,rate:p.skillRate};
   }
   function effectCap(name){
-    return strength[name]?.length||resource[name]?.[1].length||(/食材精选S|帮手照应S/.test(name)?7:6);
+    return strength[name]?.length||resource[name]?.[1].length||(/食材精选S|帮手照应S|^挥指$|^模仿（技能复制）$|^变身（技能复制）$/.test(name)?7:6);
   }
   // Mew keeps the level of All Mighty when switching the secondary effect.
   // https://www.pokemonsleep.net/news/333832393732393736363935333435313533/
@@ -3808,7 +3810,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     if(name==='流星群（树果遽增）'){
       const d=c.dragonCount-1;
       const ally=([51.6,57.6,65.4,71.5,78][d]-meteorSelf[5][d])/meteorAllies[5][d];
-      return meteorSelf.map((row,i)=>row[d]+meteorAllies[i][d]*ally+(c.latiasActive?[2,3,5,7,9,10][i]:0));
+      return meteorSelf.map((row,i)=>row[d]+meteorAllies[i][d]*ally+(c.latiasActive?[2,3,5,7,9,11][i]:0));
     }
     if(name==='画皮（树果遽增）'){
       const ally=(c.direction==='reverse'?4.108:20)/5;

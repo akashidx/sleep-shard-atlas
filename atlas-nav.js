@@ -2,8 +2,8 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -31,6 +31,7 @@
     }
     activeEntry = key
     activeURL = location.href
+    if(get('cal-dialog')?.open && location.hash!=='#calendar')get('cal-dialog').close()
     const previousY = fromHistory ? positions.get(key) : undefined
     const {view, anchor} = resolve()
     const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
@@ -113,6 +114,7 @@
   get('release-close').addEventListener('click',()=>news.close())
   news.querySelector('nav').addEventListener('click',e=>{
     if(e.target.closest('a'))news.close()
+    if(e.target.closest('a')?.hash==='#dex')window.openDexResource?.('pokemon')
   })
   news.addEventListener('click',e=>{
     if(e.target!==news)return

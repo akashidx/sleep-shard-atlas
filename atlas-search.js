@@ -13,7 +13,8 @@
     ['rating','个体评级','评分 评测 性格 词条 副技能 产能 毕业 评估 培养 潜力'],
     ['strength','宝可梦强度排行','排名 榜单 强度榜 树果 食材 技能 产量 捕捉 推荐'],
     ['box','我的盒子','个体 备份 导入 导出 伙伴 对比'],
-    ['dex','宝可梦图鉴','对比帮手 技能'],
+    ['calendar','活动日历','历年日程 好眠日 新月日 活动 礼包 赠礼 限定任务'],
+    ['dex','宝可梦图鉴','对比帮手 主技能 逐级效果'],
     ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
     ['ingredients','食材图鉴','食材能量 获取 来源'],
     ['kitchen','料理规划','料理 食谱 背包 食材'],
@@ -23,7 +24,7 @@
     title, words, hint:'工具', action:() => id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
   }));
   for (const p of window.AtlasDex) {
-    entries.push({title:p.name, words:(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
+    entries.push({title:p.name, words:(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
       hint:'宝可梦图鉴', image:AtlasArt.pokemon[p.id], number:p.number, action:() => window.openAtlasDex(p.id)});
   }
   for(const [i,type] of ['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'].entries()){
@@ -42,6 +43,10 @@
         get('meal-query').value = recipe.name;
         get('meal-query').dispatchEvent(new Event('input',{bubbles:true}));
       }});
+  }
+  for(const item of [...window.SleepCalendarData.rows].reverse()){
+    entries.push({title:item.title,words:item.start.slice(0,7),hint:item.start.slice(0,10)+' · '+(item.kind==='pack'?'礼包':'日历'),
+      action:()=>{go('calendar');window.openSleepEvent(item.id)}});
   }
   function go(id) {
     const anchor = document.createElement('a');

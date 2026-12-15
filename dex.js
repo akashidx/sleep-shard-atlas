@@ -208,7 +208,8 @@
       '<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
         '<button type="button" data-train="'+p.expType+'" title="沿用当前培养计划并切换经验类型">计算培养成本</button>'+
         '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
-      '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value(p) + '</dd></div>').join('') + '</dl>' +
+      '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + (label==='主技能'?'<button type="button" data-skill-jump title="查看逐级效果">'+value(p)+'</button>':value(p)) + '</dd></div>').join('') + '</dl>' +
+      window.AtlasSkillPanel(p) +
       '<h3>食材解锁</h3><p class="dex-sub">每个等级列出可解锁的食材及单次收集数量。</p>' +
       [1,30,60].map(lv => '<div class="dex-level"><strong>Lv. ' + lv + '</strong>' + ingredients(p,lv) + '</div>').join('') +
       styleMatrix(p) + related(p));
