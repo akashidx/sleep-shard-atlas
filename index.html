@@ -1,6 +1,16 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包详情、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=b9be8a6f45f0">
 <link rel="stylesheet" href="./calendar.css?v=24ae3cb042cb">
+<style>#atlas-privacy{position:relative}
+#atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
+#atlas-privacy[open]{order:9;flex-basis:100%}
+.atlas-privacy-info{padding:16px 19px;max-width:660px;font-size:14px;background:var(--card,#fff);border:1px solid #bacbe570;border-radius:14px}
+.atlas-privacy-info p{line-height:1.7;margin:5px 0}
+.atlas-privacy-info label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.atlas-privacy-info input{width:18px;height:18px;accent-color:#465ddb}
+body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spacing:0;font-size:13px;color:inherit}
+</style>
+<script defer referrerpolicy="no-referrer" src="./visits.js?v=14e6fa62b2da"></script>
 </head>
 <body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
@@ -819,6 +829,14 @@
 <footer class="wrap"><span>眠岛手记 · Pokémon Sleep 玩家工具</span>
 <a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
+<details id="atlas-privacy" hidden>
+  <summary>访问统计设置</summary>
+  <div class="atlas-privacy-info"><strong>匿名访问统计</strong>
+    <p>本网站用每日更换的随机编号，统计访客数、浏览量和最近 5 分钟活跃人数。计数服务不保存 IP、浏览记录或宝可梦配置。主站和镜像分别统计，设置仅适用于当前站点和浏览器。</p>
+    <label><input id="atlas-tracking" type="checkbox">参与匿名统计</label>
+    <small id="atlas-tracking-state" role="status"></small>
+  </div>
+</details>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
 <script src="./atlas-art.js?v=d03270545aa1"></script>
 <script src="./atlas-core.js?v=b2389de06750"></script>
