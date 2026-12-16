@@ -18,7 +18,7 @@
     ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
     ['ingredients','食材图鉴','食材能量 获取 来源'],
     ['kitchen','料理规划','料理 食谱 背包 食材'],
-    ['experience','经验计算器','目标等级 反算 糖果 午睡岛 培养']
+    ['experience','经验计算器','简易计算 目标等级 糖果增强 午睡岛 培养计划 梦之碎片']
   ];
   const entries = pages.map(([id, title, words]) => ({
     title, words, hint:'工具', action:() => id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)

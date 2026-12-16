@@ -40,8 +40,20 @@
     return n;
   }
   function choose(map, key, label) {
-    if (!Object.prototype.hasOwnProperty.call(map, key)) throw new TypeError("请选择有效的" + label + "。");
+    if (typeof key !== "string" || !Object.prototype.hasOwnProperty.call(map, key))
+      throw new TypeError("请选择有效的" + label + "。");
     return map[key];
+  }
+  function tenths(value, label) {
+    if (!Number.isFinite(value) || value < 1 || value > 10 || Math.round(value * 10) / 10 !== value)
+      throw new RangeError(label + "须为 1 至 10，最多一位小数。");
+    return value * 10;
+  }
+  function candyRates(mode) {
+    const event = typeof mode === "string" ? choose(modes, mode, "糖果模式") : mode;
+    if (!event || typeof event !== "object" || Array.isArray(event))
+      throw new TypeError("请选择有效的糖果模式。");
+    return {xp:tenths(event.xp, "经验倍率"), shards:tenths(event.shards, "碎片倍率")};
   }
   function need(group, level) {
     const curve = choose(curves, group, "经验类型");
@@ -76,15 +88,18 @@
   }
   function feed(input, qty, to, nature, mode) {
     const start = checkedState(input);
-    const event = choose(modes, mode, "糖果模式");
+    const rates = candyRates(mode);
     const values = choose(natureValues, nature, "经验性格");
     let state = start, used = 0, shards = 0, awarded = 0;
     while (used < qty && state.level < to) {
-      const each = values[state.level < 25 ? 0 : state.level < 30 ? 1 : 2] * event.xp;
+      // Round each candy first. Multiplying by integer tenths avoids errors such as 25 × 2.3 < 57.5.
+      const base = values[state.level < 25 ? 0 : state.level < 30 ? 1 : 2];
+      const each = Math.round(base * rates.xp / 10);
+      const cost = Math.round(price[state.level] * rates.shards / 10);
       const take = Math.min(qty - used, Math.ceil(state.remaining / each));
       const amount = take * each;
       used += take;
-      shards += take * price[state.level] * event.shards;
+      shards += take * cost;
       awarded += amount;
       state = fromTotal(state.group, Math.min(curves[state.group][cap], state.total + amount));
     }
@@ -99,5 +114,18 @@
     integer(level, 1, cap, "目标等级");
     return feed(input, Infinity, level, nature, mode);
   }
-  return Object.freeze({cap, modes, need, create, applyExp, candy, target});
+  function quick({group, level, remaining = 0, goal, nature = "normal", mode = "normal"} = {}) {
+    integer(level, 1, cap - 1, "当前等级");
+    integer(goal, level + 1, cap, "目标等级");
+    const start = create(group, level, remaining === 0 ? undefined : remaining);
+    const result = target(start, goal, nature, mode);
+    const required = curves[group][goal] - start.total;
+    // Continuous nap equivalents. The planner handles withdrawal rules and individual stays.
+    const factor = nature === "up" ? 118 : 100;
+    const normalRate = 150 * factor / 100, boostRate = 600 * factor / 100;
+    const normalDays = required / normalRate, boostDays = required / boostRate;
+    const nap = {normalDays, boostDays, tickets:boostDays / 7, normalRate, boostRate};
+    return {...result, required, nap};
+  }
+  return Object.freeze({cap, modes, need, create, applyExp, candy, target, quick});
 });

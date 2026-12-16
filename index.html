@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包详情、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=b9be8a6f45f0">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包详情、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=bdc7ef66f013">
 <link rel="stylesheet" href="./calendar.css?v=24ae3cb042cb">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
@@ -743,11 +743,108 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 </section>
 <section id="experience" data-atlas-view="experience" hidden class="panel xp" aria-labelledby="xp-title">
   <div class="night-banner nb-experience"><div class="night-copy">
-        <h1 id="xp-title">经验计算器</h1><p>规划寄放与喂糖顺序，算清升级所需的糖果和梦之碎片。</p></div></div>
+        <h1 id="xp-title">经验计算器</h1><p>选好等级，算出升级所需的糖果、梦之碎片和午睡岛天数。</p></div></div>
+  <nav class="xp-switch" aria-label="经验计算方式">
+    <a href="#experience" id="xp-simple-tab" aria-controls="xp-target-panel" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-8z"/></svg>简易计算</a>
+    <a href="#xp-plan-panel" id="xp-plan-tab" aria-controls="xp-plan-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="3"/><rect x="9" y="2" width="6" height="6" rx="2" fill="white"/><path d="m8 14 2.5 2.5L16 11"/></svg>培养计划</a>
+    <button type="button" id="xp-reset-quick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>重置</button>
+  </nav>
+  <section id="xp-target-panel" aria-labelledby="xp-simple-tab" class="xq-grid">
+    <div class="xp-box xq-inputs">
+      <div class="xq-group">
+        <h3>经验类型</h3>
+        <div class="xq-choices xq-types" role="group" aria-label="经验类型">
+          <button type="button" data-xgroup="normal" aria-pressed="true"><img width="44" height="44" alt="" data-face="26"><span>普通<small>×1</small></span></button>
+          <button type="button" data-xgroup="slow"><img width="44" height="44" alt="" data-face="149"><span>准神<small>×1.5</small></span></button>
+          <button type="button" data-xgroup="legendary"><img width="44" height="44" alt="" data-face="243"><span>传说<small>×1.8</small></span></button>
+          <button type="button" data-xgroup="mythical"><img width="44" height="44" alt="" data-face="491"><span>幻<small>×2.2</small></span></button>
+        </div>
+      </div>
+      <div class="xq-row"><span>EXP 获得量</span>
+        <div class="xq-choices" role="group" aria-label="性格对 EXP 获得量的影响">
+          <button type="button" data-xnature="down"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 6 5 6-5M4 10l6 5 6-5"/></svg>降低</button>
+          <button type="button" data-xnature="normal" aria-pressed="true">无修正</button>
+          <button type="button" data-xnature="up"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 6-5 6 5M4 16l6-5 6 5"/></svg>提升</button>
+        </div>
+      </div>
+      <div class="xq-row"><span>糖果增强<small id="xp-q-custom" hidden>自定义倍率</small></span>
+        <div class="xq-choices" role="group" aria-label="糖果增强">
+          <button type="button" data-xmode="normal" aria-pressed="true">无增强</button>
+          <button type="button" data-xmode="boost">糖果增强</button>
+          <button type="button" data-xmode="mini">迷你糖果增强</button>
+        </div>
+      </div>
+      <div class="xq-rates">
+        <div data-xcontrol="rate"><div class="xq-line"><label for="xp-q-rate">经验获取倍率</label><input type="range" id="xp-q-rate-slider" aria-label="经验获取倍率滑块" min="1" max="10" step="0.1" value="1">
+          <div class="xq-stepper">
+            <button type="button" aria-label="减少经验获取倍率" data-delta="-1">−</button>
+            <input type="number" id="xp-q-rate" aria-label="经验获取倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
+            <button type="button" aria-label="增加经验获取倍率" data-delta="1">+</button>
+          </div></div></div>
+        <div data-xcontrol="cost"><div class="xq-line"><label for="xp-q-cost">梦碎消耗倍率</label><input type="range" id="xp-q-cost-slider" aria-label="梦碎消耗倍率滑块" min="1" max="10" step="0.1" value="1">
+          <div class="xq-stepper">
+            <button type="button" aria-label="减少梦碎消耗倍率" data-delta="-1">−</button>
+            <input type="number" id="xp-q-cost" aria-label="梦碎消耗倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
+            <button type="button" aria-label="增加梦碎消耗倍率" data-delta="1">+</button>
+          </div></div></div>
+      </div>
+      <div class="xq-level" data-xcontrol="level">
+        <div class="xq-line"><label for="xp-q-level">当前等级</label><input type="range" id="xp-q-level-slider" aria-label="当前等级滑块" min="1" max="69" step="1" value="1">
+          <div class="xq-stepper">
+            <button type="button" aria-label="减少当前等级" data-delta="-1">−</button>
+            <input type="number" id="xp-q-level" aria-label="当前等级" min="1" max="69" step="1" value="1" inputmode="numeric">
+            <button type="button" aria-label="增加当前等级" data-delta="1">+</button>
+          </div></div>
+        <div class="xq-stops" role="group" aria-label="常用当前等级"><button type="button" data-stop="25" aria-label="当前等级 Lv.25">Lv.25</button><button type="button" data-stop="30" aria-label="当前等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="当前等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="当前等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="当前等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="65" aria-label="当前等级 Lv.65">Lv.65</button></div>
+      </div>
+      <div class="xq-remaining">
+        <label for="xp-q-rem">升级剩余 EXP</label>
+        <input type="number" inputmode="numeric" id="xp-q-rem" aria-label="升级剩余 EXP" min="0" step="1" placeholder="0" value="0" aria-describedby="xp-q-hint">
+        <small id="xp-q-hint"></small>
+      </div>
+      <div class="xq-level" data-xcontrol="goal">
+        <div class="xq-line"><label for="xp-q-goal">目标等级</label><input type="range" id="xp-q-goal-slider" aria-label="目标等级滑块" min="2" max="70" step="1" value="30">
+          <div class="xq-stepper">
+            <button type="button" aria-label="减少目标等级" data-delta="-1">−</button>
+            <input type="number" id="xp-q-goal" aria-label="目标等级" min="2" max="70" step="1" value="30" inputmode="numeric">
+            <button type="button" aria-label="增加目标等级" data-delta="1">+</button>
+          </div></div>
+        <div class="xq-stops" role="group" aria-label="常用目标等级"><button type="button" data-stop="30" aria-label="目标等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="目标等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="目标等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="目标等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="70" aria-label="目标等级 Lv.70">Lv.70</button></div>
+      </div>
+      <p id="xp-q-error" role="alert" hidden></p>
+    </div>
+    <section class="xq-outcome" aria-label="升级所需资源" aria-live="polite" aria-atomic="true">
+      <div class="xq-total-head">
+        <div><span id="xp-q-badge">升级所需</span><strong id="xp-q-levels">Lv.1 至 Lv.30</strong></div>
+        <img id="xp-q-avatar" alt="" width="90" height="90">
+      </div>
+      <dl class="xq-totals">
+        <div><dt><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-34 16 16)"><path fill="#ffae46" d="m11 13-8-5-2 8 2 8 8-5m10 0 8 5 2-8-2-8-8 5"/><circle cx="16" cy="16" r="9" fill="#f0851b"/><path fill="#ffe595" d="M11 9a10 10 0 0 1 5-2c-3 6-1 12 5 16a9 9 0 0 1-5 2q-8-7-5-16M20 8l4 4 1 6q-4-3-5-10"/></g></svg>糖果</dt><dd><b id="xp-target-candy">—</b><small>颗</small></dd></div>
+        <div><dt><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fb9841" d="m4 13 12-7 11-3 1 12-12 13-8-1z"/><path fill="#ffcf48" d="m4 13 16 2-4 13-8-1z"/><path fill="#ffe880" d="m4 13 12-7 11-3-7 12z"/><path fill="#f88032" d="m20 15 8 0-12 13z"/><path d="m7 2 1.4 4.6L13 8l-4.6 1.4L7 14 5.6 9.4 1 8l4.6-1.4Z" fill="#ffc34a"/></svg>梦之碎片</dt><dd><b id="xp-target-shards">—</b></dd></div>
+        <div><dt><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 27h20" stroke="#7da3fc" stroke-width="3" stroke-linecap="round"/><path d="M15 4 3 18h8v5h10v-5h8L17 4q-1-1-2 0" fill="#5b83ef"/><path d="m16 4 13 14h-8v5h-5z" fill="#89bcff"/></svg>所需 EXP</dt><dd><b id="xp-q-need">—</b></dd></div>
+      </dl>
+    </section>
+    <div class="xq-more">
+      <div class="xp-box xq-nap">
+        <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5a9 9 0 0 1-11.5-11A9.2 9.2 0 1 0 21 14.5ZM17 2v6m-3-3h6"/></svg>小卡比兽的午睡岛</h3>
+        <div class="xq-nap-line"><div>普通寄放<small id="xp-q-normal-rate">150 EXP / 天</small></div><b id="xp-q-days">—</b></div>
+        <div class="xq-nap-line"><div>使用午睡券<small id="xp-q-boost-rate">600 EXP / 天</small></div><div class="xq-ticket-result"><b id="xp-q-fast">—</b><small id="xp-q-tickets"></small></div></div>
+        <details id="xp-q-real">
+          <summary>查看实际达标时间</summary>
+          <div><span>普通寄放</span><b id="xp-q-normal-min"></b></div>
+          <div><span>全程用券</span><b id="xp-q-boost-min"></b></div>
+          <p>按分钟计算，已计入提前取回的经验减半。超过 365 天按连续多次寄放计算。</p>
+        </details>
+        <p id="xp-q-nap-note">按每日经验折算，未满 7 天取回时经验减半。</p>
+      </div>
+      <button type="button" id="xp-q-send">加入培养计划</button>
+      <p id="xp-q-explain"></p>
+    </div>
+  </section>
+  <section id="xp-plan-panel" aria-labelledby="xp-plan-tab" hidden>
   <div class="xp-profile xp-box">
     <div class="xp-profile-title">
       <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5 9 11l4 4 7-8M14.5 7H20v5.5"/><path d="M4 20h16"/></svg>培养起点</h3>
-      <nav class="xp-jump" aria-label="前往培养工具"><a href="#xp-plan-panel">培养计划</a><a href="#xp-target-panel">目标反算</a></nav>
     </div>
     <div class="xp-fields xp-profile-fields">
       <label>经验类型<select id="xp-group"><option value="normal">普通宝可梦</option><option value="slow">大器晚成的宝可梦</option><option value="legendary">传说中的宝可梦</option><option value="mythical">幻兽</option></select></label>
@@ -765,26 +862,28 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <p class="xp-status" id="xp-start" aria-live="polite"></p>
   </div>
   <div class="xp-work">
-    <div class="xp-plan xp-box" id="xp-plan-panel">
+    <div class="xp-plan xp-box" id="xp-plan-edit">
       <div class="xp-box-head">
         <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="17" rx="2.5"/><rect x="9" y="2" width="6" height="5" rx="1.5" fill="white"/><path d="m9 14 2 2 4.5-5"/></svg>培养计划</h3>
         <button type="button" id="xp-sort" class="xp-link-button">按寄放时间排序</button>
       </div>
       <div id="xp-anchor-row" class="xp-anchor-row" hidden><label>寄放起算时间（选填）<input id="xp-anchor" type="datetime-local"></label><span>按天数寄放时，可用这个时间推算取回日期；也可以只计算天数。喂糖不占用寄放时间。</span></div>
       <ol class="xp-steps" id="xp-steps" aria-label="按执行顺序排列的培养步骤"></ol>
-      <p class="xp-empty" id="xp-empty">添加寄放或喂糖步骤，也可以直接从目标等级反算所需糖果。</p>
+      <p class="xp-empty" id="xp-empty">按实际培养顺序添加步骤，或在简易计算中选择「加入培养计划」。</p>
       <div class="xp-add">
         <button type="button" id="xp-add-nap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14a8.7 8.7 0 0 1-10.6-11A9.2 9.2 0 1 0 20.5 14Z"/><path d="M17 3v6m-3-3h6"/></svg>添加午睡岛</button>
         <button type="button" id="xp-add-candy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.8"/><path d="m7.5 8.5-5.8-.1 2.5-4.2 4.2-2.5.1 5.8m8 8 5.8.1-2.5 4.2-4.2 2.5-.1-5.8M9.2 17.1l1.5-10.7m2.6 11.2 1.5-10.7"/></svg>添加糖果</button>
       </div>
       <p class="xp-sort-note" id="xp-order-note" aria-live="polite"></p>
-      <section class="xp-recap" aria-labelledby="xp-recap-title">
+    </div>
+      <section class="xp-recap xp-box" aria-labelledby="xp-recap-title">
         <div class="xp-recap-heading"><h3 id="xp-recap-title">培养计划汇总</h3><span id="xp-recap-count">0 个步骤</span></div>
         <div class="xp-recap-range">
           <div><span>培养前</span><strong id="xp-base-level">—</strong><p id="xp-base-remaining">—</p><small id="xp-base-total">—</small></div>
           <svg viewBox="0 0 32 14" aria-hidden="true"><path d="M2 7h27m-6-6 6 6-6 6"/></svg>
           <div><span>培养后</span><strong id="xp-end-level">—</strong><p id="xp-end-remaining">—</p><small id="xp-end-total">—</small></div>
         </div>
+        <label class="xp-plan-goal">计划目标等级<input type="number" inputmode="numeric" id="xp-goal" min="1" max="70" step="1" value="30"></label>
         <div id="xp-progress" hidden>
           <div class="xp-progress-line"><span id="xp-progress-title"></span><strong id="xp-progress-detail"></strong></div>
           <progress id="xp-progress-bar" max="100" value="0" aria-labelledby="xp-progress-title" aria-describedby="xp-progress-detail"></progress>
@@ -792,37 +891,10 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
         <dl><div class="xp-gain"><dt>实际增加经验</dt><dd id="xp-gain">—</dd></div><div><dt>岛上已有经验</dt><dd id="xp-bank-gain">—</dd></div><div><dt>计划内午睡经验</dt><dd id="xp-nap-gain">—</dd></div><div><dt>喂糖经验</dt><dd id="xp-candy-gain">—</dd></div><div class="xp-cost"><dt>实际使用糖果</dt><dd id="xp-used">—</dd></div><div class="xp-cost"><dt>消耗梦之碎片</dt><dd id="xp-shards">—</dd></div></dl>
         <p id="xp-stock-result" class="xp-stock-note" hidden></p>
         <p id="xp-recap-note" class="xp-recap-note" aria-live="polite"></p>
+        <button id="xp-follow" type="button">从培养后等级继续计算</button>
       </section>
-    </div>
-    <aside class="xp-summary" id="xp-target-panel" aria-label="目标等级反算">
-      <div class="xp-target xp-box">
-        <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 1 1-8-8m3.5 8a4.6 4.6 0 1 1-3.5-3.5M12 12l5-5m0 0V4l3-3v3h3l-3 3z"/></svg>目标等级反算</h3>
-        <div class="xp-fields xp-target-fields">
-        <label>计算起点<select id="xp-source"><option value="end">计划结束时</option><option value="start">培养起点</option></select></label>
-        <label>目标等级<input id="xp-goal" type="number" inputmode="numeric" min="1" step="1" value="30"></label>
-        </div>
-        <div id="xp-milestones" role="group" aria-label="常用目标等级">
-          <button type="button" data-goal="25">Lv. 25</button>
-          <button type="button" data-goal="30">Lv. 30</button>
-          <button type="button" data-goal="50">Lv. 50</button>
-          <button type="button" data-goal="60">Lv. 60</button>
-          <button type="button" data-goal="70">Lv. 70</button>
-        </div>
-        <select id="xp-target-mode" aria-label="喂糖方式" hidden><option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option></select>
-        <div class="xp-options" role="group" aria-label="选择喂糖方式，对比所需糖果和梦之碎片">
-          <div class="xp-options-head" aria-hidden="true"><span>喂糖方式</span><span>糖果（颗）</span><span>梦之碎片</span></div>
-          <button data-mode="normal" type="button"><span>普通糖果</span><b></b><b></b></button>
-          <button data-mode="boost" type="button"><span>糖果增强</span><b></b><b></b></button>
-          <button data-mode="mini" type="button"><span>迷你糖果增强</span><b></b><b></b></button>
-        </div>
-        <div class="xp-target-caption" aria-live="polite">
-          <p id="xp-target-note"></p>
-          <p id="xp-target-stock" class="xp-stock-note" hidden></p>
-        </div>
-        <button type="button" id="xp-apply" disabled>加入培养计划</button>
-      </div>
-    </aside>
   </div>
+  </section>
   <details id="xp-rules-anchor" class="xp-rules"><summary>计算规则与资料来源</summary><div id="xp-rules-copy"></div></details>
 </section>
 </main>
@@ -839,12 +911,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 </details>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
 <script src="./atlas-art.js?v=d03270545aa1"></script>
-<script src="./atlas-core.js?v=b2389de06750"></script>
+<script src="./atlas-core.js?v=65ea5625e7ed"></script>
 <script src="./encounter-data.js?v=9104c5e5e5b5"></script>
 <script src="./enc-sim.js?v=c35b5e1472e8"></script>
 <script src="./skill-data.js?v=26a34ae30f66"></script>
 <script src="./skill-view.js?v=4f07caa553ba"></script>
 <script src="./calendar-data.js?v=199e69cac630"></script>
 <script src="./calendar.js?v=681f70e5f88c"></script>
-<script src="./atlas-tools.js?v=e3055b6ee7fe"></script>
+<script src="./atlas-tools.js?v=64b6595ebaf1"></script>
 </body></html>

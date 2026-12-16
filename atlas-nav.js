@@ -46,6 +46,17 @@
       get('expandchart')?.click()
     }
     current = view
+    if(view==='experience'){
+      const plan=!!anchor?.closest('#xp-plan-panel') || (anchor?.id==='xp-rules-anchor' && !get('xp-plan-panel').hidden)
+      get('xp-plan-panel').hidden=!plan
+      get('xp-target-panel').hidden=plan
+      get('xp-reset-quick').hidden=plan
+      const active=plan?'xp-plan-tab':'xp-simple-tab'
+      for(const a of document.querySelectorAll('.xp-switch a')){
+        if(a.id===active)a.setAttribute('aria-current','page')
+        else a.removeAttribute('aria-current')
+      }
+    }
     if(view==='lab'){
       const target=anchor?.closest('#team,#box,#strength,#rating')?.id || (anchor?.id==='lab-notes'?get('lab').dataset.panel:null)||'rating'
       get('lab').dataset.panel=target
@@ -63,6 +74,7 @@
     }
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
+    if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
     document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
@@ -75,6 +87,8 @@
         window.scrollTo({top:previousY,behavior:'instant'})
       } else if (anchor?.id === 'atlas-navigation') {
         anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+      } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
+        get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
       } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
         anchor.scrollIntoView({block:'start',behavior:'instant'})
       } else if (!first || location.hash) {
