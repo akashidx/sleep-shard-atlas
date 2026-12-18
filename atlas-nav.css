@@ -272,3 +272,75 @@ body.field-guide #kitchen .meal-helpers:hover{text-decoration:underline}
 @media(prefers-reduced-motion:no-preference){
   .atlas-nav a,.night-tabs a,.nav-tools>*,#finder button{transition:background-color .16s,color .16s,box-shadow .16s}
 }
+
+/* Keep programmatic focus on the page heading for screen readers without drawing a field around the hero. */
+body.field-guide :is(h1,h2)[tabindex="-1"]:focus{outline:none}
+#site-search[open]{display:flex;flex-direction:column;gap:12px;max-height:min(80dvh,720px);overflow:hidden}
+#site-search .search-header,#site-search #search-count,#site-search #search-results{margin:0}
+#site-search label{flex-shrink:0}
+#site-search #search-close{height:40px;min-width:40px}
+#site-search #search-groups{display:flex;align-items:stretch;gap:2px;padding:3px;background:#eff3fb;border-radius:13px}
+#site-search .search-scope{font-size:14px;line-height:1.2;padding:9px 6px;flex:1 0 auto;min-height:40px;border-radius:10px;color:#506182;font-weight:700}
+#site-search .search-scope[aria-pressed=true]{background:white;color:#264dbd;box-shadow:0 2px 6px #27387418}
+#search-count{font-size:14px;font-weight:700;color:#5b6982}
+#site-search #search-results{min-height:0;max-height:50dvh;scroll-padding:6px;scrollbar-width:thin}
+#search-results .search-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #e8edf7;padding:3px 4px}
+#search-results .search-row:last-child{border:0}
+#site-search #search-results .search-hit{flex:1;min-width:0;padding:9px 8px;gap:10px;min-height:44px;font-size:16px}
+#site-search #search-results .search-hit span{flex:1;text-align:left;margin:0;color:var(--ink);font:inherit;line-height:1.45;overflow-wrap:anywhere}
+#search-results .search-hit small{display:block;font-size:13px;color:#566788;line-height:1.4;font-weight:500}
+#search-results .search-hit img{object-fit:contain;flex-shrink:0}
+#site-search #search-results :is(.search-rate,.search-more){width:auto;min-height:40px;text-align:center;padding:8px 13px;background:#eef3ff;color:#2b50bb;font-size:14px}
+#site-search #search-results :is(.search-rate,.search-more):hover{background:#dde7ff}
+#site-search #search-results .search-more{display:block;width:calc(100% - 12px);margin:10px auto 6px;min-height:44px}
+#site-search #search-results button:focus-visible{outline-offset:-2px}
+.search-empty{text-align:center;color:#536587;margin:16px auto;font-size:15px}
+@media(max-width:520px){
+  #site-search[open]{top:max(10px,env(safe-area-inset-top));max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px 12px;gap:10px}
+  #site-search .search-scope{padding:8px 4px;font-size:13px}
+  #site-search #search-results{max-height:52dvh}
+}
+@media(max-width:359px){#site-search .search-scope{padding-inline:2px;font-size:12px}}
+/* Reserve space for the first shortcut and for a readable teammate name. */
+#lab #rating .ls-links #ls-toggle {flex:1.45}
+#lab #team .tm-scroll .tm-name{width:max-content;min-width:74px;max-width:138px;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.4}
+#lab #team .tm-scroll .tm-name img{flex-shrink:0}
+#lab #team .tm-bars span {white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+@media(max-width:430px){
+ #lab #team .tm-scroll .tm-name{max-width:104px}
+ #lab #team .tm-bars>div{grid-template-columns:minmax(0,1fr) auto auto;gap:5px 10px;margin:14px 0}
+ #lab #team .tm-bars i{grid-column:1/-1;grid-row:2}
+ #lab #rating #rt-choose .rt-who>span{display:block;text-wrap:balance}
+}
+@media(max-width:359px){
+ #lab #rating #rt-choose{gap:6px;padding:8px}
+ #lab #rating .ls-links #ls-toggle{flex:1.7}
+}
+@media(pointer:coarse){
+ body.field-guide input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color],[type=button],[type=submit]){font-size:max(16px,1rem)}
+}
+@media(max-height:485px){#site-search[open]{top:5px;max-height:calc(100dvh - 10px);padding-block:8px;gap:6px}#site-search .search-header{position:absolute;right:12px;top:10px}#site-search label{width:calc(100% - 50px)}#site-search #atlas-search-label{position:absolute;width:1px;height:1px;overflow:hidden}}
+
+body.field-guide :is(footer,#box) button.lib-link {display:inline-block;color:#274dba;border:0;box-shadow:none;font:inherit;font-weight:700;line-height:1.55;background:none;border-radius:8px;padding:5px 3px;min-height:40px;cursor:pointer}
+body.field-guide :is(footer,#box) button.lib-link:hover{text-decoration:underline}
+#box #lb-rescue:not([hidden]) {display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff2dc;color:#835216;font-size:14px;border-radius:14px;padding:12px;margin:12px 0}
+#lib-dialog {margin:auto;width:min(94vw,478px);max-width:94vw;max-height:90vh;max-height:90dvh;border:0;padding:24px;background:white;color:#17294a;box-shadow:0 24px 76px #12204f30;border-radius:24px;overscroll-behavior:contain}
+#lib-dialog::backdrop{background:#0d194ca8;backdrop-filter:blur(3px)}
+#lib-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#lib-dialog h2{margin:0;font-size:23px;letter-spacing:0}
+#lib-dialog h3{font-size:16px;margin:20px 0 8px}
+#lib-dialog p{color:#4c607e;font-size:14px;line-height:1.7;margin:12px 0}
+#lib-dialog p.lib-warn{color:#8a4d0a}
+#lib-counts{margin:0;padding:0;list-style:none;border-radius:16px;background:#eef3ff;display:grid;gap:14px;grid-template-columns:1fr 1fr;padding:14px 18px}
+#lib-counts span{display:block;color:#475c7d;font-size:13px}
+#lib-counts strong{display:block;font-size:23px;color:#254cad;margin-top:2px;line-height:1.4}
+#lib-dialog .lib-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#lib-dialog button{color:#3056bd;background:#edf2ff;padding:10px 14px;min-height:44px;min-width:42px;cursor:pointer;border:0;border-radius:12px;flex:1 0 auto;font-weight:750;font-size:15px}
+#lib-dialog #lib-close{font-size:25px;padding:0;flex:0 0 42px}
+#lib-dialog button:is(#lib-save,#lib-confirm){background:#3257cf;color:white}
+#lib-dialog button:disabled{opacity:.48;cursor:default}
+#lib-dialog button:hover:not(:disabled){filter:brightness(.96)}
+#lib-dialog [hidden]{display:none}
+@media(max-width:480px){#lib-dialog{padding:17px;border-radius:18px}#lib-dialog button{font-size:14px;padding-inline:9px}}
+
+#encounter #enc-check:not([hidden]){margin:8px 0 0;padding:10px 12px;background:#fff2d8;color:#78500b;font-size:13px;line-height:1.6;border-radius:12px}

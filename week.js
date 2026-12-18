@@ -56,7 +56,8 @@
       el('status').textContent='预测模块未加载，请刷新页面重试。';return;
     }
     const storageKey='sleep-atlas.week.v1';
-    const fields=Array.from(section.querySelectorAll('input,select'));
+    // The target species has its own island options. It isn't part of a yield comparison.
+    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt'));
     const capture=()=>Object.fromEntries(fields.map(field=>[field.id,field.value]));
     function apply(values){
       for(const field of fields){
@@ -150,10 +151,14 @@
       }
       showReading();
     }
+    function emitPowers(){
+      if(result) document.dispatchEvent(new CustomEvent('atlas:week-powers',{detail:result.days.map(day=>day.power)}));
+    }
+    document.addEventListener('atlas:request-week-powers',emitPowers);
     function recalc(){
       const config=readPlan();
       result=WEEK_ENGINE.compute(config,datasets);
-      document.dispatchEvent(new CustomEvent('atlas:week-powers',{detail:result.days.map(day=>day.power)}));
+      emitPowers();
       let failed=0;
       for(let i=0;i<7;i++){
         const d=result.days[i],p='d'+(i+1)+'-',cfg=config.days[i];

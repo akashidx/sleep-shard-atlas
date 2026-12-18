@@ -20,7 +20,7 @@
   function resolve() {
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
-    const anchor = hash ? get(hash) : null
+    const anchor = /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
       || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
     return {view, anchor}
@@ -32,7 +32,13 @@
     }
     activeEntry = key
     activeURL = location.href
-    if(get('cal-dialog')?.open && location.hash!=='#calendar')get('cal-dialog').close()
+    if (fromHistory) {
+      for (const id of ['site-search','release-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+        const modal=get(id);
+        if (modal?.open) modal.close();
+      }
+    }
+    if(get('cal-dialog')?.open && !/^#calendar(?:\/|$)/.test(location.hash))get('cal-dialog').close()
     const previousY = fromHistory ? positions.get(key) : undefined
     const {view, anchor} = resolve()
     const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
@@ -127,7 +133,7 @@
     news.querySelector('.news-body').scrollTop=0
   })
   get('release-close').addEventListener('click',()=>news.close())
-  news.querySelector('nav').addEventListener('click',e=>{
+  news.addEventListener('click',e=>{
     if(e.target.closest('a'))news.close()
     if(e.target.closest('a')?.hash==='#dex')window.openDexResource?.('pokemon')
   })
@@ -137,6 +143,12 @@
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)news.close()
   })
   route(true)
+  // The rating verdict is rendered by the tools bundle after the navigation is ready.
+  if (location.hash==='#rt-roadmap') {
+    document.addEventListener('DOMContentLoaded',()=>{
+      if(location.hash==='#rt-roadmap' && get('rt-roadmap')) route(true)
+    },{once:true})
+  }
 })()
 
 ;
@@ -3105,7 +3117,8 @@ const WEEK_ENGINE = (() => {
       el('status').textContent='预测模块未加载，请刷新页面重试。';return;
     }
     const storageKey='sleep-atlas.week.v1';
-    const fields=Array.from(section.querySelectorAll('input,select'));
+    // The target species has its own island options. It isn't part of a yield comparison.
+    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt'));
     const capture=()=>Object.fromEntries(fields.map(field=>[field.id,field.value]));
     function apply(values){
       for(const field of fields){
@@ -3199,10 +3212,14 @@ const WEEK_ENGINE = (() => {
       }
       showReading();
     }
+    function emitPowers(){
+      if(result) document.dispatchEvent(new CustomEvent('atlas:week-powers',{detail:result.days.map(day=>day.power)}));
+    }
+    document.addEventListener('atlas:request-week-powers',emitPowers);
     function recalc(){
       const config=readPlan();
       result=WEEK_ENGINE.compute(config,datasets);
-      document.dispatchEvent(new CustomEvent('atlas:week-powers',{detail:result.days.map(day=>day.power)}));
+      emitPowers();
       let failed=0;
       for(let i=0;i<7;i++){
         const d=result.days[i],p='d'+(i+1)+'-',cfg=config.days[i];
@@ -3803,7 +3820,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       slots:foodLevels.map((lv,i)=>int(c.slots?.[i],0,(p?.ingredients?.[lv]?.length||1)-1,0)),
       camp:!!c.camp,favorite:map?favTypes.includes(p.type):!!c.favorite,bonus:bound(c.bonus,0,100,0),
       map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),hours,shiny:canShine(p)&&!!c.shiny,
-      fullBag,judge:fullBag&&hours!==3&&!metricAvailable(judge,{hours,fullBag})?'auto':judge,
+      fullBag,judge:metricAvailable(judge,{hours,fullBag})?judge:hours===3?'total':'auto',
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
       direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
       dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
@@ -4124,15 +4141,18 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     const {pool,columns}=distribution(p,out.config);
     const values=columns[out.metricKey];
     let count=0,probability=0;
-    const threshold=out.metric*(1+improvement/100),eps=tolerance(threshold);
+    // A percentage gain over zero is undefined. Count only strictly better outcomes.
+    const relativeAvailable=out.metric>0;
+    const relative=relativeAvailable&&improvement>0;
+    const threshold=relative?out.metric*(1+improvement/100):out.metric,eps=tolerance(threshold);
     for(let i=0;i<pool.size;i++){
       if(requireBonus&&!pool.bonus[i])continue;
-      if(improvement>0?values[i]>=threshold-eps:values[i]>threshold+eps){
+      if(relative?values[i]>=threshold-eps:values[i]>threshold+eps){
         probability+=pool.odds[i];
         count+=pool.counts[i];
       }
     }
-    return {count,samples:pool.samples,probability:Math.min(1,probability),threshold,label:out.metricLabel};
+    return {count,samples:pool.samples,probability:Math.min(1,probability),threshold,relativeAvailable,label:out.metricLabel};
   }
   function percentile(p,config){
     const out=evaluate(p,config);
@@ -4140,7 +4160,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       rank:null,denseRank:null,distinct:0,lower:0,better:0,ties:0,best:null,graduation:null};
     const c=out.config;
     const stats=compare(distribution(p,c),out.metricKey,out.metric);
-    const pr=stats.percentile??50;
+    const pr=stats.percentile;
     const grade=stats.percentile===null?'—':pr>=99?'S+':pr>=95?'S':pr>=85?'A':pr>=60?'B':pr>=30?'C':'D';
     const graduation=window.AtlasGraduation?.evaluate?.(p,c)||null;
     const graduated=!!graduation?.graduated;
@@ -4160,4 +4180,89 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算，满级采用 iqdooh 的等效树果数，低等级按技能表折算。未加入菜谱与料理暴击。'
   ];
   window.AtlasEval={defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+})();
+
+;
+/* collection-store.js */
+// Merge one explicit choice with the newest saved set. In-memory choices survive failed writes.
+(() => {
+  'use strict';
+  window.AtlasCollection = function createCollection(key, valid, status, label) {
+    const rescueKey = key + '.recovery';
+    const pending = new Map();
+    let last = new Set();
+    function notice(message, original) {
+      status.hidden = !message;
+      status.textContent = message;
+      if (original == null) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '下载原始记录';
+      btn.onclick = () => {
+        const data = JSON.stringify({category:label, original}, null, 2);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
+        a.download = '眠岛手记-' + label + '-原始记录.json';
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      };
+      status.append(' ', btn);
+    }
+    function read(save) {
+      let raw, backup, broken = false;
+      try {
+        raw = localStorage.getItem(key);
+        backup = localStorage.getItem(rescueKey);
+        let values = [];
+        if (raw !== null) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) broken = true;
+            else for (const id of parsed) {
+              if ((typeof id === 'string' || Number.isSafeInteger(id)) && valid(String(id))) values.push(String(id));
+              else broken = true;
+            }
+          } catch { broken = true; }
+        }
+        last = new Set(values);
+      } catch {
+        raw = undefined;
+      }
+      for (const [id, selected] of pending) {
+        if (selected) last.add(id);
+        else last.delete(id);
+      }
+      if (save && raw !== undefined) {
+        try {
+          if (broken) {
+            if (backup !== null && backup !== raw) throw Error('已有另一份原始记录');
+            if (backup === null) localStorage.setItem(rescueKey, raw);
+            backup = raw;
+          }
+          if (localStorage.getItem(key) !== raw) throw Error('记录已更新');
+          localStorage.setItem(key, JSON.stringify([...last]));
+          pending.clear();
+          broken = false;
+        } catch { /* Keep pending choices until a later user edit succeeds. */ }
+      }
+      if (pending.size || raw === undefined) {
+        notice(label + '未能保存。当前修改仅在本页有效，请检查存储权限和剩余空间。', broken ? raw : backup);
+      } else if (broken) {
+        notice(label + '部分记录无法识别。下次修改时会先备份原始记录。', raw);
+      } else if (backup != null) {
+        notice('已保留' + label + '的原始记录，建议下载核对。', backup);
+      } else notice('');
+      return new Set(last);
+    }
+    return {
+      load: () => read(false),
+      set(id, selected) {
+        if (!valid(id)) throw RangeError('未知条目');
+        pending.set(id, selected);
+        return read(true);
+      }
+    };
+  };
 })();

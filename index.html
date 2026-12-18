@@ -1,6 +1,68 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包详情、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><link rel="stylesheet" href="./atlas-ui.css?v=bdc7ef66f013">
-<link rel="stylesheet" href="./calendar.css?v=24ae3cb042cb">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包详情、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><script>
+// Keep the first search or release-note request while the data bundles arrive.
+(() => {
+  'use strict';
+  let pending='', failed=false, ready=false;
+  const banner=()=>document.getElementById('start-status');
+  function show(text, retry=false) {
+    const root=banner();
+    if(!root)return;
+    root.hidden=false;
+    root.querySelector('span').textContent=text;
+    root.querySelector('button').hidden=!retry;
+  }
+  const warn=()=>show('部分资料加载失败，请联网后重试。',true);
+  function broken(e){
+    const t=e.target;
+    if((t?.tagName==='SCRIPT'&&t.src&&!t.src.includes('/visits.js'))||
+       (t?.tagName==='LINK'&&t.rel==='stylesheet')||
+       (t===window&&e.filename&&/\/(?:atlas-core|atlas-tools|calendar|encounter-rows|enc-sim|skill-view)\.js(?:\?|$)/.test(e.filename))){
+      failed=true;
+      warn();
+    }
+  }
+  window.addEventListener('error',broken,true);
+  function waitFor(id){
+    pending=id;
+    if(failed)return warn();
+    show(id==='all-search'?'资料就绪后打开搜索…':'资料就绪后打开更新公告…');
+  }
+  function press(e){
+    const t=e.target.closest?.('button,a');
+    if(!t)return;
+    if(t.id==='start-retry'){location.reload();return}
+    if(t.id==='start-dismiss'){banner().hidden=true;pending='';return}
+    if(ready)return;
+    if(t.id==='all-search'||t.id==='release-button'){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      waitFor(t.id);
+    }else if(t.closest('nav'))pending='';
+  }
+  function keys(e){
+    if(!ready&&!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+      e.preventDefault();e.stopImmediatePropagation();waitFor('all-search');
+    }
+  }
+  document.addEventListener('click',press,true);
+  document.addEventListener('keydown',keys,true);
+  const timer=setTimeout(()=>{if(!failed&&!pending)show('正在加载研究资料…')},1400);
+  const timeout=setTimeout(()=>{if(!failed)show('加载时间较长，可以继续等候或重试。',true)},14000);
+  document.addEventListener('DOMContentLoaded',()=>{
+    ready=true;
+    clearTimeout(timer);clearTimeout(timeout);
+    window.removeEventListener('error',broken,true);
+    document.removeEventListener('keydown',keys,true);
+    if(failed){warn();return}
+    document.removeEventListener('click',press,true);
+    banner().hidden=true;
+    if(pending&&!document.querySelector('dialog[open]'))document.getElementById(pending)?.click();
+  },{once:true});
+})();
+</script>
+<link rel="stylesheet" href="./atlas-ui.css?v=d606d4bcc387">
+<link rel="stylesheet" href="./calendar.css?v=b5478693fe31">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -11,22 +73,77 @@
 body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spacing:0;font-size:13px;color:inherit}
 </style>
 <script defer referrerpolicy="no-referrer" src="./visits.js?v=14e6fa62b2da"></script>
-</head>
-<body class="field-guide"><a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
+<style>
+#start-status{position:fixed;z-index:9999;display:flex;align-items:center;gap:9px;top:max(8px,env(safe-area-inset-top));right:12px;max-width:calc(100% - 24px);padding:5px 7px 5px 15px;box-shadow:0 4px 25px #1020513d;background:#142e64;color:#fff;border-radius:15px;font:600 14px/1.5 system-ui}
+#start-status button{font:inherit;color:inherit;cursor:pointer;padding:0 8px;background:#ffffff21;border:0;border-radius:10px;min-height:36px;min-width:36px;white-space:nowrap}
+#start-status[hidden],#start-status [hidden]{display:none}
+#start-status #start-dismiss{font-size:20px;background:transparent}
+#start-status{top:auto;bottom:22px}
+@media(max-width:900px){#start-status{bottom:calc(78px + env(safe-area-inset-bottom))}}
+</style></head>
+<body class="field-guide">
+<noscript>请允许此网站运行 JavaScript，以使用计算器和查询工具。</noscript>
+<div id="start-status" role="status" hidden><span></span><button type="button" id="start-retry" hidden>重试</button><button type="button" id="start-dismiss" aria-label="关闭加载提示">×</button></div>
+<a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
   <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
   <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
-  <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
+  <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v17.0 更新公告</span><h2 id="release-title">活动日历与主技能图鉴</h2>
+  <div class="news-sky"><span>眠岛手记　 /　v18.0 更新公告</span><h2 id="release-title">培养预览与多目标选岛</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
-  <div class="news-body"><section><b aria-hidden="true">01</b><div><h3>按日历查历年活动</h3><p>从开服月份翻到最新公告，点日期看当天日程，点活动查看加成、限定任务与奖励。</p></div></section><section><b aria-hidden="true">02</b><div><h3>查一查礼包里有什么</h3><p>「相关礼包」列出售卖时段、价格、限购次数和道具数量。也能按道具名称跨月搜索。</p></div></section><section><b aria-hidden="true">03</b><div><h3>每一级的技能效果都能看</h3><p>在图鉴点开任意宝可梦，即可对照主技能从 Lv.1 到满级的效果。梦幻还可以切换已设置的技能。</p></div></section><section><b aria-hidden="true">04</b><div><h3>同步修正技能数值</h3><p>挥指、模仿、变身的等级上限调整为 7 级。拉帝欧斯与拉帝亚斯同队时，满级流星群的额外树果改为 11 颗。</p></div></section><p class="news-tip">活动资料核对至 2026 年 12 月 16 日。部分早期活动和礼包参考历史档案，点开详情即可查看来源。</p></div>
-  <nav aria-label="前往工具"><a href="#calendar">活动日历</a><a href="#dex">宝可梦图鉴</a></nav></dialog>
-<dialog id="site-search" aria-labelledby="atlas-search-label">
+  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#rt-roadmap"><h3>这只值得练到几级？ <span aria-hidden="true">›</span></h3><p>在「培养预览」选目标等级，对照糖果、梦之碎片、每日产出和新解锁的能力。</p></a></section><section><b aria-hidden="true">02</b><a href="#enc-multi"><h3>想找的几只，去哪座岛？ <span aria-hidden="true">›</span></h3><p>在「多目标选岛」选最多 4 种宝可梦，比较各岛覆盖情况，查看每只的相遇概率。</p></a></section><section><b aria-hidden="true">03</b><a href="#kitchen"><h3>下一餐还缺什么？ <span aria-hidden="true">›</span></h3><p>点食谱或打开备餐清单，让补货助手从盒子或图鉴试排采集伙伴。</p></a></section><section><b aria-hidden="true">04</b><a href="#calendar"><h3>把活动记进日历 <span aria-hidden="true">›</span></h3><p>有明确起止时间和官方来源的活动、限时礼包支持下载 .ics 文件。</p></a></section><section><b aria-hidden="true">05</b><a href="#xp-plan-panel"><h3>手头的资源够升几级？ <span aria-hidden="true">›</span></h3><p>培养计划支持同时填糖果和碎片库存，逐步查看能升到哪一级。</p></a></section><section><b aria-hidden="true">06</b><a href="#box"><h3>换设备也能带走存档 <span aria-hidden="true">›</span></h3><p>在「我的盒子」备份伙伴、队伍、睡姿与相遇收藏，导入前先核对新增记录。</p></a></section><p class="news-tip">另修正了队员顺序影响收益、周日料理设置串队等问题。首屏加载更轻，分享图缺图时可原地重试。</p></div>
+  <nav aria-label="前往工具"><a href="#rt-roadmap">培养预览</a><a href="#enc-multi">多目标选岛</a></nav></dialog>
+<dialog id="supply-dialog" aria-labelledby="supply-heading">
+  <header>
+    <div><h2 id="supply-heading">补货助手</h2><p id="supply-title"></p></div>
+    <button type="button" id="supply-close" aria-label="关闭补货助手" autofocus>×</button>
+  </header>
+  <div class="su-options">
+    <select id="supply-source" name="supply-source" aria-label="伙伴来源"><option value="box">我的盒子</option><option value="dex">全图鉴</option></select>
+    <select id="supply-level" name="supply-level" aria-label="图鉴等级"><option value="30">Lv.30</option><option value="60" selected>Lv.60</option><option value="70">Lv.70</option></select>
+    <select id="supply-days" name="supply-days" aria-label="预计采集天数"><option value="1">1 天</option><option value="2">2 天</option><option value="3">3 天</option><option value="7">7 天</option></select>
+  </div>
+  <section class="su-projection">
+    <div class="su-line"><strong id="supply-summary" role="status"></strong><span id="supply-amount"></span></div>
+    <progress id="supply-bar" value="0" max="1" aria-label="预计补足比例"></progress>
+    <div class="su-gap su-label"><span>食材</span><span>原缺</span><span>预计采集</span><span>还缺</span></div>
+    <div id="supply-gaps"></div>
+  </section>
+  <div class="su-line" id="supply-selected" tabindex="-1">
+    <h3>试排 <span id="supply-size"></span></h3>
+    <button type="button" id="supply-clear">清空</button>
+    <button type="button" id="supply-auto">按缺口重排</button>
+  </div>
+  <div id="supply-chosen"></div>
+  <p id="supply-nothing">可手动选择伙伴，或按缺口试排。</p>
+  <p class="su-help">列出每只每天能直接采集的缺口食材。调整天数保留阵容，切换来源或等级会重排。</p>
+  <details><summary>计算说明</summary><p id="supply-rule"></p></details>
+  <div class="su-line"><h3>候选 · 每日采集</h3><select id="supply-target" name="supply-target" aria-label="优先采集的食材"></select></div>
+  <p id="supply-status"></p>
+  <div id="supply-candidates"></div><button type="button" id="supply-more">查看更多</button>
+</dialog>
+<dialog id="lib-dialog" aria-labelledby="lib-title" aria-describedby="lib-help">
+  <header><h2 id="lib-title">存档迁移</h2><button id="lib-close" aria-label="关闭存档迁移" type="button">×</button></header>
+  <p id="lib-help">换设备或切换主站、镜像时，可用一个文件迁移下列四类记录。计算设置和其他草稿仍留在原浏览器。</p>
+  <h3 id="lib-heading">本机已保存</h3>
+  <ul id="lib-counts"></ul>
+  <p id="lib-note" role="status"></p>
+  <div class="lib-actions">
+    <button id="lib-save" type="button">下载备份</button>
+    <button id="lib-confirm" type="button" hidden>确认合并并刷新</button>
+    <button id="lib-pick" type="button">选择备份文件</button>
+    <button id="lib-cancel" type="button" hidden>取消</button>
+    <input id="lib-file" type="file" hidden accept=".json,application/json">
+  </div>
+</dialog>
+<dialog id="site-search"  aria-labelledby="atlas-search-label">
   <div class="search-header"><h2 id="atlas-search-label">全站搜索</h2><button type="button" id="search-close" aria-label="关闭搜索">×</button></div>
-  <label><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input autocomplete="off" id="global-query" placeholder="搜索宝可梦、料理、食材或工具" type="search" aria-label="搜索宝可梦、料理、食材或工具"></label>
+  <label><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input autocomplete="off" id="global-query" placeholder="搜索宝可梦、道具、活动或工具" enterkeyhint="search" type="search" aria-label="搜索宝可梦、料理、道具、活动或工具" aria-controls="search-results"></label>
+  <div id="search-groups" role="group" aria-label="筛选搜索范围"></div>
+  <p id="search-count" aria-live="polite" aria-atomic="true"></p>
   <div id="search-results"></div>
 </dialog>
 <main class="wrap" id="top">
@@ -43,13 +160,13 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     </div>
     <form id="finder-form" novalidate>
       <div class="finder-fields">
-        <label>研究岛屿<select id="finder-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
+        <label>研究岛屿<select id="finder-island" name="atlas-finder-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
         <label>卡比兽能量<input id="finder-strength" inputmode="numeric" autocomplete="off" value="1,000,000" placeholder="例如 1,000,000"></label>
         <label>睡眠分数<input id="finder-score" inputmode="numeric" autocomplete="off" value="100" placeholder="1–100"></label>
-        <label>睡眠类型<select id="finder-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+        <label>睡眠类型<select id="finder-type" name="atlas-finder-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
       </div>
       <div id="night-extras" class="finder-fields" hidden>
-        <label>使用熏香<select id="finder-incense"><option value="none">不用熏香</option><option value="luck">幸运熏香</option><option value="focus">专注熏香</option><option value="both">幸运 ＋ 专注</option></select></label>
+        <label>使用熏香<select id="finder-incense" name="atlas-finder-incense"><option value="none">不用熏香</option><option value="luck">幸运熏香</option><option value="focus">专注熏香</option><option value="both">幸运 ＋ 专注</option></select></label>
         <label>活动碎片倍率<input type="number" id="finder-event" min="1" step="any" inputmode="decimal" value="1"></label>
         <p>幸运熏香使碎片翻倍，专注熏香使研究 EXP 翻倍。活动倍率仅作用于碎片。</p>
       </div>
@@ -65,7 +182,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <div class="night-columns">
     <section class="panel ranks">
       <div class="tool-heading"><h2>各岛收益排名</h2>
-        <select aria-label="排名指标" id="rank-metric"><option value="shards">梦之碎片</option><option value="research">研究 EXP</option><option value="combined">两项合计</option></select>
+        <select aria-label="排名指标" id="rank-metric" name="atlas-rank-metric"><option value="shards">梦之碎片</option><option value="research">研究 EXP</option><option value="combined">两项合计</option></select>
       </div>
       <p id="rank-insight"></p>
       <div id="night-ranking"></div>
@@ -95,7 +212,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   </section>
 </section>
 <section class="panel" id="explore" aria-labelledby="charttitle"><div class="panelhead"><div><h2 id="charttitle">八岛收益对比</h2><p class="fg-deck">点击图例可隐藏或显示岛屿，轻触曲线可切换采样点。</p></div><div class="viewtools"><div class="tabs" aria-label="数据视图"><button id="charttab" class="active" aria-controls="chartpane"><svg viewBox="0 0 20 20"><path d="M2 3v14h15M4 12l4-4 3 2 5-6"/></svg>趋势图</button><button id="tabletab" aria-controls="tablepane"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M8 3v14"/></svg>数据表</button></div><button id="expandchart" aria-pressed="false" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><span>放大图表</span></button></div></div>
-<div class="filterline"><label class="typefilter">睡眠类型<select id="chart-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label><div class="metricbar" role="group" aria-label="收益指标"><span class="metriclabel">收益指标</span><button type="button" id="metric-shards" aria-pressed="true">梦之碎片</button><button type="button" id="metric-combined" aria-pressed="false">梦之碎片 ＋ 研究 EXP</button><button type="button" id="metric-research" aria-pressed="false">研究 EXP</button></div></div><div id="chartpane"><div class="visual"><div id="legend" aria-label="岛屿图例"></div><div id="chart"></div><p class="hint"><svg viewBox="0 0 20 20"><path d="m4 2 11 8-6 1-3 6Z"/></svg> 按左右方向键可逐档查看。虚线代表 EX 岛。</p></div><aside class="compare"><div class="readtitle"><i></i>当前采样点</div><div class="pair"><div><span>睡意之力</span><b id="power"></b></div><div><span>卡比兽能量<span class="unitnote">（100 分）</span></span><b id="energy"></b></div></div><div id="metric-caption">梦之碎片期望值</div><div id="readout"></div></aside></div>
+<div class="filterline"><label class="typefilter">睡眠类型<select id="chart-type" name="atlas-chart-type"><option value="balanced">没有特征</option><option value="dozing" selected>浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label><div class="metricbar" role="group" aria-label="收益指标"><span class="metriclabel">收益指标</span><button type="button" id="metric-shards" aria-pressed="true">梦之碎片</button><button type="button" id="metric-combined" aria-pressed="false">梦之碎片 ＋ 研究 EXP</button><button type="button" id="metric-research" aria-pressed="false">研究 EXP</button></div></div><div id="chartpane"><div class="visual"><div id="legend" aria-label="岛屿图例"></div><div id="chart"></div><p class="hint"><svg viewBox="0 0 20 20"><path d="m4 2 11 8-6 1-3 6Z"/></svg> 按左右方向键可逐档查看。虚线代表 EX 岛。</p></div><aside class="compare"><div class="readtitle"><i></i>当前采样点</div><div class="pair"><div><span>睡意之力</span><b id="power"></b></div><div><span>卡比兽能量<span class="unitnote">（100 分）</span></span><b id="energy"></b></div></div><div id="metric-caption">梦之碎片期望值</div><div id="readout"></div></aside></div>
 <div id="tablepane" hidden><p class="tableintro">按睡意之力排列。选择一个采样点，即可在趋势图中查看。</p><div id="tablewrap"></div></div></section>
 <section id="weekly" class="panel week" aria-labelledby="week-title">
   <div class="week-heading">
@@ -107,11 +224,11 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     </div>
   </div>
   <div class="week-base" role="group" aria-label="整周通用设置">
-    <label>研究岛屿<select id="week-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
+    <label>研究岛屿<select id="week-island" name="atlas-week-island"><option value="1">萌绿之岛</option><option value="2">天青沙滩</option><option value="3">灰褐洞窟</option><option value="4">白花雪原</option><option value="5">宝蓝湖畔</option><option value="6">黄金旧发电厂</option><option value="7">琥褐溪谷</option><option value="8">萌绿之岛 EX</option></select></label>
     <label>周一初始能量<input id="week-initial" type="number" min="0" step="1" value="0" inputmode="numeric" required></label>
     <label>每日能量增长<input id="week-gain" type="number" min="0" step="1" value="300000" inputmode="numeric" required></label>
     <label>睡眠分数<input id="week-score" type="number" min="1" max="100" step="1" value="100" inputmode="numeric" required></label>
-    <label>睡眠类型<select id="week-type"><option value="balanced">没有特征</option><option value="dozing">浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
+    <label>睡眠类型<select id="week-type" name="atlas-week-type"><option value="balanced">没有特征</option><option value="dozing">浅浅入眠</option><option value="snoozing">安然入眠</option><option value="slumbering">深深入眠</option></select></label>
   </div>
   <p id="week-baseline" class="week-baseline" hidden></p>
   <div class="week-overview">
@@ -149,8 +266,8 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <div class="hunt-top"><h3 id="hunt-title">一周能遇到它吗？</h3>
       <div class="hunt-controls">
         <img width="46" height="46" id="hunt-img" alt="">
-        <select id="hunt-species" aria-label="一周相遇目标"></select>
-        <select id="hunt-island" aria-label="目标所在岛屿"></select>
+        <select id="hunt-species" aria-label="一周相遇目标" name="atlas-hunt-species"></select>
+        <select id="hunt-island" aria-label="目标所在岛屿" name="atlas-hunt-island"></select>
       </div>
     </div>
     <p id="hunt-explain"></p>
@@ -173,9 +290,9 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <a href="#sb-notes">数据说明</a>
   </div>
   <div class="sb-profile">
-    <label>研究岛屿<select id="sb-island"></select></label>
+    <label>研究岛屿<select id="sb-island" name="atlas-sb-island"></select></label>
     <label>当前卡比兽能量<input id="sb-energy" type="text" inputmode="numeric" autocomplete="off" value="1,000,000" spellcheck="false" aria-describedby="sb-error"></label>
-    <label>当前段位<select id="sb-rank" title="选择段位，即可填入对应能量"></select></label>
+    <label>当前段位<select id="sb-rank" title="选择段位，即可填入对应能量" name="atlas-sb-rank"></select></label>
     <div class="sb-progress">
       <div><strong id="sb-next"></strong><button type="button" id="sb-jump">查看下一段</button></div>
       <progress id="sb-progress" aria-label="当前段位进度" max="100" value="0"></progress>
@@ -185,7 +302,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <div class="sb-collection">
     <strong id="sb-collected" role="status"></strong>
     <progress id="sb-collected-progress" aria-label="本岛睡姿收集进度" value="0"></progress>
-    <select id="sb-collection" aria-label="收集状态">
+    <select id="sb-collection" aria-label="收集状态" name="atlas-sb-collection">
       <option value="">全部收集状态</option>
       <option value="missing">只看未收集</option>
       <option value="saved">只看已收集</option>
@@ -197,9 +314,9 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
       <input type="search" id="sb-search" placeholder="宝可梦、编号或睡姿" aria-label="搜索宝可梦名称、编号或睡姿" autocomplete="off">
     </label>
-    <select id="sb-sleep" aria-label="睡眠类型"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select>
-    <select id="sb-stars" aria-label="睡姿星级"><option value="">全部星级</option><option value="1">1 星</option><option value="2">2 星</option><option value="3">3 星</option><option value="4">4 星</option></select>
-    <select id="sb-order" aria-label="排列方式"><option value="near">最接近当前能量</option><option value="rank">门槛从低到高</option><option value="shards">梦之碎片最多</option><option value="exp">研究 EXP 最多</option><option value="candy">糖果最多</option></select>
+    <select id="sb-sleep" aria-label="睡眠类型" name="atlas-sb-sleep"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select>
+    <select id="sb-stars" aria-label="睡姿星级" name="atlas-sb-stars"><option value="">全部星级</option><option value="1">1 星</option><option value="2">2 星</option><option value="3">3 星</option><option value="4">4 星</option></select>
+    <select id="sb-order" aria-label="排列方式" name="atlas-sb-order"><option value="near">最接近当前能量</option><option value="rank">门槛从低到高</option><option value="shards">梦之碎片最多</option><option value="exp">研究 EXP 最多</option><option value="candy">糖果最多</option></select>
   </div>
   <div class="sb-status">
     <div class="sb-tabs" aria-label="解锁状态" role="group">
@@ -239,11 +356,11 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
           <input id="fg-gallery-query" type="search" autocomplete="off" spellcheck="false" placeholder="名称或图鉴编号" aria-label="搜索宝可梦名称或图鉴编号" aria-controls="fg-starters" aria-describedby="fg-gallery-help">
         </label>
-        <select id="enc-filter-sleep" aria-label="按睡眠类型筛选">
+        <select id="enc-filter-sleep" aria-label="按睡眠类型筛选" name="atlas-enc-filter-sleep">
           <option value="">全部睡眠类型</option>
           <option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option>
         </select>
-        <select id="enc-filter-island" aria-label="按岛屿筛选"><option value="">全部岛屿</option></select>
+        <select id="enc-filter-island" aria-label="按岛屿筛选" name="atlas-enc-filter-island"><option value="">全部岛屿</option></select>
         <button type="button" id="enc-filter-star" aria-pressed="false" aria-controls="fg-starters">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.7 2.9 5.9 6.6.9-4.8 4.6 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6-4.8-4.6 6.6-.9Z"/></svg>
           只看收藏
@@ -262,6 +379,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     </div>
   </section>
   <section class="enc-analysis" id="enc-analysis" aria-labelledby="enc-name">
+    <p role="status" id="enc-save-error" hidden></p>
     <div class="enc-controls">
       <div class="enc-species">
         <div class="enc-emblem" aria-hidden="true"><img id="enc-portrait" alt="" width="64" height="64" hidden></div>
@@ -269,7 +387,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <div class="enc-selector">
             <h3 id="enc-name">选择宝可梦</h3>
             <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="m5 8 5 5 5-5"/></svg>
-            <select id="enc-species" aria-label="切换宝可梦"></select>
+            <select id="enc-species" aria-label="切换宝可梦" name="atlas-enc-species"></select>
           </div>
           <p><strong id="enc-sleep">睡眠类型</strong> · <span id="enc-available"></span></p>
         </div>
@@ -277,12 +395,39 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.7 2.9 5.9 6.6.9-4.8 4.6 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6-4.8-4.6 6.6-.9Z"/></svg>
         </button>
       </div>
-      <label>关注岛屿<select id="enc-island"></select></label>
-      <label>查询方式<select id="enc-unit"><option value="power">睡意之力</option><option value="energy">卡比兽能量</option></select></label>
+      <label>关注岛屿<select id="enc-island" name="atlas-enc-island"></select></label>
+      <label>查询方式<select id="enc-unit" name="atlas-enc-unit"><option value="power">睡意之力</option><option value="energy">卡比兽能量</option></select></label>
       <label class="enc-input"><span id="enc-input-label">输入睡意之力</span><input id="enc-value" type="text" inputmode="numeric" spellcheck="false" autocomplete="off" aria-describedby="enc-range" placeholder="例如 100,000,000"></label>
     </div>
     <p id="enc-missing" class="enc-empty" role="status" hidden></p>
     <div id="enc-main">
+      <details id="enc-multi">
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg>
+          多目标选岛<span id="em-count">最多 4 种</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 5 5 5-5"/></svg>
+        </summary>
+        <div class="em-line">
+          <span id="em-basis"></span>
+          <button type="button" id="em-tonight">带入今晚参数</button>
+        </div>
+        <p id="em-import" role="status" hidden></p>
+        <div class="em-search">
+          <input type="search" id="em-query" autocomplete="off" spellcheck="false" placeholder="搜名称或图鉴编号" aria-label="搜索要比较的宝可梦" aria-controls="em-choices">
+          <button type="button" id="em-stars" aria-pressed="false" aria-controls="em-choices">从收藏选</button>
+        </div>
+        <div id="em-choices" role="group" aria-label="可添加的目标" hidden></div>
+        <div class="em-line">
+          <button type="button" id="em-current" hidden></button>
+          <select id="em-order" aria-label="选岛排序方式"></select>
+          <span id="em-result" role="status"></span>
+        </div>
+        <div id="em-picks" role="group" aria-label="已选目标，点按移除"></div>
+        <p id="em-hint"></p>
+        <div id="em-islands"></div>
+        <p id="em-note">不可出表示常规睡姿池未收录。无数据表示缺少曲线，超范围表示没有对应的采样点。0% 为该点的记录。模拟仅供参考。曲线按 100 分计算，低分时实际段位可能更高。</p>
+      </details>
+
       <div class="enc-layout">
         <div class="enc-plotwrap">
           <div class="enc-plothead"><h4>各岛出现概率</h4><button id="enc-peak" type="button">定位本岛峰值</button></div>
@@ -302,6 +447,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
             <div id="enc-candy-row" hidden><dt>每 100 晚预计糖果</dt><dd id="enc-candy">—</dd></div>
           </dl>
           <p id="enc-match" class="enc-match" role="status"></p>
+          <p id="enc-check" role="note" hidden>原表这个采样点的相遇概率与预计只数不一致，已照录。建议对照相邻档位。</p>
         </aside>
       </div>
       <div class="enc-cross">
@@ -317,6 +463,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     </div>
     <details class="lb-notes" id="enc-notes"><summary>数据说明 · 184 条原表与 580 条模拟曲线</summary>
     <p>相遇概率指符合该睡眠类型时，一晚至少遇到一只的概率。预计只数和糖果是长期均值。原表来自已收录的 53 种宝可梦的 <a href="https://pks.raenonx.cc/zh/spawn/pokemon" target="_blank" rel="noopener noreferrer">RaenonX 截图</a>。新增 189 种，另补齐火稚鸡和花疗环环的部分岛屿。每座岛各自标注来源。</p>
+    <p>同一口径下，100 晚内相遇的预计总只数应不低于遇到过的晚数。原表有少数采样点即使考虑四舍五入也不满足这个关系，查询到这些点时会单独提示。</p>
     <p>模拟基于<a href="https://github.com/bennyhe/pokeSleepCalc/tree/d2b90fd0ca85b76fd4fe98c18bca573e9d6fcb73/src/config" target="_blank" rel="noopener noreferrer">睡姿门槛与消耗表</a>和 <a href="https://pks.raenonx.cc/en/docs/view/mechanics/rolling-sleep-styles-dpr" target="_blank" rel="noopener noreferrer">抽取机制说明</a>。睡眠分数 100，固定睡眠类型，每个点模拟 20 万晚，按段位与剩余睡意之力逐次抽取。假设额外一次不扣睡意之力的抽取，普通流程末位有 20% 采用完整候选池。天青沙滩 EX 按原表回测采用普通消耗，萌绿之岛 EX 缺失的第 83 档消耗由相邻档估算。未计入熏香或活动加成。</p>
     <p>在用于校准的 36,517 个同能量采样点，概率与原表的平均绝对差为 0.94 个百分点，中位数为 0.48。局部偏差可显著更大，天青沙滩 EX 的萌虻在 6 万能量处相差约 47 个百分点。模拟仅供选岛参考，实际概率可能不同。按睡意之力反查时，分数低于 100 的实际段位可能更高。</p>
     <p>南瓜精与南瓜怪人各尺寸合并统计。梦幻、达克莱伊与 7 个节日造型缺少常规岛屿曲线，未作推算。活动限定和特殊获取方式请以游戏内公告为准。</p>
@@ -348,8 +495,8 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
         <div class="rt-row"><label for="rt-level">评估等级</label><div id="rt-presets"></div>
           <label class="rt-unit"><span>Lv.</span><input type="number" id="rt-level" data-key="level" inputmode="numeric" min="1" max="100" step="1" aria-label="评估等级"></label>
         </div>
-        <div class="rt-row rt-nature"><label for="rt-nature">性格</label><select id="rt-nature" data-key="nature"></select></div>
-        <div class="rt-row rt-nature"><label for="rs-judge">排名维度</label><select id="rs-judge" data-key="judge"></select></div>
+        <div class="rt-row rt-nature"><label for="rt-nature">性格</label><select id="rt-nature" data-key="nature" name="atlas-rt-nature"></select></div>
+        <div class="rt-row rt-nature"><label for="rs-judge">排名维度</label><select id="rs-judge" data-key="judge" name="atlas-rs-judge"></select></div>
       </div>
       <div class="rs-helper-row">
         <div><strong id="rs-helper-title">队友帮手奖励</strong><small id="rs-helper-note">不含自己</small></div>
@@ -362,8 +509,8 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <fieldset id="gv-options"><legend>毕业判定</legend>
             <label><input type="checkbox" data-key="seed">推演副技能种子升级</label>
             <label data-gv="energy"><input type="checkbox" data-key="pityOn">毕业效率计入技能保底</label>
-            <label data-gv="direction">队伍方向<select data-key="direction"><option value="normal">正向</option><option value="reverse">反向</option></select></label>
-            <label data-gv="dragon">龙系数量（含自身）<select data-key="dragonCount"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            <label data-gv="direction">队伍方向<select data-key="direction" name="atlas-rating-direction"><option value="normal">正向</option><option value="reverse">反向</option></select></label>
+            <label data-gv="dragon">龙系数量（含自身）<select data-key="dragonCount" name="atlas-rating-dragonCount"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
             <label data-gv="dragon"><input type="checkbox" data-key="latiasActive">拉帝亚斯在队</label>
             <p>种子仅用于毕业判定，排名按实际副技能计算。</p>
           </fieldset>
@@ -374,10 +521,10 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           </div>
           <p id="rs-period-note" hidden>按满活力收取树果与食材，不发动技能，不计露营、活动加成及满包。</p>
           <div class="rt-fields">
-            <label>研究岛屿<select id="rs-map" data-key="map"></select></label>
+            <label>研究岛屿<select id="rs-map" data-key="map" name="atlas-rs-map"></select></label>
             <label id="rs-area">岛屿加成（%）<input id="rs-bonus" type="number" min="0" max="100" step="1" data-key="bonus" inputmode="numeric"></label>
           </div>
-          <div class="rs-slider"><output id="rs-scale" for="rs-range">0%</output><input id="rs-range" aria-label="调整场地加成百分比" type="range" min="0" max="100" step="5"></div>
+          <div class="rs-slider"><output id="rs-scale" for="rs-range">0%</output><input id="rs-range" aria-label="调整场地加成百分比" type="range" min="0" max="100" step="1"></div>
           <div class="rt-toggles">
             <label id="rs-favorite"><input type="checkbox" data-key="favorite">喜好树果 ×2</label>
             <label><input type="checkbox" data-key="camp">好露营券</label>
@@ -385,12 +532,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <div id="rs-berries" hidden></div>
           <div class="rs-block">
             <div class="rt-row"><h4>主技能</h4><span id="rs-skill"></span></div>
-            <label id="rs-alternate" hidden>十项全能<select data-key="skillId" id="rs-branch"></select></label>
+            <label id="rs-alternate" hidden>十项全能<select data-key="skillId" id="rs-branch" name="atlas-rs-branch"></select></label>
             <div class="rt-fields">
-              <label>实际进化次数<select data-key="evolutions" id="rs-evolutions"></select></label>
-              <label>基础主技能等级<select data-key="skillLevel" id="rs-skill-lv"></select></label>
-              <label>主技能发动倍率<select data-key="skillBoost"><option value="1">× 1</option><option value="1.25">× 1.25</option><option value="1.5">× 1.5</option></select></label>
-              <label>金色副技能保底<select data-key="goldLocks"><option value="0">无保底</option><option value="1">第 1 个</option><option value="2">前 2 个</option><option value="3">前 3 个</option></select></label>
+              <label>实际进化次数<select data-key="evolutions" id="rs-evolutions" name="atlas-rs-evolutions"></select></label>
+              <label>基础主技能等级<select data-key="skillLevel" id="rs-skill-lv" name="atlas-rs-skill-lv"></select></label>
+              <label>主技能发动倍率<select data-key="skillBoost" name="atlas-rating-skillBoost"><option value="1">× 1</option><option value="1.25">× 1.25</option><option value="1.5">× 1.5</option></select></label>
+              <label>金色副技能保底<select data-key="goldLocks" name="atlas-rating-goldLocks"><option value="0">无保底</option><option value="1">第 1 个</option><option value="2">前 2 个</option><option value="3">前 3 个</option></select></label>
             </div>
             <div class="rt-toggles"><label><input type="checkbox" data-key="pityMode">计入主技能保底</label></div>
             <p>基础等级包含进化和种子，副技能加成另计。金色保底仅影响对照样本。</p>
@@ -399,10 +546,10 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
             <div class="rt-row"><h4>帮忙条件</h4><span id="rs-speed"></span></div>
             <div class="rt-fields">
               <label>全天固定活力（%）<input type="number" min="0" max="150" step="1" data-key="energy" inputmode="numeric"></label>
-              <label>队友奖励（不含自己）<select data-key="hb"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+              <label>队友奖励（不含自己）<select data-key="hb" name="atlas-rating-hb"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
               <label>睡眠时长（小时）<input type="number" min="0" max="24" step="0.25" data-key="sleepHours" inputmode="decimal"></label>
               <label>收取间隔（小时）<input type="number" min="0.25" max="24" step="0.25" data-key="checkHours" inputmode="decimal"></label>
-              <label>晚安缎带<select data-key="ribbon" id="rs-ribbon"></select></label>
+              <label>晚安缎带<select data-key="ribbon" id="rs-ribbon" name="atlas-rs-ribbon"></select></label>
               <label>基础持有量<input type="number" min="0" max="150" step="1" data-key="carryBase" inputmode="numeric" placeholder="0 为自动"></label>
             </div>
             <p id="rs-helper-total"></p><p id="rs-pack"></p>
@@ -436,7 +583,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   </header>
   <div id="ga-frame"><img id="ga-img" hidden alt="个体评价分享图预览"><span role="status" id="ga-busy">正在绘制评价图…</span></div>
   <div id="ga-styles" role="group" aria-label="卡片主题"><button type="button" data-theme="dusk" aria-pressed="true">星月夜</button><button type="button" data-theme="dawn" aria-pressed="false">晨曦</button></div>
-  <div id="ga-actions"><a id="ga-save" role="button" download>下载超清 PNG</a><button type="button" id="ga-send" hidden>分享</button></div>
+  <div id="ga-actions"><button type="button" id="ga-retry" hidden>重新生成</button><a id="ga-save" role="button" download>下载超清 PNG</a><button type="button" id="ga-send" hidden>分享</button></div>
   <p role="status" id="ga-note">3240 × 4320 · 手机可长按图片保存</p>
 </dialog>
 
@@ -473,12 +620,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   </div>
   <div id="sr-options" hidden>
   <div class="sr-filters">
-    <label>比较条件<select id="sr-mode"><option value="current">当前个体参榜</option><option value="base">全部中性性格</option><option value="clone">套用评级配置</option><option value="box">我的盒子</option></select></label>
-    <label>比较等级<select id="sr-level"><option value="">跟随评级</option><option>25</option><option>30</option><option>50</option><option>60</option><option>70</option><option value="80">80（推算）</option><option value="100">100（推算）</option></select></label>
-    <label>擅长项目<select id="sr-role"><option value="">全部专长</option><option>树果</option><option>食材</option><option>技能</option><option>全能</option></select></label>
-    <label>进化阶段<select id="sr-stage"><option value="all">所有阶段</option><option value="last">最终形态</option><option value="first">初始形态</option></select></label>
-    <label>捕捉岛屿<select id="sr-map"><option value="">全部岛屿</option></select></label>
-    <label id="sr-criterion"><span>属性</span><select id="sr-target"></select></label>
+    <label>比较条件<select id="sr-mode" name="atlas-sr-mode"><option value="current">当前个体参榜</option><option value="base">全部中性性格</option><option value="clone">套用评级配置</option><option value="box">我的盒子</option></select></label>
+    <label>比较等级<select id="sr-level" name="atlas-sr-level"><option value="">跟随评级</option><option>25</option><option>30</option><option>50</option><option>60</option><option>70</option><option value="80">80（推算）</option><option value="100">100（推算）</option></select></label>
+    <label>擅长项目<select id="sr-role" name="atlas-sr-role"><option value="">全部专长</option><option>树果</option><option>食材</option><option>技能</option><option>全能</option><option value="energy">能量型（评级）</option></select></label>
+    <label>进化阶段<select id="sr-stage" name="atlas-sr-stage"><option value="all">所有阶段</option><option value="last">最终形态</option><option value="first">初始形态</option></select></label>
+    <label>捕捉岛屿<select id="sr-map" name="atlas-sr-map"><option value="">全部岛屿</option></select></label>
+    <label id="sr-criterion"><span>属性</span><select id="sr-target" name="atlas-sr-target"></select></label>
   </div>
   <div class="sr-reset-line"><button type="button" id="sr-reset">重置筛选</button></div>
   </div>
@@ -506,12 +653,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <p id="sr-empty" hidden></p>
   <nav id="sr-paging" aria-label="强度排名翻页">
     <button type="button" id="sr-prev">上一页</button>
-    <select id="sr-page" aria-label="排名页码"></select>
+    <select id="sr-page" aria-label="排名页码" name="atlas-sr-page"></select>
     <button type="button" id="sr-next">下一页</button>
   </nav>
   <details id="sr-notes">
     <summary>排行和捕捉建议怎么算？</summary>
-    <p>全图鉴默认包含所有专长和进化阶段，按显示精度同分并列。「当前个体参榜」用正在评级的个体替代图鉴中相同形态，其他形态均为中性性格且没有副技能。「套用评级配置」会将性格、副技能和主技能等级应用到全图鉴。所有图鉴模式均沿用评级页的计算环境。</p>
+    <p>全图鉴默认包含所有专长和进化阶段，按显示精度同分并列。「当前个体参榜」用正在评级的个体替代图鉴中相同形态，其他形态均为中性性格且没有副技能。中性图鉴的主技能按初始等级加进化次数计算。「能量型」沿用个体评级的分类，仍可按游戏内专长筛选。「套用评级配置」会将性格、副技能和主技能等级应用到全图鉴。所有图鉴模式均沿用评级页的计算环境。</p>
     <p>盒子保留各自等级、个体属性及环境，按评级页的同一时长比较。筛选属性、技能或岛屿后，排名在所选范围内重新计算。名称搜索只定位，不改变名次。</p>
     <p>总能量包含树果、食材与可折算的技能能量。辅助技能没有可直接计入的能量时，技能能量列为 0。技能发动率按帮忙计算，含保底发动率额外计入长期保底修正。预计触发次数还受收取间隔、蓄积上限和满包影响。</p>
     <p>图鉴排行逐一比较已解锁的食材组合，展示对应指标最高的组合。评级对象与盒中个体使用自身食材组合。超过当前等级上限的结果供规划参考。缺少关键数据的形态不参与排名。</p>
@@ -522,7 +669,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 <section id="team" aria-labelledby="team-title">
   <div class="tm-row tm-title">
     <h2 id="team-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1a5.5 5.5 0 0111 0v1M4 7a2.5 2.5 0 000 5m16-5a2.5 2.5 0 010 5M2 19v-1q0-3 3-3m17 4v-1q0-3-3-3"/></svg>队伍分析</h2>
-    <div class="tm-opts"><select id="tm-select" aria-label="选择阵容"></select><button data-tm="new">新建</button><button data-tm="manage">管理</button><button data-tm="share">分享</button></div>
+    <div class="tm-opts"><select id="tm-select" aria-label="选择阵容" name="atlas-tm-select"></select><button data-tm="new">新建</button><button data-tm="manage">管理</button><button data-tm="share">分享</button></div>
   </div>
   <div id="tm-summary"></div>
   <div class="tm-panel tm-lineup">
@@ -554,11 +701,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
         <button id="lb-import" type="button">导入</button><input type="file" id="lb-file" accept="application/json,.json" hidden>
       </div>
     </div>
-    <p>保存在当前浏览器。换设备、换网址或清理浏览器前，可导出备份。</p>
+    <p>伙伴保存在当前浏览器。<button type="button" class="lib-link" data-open-library aria-haspopup="dialog">一起备份队伍与收藏 →</button></p>
+    <div hidden id="lb-rescue" role="status"><span></span><button type="button" id="lb-original">下载原始存档</button></div>
     <div id="lb-feedback" role="status" hidden></div>
     <div id="lb-controls" class="lb-between" hidden>
       <div class="lb-row"><input id="lb-query" type="search" placeholder="搜索昵称或宝可梦" aria-label="搜索我的盒子">
-        <select id="lb-order" aria-label="盒子排序"><option value="recent">最近添加</option><option value="percentile">同种百分位</option><option value="total">综合能量</option><option value="foodCount">食材数量</option><option value="skills">技能触发</option></select>
+        <select id="lb-order" aria-label="盒子排序" name="atlas-lb-order"><option value="recent">最近添加</option><option value="percentile">同种百分位</option><option value="total">综合能量</option><option value="foodCount">食材数量</option><option value="skills">技能触发</option></select>
       </div>
       <div class="lb-row"><button id="lb-clear" type="button" hidden>清空对比</button><a id="lb-rank" href="#strength">给盒中伙伴排行 ↑</a></div>
     </div>
@@ -583,7 +731,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <div class="cal-month">
    <div class="cal-tools">
      <button type="button" data-step="-1" aria-label="上个月"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-     <div class="cal-selects"><select aria-label="年份" id="cal-year"></select><select aria-label="月份" id="cal-month"></select></div>
+     <div class="cal-selects"><select aria-label="年份" id="cal-year" name="atlas-cal-year"></select><select aria-label="月份" id="cal-month" name="atlas-cal-month"></select></div>
      <button type="button" data-step="1" aria-label="下个月"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
      <button type="button" id="cal-now">今天</button>
    </div>
@@ -597,10 +745,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
    <p>收录从 2023 年 7 月开服至 2026 年 12 月 16 日已查到的游戏活动、企划、登场、赠礼与限时礼包。合并重复预告，部分线下联动仅限指定地区。后续日程以 <a target="_blank" rel="noopener noreferrer" href="https://www.pokemonsleep.net/zh/news/">官方网站</a> 新公告为准。</p>
    <p>睡眠活动按游戏当地时间显示，凌晨 03:59 结束的活动在月历中画到最后一个游戏日。全球统一的商店时段换算为北京时间。仅有发放日、开放日或公告日的记录，详见各条说明。</p>
    <p>活动规则、任务和礼包已按主题整理。较早的公告和部分任务奖励由历史存档补充，每条附有资料链接。价格与限购以游戏商店为准。</p>
+   <p>有官方公告和完整起止时间的活动、限时礼包可下载 .ics 文件。打开文件后，在日历中确认添加。每份文件只包含一条日程，后续变更请查看公告。</p>
  </details>
  <dialog id="cal-dialog" aria-labelledby="cal-detail-title">
-   <div class="cal-dhead"><div class="cal-dtop"><span id="cal-category"></span><button type="button" aria-label="关闭活动详情" id="cal-close" autofocus><svg viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
-   <h2 id="cal-detail-title"></h2><p id="cal-time"></p></div>
+   <div class="cal-dhead"><div class="cal-dtop"><span id="cal-category"></span><button type="button" id="cal-share" aria-live="polite">复制链接</button><button type="button" aria-label="关闭活动详情"  id="cal-close" autofocus><svg viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
+   <h2 id="cal-detail-title"></h2><p id="cal-time"></p>
+   <input id="cal-link-fallback" hidden readonly aria-label="选择并复制活动链接"></div>
    <div id="cal-tabs" role="group" aria-label="详情内容"></div>
    <div id="cal-content" tabindex="0"></div>
  </dialog>
@@ -624,16 +774,16 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
       </div>
     </div>
     <div class="dex-fields">
-      <label>研究岛屿<select id="dex-island"><option value="">全部岛屿</option></select></label>
-      <label>睡眠类型<select id="dex-sleep"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select></label>
-      <label>属性<select id="dex-type"><option value="">全部属性</option></select></label>
-      <label>可收集食材<select id="dex-food"><option value="">全部食材</option></select></label>
+      <label>研究岛屿<select id="dex-island" name="atlas-dex-island"><option value="">全部岛屿</option></select></label>
+      <label>睡眠类型<select id="dex-sleep" name="atlas-dex-sleep"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select></label>
+      <label>属性<select id="dex-type" name="atlas-dex-type"><option value="">全部属性</option></select></label>
+      <label>可收集食材<select id="dex-food" name="atlas-dex-food"><option value="">全部食材</option></select></label>
       <button type="button" id="dex-reset">重置筛选</button>
     </div>
   </div>
   <div class="dex-toolbar" id="dex-results">
     <h2 id="dex-count" role="status" aria-live="polite">宝可梦</h2>
-    <select id="dex-sort" aria-label="排列方式">
+    <select id="dex-sort" aria-label="排列方式" name="atlas-dex-sort">
       <option value="number">图鉴编号</option><option value="speed">帮忙最快优先</option>
       <option value="carry">携带量最高优先</option><option value="foodRate">食材率最高优先</option>
       <option value="skillRate">技能率最高优先</option>
@@ -643,7 +793,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <div id="dex-empty" hidden>没有找到符合条件的宝可梦。<button type="button" id="dex-show-all">查看全部</button></div>
   <nav class="dex-pagination" id="dex-pages" aria-label="翻阅图鉴">
     <button type="button" id="dex-prev">上一页</button>
-    <select id="dex-page" aria-label="页码"></select>
+    <select id="dex-page" aria-label="页码" name="atlas-dex-page"></select>
     <button type="button" id="dex-next">下一页</button>
   </nav>
   <div id="dex-tray" hidden>
@@ -667,7 +817,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 </section>
 <section id="kitchen" data-atlas-view="kitchen" hidden>
   <div class="night-banner nb-kitchen"><div class="night-copy">
-        <h1 id="kitchen-title">料理规划</h1><p>查看 81 道固定食谱，用背包库存安排下一餐。</p></div></div>
+        <h1 id="kitchen-title">料理规划</h1><p>查看 81 道固定食谱，按缺口推荐采集伙伴。</p></div></div>
   <div class="panel meal-filters">
     <div class="meal-toolbar">
       <div class="meal-categories" role="group" aria-label="料理类别">
@@ -687,10 +837,10 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
       <p id="meal-stock-error" class="meal-error" role="status"></p>
     </div>
     <div class="meal-fields">
-      <label class="meal-search">搜索食谱<input id="meal-query" type="search" placeholder="料理名或食材名" autocomplete="off"></label>
-      <label>指定食材<select id="meal-food"><option value="">全部食材</option></select></label>
+      <label class="meal-search">搜索食谱<input id="meal-query" type="search" placeholder="苹果 牛奶" enterkeyhint="search" autocomplete="off"></label>
+      <label>指定食材<select id="meal-food" name="atlas-meal-food"><option value="">全部食材</option></select></label>
       <label>锅容量<input id="meal-pot" type="number" inputmode="numeric" min="1" step="1" placeholder="不限"></label>
-      <label>排序方式<select id="meal-order"><option value="high">能量从高到低</option><option value="low">能量从低到高</option><option value="small">食材从少到多</option><option value="large">食材从多到少</option></select></label>
+      <label>排序方式<select id="meal-order" name="atlas-meal-order"><option value="high">能量从高到低</option><option value="low">能量从低到高</option><option value="small">食材从少到多</option><option value="large">食材从多到少</option><option value="gap">缺口最少</option></select></label>
       <label class="meal-ready"><input type="checkbox" id="meal-ready">只看还能做的</label>
     </div>
     <p id="meal-message" class="meal-error" role="status"></p>
@@ -729,6 +879,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <div class="meal-materials-label"><span>点食材查帮手</span><span>需要</span><span>还缺</span></div>
           <div id="meal-materials"></div>
           <p id="meal-gap" role="status"></p>
+          <button type="button" class="supply-start" id="meal-supply" aria-haspopup="dialog" hidden>按缺口推荐采集伙伴 →</button>
           <button type="button" id="meal-clear">清空备餐</button>
         </div>
       </div>
@@ -737,7 +888,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <details id="kitchen-notes" class="panel">
     <summary>料理数据与计算方法</summary>
     <p>收录 81 道有固定配方的料理。拌拌咖喱、拌拌沙拉和拌拌果汁没有固定用量。基础能量按配方与份数相加，未计入料理等级、场地加成、额外食材或大成功。</p>
-    <p>锅容量按单份必需食材计算。清单可同时规划多种类别，库存会先分配给清单中的料理。修改份数即可更新缺口，背包原有数量会保留。背包、锅容量和备餐清单保存在此浏览器中。</p>
+    <p>可用空格组合搜索食材和料理名。点料理名可查看并编辑背包库存。按缺口排序时，优先列出再做一份所缺食材总数最少的料理，缺口相同则优先展示基础能量高的料理。锅容量按单份必需食材计算。清单可同时规划多种类别，库存会先分配给清单中的料理。修改份数即可更新缺口，背包原有数量会保留。背包、锅容量和备餐清单保存在此浏览器中。</p>
     <p>配方和基础能量来自 <a href="https://github.com/bennyhe/pokeSleepCalc/blob/main/src/config/cookmenu.js" target="_blank" rel="noopener noreferrer">PokeSleepCalc</a>，料理与食材名称参考 <a href="https://pks.raenonx.cc/zh/meal" target="_blank" rel="noopener noreferrer">RaenonX 食谱一览</a>。</p>
   </details>
 </section>
@@ -842,19 +993,22 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     </div>
   </section>
   <section id="xp-plan-panel" aria-labelledby="xp-plan-tab" hidden>
+  <div id="xp-storage" role="status" hidden>
+    <p id="xp-recovery" hidden>有培养计划未能完整读取，已保留原存档。<button id="xp-get-original" class="xp-link-button" type="button">导出原存档</button></p>
+    <p id="xp-unsaved" hidden><span id="xp-warning"></span><button id="xp-get-current" class="xp-link-button" type="button">导出当前计划</button></p>
+  </div>
   <div class="xp-profile xp-box">
     <div class="xp-profile-title">
       <h3 class="xp-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5 9 11l4 4 7-8M14.5 7H20v5.5"/><path d="M4 20h16"/></svg>培养起点</h3>
     </div>
     <div class="xp-fields xp-profile-fields">
-      <label>经验类型<select id="xp-group"><option value="normal">普通宝可梦</option><option value="slow">大器晚成的宝可梦</option><option value="legendary">传说中的宝可梦</option><option value="mythical">幻兽</option></select></label>
+      <label>经验类型<select id="xp-group" name="atlas-xp-group"><option value="normal">普通宝可梦</option><option value="slow">大器晚成的宝可梦</option><option value="legendary">传说中的宝可梦</option><option value="mythical">幻兽</option></select></label>
       <label>当前等级<input id="xp-level" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
       <label>距下一级还需 EXP<input id="xp-remaining" type="number" inputmode="numeric" min="0" step="1" aria-describedby="xp-remaining-hint"><small id="xp-remaining-hint">刚升级可留空</small></label>
-      <label>性格经验效果<select id="xp-nature"><option value="normal">正常</option><option value="up">加经验</option><option value="down">减经验</option></select></label>
+      <label>性格经验效果<select id="xp-nature" name="atlas-xp-nature"><option value="normal">正常</option><option value="up">加经验</option><option value="down">减经验</option></select></label>
       <label>午睡岛已获得经验<input id="xp-banked" type="number" inputmode="numeric" min="0" step="1" placeholder="0（选填）" aria-describedby="xp-banked-hint"><small id="xp-banked-hint">填写尚未计入当前等级的 EXP</small></label>
-      <label>现有糖果数量<input id="xp-stock" type="number" inputmode="numeric" min="0" step="1" placeholder="选填" aria-describedby="xp-stock-hint"><small id="xp-stock-hint">用于核算还缺多少颗</small></label>
+      <label class="xp-ticket"><input id="xp-continue" type="checkbox">继续当前寄放</label>
     </div>
-    <label class="xp-ticket"><input id="xp-continue" type="checkbox">继续当前寄放</label>
     <div id="xp-cont-fields" class="xp-cont-fields" hidden>
       <p>填写岛上面板显示的累计经验和已经过的天数。首步选择午睡岛时，只填接下来要寄放的时长。若首步喂糖，则先按已寄放的时长取回。</p>
       <div class="xp-fields"><label>已连续寄放天数<input type="number" min="0" step="any" id="xp-prior-days" placeholder="可填小数"></label><label>已开启午睡券剩余小时<input type="number" min="0" step="any" id="xp-prior-ticket" placeholder="0（选填）"></label></div>
@@ -889,7 +1043,17 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
           <progress id="xp-progress-bar" max="100" value="0" aria-labelledby="xp-progress-title" aria-describedby="xp-progress-detail"></progress>
         </div>
         <dl><div class="xp-gain"><dt>实际增加经验</dt><dd id="xp-gain">—</dd></div><div><dt>岛上已有经验</dt><dd id="xp-bank-gain">—</dd></div><div><dt>计划内午睡经验</dt><dd id="xp-nap-gain">—</dd></div><div><dt>喂糖经验</dt><dd id="xp-candy-gain">—</dd></div><div class="xp-cost"><dt>实际使用糖果</dt><dd id="xp-used">—</dd></div><div class="xp-cost"><dt>消耗梦之碎片</dt><dd id="xp-shards">—</dd></div></dl>
-        <p id="xp-stock-result" class="xp-stock-note" hidden></p>
+        <div class="xp-fields xp-budget">
+          <label>现有糖果数量
+            <input id="xp-stock" type="number" inputmode="numeric" min="0" step="1" placeholder="选填" aria-describedby="xp-stock-result">
+            <small id="xp-stock-result" class="xp-stock-note" hidden></small>
+          </label>
+          <label>现有梦之碎片
+            <input id="xp-wallet" type="number" inputmode="numeric" min="0" step="1" placeholder="选填" aria-describedby="xp-wallet-result">
+            <small id="xp-wallet-result" class="xp-stock-note" hidden></small>
+          </label>
+        </div>
+        <p id="xp-limit" aria-live="polite" hidden></p>
         <p id="xp-recap-note" class="xp-recap-note" aria-live="polite"></p>
         <button id="xp-follow" type="button">从培养后等级继续计算</button>
       </section>
@@ -901,6 +1065,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 <footer class="wrap"><span>眠岛手记 · Pokémon Sleep 玩家工具</span>
 <a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
+<button type="button" class="lib-link" data-open-library aria-haspopup="dialog">存档迁移</button>
 <details id="atlas-privacy" hidden>
   <summary>访问统计设置</summary>
   <div class="atlas-privacy-info"><strong>匿名访问统计</strong>
@@ -910,13 +1075,13 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   </div>
 </details>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
-<script src="./atlas-art.js?v=d03270545aa1"></script>
-<script src="./atlas-core.js?v=65ea5625e7ed"></script>
-<script src="./encounter-data.js?v=9104c5e5e5b5"></script>
-<script src="./enc-sim.js?v=c35b5e1472e8"></script>
+<script src="./atlas-art.js?v=0cec7db6f8f3"></script>
+<script src="./atlas-core.js?v=71c40fb3b2e4"></script>
+<script src="./encounter-rows.js?v=a7ad236aa871"></script>
+<script src="./enc-sim.js?v=07ea17139b85"></script>
 <script src="./skill-data.js?v=26a34ae30f66"></script>
 <script src="./skill-view.js?v=4f07caa553ba"></script>
-<script src="./calendar-data.js?v=141c0994a39b"></script>
-<script src="./calendar.js?v=681f70e5f88c"></script>
-<script src="./atlas-tools.js?v=64b6595ebaf1"></script>
+<script src="./calendar-data.js?v=add1f8a31f06"></script>
+<script src="./calendar.js?v=e6a205e7b4b6"></script>
+<script src="./atlas-tools.js?v=3d5373c9d773"></script>
 </body></html>

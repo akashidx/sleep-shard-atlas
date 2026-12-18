@@ -151,7 +151,7 @@
      ${found?'<div class="tc-proposal">'+parts+'</div><button class="tm-primary" type="button" id="tc-apply">应用建议轮换</button>':'<p>本轮没有找到能量更高的组合。可以调整时段或补充候补。</p>'}
      <p>试算了 ${tests} 组搭配。逐段填空和换位${alternatives.length>1?'，并尝试在就寝时换班':''}。${t.cooked?'按原料能量筛选后，用料理排程复核。':''}结果仅代表本轮搜索。</p>`);
    if(found)document.getElementById('tc-apply').onclick=()=>{
-     close();edit(x=>{x.sessions=selected;A.setSlot(0)},'已应用轮换建议');
+     close();edit(x=>{x.sessions=selected;if(A.periodView.id!=='whistle')A.setSlot(0)},'已应用轮换建议');
    };
  }
 
@@ -160,7 +160,7 @@
    const t={...src};
    if(common){t.env=team().env;t.cook=team().cook}
    if(lv)t.members=src.members.map(m=>({...m,config:{...m.config,level:lv}}));
-   t.cooked=team().cooked;
+   t.cooked=team().cooked;t.sundayCooked=team().sundayCooked;
    const self=i===A.index,v=self&&!lv?A.periodView:A.project(t,sim(t));
    const n=v.n,values=v.parts,r=v.data.totals;
    return {i,t,self,values,r,all:v.total,berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
@@ -174,7 +174,7 @@
    const best=list[0],second=list[1],winner=best.self?second:best;
    const names=i=>esc(A.teams[i].name)+(A.teams.some((v,j)=>i!==j&&v.name===A.teams[i].name)?' #'+(i+1):'');
    const intro=`<div class="tm-opts tc-controls">${tabs('tcEnv',{same:'统一环境',own:'各自环境'},common?'same':'own')}
-     <select id="tc-level" aria-label="对照等级">${[0,25,30,50,60,65,75,100].map(v=>A.opt(v,v?'统一 Lv.'+v:'实际等级',lv)).join('')}</select>
+     <select id="tc-level" aria-label="对照等级">${[0,25,30,50,60,65,70,75,80,100].map(v=>A.opt(v,v?'统一 Lv.'+v:'实际等级',lv)).join('')}</select>
      <select id="tc-axis" aria-label="对照指标">${A.options(labels,sort)}</select>${btn('tcCopy','复制本队试改')}</div>`;
    if(!second){
      pane.innerHTML=`<div class="tm-row"><div><h3>比较不同搭配</h3><p>复制当前队伍后，试着替换伙伴或调整轮换，这里会显示两队差距。</p></div>${btn('tcCopy','复制本队试改','','tm-primary')}</div>`;
@@ -211,7 +211,7 @@
  Object.assign(A.actions,{
    tcSplit:()=>split(-1),tcMove:()=>split(A.slot),
    tcDrop:()=>{if(A.slot>0)edit(t=>{t.sessions.splice(A.slot,1);A.setSlot(A.slot-1)},'已并入前一时段')},
-   tcPick:i=>pick(+i),tcOptimize:optimize,tcEnv:i=>{common=i==='same';duel()},tcUse:i=>A.select(+i),
+   tcPick:i=>pick(+i),tcOptimize:optimize,tcEnv:i=>{common=i==='same';duel()},tcUse:i=>A.select(+i,A.periodView.id==='whistle'),
    tcCopy:()=>{
      const t=clone(team());t.name=t.name.slice(0,21)+' · 方案 '+(A.teams.length+1);t.demo=false;
      A.create(t,'已复制。可在上方调整伙伴或设定');

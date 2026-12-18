@@ -7,7 +7,7 @@ const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
 const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
-const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked});
+const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked,sundayCooked:t.sundayCooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
@@ -76,8 +76,8 @@ function unpack(t){
    ok(own(x)&&typeof x.at==='number'&&x.at<=23.75&&(i?x.at>sessions[i-1].at:x.at===0));
    ok(Array.isArray(x.idx)&&x.idx.length<=5&&new Set(x.idx).size===x.idx.length&&x.idx.every(j=>Number.isInteger(j)&&j>=0&&j<members.length));
  });
- ok(typeof t.cooked==='boolean');
- const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked});
+ ok(typeof t.cooked==='boolean'&&(t.sundayCooked===undefined||typeof t.sundayCooked==='boolean'));
+ const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
  for(const key of ['env','cook'])for(const k of Object.keys(t[key]))ok(same(t[key][k],normalized[key][k]));
  return normalized;
 }
@@ -100,7 +100,7 @@ const importForm='<div class="ts-block"><label for="ts-code">导入队伍或伙�
 function manage(message=''){
  dialog('队伍管理','<form id="ts-rename"><label for="ts-name">当前队名</label><div class="ts-line"><input id="ts-name" required maxlength="28" autocomplete="off" value="'+esc(team().name)+'"><button type="submit">保存名称</button></div></form>'+
   '<div class="tm-opts">'+action('Duplicate','复制队伍')+action('Demo','添加示例')+action('Ask','删除当前队伍')+'</div>'+
-  importForm+'<div class="ts-block">'+action('Export','备份全部 '+A.teams.length+' 支队伍 · JSON')+'<small>导入会新增队伍，保留已有阵容。备份不含盒子关联。</small></div>');
+  importForm+'<div class="ts-block">'+(A.recovery?action('Recovery','导出原存档'):'')+action('Export','备份全部 '+A.teams.length+' 支队伍 · JSON')+'<small>导入会新增队伍，保留已有阵容。备份不含盒子关联。</small></div>');
  el('rename').onsubmit=e=>{
    e.preventDefault();const name=el('name').value.trim();
    if(!name){notify('请输入队名');el('name').focus();return}
@@ -172,12 +172,13 @@ Object.assign(A.actions,{
  tsDemo:()=>{close();A.create(A.sample(),'已加入示例队伍')},
  tsAsk:()=>dialog('删除队伍',row(team())+'<p>将删除这支队伍及其排程，盒子中的伙伴会保留。</p><div class="tm-opts tm-foot">'+action('Return','取消')+action('Remove','确认删除')+'</div>'),
  tsRemove:()=>{close();A.removeTeam()},
+ tsRecovery:()=>{if(A.recovery)download(new Blob([A.recovery],{type:'application/json'}),'队伍原存档.json')},
  tsExport:()=>download(new Blob([JSON.stringify({v:1,teams:A.teams.map(localTeam)},null,2)],{type:'application/json'}),'队伍备份-'+new Date().toISOString().slice(0,10)+'.json'),
  tsFile:()=>el('file').click(),tsPreview:()=>preview(el('code').value),tsReturn:()=>manage(),
  tsCopy:()=>copy(false),tsLink:()=>copy(true),
  tsPicture:async(_,b)=>{b.disabled=true;try{await picture()}catch{notify('分析图生成失败，请重新尝试。')}finally{b.disabled=false}}
 });
-A.shareMember=i=>{const m=team().members[i];if(m)share(m)};
+A.shareMember=(i,m=team().members[i])=>{if(m)share(m)};
 A.handleLink=()=>{
  const url=new URL(location.href);
  if(!url.searchParams.has('squad'))return;

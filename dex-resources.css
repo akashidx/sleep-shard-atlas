@@ -158,3 +158,8 @@
   #dex #dr-panel .dr-subfilters button{font-size:12px}
   #dr-panel :is(.dr-results,.dr-level){padding:11px}
 }
+
+@media(max-width:820px) {
+  #dex #dr-panel .dr-search :is(input,select),#dex #dr-panel #dr-pick {font-size:16px}
+  #dex #dr-panel .dr-picker .dr-all {padding-inline:6px}
+}

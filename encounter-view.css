@@ -315,3 +315,100 @@ body.field-guide #encounter {
   #encounter .enc-meta dd {font-size: 14px;}
   #encounter .fg-gallery-name {font-size: 12px;}
 }
+
+/* Compare the same targets across islands, reflowing the island label on mobile. */
+#enc-multi {
+  font:inherit;
+  font-size:14px;
+  color:var(--enc-ink);
+  margin:0 0 18px;
+  line-height:1.5;
+  border-bottom:1px solid var(--enc-line);
+  scroll-margin-top:94px;
+}
+#enc-multi:not([open]) {border:0}
+#enc-multi summary {
+  display:flex; align-items:center; gap:8px; padding:9px 12px;
+  min-height:44px; border-radius:11px; background:#edf2ff;
+  color:#3253c6; font-size:15px; font-weight:700; cursor:pointer;
+  list-style:none;
+}
+#enc-multi summary::-webkit-details-marker {display:none}
+#enc-multi summary svg {width:20px;height:20px}
+#enc-multi summary svg:last-child {margin-left:auto;width:17px}
+#enc-multi[open] summary svg:last-child {transform:rotate(180deg)}
+#em-count {font-size:13px;font-weight:550;color:var(--enc-muted)}
+#enc-multi :is(button,input,select) {
+  min-width:0; max-width:100%; min-height:44px;
+  border-radius:10px; background-color:white; color:#3253c6; box-shadow:none;
+  border:1px solid #d3ddef; font:inherit; line-height:1.4; font-weight:650;
+  padding:7px 11px; cursor:pointer; touch-action:manipulation; scroll-margin-block:100px;
+}
+#enc-multi input {width:100%;padding:8px 10px;font-weight:450;cursor:text;color:var(--enc-ink);font-size:16px}
+#enc-multi input::-webkit-search-cancel-button {appearance:auto}
+#enc-multi select {padding-right:27px}
+#enc-multi :is(button,input,select):disabled {color:#647594;background-color:#f6f8fc;cursor:default;opacity:1}
+#enc-multi :is(button,input,select,summary):focus-visible {outline:2px solid #4364df;outline-offset:2px}
+#enc-multi [hidden] {display:none!important}
+#enc-multi p {margin:6px 0 12px;line-height:1.6;color:var(--enc-muted);font-size:13px}
+#enc-multi .em-line,#em-choices {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;margin:7px 0}
+#em-choices {max-height:170px;overflow:auto;padding:4px;scrollbar-width:thin}
+#em-choices button {display:flex;align-items:center;gap:5px;text-align:left}
+#enc-multi small {color:var(--enc-muted);font-size:12px;font-weight:500}
+#enc-multi img {flex:none;object-fit:contain}
+#enc-multi #em-tonight,#enc-multi #em-current {border:none;padding:4px 0;background:none}
+#em-tonight {margin-left:auto}
+#em-basis,#em-choices>span {font-size:13px;color:var(--enc-muted)}
+#enc-multi .em-search {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-bottom:10px}
+#enc-multi #em-stars[aria-pressed=true] {background:#fff6dc;color:#8b5306;border-color:#f1cc6d}
+#em-result {color:#3153c6;font-weight:700}
+#em-picks,.em-row {
+  display:grid;
+  grid-template-columns:minmax(130px,1fr) repeat(var(--em-size),minmax(0,1fr));
+  gap:5px;
+}
+#em-picks:not(:empty)::before {content:'目标 / 睡眠类型\A采样睡意之力';white-space:pre-wrap;align-self:center;color:var(--enc-muted);font-size:13px}
+#enc-multi #em-picks button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:relative; padding:5px 2px; line-height:1.4;
+  overflow-wrap:anywhere; text-wrap:balance; color:var(--enc-ink);
+}
+#em-picks button span {position:absolute;top:0;right:6px;font-size:17px;color:var(--enc-muted)}
+#em-picks b {font-size:14px;margin:2px 0}
+#enc-multi .em-row {align-items:stretch;border-top:1px solid #e8edf6;padding:5px 0}
+#enc-multi .em-row[data-best=true] {background:var(--enc-wash)}
+#enc-multi .em-row>div {display:flex;flex-direction:column;justify-content:center;padding:2px 5px}
+#enc-multi .em-row>:is(button,span) {
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  color:var(--enc-ink); font-variant-numeric:tabular-nums;
+  background:transparent; border:1px solid transparent; padding:4px 0;
+}
+#enc-multi .em-row img {display:none}
+#enc-multi .em-row .ec-source-chip {font-size:11px;color:#12725e;background:#ddf4eb;line-height:1.35;margin:0;font-weight:700}
+#enc-multi .em-row .ec-source-chip[data-simulated=true] {color:#8a5314;background:#fff0cf}
+#enc-multi .em-row [data-high=true] {color:#274bbb}
+#enc-multi .em-row [data-high=true] b {font-weight:800}
+@media(hover:hover){
+  #enc-multi button:not(:disabled):hover,#enc-multi #em-picks button:hover,#enc-multi .em-row button:hover {color:#274bbb;background:#eff4ff;border-color:#aec0ef}
+}
+@media(max-width:730px){
+  #enc-multi #em-picks,#enc-multi .em-row {grid-template-columns:repeat(var(--em-size),minmax(0,1fr));gap:4px}
+  #em-picks:not(:empty)::before {display:none}
+  #enc-multi .em-row>div {grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}
+  #enc-multi .em-row>:is(button,span) {flex-direction:column;line-height:1.35;gap:1px}
+  #enc-multi .em-row img {display:block;width:24px;height:24px}
+  #enc-multi #em-picks button {font-size:13px}
+  #enc-multi #em-picks b {font-size:13px}
+  #enc-multi #em-picks small {font-size:12px}
+  #enc-multi .em-line {gap:4px 7px}
+}
+@media(max-width:390px) {
+  #enc-multi {font-size:13px}
+  #enc-multi #em-picks,#enc-multi .em-row {gap:2px}
+  #enc-multi .em-row b,#enc-multi #em-picks b {font-size:12px}
+  #enc-multi #em-picks small {font-size:11px}
+  #enc-multi #em-picks button span {right:2px}
+  #enc-multi input {padding-inline:5px}
+  #enc-multi #em-stars {padding-inline:7px}
+}
+

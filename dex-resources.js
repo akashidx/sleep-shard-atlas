@@ -11,7 +11,7 @@
   const groups=['全部','咖喱与浓汤','沙拉','点心与饮料'];
   const berryPower=(base,level)=>Math.round(Math.max(base+level-1,base*Math.pow(1.025,level-1)));
   const number=n=>n.toLocaleString('zh-CN');
-  const photo=(src,w)=>'<img alt="" width="'+w+'" height="'+w+'" src="'+src+'">';
+  const photo=(src,w)=>'<img loading="lazy" decoding="async" alt="" width="'+w+'" height="'+w+'" src="'+src+'">';
   const button=(attr,label)=>'<button type="button" '+attr+'>'+label+'</button>';
   const helperOrder=(a,b)=>b.berryQty-a.berryQty || a.seconds-b.seconds || a.number-b.number;
   const slots=(p,id)=>[1,30,60].map(lv=>p.ingredients[lv]?.find(row=>row[0]===id)?.[1] || 0);
@@ -59,7 +59,9 @@
   function matches(x){
     if (!filterText) return true;
     const names=x.sources.map(p=>p.name+' '+p.english+' '+p.traditional).join(' ');
-    return [x.name,x.type||aliases[Number(x.id)],names].join(' ').toLowerCase().includes(filterText);
+    const type=x.type?x.type+'系 '+x.type+'属性':aliases[Number(x.id)];
+    const keys=[x.name,type,names].join(' ').normalize('NFKC').toLowerCase();
+    return filterText.split(/\s+/).every(term=>keys.includes(term));
   }
   function entries(){
     const rows=lists[book].filter(matches);
@@ -70,11 +72,21 @@
   function renderList(){
     const rows=entries();
     list.innerHTML=rows.map(x=>button('data-pick-resource="'+x.id+'" aria-pressed="'+(x===selected[book])+'"',
-      photo(x.art,38)+'<span><strong>'+x.name+'</strong><small>'+(x.type?x.type+' · Lv.'+level+' · ':'基础 ')+
-      '<b>'+power(x)+'</b></small></span>')).join('') ||
+      photo(x.art,38)+'<span><strong>'+x.name+'</strong><small>'+(order==='sources'?
+        '来源 <b>'+x.sources.length+'</b> 只':(x.type?x.type+' · Lv.'+level+' · ':'基础 ')+'<b>'+power(x)+'</b>')+
+      '</small></span>')).join('') ||
       '<p class="dr-none">没有匹配项。'+button('data-reset-resources','清除搜索')+'</p>';
-    picker.innerHTML=lists[book].map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
-    picker.value=selected[book].id;
+    const current=selected[book], matched=rows.includes(current);
+    picker.innerHTML=rows.map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
+    if (!matched) {
+      const opt=new Option(current.name,current.id);
+      opt.disabled=true;
+      picker.prepend(opt);
+    }
+    picker.value=current.id;
+    picker.disabled=!rows.length;
+    for (const b of panel.querySelectorAll('[data-move]')) b.disabled=!rows.length || (matched && rows.length===1);
+    get('.dr-all').textContent=filterText?'筛选 '+rows.length:'总览';
   }
   function levelCells(){
     return Array.from({length:100},(_,i)=>button('data-choose-level="'+(i+1)+'" aria-pressed="'+(level===i+1)+'"',
@@ -82,6 +94,7 @@
   }
   function renderDetail(){
     const x=selected[book], berry=book==='berry';
+    const keepChartOpen=detail.querySelector('.dr-chart')?.open;
     const badge=berry ? x.type+'属性' : x.recipes.length+' 道料理';
     const meta=berry ? '<div><span>单颗能量</span><b id="dr-energy">'+power(x)+'</b></div>'+
       '<div><span>喜好 ×2</span><b id="dr-loved">'+2*power(x)+'</b></div>' :
@@ -96,7 +109,10 @@
       '<input id="dr-range" type="range" min="1" max="100" value="'+level+'" aria-label="拖动选择帮手等级">'+
       '<details class="dr-chart"><summary>查看全部 100 级能量表</summary><div>'+levelCells()+'</div></details>'+
       '<p class="dr-note">不含场地加成。Lv.71–100 为推算值。</p></div>':'');
-    if (berry) updateLevel(level);
+    if (berry) {
+      updateLevel(level);
+      if (keepChartOpen) get('.dr-chart').open=true;
+    }
   }
   function updateLevel(v,editing=false){
     level=Math.max(1,Math.min(100,Math.round(v)||1));
@@ -106,10 +122,16 @@
     get('#dr-loved').textContent=2*power(selected.berry);
     get('[data-step="-1"]').disabled=level===1;
     get('[data-step="1"]').disabled=level===100;
-    for (const b of panel.querySelectorAll('[data-choose-level]')) b.setAttribute('aria-pressed',String(Number(b.dataset.chooseLevel)===level));
-    const rows=entries();
-    if (order==='power') renderList();
-    else rows.forEach((x,i)=>{list.children[i].querySelector('small').innerHTML=x.type+' · Lv.'+level+' · <b>'+power(x)+'</b>';});
+    for (const b of panel.querySelectorAll('[data-choose-level][aria-pressed=true]')) b.setAttribute('aria-pressed','false');
+    for (const b of panel.querySelectorAll('[data-choose-level="'+level+'"]')) b.setAttribute('aria-pressed','true');
+    if (order==='sources') return;
+    // Berry power is strictly increasing with base power at every level.
+    // Only the numbers change. Keep the same icons, selection and scroll position.
+    entries().forEach((x,i)=>{
+      const line=list.children[i].querySelector('small');
+      line.firstChild.data=x.type+' · Lv.'+level+' · ';
+      line.querySelector('b').textContent=power(x);
+    });
   }
   function renderSources(x){
     const berry=book==='berry', id=Number(x.id);
@@ -167,8 +189,8 @@
     if (panel.hidden) return;
     search.value=filterText='';
     order=get('#dr-sort').value='default';
-    search.placeholder=key==='berry'?'树果、属性或宝可梦':'食材或宝可梦';
-    search.setAttribute('aria-label','搜索'+search.placeholder);
+    search.placeholder=key==='berry'?'树果或属性':'食材或宝可梦';
+    search.setAttribute('aria-label',key==='berry'?'搜索树果、属性或宝可梦':'搜索食材或宝可梦');
     if (item) {category=0;section='recipes';}
     choose(item||selected[book],scroll);
   }
@@ -182,9 +204,12 @@
     const b=event.target.closest('button');
     if (b && book!==b.dataset.book) switchBook(b.dataset.book);
   });
-  search.addEventListener('input',()=>{filterText=search.value.trim().toLowerCase();renderList();});
+  search.addEventListener('input',()=>{filterText=search.value.normalize('NFKC').trim().toLowerCase();renderList();});
   get('#dr-sort').addEventListener('change',e=>{order=e.target.value;renderList();});
-  picker.addEventListener('change',()=>choose(lists[book].find(x=>x.id===picker.value)));
+  picker.addEventListener('change',()=>{
+    const item=entries().find(x=>x.id===picker.value);
+    if (item) {toggleIndex(false);choose(item);}
+  });
   panel.addEventListener('input',e=>{
     if (e.target.id==='dr-range') updateLevel(Number(e.target.value));
     if (e.target.id==='dr-lv' && e.target.value) updateLevel(Number(e.target.value),true);
@@ -199,11 +224,13 @@
       const item=lists[book].find(x=>x.id===d.pickResource);
       toggleIndex(false);
       choose(item,detail.getBoundingClientRect().top<0);
-      list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      (picker.offsetWidth?picker:list.querySelector('[aria-pressed=true]'))?.focus({preventScroll:true});
     }
     if (d.move){
-      const array=lists[book];
-      choose(array[(array.indexOf(selected[book])+Number(d.move)+array.length)%array.length]);
+      const array=entries(), index=array.indexOf(selected[book]), step=Number(d.move);
+      if (!array.length) return;
+      const next=index<0?(step>0?0:array.length-1):(index+step+array.length)%array.length;
+      choose(array[next]);
     }
     if (d.resetResources!=null) {search.value=filterText='';renderList();search.focus();}
     if (d.chooseLevel) updateLevel(Number(d.chooseLevel));
@@ -225,10 +252,7 @@
       const dish=kitchen.recipes.find(r=>r.id===Number(d.dish));
       const link=document.querySelector('a[href="#kitchen"]');
       if(link) link.click();else location.hash='kitchen';
-      document.getElementById('meal-reset').click();
-      const q=document.getElementById('meal-query');
-      q.value=dish.name;q.dispatchEvent(new Event('input',{bubbles:true}));
-      requestAnimationFrame(()=>q.scrollIntoView({block:'center',behavior:'instant'}));
+      window.openMealRecipe(dish.id);
     }
   });
 })();

@@ -450,3 +450,19 @@ background:radial-gradient(circle at calc(100% - 68px) 50%,#fff1 0 48px,#fff4 49
 #xp-q-real[open]+p{display:none}
 #experience .xp-recap.xp-box{background:white;border:1px solid var(--xp-line);border-radius:20px}
 @media(max-width:760px){#xp-q-custom{display:inline;margin-left:8px}}
+
+/* Show the balances next to the full plan costs. */
+#experience .xp-profile-fields .xp-ticket{grid-column:auto;align-self:center;min-height:44px}
+#experience .xp-profile-fields{margin-bottom:12px}
+#experience .xp-budget{margin-top:13px;padding-top:13px;border-top:1px solid var(--xp-line);grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#experience .xp-budget .xp-stock-note{margin-top:0;font-size:13px;overflow-wrap:anywhere}
+#experience .xp-budget input[aria-invalid=true]+small{color:#aa3938}
+#experience #xp-limit,#experience #xp-storage{padding:10px 14px;font-size:14px;line-height:1.6;border-radius:11px;background:#fff6e5;color:#8e5017}
+#experience #xp-limit{margin:10px 0 0}
+#experience #xp-storage{margin:0 0 14px}
+#experience #xp-storage p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#experience #xp-storage p+p{margin-top:8px}
+@media (max-width:620px){
+  #experience .xp-step-tools button{min-width:40px;min-height:40px}
+  #experience .xp-step-head{flex-wrap:wrap}
+}

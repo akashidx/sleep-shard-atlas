@@ -11,6 +11,7 @@
       if (excluded.has(i)) excluded.delete(i);
       else excluded.add(i);
       draw();
+      saveTarget();
     });
     get('days').append(b);
     return b;
@@ -22,6 +23,28 @@
   tag.id='hunt-origin';
   tag.className='ec-source-chip';
   get('title').append(tag);
+  const huntKey='sleep-atlas.hunt.v1';
+  function saveTarget() {
+    try {
+      localStorage.setItem(huntKey, JSON.stringify({species:species.value,island:island.value,excluded:[...excluded]}));
+    } catch { /* Storage may be disabled. Keep this session usable. */ }
+  }
+  function restoreTarget() {
+    let saved, legacy;
+    try {
+      saved=JSON.parse(localStorage.getItem(huntKey));
+      if(!saved)legacy=JSON.parse(localStorage.getItem('sleep-atlas.week.v1'))?.draft;
+    } catch { /* Restore defaults on a bad saved draft. */ }
+    const id=saved?.species??legacy?.['hunt-species'];
+    if(typeof id==='string'&&catalog.has(id)){
+      species.value=id;
+      if(Array.isArray(saved?.excluded)){
+        excluded=new Set(saved.excluded.filter(i=>Number.isInteger(i)&&i>=0&&i<buttons.length));
+      }
+      selectIsland(saved?.island??legacy?.['hunt-island']);
+      if(legacy)saveTarget();
+    }else selectIsland();
+  }
   function draw() {
     const entry = catalog.get(species.value);
     if (!entry) return;
@@ -49,9 +72,10 @@
       } else {gaps++;btn.title='睡意之力无效或超出已收录范围';}
       btn.lastElementChild.textContent=caption;
     });
-    get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):'请选择要计入的夜晚';
-    get('value').textContent=nights?(100*(1-miss)).toFixed(2)+'%':'—';
-    get('explain').textContent='沿用上方每天的能量和分数，假设选中的夜晚都是「'+entry.sleep+'」。点击日期可排除或重新计入。';
+    get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):gaps===buttons.length?'本周暂无可计算的夜晚':'请选择要计入的夜晚';
+    const rounded=(100*(1-miss)).toFixed(2);
+    get('value').textContent=!nights?'—':miss>0&&rounded==='100.00'?'>99.99%':rounded+'%';
+    get('explain').textContent='沿用上方每天的能量和分数，按「'+island.value+'」和「'+entry.sleep+'」估算。点击日期可排除或重新计入。';
     get('note').textContent=(gaps?gaps+' 晚缺少有效采样，未计入。':'')+'按各晚相互独立估算，使用最近采样点。结果为 1 减去各晚都没遇到的概率，未计入活动或熏香。';
   }
   function selectIsland(preferred) {
@@ -62,13 +86,16 @@
     get('img').src=window.AtlasArt?.pokemon?.[entry.id]||entry.portrait||window.AtlasArt?.pokemon?.[number(entry)]||'';
     draw();
   }
-  island.addEventListener('change',draw);
-  species.addEventListener('change',()=>selectIsland());
+  island.addEventListener('change',()=>{draw();saveTarget();});
+  species.addEventListener('change',()=>{selectIsland();saveTarget();});
   document.addEventListener('atlas:week-powers',e=>{powers=e.detail;draw();});
   document.getElementById('enc-to-week').addEventListener('click',()=>{
     species.value=document.getElementById('enc-species').value;
     excluded.clear();
     selectIsland(document.getElementById('enc-island').value);
+    saveTarget();
   });
-  selectIsland();
+  restoreTarget();
+  // Also hydrate when the calculator bundle was deferred until after week.init().
+  document.dispatchEvent(new Event('atlas:request-week-powers'));
 })();

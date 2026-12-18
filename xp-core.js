@@ -86,7 +86,7 @@
     const ceiling = curves[state.group][cap];
     return fromTotal(state.group, state.total + Math.min(ceiling - state.total, exp));
   }
-  function feed(input, qty, to, nature, mode) {
+  function feed(input, qty, to, nature, mode, wallet = Infinity) {
     const start = checkedState(input);
     const rates = candyRates(mode);
     const values = choose(natureValues, nature, "经验性格");
@@ -96,7 +96,8 @@
       const base = values[state.level < 25 ? 0 : state.level < 30 ? 1 : 2];
       const each = Math.round(base * rates.xp / 10);
       const cost = Math.round(price[state.level] * rates.shards / 10);
-      const take = Math.min(qty - used, Math.ceil(state.remaining / each));
+      const take = Math.min(qty - used, Math.ceil(state.remaining / each), Math.floor((wallet - shards) / cost));
+      if (!take) break;
       const amount = take * each;
       used += take;
       shards += take * cost;
@@ -109,6 +110,14 @@
   function candy(input, qty, nature = "normal", mode = "normal") {
     integer(qty, 0, Number.MAX_SAFE_INTEGER, "糖果数量");
     return feed(input, qty, cap, nature, mode);
+  }
+  // Stop before the first unaffordable candy. A missing balance is unconstrained.
+  function affordable(input, qty, {stock, wallet} = {}, nature = "normal", mode = "normal") {
+    integer(qty, 0, Number.MAX_SAFE_INTEGER, "糖果数量");
+    if (stock !== undefined) integer(stock, 0, Number.MAX_SAFE_INTEGER, "现有糖果数量");
+    if (wallet !== undefined) integer(wallet, 0, Number.MAX_SAFE_INTEGER, "现有梦之碎片");
+    const run = feed(input, Math.min(qty, stock ?? Infinity), cap, nature, mode, wallet);
+    return {...run, unused:qty - run.used};
   }
   function target(input, level, nature = "normal", mode = "normal") {
     integer(level, 1, cap, "目标等级");
@@ -127,5 +136,5 @@
     const nap = {normalDays, boostDays, tickets:boostDays / 7, normalRate, boostRate};
     return {...result, required, nap};
   }
-  return Object.freeze({cap, modes, need, create, applyExp, candy, target, quick});
+  return Object.freeze({cap, modes, need, create, applyExp, candy, affordable, target, quick});
 });

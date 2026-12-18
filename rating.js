@@ -190,6 +190,130 @@
 
     return messages.slice(0,1).map(text=>'<p>'+text+'</p>').join('');
   }
+  // Keep trial levels separate from the editable helper, saved teams and box.
+  let trial;
+  function mountRoadmap(results,current) {
+    const card=results.querySelector('.gv-verdict'), X=window.SleepXP;
+    if(!card||!X)return;
+    const c=current.config, mon=p, cap=X.cap, level=c.level;
+    const history=level>=cap, simulated=level>cap;
+    const low=history?1:level+1, high=history?level-1:cap;
+    const options=Array.from({length:high-low+1},(_,i)=>low+i);
+    const stops=options.filter(n=>n===cap||engine.levels.includes(n)||foodLevels.slice(1).includes(n));
+    const label=history?'回看起点':'目标等级';
+    const status=simulated?'推演':history?'已满级':'';
+    if(!trial||trial.id!==mon.id||trial.level!==level) {
+      trial={id:mon.id,level,choice:simulated?cap:history?stops.at(-1):stops[0]};
+    }
+    const bounds=()=>history?[trial.choice,level]:[level,trial.choice];
+    const preview=document.createElement('details');
+    preview.id='rt-roadmap';
+    preview.innerHTML='<summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l7-7 4 4 7-9M14 6h7v7"/></svg>培养预览<span></span></summary>';
+    const range=preview.querySelector('summary span');
+    function setRange() {
+      const [from,to]=bounds();
+      range.textContent=(status?status+' · ':'')+'Lv.'+from+' → Lv.'+to;
+    }
+    setRange();
+    card.append(preview);
+    function show() {
+      if(!preview.open||!preview.isConnected||preview.children.length>1)return;
+      const controls=document.createElement('div');
+      controls.className='rp-levels';
+      controls.innerHTML=`<label>${label}<select id="rt-preview-level" aria-label="培养预览${label}">
+        ${options.map(n=>'<option value="'+n+'">Lv.'+n+'</option>').join('')}</select></label>`+
+        (stops.length>1?'<div role="group" aria-label="关键等级">'+stops.map(n=>
+          `<button type="button" data-preview-level="${n}" aria-label="${label} ${n} 级">${n}</button>`).join('')+'</div>':'');
+      const select=controls.querySelector('select');
+      const out=document.createElement('div');
+      out.setAttribute('aria-live','polite');
+      if(options.length>1)preview.append(controls);
+      preview.append(out);
+      function compare(value) {
+        if(!options.includes(value))return;
+        trial.choice=value;
+        setRange();
+        select.value=value;
+        for(const b of controls.querySelectorAll('button'))
+          b.setAttribute('aria-pressed',Number(b.dataset.previewLevel)===value);
+        const [from,to]=bounds();
+        // Re-evaluate both endpoints at 24 h. A whistle suppresses even a stored full-bag setting.
+        const daily=level=>engine.evaluate(mon,{...c,hours:24,fullBag:current.fullBag,level});
+        const a=daily(from), b=daily(to);
+        if(!a.valid||!b.valid) {
+          out.innerHTML='<p>所选等级缺少基础数据，暂时无法预览。</p>';
+          return;
+        }
+        const unlocked=[];
+        for(let n=from+1;n<=to;n++){
+          const i=engine.levels.indexOf(n), j=foodLevels.indexOf(n);
+          if(i>=0) {
+            const name=sub.get(c.subskills[i])?.name;
+            unlocked.push([n,c.subskills[i]&&name?name:'副技能未选，按无加成计算']);
+          }
+          if(j>=0) {
+            const [id,count]=mon.ingredients[n][c.slots[j]];
+            unlocked.push([n,foodImg(id)+foods[id]+' × '+count+(b.foodExtra?'（EX 另加 '+b.foodExtra+'）':'')]);
+          }
+        }
+        const lines=unlocked.length?'<div class="rp-list"><b>新解锁</b><div>'+unlocked.map(([n,text])=>
+          `<div><span>Lv.${n}</span>${text}</div>`).join('')+'</div></div>':'<p>这段等级没有新副技能或食材槽。</p>';
+        const fields=[['total','总能量',0],['berryCount','树果数',1]];
+        if(!b.fullBag)fields.push(['foodCount','食材数',1],['skills','技能次数',2]);
+        else fields.push(['helps','帮忙次数',1]);
+        const rows=fields.map(([key,name,digits])=>{
+          const scale=10**digits;
+          const diff=(Math.round(b[key]*scale)-Math.round(a[key]*scale))/scale;
+          const value=(diff>0?'+':'')+num(diff,digits);
+          const cls=diff>0?'rp-plus':diff<0?'rp-minus':'';
+          return `<tr><th scope="row">${name}</th><td>${num(a[key],digits)}</td>
+            <td>${num(b[key],digits)}</td><td class="${cls}">${value}</td></tr>`;
+        }).join('');
+        const note=b.fullBag?'全天满包只计树果。':c.hours===3?'按正常一天估算，不使用帮手哨。':'';
+        const report=`<table aria-label="每日产出对比"><thead><tr><th scope="col">每日预计</th>
+          <th scope="col">Lv.${from}</th><th scope="col">Lv.${to}</th><th scope="col">变化</th></tr></thead>
+          <tbody>${rows}</tbody></table>${note?'<p>'+note+'</p>':''}${lines}`;
+        if(simulated) {
+          out.innerHTML=report+'<p>超过 Lv.'+cap+' 的产出为推演，暂无对应的糖果和碎片数据。</p>';
+          return;
+        }
+        const group=['','normal','slow','legendary','mythical'][mon.expType];
+        const groupName=['','普通','大器晚成','传说','幻兽'][mon.expType];
+        const trait=engine.natures.find(n=>n.id===c.nature);
+        const nature=trait?.up==='E'?'up':trait?.down==='E'?'down':'normal';
+        const effect={up:'经验提升',down:'经验降低',normal:'经验无修正'}[nature];
+        if(!group) {
+          out.innerHTML=report+'<p>图鉴暂缺经验类型，无法计算成本。</p>';
+          return;
+        }
+        const args={group,nature,level:from,goal:to};
+        const cost=X.quick(args);
+        const amounts=[['xp-target-candy','糖果',cost.used],['xp-target-shards','梦之碎片',cost.shards],['xp-q-need','所需经验',cost.required]];
+        const price=amounts.map(([id,name,n])=>{
+          const svg=document.getElementById(id)?.closest('div')?.querySelector('svg')?.outerHTML||'';
+          return `<div><span>${svg}${name}</span><b>${num(n,0)}</b></div>`;
+        }).join('');
+        out.innerHTML=`<div class="rp-price">${price}</div>
+          <p class="rp-sub">${groupName}组 · ${effect} · 刚到 Lv.${from} · 普通糖果</p>${report}`;
+        if(window.openAtlasQuickTrial) {
+          const apply=document.createElement('button');
+          apply.id='rt-preview-quick';
+          apply.type='button';
+          apply.textContent='填入经验速算 →';
+          apply.title='可继续调整升级剩余经验和增强倍率，已有培养计划保持不变';
+          apply.onclick=()=>window.openAtlasQuickTrial(args);
+          out.append(apply);
+        }
+      }
+      select.onchange=()=>compare(Number(select.value));
+      controls.onclick=event=>{
+        const key=event.target.closest('button')?.dataset.previewLevel;
+        if(key)compare(Number(key));
+      };
+      compare(trial.choice);
+    }
+    preview.ontoggle=show;
+  }
   function renderResult() {
     const r=engine.percentile(p,config);
     const results=get('results');
@@ -231,6 +355,7 @@
       [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
       '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
+    mountRoadmap(results,r);
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
     const growth=results.querySelector('.rt-growth');
     function renderGrowth() {

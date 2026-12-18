@@ -42,10 +42,13 @@
     const higher=Number(byPanel('goal').value),hb=byPanel('bonus').checked;
     const r=engine.screening(p,state.config,higher,hb);
     if(!r)return;
+    const goal=byPanel('goal');
+    for(const o of goal.options)o.disabled=o.value!=='0'&&!r.relativeAvailable;
+    if(!r.relativeAvailable)goal.value='0';
     const msg=byPanel('result'),note=byPanel('explain');
     const val=document.createElement('b');val.textContent=r.probability>0&&r.probability<0.0001?'<0.01%':(100*r.probability).toFixed(2)+'%';
     msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 组符合');
-    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
+    note.textContent=(r.relativeAvailable?'':'当前值为 0，无法按百分比提升，只比较是否更高。')+'同种、同食材组合与同等培养条件下，'+r.label+(higher&&r.relativeAvailable?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
   }
   function update(){
     p=dex.get(state.id);

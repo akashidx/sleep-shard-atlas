@@ -7,7 +7,7 @@
   const list=(obj,f)=>Object.entries(obj).map(([id,v])=>option(id,f(v))).join('');
   const types=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const berries=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
-  const icons=t=>'<img alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
+  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
   const pack=get('pack'),interval=s=>Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒';
   const groups=[
     ['树果与速度',['fruitS','helperBonus','speedM','speedS']],
@@ -46,11 +46,11 @@
       }).join('')+'</div>';
     };
     const fixed=island.types.length>0;
-    const ex=island.boost&&c.hours!==3;
+    const ex=island.boost,whistle=c.hours===3;
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
      group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
-     (ex?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
-     (ex&&c.favTypes.length?(c.fullBag?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
+     (ex&&!whistle?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
+     (ex&&c.favTypes.length?(c.fullBag||whistle?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
     const focus=box.contains(document.activeElement)?document.activeElement.dataset:null;
     box.innerHTML=markup;
     if(focus)box.querySelector('[data-list="'+focus.list+'"][data-type="'+focus.type+'"]')?.focus({preventScroll:true});
@@ -109,7 +109,7 @@
   }
   function change(key,value) {
     const patch={[key]:value};
-    if(key==='hours'&&!engine.metricAvailable(c.judge,{...c,hours:value}))patch.judge='auto';
+    if(key==='hours'&&!engine.metricAvailable(c.judge,{...c,hours:value}))patch.judge=value===3?'total':'auto';
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];

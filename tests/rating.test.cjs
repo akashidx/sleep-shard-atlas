@@ -1,0 +1,192 @@
+// Run directly with ATLAS_DIST=<static output directory>, or copy into tests/.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const source = path.resolve(process.env.ATLAS_DIST || path.join(__dirname,'..'));
+global.window = global;
+for(const name of ['dex-data','eval-engine','graduate-rules','grade-view','skill-data']){
+  require(path.join(source,name+'.js'));
+}
+const E=window.AtlasEval, V=window.AtlasGradeView, G=window.AtlasGraduation;
+const dex=window.AtlasDex;
+const byId=id=>dex.find(p=>p.id===String(id));
+const config=(id,patch)=>({...E.ratingDefaults(byId(id)),...patch});
+function near(a,b){
+  assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-8*Math.max(1,Math.abs(a),Math.abs(b)),a+' != '+b);
+}
+const allSkills=E.subskills.filter(s=>s.id);
+const gold=allSkills.filter(s=>s.rarity==='金');
+const natures=E.natures.filter(s=>s.id!=='neutral');
+const axes=Object.keys(E.judgeOptions);
+
+test('all species have consistent skill ceilings and conserve totals across daily, weekly and whistle modes',()=>{
+  assert.ok(dex.length>=257);
+  const {table,lookup}=window.SleepSkills;
+  for(const p of dex){
+    const record=table[lookup[p.id]];
+    assert.equal(record.name,p.skill,p.name);
+    const c={...E.ratingDefaults(p),level:70,nature:'Adamant',subskills:['fruitS','speedM','ingM','skillM','invM'],hb:4};
+    const daily=E.evaluate(p,c);
+    assert.ok(daily.valid,p.name);
+    assert.equal(daily.skillCap,record.levels.length,p.name);
+    assert.equal(daily.skillLevel,daily.skillCap);
+    const week=E.evaluate(p,{...c,hours:168});
+    const whistle=E.evaluate(p,{...c,hours:3});
+    for(const result of [daily,week,whistle]){
+      for(const k of axes)assert.ok(Number.isFinite(result[k])&&result[k]>=0,p.name+' '+k);
+      near(result.total,result.foodEnergy+result.berryEnergy+result.skillEnergy);
+      near(result.foodCount,Object.values(result.ingredients).reduce((s,n)=>s+n,0));
+      near(result.foodEnergy,Object.entries(result.ingredients).reduce((s,[k,v])=>s+E.foodBase[k]*v,0)*1.95);
+      near(result.helps,result.normalHelps+result.overflowHelps);
+    }
+    for(const k of ['total','foodCount','berryCount','skills','helps'])near(week[k],daily[k]*7);
+    assert.equal(whistle.skills,0);
+    assert.equal(whistle.skillEnergy,0);
+    assert.ok(Number.isInteger(whistle.berryCount));
+    assert.ok(Object.values(whistle.ingredients).every(Number.isInteger));
+  }
+});
+
+test('invariant zero metrics cannot count equal outcomes as improvements or invent a percentile',()=>{
+  const p=byId(3),c=config(3,{judge:'skillEnergy'});
+  for(const improvement of [0,5,10,20,30]){
+    const result=E.screening(p,c,improvement);
+    assert.equal(result.probability,0);
+    assert.equal(result.count,0);
+    assert.equal(result.samples,17000);
+    assert.equal(result.relativeAvailable,false);
+  }
+  const value=E.percentile(p,c);
+  assert.equal(value.percentile,null);
+  assert.equal(value.rank,null);
+  assert.equal(value.ties,value.samples);
+  assert.equal(value.percentile,E.ranks(p,c,['skillEnergy']).skillEnergy.percentile);
+});
+
+test('zero whistle food still compares strictly higher outcomes when other natures collect food',()=>{
+  const p=byId(27),c=config(27,{hours:3,level:1,nature:'Adamant',judge:'foodCount'});
+  assert.equal(E.evaluate(p,c).foodCount,0);
+  const getCount=n=>E.evaluate(p,{...c,nature:n.id}).foodCount;
+  const higher=natures.filter(n=>getCount(n)>0).length;
+  assert.ok(higher>0&&higher<25);
+  const r=E.screening(p,c,10);
+  assert.equal(r.count,higher);
+  near(r.probability,higher/25);
+});
+
+test('whistle metrics and selected branch effects agree with the displayed settings',()=>{
+  const p=byId(151);
+  for(const id of ['21','2','13']){
+    const c=config(151,{skillId:id,judge:'skillRate'});
+    const normal=E.evaluate(p,c);
+    assert.equal(normal.skillLevel,8);
+    assert.equal(normal.effectLevel,id==='21'?6:7);
+    assert.ok(normal.skillSummary.includes(normal.skillName+' Lv.'+normal.effectLevel));
+    const whistle=E.evaluate(p,{...c,hours:3});
+    assert.equal(whistle.config.judge,'total');
+    assert.equal(whistle.metricKey,'total');
+    assert.equal(whistle.skillRate,0);
+  }
+});
+
+test('the 12 same-species axes match independently enumerated nature and skill pairs',()=>{
+  assert.equal(natures.length,25);
+  assert.equal(allSkills.length,17);
+  assert.equal(axes.length,12);
+  const p=byId(392),c=config(392,{level:30,nature:'Brave',subskills:['fruitS','speedM'],slots:[0,1,0],hb:1});
+  const pool=[];
+  for(let i=0;i<allSkills.length;i++)for(let j=i+1;j<allSkills.length;j++)for(const n of natures){
+    pool.push(E.evaluate(p,{...c,nature:n.id,subskills:[allSkills[i].id,allSkills[j].id]}));
+  }
+  const actual=E.ranks(p,c);
+  for(const k of axes){
+    const v=E.evaluate(p,c)[k],tol=Math.max(1,v)*1e-10;
+    const sorted=pool.map(row=>row[k]).sort((a,b)=>a-b);
+    const lower=sorted.filter(x=>x<v-tol).length;
+    const better=sorted.filter(x=>x>v+tol).length;
+    const ties=pool.length-lower-better;
+    const row=actual[k];
+    assert.equal(row.samples,pool.length,k);
+    assert.equal(row.better,better,k);
+    assert.equal(row.lower,lower,k);
+    assert.equal(row.ties,ties,k);
+    assert.equal(row.rank,ties===pool.length?null:better+1,k);
+    near(row.best,sorted.at(-1));
+    near(row.reference,(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2);
+    if(ties!==pool.length)near(row.percentile,(lower+ties*.5)*100/pool.length);
+    assert.equal(E.percentile(p,{...c,judge:k}).rank,row.rank);
+  }
+});
+
+test('relative improvements respect weighted order, gold locks and helping bonus',()=>{
+  const p=byId(3);
+  for(const goldLocks of [0,1,2]){
+    const c=config(3,{level:25,nature:'Quiet',subskills:['helperBonus','invS'],goldLocks,judge:'foodEnergy'});
+    const before=E.evaluate(p,c).foodEnergy;
+    const threshold=before*1.05;
+    const keys=new Set(),better=new Set();
+    let probability=0;
+    const first=goldLocks?gold:allSkills;
+    const sum=x=>x.reduce((s,p)=>s+p.weight,0);
+    for(const a of first){
+      const seconds=(goldLocks===2?gold:allSkills).filter(b=>b.id!==a.id);
+      for(const b of seconds)for(const n of natures){
+        const pair=[a.id,b.id],key=[...pair].sort().join('.')+'.'+n.id;
+        keys.add(key);
+        if(!pair.includes('helperBonus'))continue;
+        const value=E.evaluate(p,{...c,subskills:pair,nature:n.id}).foodEnergy;
+        if(value>=threshold-1e-8){
+          better.add(key);
+          probability+=a.weight/sum(first)*b.weight/sum(seconds)/25;
+        }
+      }
+    }
+    const result=E.screening(p,c,5,true);
+    assert.equal(result.samples,keys.size);
+    assert.equal(result.count,better.size);
+    near(result.threshold,threshold);
+    near(result.probability,probability);
+  }
+});
+
+test('energy families default to total, while changing the ranking axis never changes graduation',()=>{
+  for(const id of [252,253,254,390,391,392,778]){
+    assert.equal(G.kind(byId(id)),'energy');
+    assert.equal(E.evaluate(byId(id),config(id)).metricKey,'total');
+  }
+  const c=config(392,{level:70,nature:'Adamant',subskills:['fruitS','ingM','speedM','skillM','invM'],hb:4});
+  const p=byId(392);
+  for(const judge of axes){
+    const result=E.percentile(p,{...c,judge});
+    assert.equal(result.samples,59500);
+    assert.equal(result.graduation.grade,'超级毕业');
+    assert.equal(result.metricKey,judge);
+  }
+});
+
+test('individual shares use fixed favorite field bonus and retain the selected teammate count without mutating the form',()=>{
+  for(const id of [3,25,151,392,491,778]){
+    const p=byId(id),c=E.normalize(p,config(id,{map:0,bonus:0,favorite:false,hb:4,level:60,subskills:['helperBonus','speedM','ingM']}));
+    const snapshot=JSON.stringify(c);
+    const r=E.percentile(p,c);
+    V.render(p,c,r);
+    const share=V.shareData(V.current);
+    assert.equal(share.c.favorite,true);
+    assert.equal(share.c.bonus,95);
+    assert.equal(share.c.hb,4);
+    assert.ok(share.r.active.includes('helperBonus'));
+    assert.equal(share.r.reduction,35);
+    const expected=E.evaluate(p,{...c,bonus:95,favorite:true});
+    near(share.r.total,expected.total);
+    near(share.r.berryCount,expected.berryCount);
+    assert.equal(JSON.stringify(c),snapshot);
+    if(E.canFullBag(p)){
+      const full=V.shareData({...V.current,c:{...c,fullBag:true}});
+      assert.equal(full.r.skills,0);
+      assert.equal(full.r.foodCount,0);
+      near(full.r.total,full.r.berryEnergy);
+      near(full.normal.total,expected.total);
+    }
+  }
+});

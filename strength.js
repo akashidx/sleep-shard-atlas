@@ -74,18 +74,19 @@ function boot(){
  function figure(n){return fmt(rounded(n,digits),digits)+unit}
  function photo(p){
    const src=art.pokemon?.[p.id]||art.pokemon?.[String(p.id).split('-')[0]];
-   return src?'<img class="sr-photo" alt="" src="'+src+'">':'<span class="sr-photo">#'+esc(p.number)+'</span>';
+   return src?'<img loading="lazy" decoding="async" class="sr-photo" alt="" src="'+src+'">':'<span class="sr-photo">#'+esc(p.number)+'</span>';
  }
  function menu(r){
    const list=Object.entries(r.out.ingredients||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
-   return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
+   return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img loading="lazy" decoding="async" src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
  }
  // Keep the reference population stable across sorts.
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
    for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','skillBoost','pityMode',
-     ...(clone?['subskills','nature','skillLevel','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
+     'direction','dragonCount','latiasActive',
+     ...(clone?['subskills','nature','skillLevel','skillId','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
    return env;
  }
  const cached=new Map();
@@ -120,9 +121,23 @@ function boot(){
    }
    return winner;
  }
+ let dirty=true;
+ const refresh=new MutationObserver(()=>{
+   if(dirty&&!root.closest('[hidden]'))paint();
+ });
+ for(const panel of [root,root.closest('[data-atlas-view]')]){
+   if(panel)refresh.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ }
  function paint(){
+   if(root.closest('[hidden]')){dirty=true;return;}
+   dirty=false;
    page=0;
-   mode=by('mode').value;
+   // A restored history entry from an older version may have no selected option.
+   for(const k of ['mode','stage','level','role','map','target']){
+     const field=by(k);
+     if(field.selectedIndex<0&&field.options.length)field.selectedIndex=0;
+   }
+   mode=by('mode').value||'current';
    boxMode=mode==='box';
    const helpers=window.getAtlasHelpers?.()||[], owned=new Set(helpers.map(x=>String(x.id)));
    by('level').disabled=boxMode;
@@ -142,14 +157,15 @@ function boot(){
    const populationById=boxMode?null:population(level,mode==='clone');
    const source=boxMode?helpers.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
    for(const [p,h] of source){
-     if(!p||role&&p.specialty!==role||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
+     if(!p||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
+     if(role&&(role==='energy'?AtlasGraduation.kind(p)!=='energy':p.specialty!==role))continue;
      if(!boxMode&&by('missing').checked&&owned.has(String(p.id)))continue;
      const route=hunts.get(p.id)?.find(r=>!map||map===r.key);
      if(map&&!route)continue;
      const current=mode==='current'&&candidate?.id===p.id;
      const r=h?build(p,engine.evaluate(p,{...h.config,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
      if(!r||selectedFood&&r.n<=0)continue;
-     if(target&&axis!=='foodCount'&&target!==(skillAxes.has(axis)?r.out.skillName||p.skill:p.type))continue;
+     if(target&&axis!=='foodCount'&&(skillAxes.has(axis)?target!==p.skill&&target!==r.out.skillName:target!==p.type))continue;
      data.push({...r,key:current?p.id:r.key,current,route});
    }
    data.sort((a,b)=>b.n-a.n||b.out.total-a.out.total);
@@ -194,7 +210,7 @@ function boot(){
  function search(){
    page=0;
    const q=by('query').value.toLowerCase().trim().replace(/^#0*/,'');
-   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
+   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
    by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';
@@ -207,7 +223,7 @@ function boot(){
    const {p,out}=r;
    if(measure==='foodCount'||measure==='foodEnergy'||measure==='foodRate')return menu(r)||'当前模式不采集食材';
    if(measure==='berryEnergy'||measure==='berryCount')return esc(p.fruit)+' · '+fmt(out.berryCount,1)+' 颗 · 能量 '+fmt(out.berryEnergy);
-   if(skillAxes.has(measure))return esc(out.skillName||p.skill)+' · Lv.'+out.skillLevel+' · '+(measure==='skills'?'发动率 '+fmt(out.skillRate,2)+'%':'预计 '+fmt(out.skills,2)+' 次');
+   if(skillAxes.has(measure))return esc(out.skillSummary)+' · '+(measure==='skills'?'发动率 '+fmt(out.skillRate,2)+'%':'预计 '+fmt(out.skills,2)+' 次');
    if(measure==='helps'||measure==='carry')return fmt(out.interval)+' 秒 / 次 · 持有 '+fmt(out.carry)+' 个';
    return '树果 '+fmt(out.berryEnergy)+' · 食材 '+fmt(out.foodEnergy)+' · 技能 '+fmt(out.skillEnergy||0);
  }

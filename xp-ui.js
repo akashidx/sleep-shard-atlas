@@ -8,7 +8,7 @@
     if (!X || !N) { $('start').textContent = '计算模块未能载入，请刷新后重试。'; return; }
     root.dataset.xpReady = 'true';
     const key = 'sleep-atlas.training.v2';
-    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','goal','stock'];
+    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','goal','stock','wallet'];
     const labels = {normal:'普通糖果',boost:'糖果增强',mini:'迷你糖果增强',custom:'自定义倍率'};
     const modes = '<option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option><option value="custom">自定义倍率</option>';
     const fmt = n => n.toLocaleString('zh-CN');
@@ -39,20 +39,38 @@
     let steps = [], calcTimes = [], orderMsg = '';
     $('anchor').value = local(Date.now());
     $('level').max = $('goal').max = X.cap;
+    const rescueKey = key+'.recovery';
+    let original=null, rescue=null, warning='', pinnedAnchor=false;
     try {
-      const saved=JSON.parse(localStorage.getItem(key));
+      original=localStorage.getItem(key);
+      rescue=localStorage.getItem(rescueKey);
+      const saved=JSON.parse(original);
+      if (original!==null && (!saved || typeof saved.fields!=='object' || !saved.fields ||
+          Array.isArray(saved.fields) || !Array.isArray(saved.steps))) throw Error('无法读取培养计划。');
       if (saved && saved.fields && Array.isArray(saved.steps)) {
         for (const f of fields) {
-          if (f==='continue') $(f).checked=saved.fields[f]===true;
-          else if(typeof saved.fields[f]==='string') $(f).value=saved.fields[f];
+          if (!Object.hasOwn(saved.fields,f)) continue;
+          const value=saved.fields[f];
+          if (f==='continue' && typeof value==='boolean') $(f).checked=value;
+          else if (f!=='continue' && typeof value==='string') {
+            const previous=$(f).value;
+            $(f).value=value;
+            if ($(f).value!==value) {rescue=original;$(f).value=previous;}
+          } else rescue=original;
         }
         // Older plans used candy timestamps to position later duration-only stays.
         let formerCandyTime=null;
-        steps=saved.steps.filter(s=>s && (s.kind==='nap'||s.kind==='candy')).map(s=>{
+        steps=saved.steps.filter(s=>{
+          if (s?.kind==='candy') return typeof s.qty==='string';
+          if (s?.kind==='nap') return s.timing==='dates' ? typeof s.start==='string' &&
+            typeof s.end==='string' : typeof s.days==='string';
+          return false;
+        }).map(s=>{
           const copy=makeStep(s.kind);
           for(const k of Object.keys(copy)) if(k!=='kind' && typeof s[k]==='string') copy[k]=s[k];
-          if(copy.kind==='candy' && !Object.hasOwn(labels,copy.mode)) copy.mode='normal';
-          if(copy.kind==='nap' && copy.timing!=='dates') copy.timing='days';
+          if (Object.keys(copy).some(k=>Object.hasOwn(s,k)&&typeof s[k]!=='string')) rescue=original;
+          if (copy.kind==='candy' && !Object.hasOwn(labels,copy.mode)) {rescue=original;copy.mode='normal';}
+          if (copy.kind==='nap' && !['days','dates'].includes(copy.timing)) {rescue=original;copy.timing='days';}
           if (saved.version!==3) {
             if(copy.kind==='candy' && s.at) {
               try {formerCandyTime=time(s.at);}catch {formerCandyTime=null;}
@@ -63,10 +81,59 @@
           }
           return copy;
         });
+        if (steps.length!==saved.steps.length) rescue=original;
+        pinnedAnchor=typeof saved.pinnedAnchor==='boolean' ? saved.pinnedAnchor : steps.some(s=>s.kind==='nap');
       }
-    } catch {}
-    function save(){
-      try {const data={}; for(const f of fields)data[f]=f==='continue' ? $(f).checked : $(f).value; localStorage.setItem(key,JSON.stringify({version:3,fields:data,steps}));}catch{}
+    } catch {
+      if (original!==null) rescue=original;
+      else warning='无法读取本机存档，当前修改可能不会保存。';
+    }
+    function serialize() {
+      const data={};
+      for (const f of fields) data[f]=f==='continue'?$(f).checked:$(f).value;
+      return JSON.stringify({version:3,fields:data,steps,pinnedAnchor});
+    }
+    function showStorageStatus() {
+      $('storage').hidden=rescue===null && !warning;
+      $('recovery').hidden=rescue===null;
+      $('unsaved').hidden=!warning;
+      $('warning').textContent=warning;
+    }
+    function downloadPlan(name, data) {
+      const link=document.createElement('a');
+      const href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+      link.href=href;
+      link.download=name+'.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(href),30000);
+    }
+    $('get-original').addEventListener('click',()=>downloadPlan('培养计划原存档',rescue));
+    $('get-current').addEventListener('click',()=>downloadPlan('培养计划',serialize()));
+    function save() {
+      try {
+        if (Array.from($('plan-panel').querySelectorAll('input')).some(el=>el.validity.badInput)) {
+          warning='输入尚未填完，修正后会自动保存。';
+          return;
+        }
+        if (localStorage.getItem(key)!==original) {
+          warning='其他页面已修改计划。本页更改未保存，请先导出再刷新。';
+          return;
+        }
+        if (rescue!==null && rescue===original) {
+          const prev=localStorage.getItem(rescueKey);
+          if (prev!==null && prev!==rescue) {
+            warning='已保留另一份原存档。为避免覆盖，当前更改未保存。';
+            return;
+          }
+          if (prev===null) localStorage.setItem(rescueKey,rescue);
+        }
+        const next=serialize();
+        if (next!==original) localStorage.setItem(key,next);
+        original=next;
+        warning='';
+      } catch {warning='未能保存到本机，离开前请导出当前计划。';}
     }
     function renderSteps() {
       const html=steps.map((s,i)=>{
@@ -84,9 +151,17 @@
         return '<li class="xp-step" data-index="'+i+'" data-kind="'+s.kind+'"><div class="xp-step-head"><span class="xp-step-number">'+pad(i+1)+'</span><h4>'+title+'</h4><div class="xp-step-tools"><button type="button" data-action="up" aria-label="上移第 '+(i+1)+' 步" '+(i?'':'disabled')+'>↑</button><button type="button" data-action="down" aria-label="下移第 '+(i+1)+' 步" '+(i<steps.length-1?'':'disabled')+'>↓</button><button type="button" data-action="remove" aria-label="移除第 '+(i+1)+' 步">移除</button></div></div><div class="xp-fields">'+body+'</div><div class="xp-step-result" aria-live="polite"></div></li>';
       }).join('');
       $('steps').innerHTML=html;
-      Array.from($('steps').children).forEach((li,i)=>{for(const el of li.querySelectorAll('[data-field]')) el.value=steps[i][el.dataset.field];});
+      Array.from($('steps').children).forEach((li,i)=>{for(const el of li.querySelectorAll('[data-field]')) {
+        const value=steps[i][el.dataset.field];
+        el.value=value;
+        if (el.value!==value && original!==null) rescue=original;
+      }});
       const napCount=steps.filter(s=>s.kind==='nap').length;
       $('empty').hidden=steps.length>0; $('anchor-row').hidden=napCount===0; $('sort').hidden=napCount<2;
+    }
+    function anchorTime() {
+      try {return time($('anchor').value);}
+      catch {return Date.now();}
     }
     function napTimes(s,prev) {
       const start=s.start ? time(s.start) : prev;
@@ -103,12 +178,27 @@
       if (heading) { const b=document.createElement('strong');b.textContent=heading;el.append(b); }
       el.append(document.createTextNode(detail));
     }
-    function stockNote(el, stock, cost, context) {
-      el.hidden = stock === null || cost === null;
-      if (el.hidden) return;
-      const difference = stock - cost;
-      el.classList.toggle('xp-shortage', difference < 0);
-      el.textContent = context + (difference < 0 ? '还缺 ' : '剩余 ') + fmt(Math.abs(difference)) + ' 颗糖果';
+    function optionalAmount(id,label) {
+      const input=$(id);
+      if (input.validity.badInput) throw Error(label+'须为非负整数。');
+      return whole(input.value || '0', label);
+    }
+    // Blank means unbounded. Invalid input must not be treated as free resources.
+    function readBalance(id) {
+      const input=$(id);
+      input.removeAttribute('aria-invalid');
+      if (input.value==='' && !input.validity.badInput) return undefined;
+      try {return whole(input.value,'库存');}
+      catch {input.setAttribute('aria-invalid','true');return null;}
+    }
+    function stockNote(id,balance,cost,unit) {
+      const note=$(id+'-result');
+      note.hidden=balance===undefined || (balance!==null && cost===null);
+      if (note.hidden) {note.textContent='';return;}
+      const difference=balance-cost;
+      note.classList.toggle('xp-shortage',balance!==null && difference<0);
+      note.textContent=balance===null?'请填非负整数':difference===0?'刚好够用':
+        (difference<0?'还缺 ':'剩余 ')+fmt(Math.abs(difference))+unit;
     }
     function updateProgress(state, goal) {
       $('progress').hidden = !state;
@@ -138,7 +228,7 @@
       for (const field of [...controls,'rem']) q(field).value = settings[field];
     }
     hydrate();
-    quick.querySelectorAll('[data-face]').forEach(img => {img.src = window.AtlasArt.pokemon[img.dataset.face];});
+    quick.querySelectorAll('[data-face]').forEach(img => {img.loading='lazy';img.src = window.AtlasArt.pokemon[img.dataset.face];});
     const fixed = n => (Math.floor(n*100+1e-8)/100).toFixed(2);
     function planMatches(v) {
       return planEnd && planEnd.level === v.level && planEnd.group === v.group &&
@@ -149,22 +239,12 @@
         $('group').value!=='normal' || $('nature').value!=='normal' || $('level').value!=='1' ||
         $('remaining').value!=='' || $('goal').value!=='30';
     }
-    // Find the first minute a withdrawal actually clears the requested threshold.
-    function earliest(required, rate, nature, boosted) {
-      const year=rate*365;
-      const years=Math.floor((required-1)/year);
-      let low=1,high=N.MAX_STAY_MINUTES;
-      while (low<high) {
-        const minutes=Math.floor((low+high)/2);
-        const xp=N.calculate({minutes,nature,tickets:boosted?53:0}).xp;
-        if(xp>=required-years*year)high=minutes;else low=minutes+1;
-      }
-      const total=years*N.MAX_STAY_MINUTES+low;
+    function formatTime(total) {
       return [Math.floor(total/1440)+' 天',Math.floor(total%1440/60)+' 小时',total%60+' 分钟']
         .filter(v=>!v.startsWith('0 ')).join(' ');
 
     }
-    function renderQuick() {
+    function renderQuick(store=true) {
       const values={};
       for (const name of controls) {
         const field=q(name), slider=q(name+'-slider');
@@ -194,7 +274,7 @@
       q('rem').removeAttribute('aria-invalid');
       q('rem').max=full ?? '';
       q('hint').textContent=full?'刚升级填 0，最多 '+fmt(full):'刚升级填 0';
-      q('avatar').src=window.AtlasArt.pokemon[icons[group]];
+      q('avatar').loading='lazy';q('avatar').src=window.AtlasArt.pokemon[icons[group]];
       q('badge').textContent=preset?labels[preset]:'自定义倍率';
       q('custom').hidden=!!preset;
       q('error').hidden=true;
@@ -213,7 +293,10 @@
         if (level>=goal) throw Error('目标等级需要高于当前等级。');
         result=X.quick(state);
         Object.assign(settings,{level:String(level),goal:String(goal),rem:String(remaining),rate:String(rate),cost:String(cost)});
-        try {localStorage.setItem(storageKey,JSON.stringify(settings));} catch {}
+        if (store) {
+          try {localStorage.setItem(storageKey,JSON.stringify(settings));}
+          catch {q('error').textContent='当前试算可用，设置未能保存到本机。';q('error').hidden=false;}
+        }
       } catch (e) {
         q('error').textContent=e.message;
         q('error').hidden=false;
@@ -234,8 +317,11 @@
         '按每日经验折算，未满 7 天取回时经验减半。';
       q('real').hidden=!nap;
       if (nap) {
-        q('normal-min').textContent=earliest(result.required,nap.normalRate,nature,false);
-        q('boost-min').textContent=earliest(result.required,nap.boostRate,nature,true);
+        const normal=N.targetTime(result.required,nature);
+        const boosted=N.targetTime(result.required,nature,true);
+        q('normal-min').textContent=formatTime(normal.minutes);
+        q('boost-min').textContent=formatTime(boosted.minutes);
+        if(normal.shiftWeek)q('nap-note').textContent='普通寄放分次计算。倒数第二段寄放 358 天，让最后一段也满 7 天，避免经验减半。';
       }
       const occupied=hasPlan(), match=result && planMatches(state);
       q('send').disabled=!ready || (occupied && !match && (!planEnd || planEnd.level===X.cap));
@@ -266,6 +352,13 @@
       renderQuick();
       $('simple-tab').click();
     }
+    // A rating trial only populates this form. Neither saved quick settings nor the plan are replaced.
+    window.openAtlasQuickTrial = ({level,goal,nature,group}) => {
+      Object.assign(settings,initial,{group,nature,level:String(level),goal:String(goal)});
+      hydrate();
+      renderQuick(false);
+      $('simple-tab').click();
+    };
     function applyQuick() {
       if (!ready) return;
       const {state,result,preset}=ready;
@@ -321,13 +414,15 @@
       else updateField(type==='change'?name:'editing');
     });
 
-    function calculate() {
+    function calculate(store=true) {
       const nature=$('nature').value, cont=$('continue').checked;
       $('cont-fields').hidden=!cont;
       $('banked-hint').textContent=cont ? '填岛上面板累计 EXP' : '填尚未计入等级的可领取值';
       const rows=Array.from($('steps').querySelectorAll('.xp-step-result'));
       let initState=null,raw=null,state=null,prior=0,bank=0,carry=0,shards=0,used=0,valid=true,last=null,anchor=null;
       let bankGain=0,napGain=0,candyGain=0;
+      const stock=readBalance('stock'), wallet=readBalance('wallet');
+      let limited=null;
       try {anchor=time($('anchor').value);}catch{}
       $('start').classList.remove('xp-error');
       $('remaining-hint').textContent='刚升级可留空'; $('remaining').placeholder='';
@@ -336,16 +431,17 @@
         const full=X.need(group,level);
         $('remaining').max=full;
         $('remaining').placeholder=String(full);
-        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'刚升级可留空';
-        raw=X.create(group,level,$('remaining').value===''?undefined:whole($('remaining').value,'剩余经验'));
-        bank=whole($('banked').value||'0','已获得经验');
+        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'刚升级填 0 或留空';
+        const rem=optionalAmount('remaining','剩余经验');
+        raw=X.create(group,level,rem || undefined);
+        bank=optionalAmount('banked','已获得经验');
         let credited=bank;
         if(cont){
           prior=N.minutesFromDays($('prior-days').value);
           if(prior<1)throw Error('继续当前寄放时，请填写已经过的寄放天数（可填小数）。');
+          if ($('prior-ticket').validity.badInput) throw Error('请填写有效的午睡券剩余小时数。');
           const hours=$('prior-ticket').value||'0';
-          carry=Math.floor(Number(hours)*60);
-          if(!Number.isSafeInteger(carry)||carry<0)throw Error('午睡券剩余小时须为非负数。');
+          carry=N.minutesFromHours(hours);
           const r=N.calculate({minutes:0,priorMinutes:prior,priorXp:bank,carryMinutes:carry,nature});
           credited=r.xp;
         }
@@ -379,7 +475,14 @@
             if(r.xpUpper>r.xp)detail+=' 面板省略小数，实际可能多 1 EXP。';
             if(state.total-before.total<r.xp)detail+=' 已到等级上限，实际计入 '+fmt(state.total-before.total)+' EXP。';
           } else {
-            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,s.mode==='custom'?{xp:Number(s.xp),shards:Number(s.shards)}:s.mode);
+            const mode=s.mode==='custom'?{xp:Number(s.xp),shards:Number(s.shards)}:s.mode;
+            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,mode);
+            if (!limited && stock!==null && wallet!==null &&
+                (used+r.used>stock || shards+r.shards>wallet)) {
+              const balance={stock:stock===undefined?undefined:stock-used,wallet:wallet===undefined?undefined:wallet-shards};
+              const stopped=X.affordable(state,r.used,balance,nature,mode);
+              limited={step:i+1, count:stopped.used, state:stopped.state};
+            }
             used+=r.used;shards+=r.shards;candyGain+=r.exp;state=r.state;
             detail=labels[s.mode]+' '+fmt(r.used)+' 颗，获得 '+fmt(r.exp)+' EXP，消耗 '+fmt(r.shards)+' 梦之碎片。';
             if(r.unused)detail+=' 已满级，剩余 '+fmt(r.unused)+' 颗未使用。';
@@ -400,16 +503,11 @@
       $('recap-note').classList.toggle('xp-error',!valid);
       $('recap-note').textContent=!valid?'请检查上方标出的输入。修正后会重新汇总。':state.level===X.cap?'已达等级上限。汇总只计入实际获得的经验和用掉的糖果。':'';
       $('order-note').textContent=orderMsg;
-      let stock = null;
-      $('stock').removeAttribute('aria-invalid');
-      $('stock-hint').textContent = '用于核算还缺多少颗';
-      try {
-        if ($('stock').value !== '') stock = whole($('stock').value, '糖果数量');
-      } catch (e) {
-        $('stock').setAttribute('aria-invalid', 'true');
-        $('stock-hint').textContent = e.message;
-      }
-      stockNote($('stock-result'), stock, valid ? used : null, '执行计划后，');
+      stockNote('stock',stock,valid?used:null,' 颗');
+      stockNote('wallet',wallet,valid?shards:null,'');
+      $('limit').hidden=!valid || !limited;
+      $('limit').textContent=valid && limited ?
+        '按现有库存，第 '+limited.step+' 步'+(limited.count?'只能喂 '+fmt(limited.count)+' 颗':'无法继续喂糖')+'，停在 '+stateText(limited.state)+'。' : '';
       planEnd=valid?state:null;
       $('follow').disabled=!planEnd || planEnd.level===X.cap;
       const goal=$('goal').valueAsNumber;
@@ -417,8 +515,10 @@
       $('goal').setAttribute('aria-invalid',String(!ok));
       if (!ok && valid) $('recap-note').textContent='计划目标等级须为 1 至 '+X.cap+' 的整数。';
       updateProgress(ok?planEnd:null,goal);
-      renderQuick();
-      save();
+      if (ok && valid && limited) $('progress-title').textContent='完整计划目标 Lv. '+goal;
+      renderQuick(false);
+      if (store) save();
+      showStorageStatus();
     }
     function rerender() { renderSteps();calculate(); }
     function reposition(index,newIndex) {const [s]=steps.splice(index,1);steps.splice(newIndex,0,s);}
@@ -446,6 +546,7 @@
       const btn=ev.target.closest('button');if(!btn || !root.contains(btn))return;
       let focus=null;
       if(btn===$('sort')){sortSteps();return;}
+      if (btn===$('add-nap') && !pinnedAnchor && !steps.some(s=>s.kind==='nap')) $('anchor').value=local(Date.now());
       if(btn===$('add-nap') || btn===$('add-candy')){steps.push(makeStep(btn===$('add-nap')?'nap':'candy'));focus=steps.length-1;}
       else if(btn.dataset.action){
         const i=Number(btn.closest('.xp-step').dataset.index);
@@ -458,6 +559,7 @@
     function input(ev){
       const el=ev.target;
       if(!el.matches('input,select'))return;
+      if (el===$('anchor')) pinnedAnchor=true;
       const isStep=el.hasAttribute('data-field');
       if(isStep) {
         const index=Number(el.closest('.xp-step').dataset.index),s=steps[index],field=el.dataset.field;
@@ -467,11 +569,15 @@
           renderSteps();$('steps').children[index]?.querySelector('[data-field=mode]')?.focus({preventScroll:true});
         }
         if(field==='timing'){
+          // Convert the active inputs, never resurrect values from an older edit.
           if(s.timing==='dates'){
-            const t=calcTimes[index];let a;
-            try{a=t?.start??time(s.start||$('anchor').value);}catch{a=Date.now();}
-            if(!s.start)s.start=local(a);
-            if(!s.end)s.end=local(t?.end??a+7*86400000);
+            const t=calcTimes[index];
+            if(!s.start)s.start=local(t?.start??anchorTime());
+            try {s.end=local(time(s.start)+N.minutesFromDays(s.days)*60000);}
+            catch {s.end='';}
+          }else{
+            try {s.days=String(N.minutesBetween(s.start,s.end)/N.DAY_MINUTES);}
+            catch {s.days='';}
           }
           renderSteps();$('steps').children[index]?.querySelector('[data-field=timing]')?.focus({preventScroll:true});
         }
@@ -479,11 +585,12 @@
       orderMsg='';calculate();
     }
     root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',input);
-    $('rules-copy').innerHTML='<p>当前上限为 Lv. '+X.cap+'。普通、大器晚成、传说和幻兽的累计经验倍率依次为 1、1.5、1.8、2.2。简易计算的剩余 EXP 填 0 或留空时，从刚升到当前等级算起。已获得部分经验时，填游戏显示的升级剩余 EXP。所需经验按目标门槛计算，含最后一整颗糖的实际经验可能略高。<a href="https://wiki.pokesleep.com/en/level" target="_blank" rel="noopener">查看等级与碎片表</a></p>'
+    $('rules-copy').innerHTML='<p>当前上限为 Lv. '+X.cap+'。普通、大器晚成、传说和幻兽的累计经验倍率依次为 1、1.5、1.8、2.2。简易计算和培养计划中，剩余 EXP 填 0 或留空时，从刚升到当前等级算起。已获得部分经验时，填游戏显示的升级剩余 EXP。所需经验按目标门槛计算，含最后一整颗糖的实际经验可能略高。<a href="https://wiki.pokesleep.com/en/level" target="_blank" rel="noopener">查看等级与碎片表</a></p>'
     +'<p>每颗糖果按喂食当时的等级结算经验和碎片。正常性格在 Lv. 1–24、25–29、30 以上分别获得 40、35、25 EXP。糖果增强为 2 倍经验、5 倍碎片，迷你增强为 2 倍经验、4 倍碎片。自定义倍率为 1 至 10 倍，按每颗糖的经验和消耗分别四舍五入。计划按输入数量和步骤顺序估算总花费，两种增强均不设每日喂糖上限。游戏内当期活动规则见公告。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" target="_blank" rel="noopener">糖果增强公告</a> · <a href="https://www.pokemonsleep.net/en/news/343537393639393336313131373633343537/" target="_blank" rel="noopener">迷你增强公告</a> · <a href="https://wiki.pokesleep.com/en/candy" target="_blank" rel="noopener">性格与糖果经验对照</a></p>'
     +'<p>简易计算按完整日速率折算天数与用券量，保留两位小数并向下截取，备券数向上取整。实际领取请用培养计划核算。午睡岛每 24 小时提供 150 EXP，午睡券生效时共 600 EXP。每张券生效 168 小时，取回后暂停剩余时间。加经验性格增加 18%，减经验性格不扣减岛上经验。每次寄放未满 7 天取回，整段经验减半。累计满 7 天可领全额，单次最多累计 365 天。<a href="https://www.pokemonsleep.net/zh/news/343231333934393334303030353137313236/" target="_blank" rel="noopener">午睡岛官方说明</a></p>'
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
-    renderSteps();calculate();
+    $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
+    renderSteps();calculate(false);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

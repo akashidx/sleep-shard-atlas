@@ -8,7 +8,7 @@ const clamp=(v,l,h,fallback)=>Number.isFinite(+v)?Math.max(l,Math.min(+v,h)):fal
 const btn=(a,t,i='',cls='')=>`<button type="button" class="${cls}" data-tm="${a}" data-i="${esc(i)}">${t}</button>`;
 const opt=(v,t,a)=>`<option value="${esc(v)}"${String(v)===String(a)?' selected':''}>${esc(t)}</option>`;
 const options=(dict,v)=>Object.entries(dict).map(([k,l])=>opt(k,l,v)).join('');
-const img=(id,n=48,type='pokemon')=>art[type]?.[id]?`<img src="${art[type][id]}" width="${n}" height="${n}" alt="">`:'';
+const img=(id,n=48,type='pokemon')=>art[type]?.[id]?`<img loading="lazy" decoding="async" src="${art[type][id]}" width="${n}" height="${n}" alt="">`:'';
 const tint=['#496be0','#24a08d','#d98a32','#9971dc','#dc668d','#509bbc','#b16a54','#76883c','#cb54b5','#3f7b87'];
 const clone=v=>JSON.parse(JSON.stringify(v)), key='atlas-squads-v1';
 const fields=['map','favTypes','exFood','exBerry','skillBoost','bonus','camp','sleepHours','energy','checkHours','pityMode'];
@@ -64,13 +64,37 @@ function squad(a={}){
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
- return {name:String(a.name||'我的队伍').slice(0,28),members,sessions,env:env(a.env),cook:M.normalize(a.cook),demo:!!a.demo,cooked:!!a.cooked};
+ return {name:String(a.name||'我的队伍').slice(0,28),members,sessions,env:env(a.env),cook:M.normalize(a.cook),demo:!!a.demo,cooked:!!a.cooked,sundayCooked:a.sundayCooked!==false};
 }
 function sample(){
  return squad({name:'示例队伍',demo:true,env:{map:1,favTypes:['电','火','水']},members:['25','6','9','3','700'].map(id=>newMember(id))});
 }
 let teams=[],index=0,slot=0,tab='report',period=7,prior,toastTimer,report,plan,drag;
-try{const p=JSON.parse(localStorage.getItem(key));teams=p.teams.map(squad);index=teams[p.index]?+p.index:0}catch{}
+let savedRoster,otherWindow=false;
+let rescue='',recovered=false,saveFailed=false,readBlocked=false;
+const saveWarning=document.createElement('div');
+saveWarning.id='tm-savewarning';
+saveWarning.setAttribute('role','status');
+tm('environment').after(saveWarning);
+const rescueKey=key+':recovery';
+try{
+ const raw=savedRoster=localStorage.getItem(key);
+ if(raw!==null){
+   try{
+     const p=JSON.parse(raw);
+     if(!Array.isArray(p?.teams))throw Error('队伍格式无效');
+     for(const [i,row] of p.teams.entries()){
+       try{
+         const t=squad(row);
+         if(+p.index===i)index=teams.length;
+         teams.push(t);
+       }catch{rescue=raw}
+     }
+   }catch{rescue=raw}
+ }
+ recovered=!!rescue;
+ if(!rescue)rescue=localStorage.getItem(rescueKey)||'';
+}catch{readBlocked=saveFailed=true}
 if(!teams.length)teams=[sample()];
 const team=()=>teams[index], line=()=>team().sessions[slot]||team().sessions[0];
 const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')};
@@ -85,14 +109,27 @@ function toast(text,undo=false,jump=false){
 }
 new MutationObserver(()=>{if(root.hidden)tm('toast').hidden=true}).observe(root,{attributes:true,attributeFilter:['hidden']});
 function persist(){
- try{localStorage.setItem(key,JSON.stringify({teams,index}));return true}catch{toast('保存失败，请导出阵容备份。');return false}
+ try{
+   if(readBlocked)throw Error('本地存储不可读');
+   otherWindow=localStorage.getItem(key)!==savedRoster;
+   if(otherWindow){
+     saveFailed=true;toast('另一窗口有更新，已保留本次编辑。请先导出再刷新。');return false;
+   }
+   if(rescue&&localStorage.getItem(rescueKey)!==rescue){
+     if(localStorage.getItem(rescueKey))throw Error('请先备份原存档');
+     localStorage.setItem(rescueKey,rescue);
+   }
+   const text=JSON.stringify({teams,index});
+   localStorage.setItem(key,text);savedRoster=text;saveFailed=false;return true;
+ }catch{saveFailed=true;toast('本地保存失败，请导出队伍备份。');return false}
 }
 function edit(fn,msg,jump=false){
+ if(!msg)tm('toast').hidden=true;
  prior=clone({teams,index,slot});fn(team());slot=Math.min(slot,team().sessions.length-1);
  if(team().demo&&JSON.stringify(prior.teams[prior.index])!==JSON.stringify(team())&&prior.index===index){team().demo=false;if(team().name==='示例队伍')team().name='我的队伍'}
  const ok=persist();show();if(ok&&msg)toast(msg,true,jump);
 }
-function select(i){if(!teams[i])return;index=i;slot=0;persist();show()}
+function select(i,preserveSlot=false){if(!teams[i])return;index=i;slot=preserveSlot&&team().sessions[slot]?slot:0;persist();show()}
 function create(a,msg){edit(()=>{teams.push(squad(a));index=teams.length-1;slot=0},msg)}
 function discard(t,i){
  t.members.splice(i,1);for(const s of t.sessions)s.idx=s.idx.filter(v=>v!==i).map(v=>v>i?v-1:v);
@@ -125,12 +162,12 @@ function rank(power,map=team().env.map){
 // Daily simulations and the 21-meal plan remain the source of truth for
 // editors. Every display (including the downloadable card) uses this projection.
 const periodNames={day:'单日',week:'一周',sunday:'周日',whistle:'帮手哨'};
-let periodId='week',periodView,sundayCooks=true;
+let periodId='week',periodView;
 function whistleReport(t,raw,which){
  const active=new Set((t.sessions[which]||t.sessions[0]).idx);
  const hb=raw.members.filter((m,i)=>active.has(i)&&m.active.includes('helperBonus')).length;
  const numeric=Object.keys(raw.totals.awake).filter(k=>typeof raw.totals.awake[k]==='number');
- const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{}});
+ const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{},berryEnergies:{}});
  const timeline=(row,enabled)=>Array.from({length:4},(_,hour)=>({
    hour,energy:enabled?100:0,active:enabled,ready:0,skills:0,skillEnergy:0,
    total:row.total*hour/3,berryEnergy:row.berryEnergy*hour/3,foodEnergy:row.foodEnergy*hour/3,helps:row.helps*hour/3
@@ -144,9 +181,9 @@ function whistleReport(t,raw,which){
    if(present){
      for(const k of ['berryCount','berryEnergy','foodCount','foodEnergy','total','helps','interval'])awake[k]=v[k];
      Object.assign(awake,{activeHours:3,normalHelps:v.helps,foodHelps:v.foodRolls,berryHelps:v.helps-v.foodRolls,
-       berries:{[m.p.fruit]:v.berryCount},ingredients:v.ingredients});
+       berries:{[m.p.fruit]:v.berryCount},berryEnergies:{[m.p.fruit]:v.berryEnergy},ingredients:v.ingredients});
      for(const k of numeric)sums[k]+=awake[k];
-     for(const type of ['berries','ingredients'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
+     for(const type of ['berries','ingredients','berryEnergies'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
    }
    const distribution=[{kind:'berry',id:m.p.fruit,qty:v.berryQty,probability:100-v.foodRate,helps:awake.berryHelps},
      ...rows.map(([id,qty])=>({kind:'food',id,qty,probability:v.foodRate/rows.length,helps:awake.foodHelps/rows.length}))];
@@ -161,7 +198,7 @@ function whistleReport(t,raw,which){
 function project(t,raw,planned,id=periodId,which=slot){
  const whistle=id==='whistle',sunday=id==='sunday',week=id==='week';
  const data=whistle?whistleReport(t,raw,which):raw;
- const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?sundayCooks:t.cooked);
+ const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?t.sundayCooked!==false:t.cooked);
  const a=data.totals;
  const meals=[];
  if(cooked){
@@ -183,7 +220,8 @@ function project(t,raw,planned,id=periodId,which=slot){
  const foodFactor=cooked?(a.foodEnergy?meal/a.foodEnergy:0):n;
  const score=x=>(x.berryEnergy+x.skillEnergy)*n+x.foodEnergy*foodFactor;
  const scores=data.members.map(score);
- return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,foodFactor,
+ const mealCount=!cooked?0:id==='day'?planned.mealCount/7:meals.filter(x=>x.plain>0).length;
+ return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,mealCount,foodFactor,
    unassigned:cooked&&!a.foodEnergy?meal:0};
 }
 function refreshPeriod(){
@@ -238,7 +276,10 @@ function lineup(){
    ${adjustments(h,i,s)}</div>`;
  }).join('');
  const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
- tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
+ tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):saveFailed?'<span>未保存</span>':'<span>自动保存</span>'}`;
+ saveWarning.hidden=!saveFailed&&!recovered;
+ saveWarning.innerHTML=(recovered?'<p>有队伍存档无法完整读取，已保留原文件。'+btn('tsRecovery','导出原存档')+'</p>':'')+
+   (saveFailed?'<p>'+(otherWindow?'另一窗口已更新队伍。为避免覆盖，本次编辑仅在此页保留，请导出后再刷新。':'当前更改未保存到本机。')+btn('tsExport','导出当前队伍备份')+'</p>':'');
  tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
@@ -260,7 +301,7 @@ Object.assign(actions,{
    tm('summary').querySelector('[data-tm="period"][data-i="'+next+'"]')?.focus({preventScroll:true});
  },
  basis:()=>{
-   if(periodId==='sunday'){sundayCooks=!sundayCooks;refreshPeriod()}
+   if(periodId==='sunday')edit(t=>t.sundayCooked=!t.sundayCooked);
    else if(periodId!=='whistle')edit(t=>t.cooked=!t.cooked);
  },session:i=>{slot=+i;refreshPeriod()},
  new:()=>create({name:'队伍 '+(teams.length+1),env:team().env},'已新建空队伍'),
@@ -281,7 +322,7 @@ tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.d
 tm('cards').ondragover=e=>e.preventDefault();
 tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};

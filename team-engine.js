@@ -10,7 +10,7 @@
   const keys=['total','berryCount','berryEnergy','foodCount','foodEnergy','skills','skillEnergy','shards','pot','crit',
     'helps','normalHelps','overflowHelps','extraHelps','healing','activeHours','candy','juice','indirect','berryHelps','foodHelps','eventBerries','eventBerryEnergy','skillFoodCount','skillBerryCount','bonusSkills'];
   const zero=Object.fromEntries(keys.map(k=>[k,0]));
-  const stats=()=>({...zero,ingredients:{},berries:{},interval:0});
+  const stats=()=>({...zero,ingredients:{},berries:{},berryEnergies:{},interval:0});
   const add=(obj,key,n)=>{obj[key]=(obj[key]||0)+n};
   function sum(list){
     const r=stats();
@@ -18,6 +18,7 @@
       for(const k of keys)r[k]+=row[k];
       for(const k in row.ingredients)add(r.ingredients,k,row.ingredients[k]);
       for(const k in row.berries)add(r.berries,k,row.berries[k]);
+      for(const k in row.berryEnergies)add(r.berryEnergies,k,row.berryEnergies[k]);
     }
     r.interval=r.helps>0?r.activeHours*perHour/r.helps:0;
     return r;
@@ -57,7 +58,7 @@
   function berry(s,h,n,zone,skill=false){
     if(!n)return;
     const power=n*berryGain(h,zone);
-    add(s.berries,h.p.fruit,n);s.berryCount+=n;s.berryEnergy+=power;s.total+=power;
+    add(s.berries,h.p.fruit,n);add(s.berryEnergies,h.p.fruit,power);s.berryCount+=n;s.berryEnergy+=power;s.total+=power;
     if(skill){s.indirect+=power;s.skillBerryCount+=n}
   }
   function production(h,n,overflow,zone,extra=false){
@@ -95,7 +96,7 @@
       skillLevel:v.skillLevel,unitBerry:v.unitBerry,berryQty:qty,startEnergy,wakeReady:0,awake:stats(),asleep:stats(),hourly:[]};
     return {p,index,v,c,result,foods,qty,mean,eventBerry,room:v.carry/mean,rate:v.effectiveSkillRate/100,
       clock:600,interval:v.interval,energy:startEnergy,area:1+v.config.bonus/100,rolls:0,pending:0,
-      healing:nature.up==='V'?1.2:nature.down==='V'?.88:1,inUse:false,energyArea:0,multArea:0};
+      healing:nature.up==='V'?1.2:nature.down==='V'?.88:1,inUse:false,energyDelta:0,energyArea:0,multArea:0};
   }
   const bonusNames={hb:'helperBonus',energy:'energy',dream:'dream',expR:'expR',expSleep:'expSleep'};
   function activeBonuses(party){
@@ -116,7 +117,7 @@
       if(ids.length>5)warn.add('同一时段最多使用前 5 名成员。');
       if(!ids.length&&helpers.length)warn.add('空白时段未计入任何产出。');
       const party=ids.slice(0,5).map(i=>helpers[i]),last=spans.at(-1);
-      if(last&&last.party.length===party.length&&last.party.every((h,j)=>party[j]===h))last.to=to;
+      if(last&&last.party.length===party.length&&last.party.every(h=>party.includes(h)))last.to=to;
       else spans.push({from,to,party,bonuses:activeBonuses(party)});
     }
     return spans;
@@ -126,7 +127,8 @@
   const complementary=name=>/^(正电|负电)/.test(name);
   // Random effects are spread across the active team, weighting cheer toward tired helpers.
   // Triggered extra helps never emit skill rolls or consume normal bag capacity.
-  function effect(h,party,ctx,name,times,level,allowBonus=true){
+  const excludedFromCopy=new Set(['梦魇（能量填充M）','治愈波动（活力疗愈S）','流星群（树果遽增）','精神击破（树果领域）']);
+  function effect(h,party,ctx,name,times,level,allowBonus=true,source=h){
     if(times<=0)return;
     const s=h.out, pick=a=>a[Math.min(level,a.length)-1];
     const resource=E.resource[name]?pick(E.resource[name][1]):0;
@@ -136,17 +138,21 @@
     function heal(target,amount){
       const gain=amount*target.healing*times;
       s.healing+=gain;
-      if(ctx.dynamic&&gain>0)target.energy=Math.min(150,target.energy+gain);
+      if(ctx.dynamic&&gain>0)target.energyDelta+=gain;
     }
     function randomHeal(amount){
-      const lo=Math.min(...party.map(t=>t.energy)), ties=party.filter(t=>t.energy===lo).length;
-      for(const t of party)heal(t,amount*.5*(1/party.length+(t.energy===lo?1/ties:0)));
+      // energy is the snapshot at the start of this batch. Tiny differences
+      // from summing earlier expected effects should not break a lowest-energy tie.
+      const lo=Math.min(...party.map(t=>t.energy));
+      const lowest=t=>ctx.dynamic?t.energy-lo<=1e-9:t.energy===lo;
+      const ties=party.filter(lowest).length;
+      for(const t of party)heal(t,amount*.5*(1/party.length+(lowest(t)?1/ties:0)));
     }
     function ingredients(ids,count){
       for(const id of ids)food(s,id,times*count/ids.length,h.area,true);
     }
     function burstFor(own,others){
-      for(const t of party)berry(s,t,times*(h===t?own:others),ctx.zone,true);
+      for(const t of party)berry(s,t,times*(h===t?own:others),ctx.batchZone,true);
     }
     function giveRolls(rolls){
       if(!allowBonus)return;
@@ -157,7 +163,7 @@
     }
     switch(name){
     case '梦魇（能量填充M）':
-      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energy=Math.max(0,t.energy-12*times);
+      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
       break;
     case '精神击破（树果领域）':
       ctx.zone=Math.min(.24,ctx.zone+pick([.006,.008,.01,.012,.016,.020])*times);
@@ -181,7 +187,7 @@
     case '礼物（食材获取S）':
       ingredients(ctx.foods,resource);s.candy+=times*4/3;break;
     case '食材精选S':
-      ingredients(h.p.ingredients[60].map(r=>r[0]),resource);break;
+      ingredients(source.p.ingredients[60].map(r=>r[0]),resource);break;
     case '怪力钳（食材精选S）':
       ingredients([4,10,12,16],pick(E.resource['食材精选S'][1])*1.185);break;
     case '超幸运（食材精选S）':
@@ -213,11 +219,11 @@
       burstFor(pick([8,10,15,17,19,21])*(1+2*lucky/times),pick(burstOthers));break;
     }
     case '帮手支援S':
-      for(const t of party)production(t,times*resource/party.length,0,ctx.zone,true);
+      for(const t of party)production(t,times*resource/party.length,0,ctx.batchZone,true);
       break;
     case '帮手加速（属性）': {
       const n=pick(boosts)[typeIndex(party,h.p.type)];
-      for(const t of party)production(t,times*n,0,ctx.zone,true);
+      for(const t of party)production(t,times*n,0,ctx.batchZone,true);
       break;
     }
     case '治愈波动（活力疗愈S）': {
@@ -225,20 +231,21 @@
       const weight=Math.min(1,2/party.length);
       for(const t of party){
         heal(t,pick([6,8,10,13,17,22])*weight);
-        production(t,times*n*weight,0,ctx.zone,true);
+        production(t,times*n*weight,0,ctx.batchZone,true);
       }
       break;
     }
     case '蹭蹭脸颊（活力疗愈S）':
-      randomHeal(pick([9,12,16,20,27,35]));giveRolls(level+1);break;
+      randomHeal(pick([9,12,16,20,27,35]));giveRolls(pick([2,3,4,5,6,7]));break;
     case '帮手照应S':
-      for(const t of party)production(t,times*pick([3,3,4,4,5,6,7])/party.length,0,ctx.zone,true);
+      for(const t of party)production(t,times*pick([3,3,4,4,5,6,7])/party.length,0,ctx.batchZone,true);
       giveRolls(pick([1,2,2,3,4,5,6]));break;
     case '模仿（技能复制）':
     case '变身（技能复制）': {
-      const list=party.filter(t=>t!==h&&!t.v.skillName.includes('技能复制'));
-      if(!list.length)effect(h,party,ctx,'活力填充S',times,level,allowBonus);
-      for(const t of list)effect(h,party,ctx,t.v.skillName,times/list.length,level,allowBonus);
+      const list=party.filter(t=>t!==h&&!excludedFromCopy.has(t.v.skillName));
+      const fallback='能量填充S(X)';
+      if(!list.length)effect(h,party,ctx,fallback,times,level,allowBonus);
+      for(const t of list)effect(h,party,ctx,t.v.skillName.includes('技能复制')?fallback:t.v.skillName,times/list.length,level,allowBonus,t);
       break;
     }
     case '挥指':
@@ -273,13 +280,27 @@
     h.rolls+=occupied;
     production(h,occupied,helps-occupied,ctx.zone);
   }
+  function settleActivity(party){
+    // One net change per target, bounded once. Nominal healing is still
+    // attributed to each caster, before recovery limits or opposing drains.
+    for(const h of party)if(h.energyDelta!==0){
+      h.energy=Math.min(150,Math.max(0,h.energy+h.energyDelta));
+      h.energyDelta=0;
+    }
+  }
   function collect(party,ctx){
+    // A roll granted by an earlier helper must survive the next helper's turn.
+    for(const h of party)h.pending=0;
     for(const h of party){
       const [one,expected]=stock(h);
-      h.ready=100*one;h.rolls=0;h.pending=0;
+      h.ready=100*one;h.rolls=0;
       activate(h,party,ctx,expected);
     }
+    // Extra activations see the completed primary batch.
+    if(ctx.dynamic)settleActivity(party);
+    ctx.batchZone=ctx.zone;
     for(const h of party)if(h.pending>0)activate(h,party,ctx,h.pending,true);
+    if(ctx.dynamic)settleActivity(party);
   }
   function point(hour,energy=0,ready=0){
     return {hour,energy,ready,total:0,berryEnergy:0,foodEnergy:0,skillEnergy:0,skills:0,helps:0};
@@ -348,7 +369,12 @@
           for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
         }
         if(t===day)for(const h of helpers)h.beforeWake=h.energy;
-        if(t>0&&collections.has(t))collect(party,ctx);
+        if(t>0&&collections.has(t)){
+          // Existing berries are not retroactively boosted by Psystrike.
+          // Apply this convention to all berries generated in one skill batch.
+          ctx.batchZone=ctx.zone;
+          collect(party,ctx);
+        }
         else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         if(t===day)for(const h of party){
           h.energy=h.beforeWake;h.result.wakeReady=h.ready;
@@ -360,7 +386,9 @@
     const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
+    if(ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
     const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
+    if(ctx.zone>0)warnings.add('树果领域按批次估算。同批技能取得的树果沿用这批开始时的倍率，新增效果从下一批起生效。');
     if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');

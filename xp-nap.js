@@ -23,9 +23,10 @@
     if (!Number.isSafeInteger(n)) throw new RangeError(field + "须为有效的非负整数。");
     return n;
   }
-  function minutesFromDays(value) {
-    const days = number(value, "天数");
-    const n = days * DAY;
+  function minutesFromDays(value) { return minutesFrom(value, DAY, "天数"); }
+  function minutesFromHours(value) { return minutesFrom(value, 60, "午睡券剩余小时"); }
+  function minutesFrom(value, scale, label) {
+    const n = number(value, label) * scale;
     // Correct the machine's representation of exact minute boundaries.
     const nearest = Math.round(n);
     return whole(Math.abs(n - nearest) <= Number.EPSILON * Math.max(1, n) ?
@@ -93,6 +94,28 @@
       early, capped: totalMinutes > MAX_STAY
     };
   }
-  return Object.freeze({calculate, minutesBetween, minutesFromDays,
+  // A 365-day stay yields an integer amount. If the final stay would be
+  // shorter than seven days, move a whole week out of the preceding stay.
+  // This avoids the early-withdrawal penalty without adding any idle time.
+  function targetTime(required, nature = "normal", boosted = false) {
+    required = whole(required, "目标经验");
+    if (!required) return {minutes:0, shiftWeek:false};
+    const tickets = boosted ? Math.ceil(MAX_STAY / TICKET) : 0;
+    const year = calculate({minutes:MAX_STAY, nature, tickets}).xp;
+    const years = Math.floor((required - 1) / year);
+    let rest = required - years * year;
+    const week = calculate({minutes:TICKET, nature, tickets}).xp;
+    const shiftWeek = years > 0 && rest < week;
+    if (shiftWeek) rest += week;
+    let low = 1, high = MAX_STAY;
+    while (low < high) {
+      const minutes = Math.floor((low + high) / 2);
+      if (calculate({minutes,nature,tickets}).xp >= rest) high = minutes;
+      else low = minutes + 1;
+    }
+    const minutes = years * MAX_STAY - (shiftWeek ? TICKET : 0) + low;
+    return {minutes:whole(minutes, "总寄放分钟数"), shiftWeek};
+  }
+  return Object.freeze({calculate, minutesBetween, minutesFromDays, minutesFromHours, targetTime,
     DAY_MINUTES: DAY, TICKET_MINUTES: TICKET, MAX_STAY_MINUTES: MAX_STAY});
 });

@@ -52,7 +52,7 @@ function open(){
    const items=filtered.slice(0,limit);
    at('list').innerHTML=items.map(({p,num,row,src},i)=>{
      const art=A.art.pokemon[p.id]||p.portrait||A.art.pokemon[num];
-     const icon=art?'<img alt="" width="38" height="38" src="'+esc(art)+'">':'<i></i>';
+     const icon=art?'<img loading="lazy" decoding="async" alt="" width="38" height="38" src="'+esc(art)+'">':'<i></i>';
      const tag='<small class="tn-'+src+'">'+(src==='rx'?'RaenonX 原表':'本站模拟')+'</small>';
      const body=icon+'<div><b>'+esc(p.name)+'</b>'+tag+'</div>';
      return row?'<a href="#enc-analysis" title="采样睡意之力 '+f(row[0]*100)+'" data-tn="'+i+'">'+body+'<strong>'+row[1].toFixed(2)+'%</strong></a>':

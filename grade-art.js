@@ -12,23 +12,46 @@
   let request=0,active,url,file,theme='dusk',faceSet;
   async function loadFaces(){
     if(window.AtlasFaces)return;
-    // Optional larger originals. The atlas has embedded thumbnails for offline fallback.
+    // Optional larger originals. Use the smaller local illustration if the full-size original cannot be loaded.
     if(!faceSet)faceSet=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='./atlas-faces.js';
-      script.onload=script.onerror=()=>resolve();
-      setTimeout(resolve,5500);
+      script.src='./atlas-faces.js?v=4fb58d680a68';
+      const finish=()=>{
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        faceSet=null;
+        resolve();
+      };
+      const timer=setTimeout(finish,5500);
+      script.onload=script.onerror=finish;
       document.head.append(script);
     });
     await faceSet;
   }
+  class MissingArt extends Error {}
+  async function picture(src,label){
+    if(!src)throw new MissingArt(label);
+    const im=new Image();
+    let timer;
+    try{
+      im.src=src;
+      await Promise.race([
+        im.decode(),
+        new Promise((_,stop)=>{timer=setTimeout(stop,5500)})
+      ]);
+      if(!im.naturalWidth||!im.naturalHeight)throw Error('empty');
+      return im;
+    }catch{
+      im.removeAttribute('src');
+      throw new MissingArt(label);
+    }finally{clearTimeout(timer)}
+  }
   async function face(p){
-    const src=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
-    for(const key of [src,AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number]]){
-      if(!key)continue;
-      const im=new Image();
-      try{im.src=key;await im.decode();return im;}catch{}
+    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
+    if(original){
+      try{return await picture(original,'头像')}catch{}
     }
+    return picture(AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number],'头像');
   }
   function studio(c,scale){
     const surface=document.createElement('canvas');
@@ -102,7 +125,7 @@
         if(x<580&&y>100&&y<395)continue;
         dot(x,y,rand()*2.5+.3,['#ffffff5c','#ffffff33','#fff8bba8'][i%3]);
       }
-      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,113,15],[990,201,13],[660,345,12],[1010,356,22],[551,332,8],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
+      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,96,12],[990,201,13],[642,371,11],[1010,356,22],[589,247,7],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
       for(const [x,y,n] of solo?[[522,96,137],[868,329,106]]:[[507,205,180],[698,110,116],[879,363,160]]){
         g.save();g.translate(x,y);g.rotate(-.46);
         rect(0,0,n,2,gradient(0,0,n,0,['#fff6cd97','#fff6cd00']));dot(0,1,2.8,'#ffedce');g.restore();
@@ -141,16 +164,13 @@
   const foodIcons=new Map();
   async function foodIcon(id){
     if(!foodIcons.has(id)){
-      const im=new Image();
-      im.src=AtlasArt.food[id];
-      foodIcons.set(id,im.decode().then(()=>im).catch(err=>{foodIcons.delete(id);throw err}));
+      foodIcons.set(id,picture(AtlasArt.food[id],'食材图标').catch(err=>{foodIcons.delete(id);throw err}));
     }
     return foodIcons.get(id);
   }
   const quantity=q=>q>0&&q<.05?'<0.1':num(q,1);
-  async function foodGrid(ctx,c,items,y,solo=false){
+  function foodGrid(ctx,c,items,icons,y,solo=false){
     if(!items.length)return;
-    const icons=await Promise.all(items.map(({id})=>foodIcon(id)));
     const cols=solo?items.length:Math.min(5,items.length);
     const step=solo?225:Math.min(244,940/cols);
     const size=solo?65:52;
@@ -273,9 +293,8 @@
       right(value,x+409,y,33,ink,820,198);
     });
   }
-  async function outputs(ctx,c,d){
+  function outputs(ctx,c,d,{foods,icons}){
     const {center,rect,g}=ctx,r=d.r;
-    const foods=harvest(r.ingredients);
     const y=foods.length?1226:1256;
     rect(66,1180,948,foods.length?166:157,c.tint,27);
     const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],['技能发动',num(r.skills,2),'次']];
@@ -291,12 +310,12 @@
       ctx.text(value,start,foods.length?y:y+27,sz,c.ink,850,w);
       ctx.text(unit,start+n+7,foods.length?y+2:y+31,23,c.quiet,630);
     });
-    if(foods.length)await foodGrid(ctx,c,foods,1297,true);
+    if(foods.length)foodGrid(ctx,c,foods,icons,1297,true);
   }
-  async function rating(ctx,c,d){
+  function rating(ctx,c,d,art){
     const {p,g,kind,c:cfg,provisional}=d;
     const {text,center,rect,star,faceIn,backdrop,gradient}=ctx;
-    const hero=await face(p);
+    const hero=art.images[0];
     backdrop('No. '+String(p.number).padStart(3,'0'),true);
     const name=p.name+(cfg.shiny?' ✦':'');
     text(name,67,141,Math.min(64,556/name.length),'#fff',850,556);
@@ -315,21 +334,36 @@
     headline(ctx,c,d);
     profile(ctx,c,d);
     abilityPanel(ctx,c,d);
-    await outputs(ctx,c,d);
+    outputs(ctx,c,d,art);
   }
 
-  async function teamReport(ctx,c,{t,v}){
+  function teamReport(ctx,c,{t,v},{rows,images,foods,icons}){
     const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
     const whistle=id==='whistle',totals=data.totals;
-    const foods=harvest(totals.ingredients,n);
-    const rows=data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s);
-    const images=await Promise.all(rows.map(({r})=>face(r.p)));
     const colours=['#809ff1','#57caab','#ffbb50'];
     backdrop('队伍分析    /    '+label+'  '+hours+'h');
-    text(t.name,60,152,56,'#fff',840,644);
+    // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
+    const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null;
+    function teamLabel(value,x,y,size,minSize,color,weight,width){
+      const units=segmenter?Array.from(segmenter.segment(value),s=>s.segment):Array.from(value);
+      const g=ctx.g;
+      const setFont=()=>g.font=weight+' '+size+'px "Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      setFont();
+      const natural=g.measureText(value).width;
+      if(natural>width){
+        size=Math.max(minSize,size*width/natural);
+        setFont();
+        if(g.measureText(value).width>width+1){
+          while(units.length&&g.measureText(units.join('')+'…').width>width)units.pop();
+          value=units.join('')+'…';
+        }
+      }
+      text(value,x,y,size,color,weight,width);
+    }
+    teamLabel(t.name,60,152,56,38,'#fff',840,560);
     text('上场伙伴  ·  '+rows.length+' 只',66,212,28,'#f1f6ff',630,590);
-    text(num(total),59,313,99,c.accent,900,615);
+    text(num(total),59,313,99,c.accent,900,562);
     text(label+'预计能量',67,392,30,'#fff',720,500);
     let offset=74;
     for(let i=0;i<3;i++){
@@ -337,7 +371,7 @@
       if(w>0)rect(offset,488,Math.max(2,w-Math.min(w*.12,4)),17,colours[i],8);
       offset+=w;
     }
-    const counts=[num(totals.berryCount*n,1)+' 颗',quantity(totals.foodCount*n)+' 份',num(totals.skills*n,2)+' 次'];
+    const counts=[num(totals.berryCount*n,1)+' 颗',cooked?num(v.mealCount,1)+' 餐':quantity(totals.foodCount*n)+' 份',num(totals.skills*n,2)+' 次'];
     for(let i=0;i<3;i++){
       const x=81+i*318;
       dot(x+10,540,10,colours[i]);
@@ -364,7 +398,7 @@
       rect(67,y,946,rowHeight-3,k%2?c.paper:c.tint,15);
       faceIn(images[k],119,mid,Math.min(38,rowHeight*.39),jewels[k%5]);
       const flag=whistle?'':r.inventory==='full'?'满包':r.inventory==='infinite'?'无限':'';
-      text(h.name,dense?151:164,dense?mid:mid-13,dense?23:27,c.ink,770,dense?136:234);
+      teamLabel(h.name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?136:234);
       text('Lv.'+h.config.level+(dense?'':' · '+r.p.specialty)+(flag?' · '+flag:''),dense?299:165,dense?mid:mid+16,dense?18:21,c.quiet,630,dense?103:230);
       right(num(r.berryCount*n,1),534,mid,dense?23:27,c.ink,700,120);
       right(num(r.foodCount*n,1),671,mid,dense?23:27,c.ink,700,118);
@@ -375,17 +409,31 @@
     rect(66,foodTop,948,1307-foodTop,c.tint,22);
     text('食材产出',87,foodTop+30,27,c.ink,800);
     right((totals.skillFoodCount>0?'含技能获取  ·  ':'')+foods.length+' 种  ·  '+quantity(totals.foodCount*n)+' 份',987,foodTop+30,24,c.blue,720,675);
-    if(foods.length)await foodGrid(ctx,c,foods,foodTop+80);
+    if(foods.length)foodGrid(ctx,c,foods,icons,foodTop+80);
     else center('该时段无食材产出',540,foodTop+78,25,c.quiet,650);
     const message=whistle?'当前时段  ·  帮忙 3 小时  ·  不发动技能，忽略背包上限':
-      (cooked?'按料理排程计算，依原料贡献分摊':'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段'+
+      (cooked?(id==='day'?'按排程日均料理，依原料贡献分摊':'按料理排程计算，依原料贡献分摊'):'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段'+
       (Math.abs(totalScore-total)>1?'  ·  未分摊 '+num(total-totalScore):'');
     center(message,540,1340,23,c.quiet,650,928);
   }
-  async function exportPng(style,task,scale){
+  // Resolve images before allocating a high-resolution canvas. Missing assets
+  // must never turn into a successful download with blank portraits.
+  async function artwork({team,payload}){
+    const {p,r,t,v}=payload;
+    const foods=team?harvest(v.data.totals.ingredients,v.n):harvest(r.ingredients);
+    const {data,scores}=v||{};
+    const rows=team?data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s):[];
+    const units=team?rows.map(({r})=>r.p):[p];
+    const [images,icons]=await Promise.all([
+      Promise.all(units.map(face)),
+      Promise.all(foods.map(({id})=>foodIcon(id)))
+    ]);
+    return {foods,icons,rows,images};
+  }
+  async function exportPng(style,task,scale,art){
     const ctx=studio(style,scale);
     try{
-      await (task.team?teamReport:rating)(ctx,style,task.payload);
+      (task.team?teamReport:rating)(ctx,style,task.payload,art);
       return await new Promise((resolve,reject)=>ctx.surface.toBlob(b=>b?resolve(b):reject(Error('encode')),'image/png'));
     }finally{ctx.surface.width=ctx.surface.height=1}
   }
@@ -396,6 +444,10 @@
   async function draw(){
     const id=++request,task=active,style=palette[theme];
     const busy=$('busy');
+    $('retry').hidden=true;
+    save.hidden=false;
+    $('note').textContent='';
+    img.style.visibility='hidden';
     busy.textContent=task.team?'正在绘制队伍图…':'正在绘制评价图…';busy.hidden=false;
     save.setAttribute('aria-disabled','true');save.removeAttribute('href');
     send.hidden=true;
@@ -403,16 +455,18 @@
     try{
       await Promise.all([loadFaces(),document.fonts.ready]);
       if(request!==id)return;
+      const art=await artwork(task);
+      if(request!==id)return;
       let scale=3,blob;
-      try{blob=await exportPng(style,task,scale)}catch{
+      try{blob=await exportPng(style,task,scale,art)}catch{
         if(request!==id)return;
-        scale=2;blob=await exportPng(style,task,scale);
+        scale=2;blob=await exportPng(style,task,scale,art);
       }
       if(request!==id)return;
       release();
       const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+'.png';
       url=URL.createObjectURL(blob);const d=task.payload,counts=task.team?d.v.data.totals:d.r,n=task.team?d.v.n:1;
-      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(counts.skills*n,2)+' 次。';img.src=url;img.hidden=false;
+      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(counts.skills*n,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
       save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
       busy.hidden=true;
       $('note').textContent=1080*scale+' × '+1440*scale+'  ·  手机可长按图片保存';
@@ -420,7 +474,13 @@
         try{file=new File([blob],fileName,{type:'image/png'});send.hidden=!navigator.canShare({files:[file]})}catch{}
       }
     }catch(err){
-      if(request===id){release();busy.textContent='生成失败，请切换主题重试。';$('note').textContent='无法导出图片。'}
+      if(request!==id)return;
+      release();
+      save.hidden=true;
+      $('retry').hidden=false;
+      const missing=err instanceof MissingArt;
+      busy.textContent=missing?err.message+'未能加载':'图片生成失败';
+      $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
     }
   }
   function present(task){
@@ -440,7 +500,8 @@
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   }};
-  dialog.onclose=()=>{request++;release();active=null};
+  dialog.onclose=()=>{if(dialog.open)return;request++;release();active=null};
+  $('retry').onclick=()=>{if(dialog.open&&active)draw()};
   $('styles').onclick=e=>{
     const choice=e.target.closest('[data-theme]')?.dataset.theme;
     if(choice&&choice!==theme){theme=choice;draw();}

@@ -241,3 +241,41 @@ body:has(#cal-dialog[open]){overflow:hidden}
  #calendar #cal-tabs{padding-block:4px}
  #calendar #cal-category{display:none}
 }
+
+#calendar .ca-bar img{width:22px;height:22px;object-fit:contain;flex:none}
+#calendar .ca-day-bar{padding-inline:4px;gap:4px}
+@media(min-width:851px) and (max-width:1090px){
+ #calendar .ca-day-bar span{display:none}
+ #calendar .ca-day-bar{justify-content:center}
+}
+#calendar .cal-dtop{justify-content:flex-start;gap:12px;padding-right:44px;min-height:40px}
+#calendar #cal-share{color:#fff;border-radius:12px;border:1px solid #ffffff73;background:#1a326996;min-height:38px;padding:6px 12px;font-size:14px}
+#calendar #cal-link-fallback{margin-top:8px;width:100%;height:42px;color:#253d75;border-radius:8px;background:#fff;padding:6px 9px;font-size:16px}
+#calendar .ca-sources a{min-height:40px}
+#calendar .ca-desc small{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center}
+#calendar .ca-desc i{margin:0}
+#calendar .cal-dhead h2{overflow-wrap:anywhere}
+#calendar :is(.ca-date,.ca-bar){touch-action:manipulation}
+
+/* One grid track per event. Never extend hit targets into adjacent dates or events. */
+@media (pointer:coarse), (max-width:850px) {
+  #calendar .ca-week { grid-template-rows:40px repeat(var(--lanes),38px) minmax(5px,1fr) }
+  #calendar .ca-date { height:40px }
+  #calendar .ca-bar { height:34px }
+}
+
+
+#calendar .ca-sources{align-items:center}
+#calendar #cal-time,#calendar .ca-bundle>h3+p{text-wrap:balance}
+#calendar .ca-ics{
+ display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 12px;
+ color:#284fb4;background:#edf2ff;border-radius:12px;font-size:14px;font-weight:750;
+ touch-action:manipulation
+}
+#calendar .ca-ics svg{width:18px;height:18px}
+#calendar .ca-ics small{font-size:13px;color:#4864a5;font-weight:650}
+#calendar .ca-ics-status{flex-basis:100%;font-size:14px;color:#465f85}
+#calendar .ca-ics-status:empty{display:none}
+@media(hover:hover){
+ #calendar .ca-ics:hover{background:#dfe9ff}
+}

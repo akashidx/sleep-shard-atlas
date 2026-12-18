@@ -170,3 +170,59 @@
  #rating .rt-ring{width:40px;height:40px}
  #rating .rt-food-row>div{grid-template-columns:1fr}
 }
+
+/* Individual training preview */
+#rt-roadmap {margin-top:6px;container-type:inline-size}
+#rating #rt-roadmap summary {display:flex;align-items:center;gap:7px;padding:10px 12px;min-height:44px;cursor:pointer;list-style:none;color:#254eb3;background:#edf3ff;border-radius:12px;line-height:1.5;letter-spacing:0}
+#rt-roadmap summary::-webkit-details-marker {display:none}
+#rt-roadmap summary svg {width:20px;height:20px}
+#rt-roadmap summary span {margin-left:auto;font-size:13px;font-weight:700}
+#rt-roadmap summary::after {content:"";width:7px;height:7px;border-bottom:2px solid;border-right:2px solid;transform:translateY(-2px) rotate(45deg);margin-inline:3px}
+#rt-roadmap[open] summary::after {transform:translateY(2px) rotate(-135deg)}
+#rt-roadmap .rp-levels,#rt-roadmap .rp-levels label,#rt-roadmap .rp-levels div {display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#rt-roadmap .rp-levels {margin-top:12px;gap:8px}
+#rt-roadmap .rp-levels label {font-weight:700;font-size:13px;white-space:nowrap}
+#rating #rt-roadmap select {width:98px;font-size:16px;min-height:42px}
+#rt-roadmap .rp-levels div {flex:1 0 auto;max-width:100%}
+#rating #rt-roadmap .rp-levels button {flex:1;min-width:40px;min-height:42px;padding:5px;font-size:14px}
+#rating #rt-roadmap button[aria-pressed=true] {color:white;background:#345ac7;border-color:#345ac7}
+#rating #rt-roadmap button:focus-visible {outline-offset:1px}
+#rt-roadmap .rp-price {display:grid;grid-template-columns:1fr 1.25fr 1fr;background:#f6f8fe;border-radius:12px;margin-top:12px;padding:10px 0;color:#244ca3;text-align:center}
+#rt-roadmap .rp-price>div+div {border-left:1px solid #dee7f7}
+#rt-roadmap .rp-price span {display:flex;align-items:center;gap:3px;justify-content:center;color:#526786;font-size:12px;font-weight:650}
+#rt-roadmap .rp-price svg {width:18px;height:18px}
+#rt-roadmap .rp-price b {display:block;font-size:18px;font-weight:800;line-height:1.4;margin-top:2px}
+#rating #rt-roadmap p {font-size:12px;line-height:1.6;text-wrap:pretty}
+#rt-roadmap .rp-sub {text-wrap:balance}
+#rt-roadmap table {margin-top:10px;padding:0;width:100%;border-collapse:collapse;min-width:0;font-size:14px;line-height:1.5}
+#rt-roadmap :is(th,td) {position:static;color:inherit;text-align:right;font-weight:650;border:0;border-bottom:1px solid var(--rt-line);padding:6px 4px;background:none;white-space:nowrap;min-width:0}
+#rt-roadmap thead th {font-size:12px;color:var(--rt-muted)}
+#rt-roadmap th:first-child {text-align:left}
+#rt-roadmap tbody tr:first-child {color:#254eb3}
+#rt-roadmap tbody tr:first-child>* {font-weight:800}
+#rt-roadmap td.rp-plus {color:#05745e}
+#rt-roadmap td.rp-minus {color:#ac4832}
+#rt-roadmap .rp-list {display:flex;align-items:baseline;gap:12px;font-size:13px;line-height:1.5;margin-top:10px}
+#rt-roadmap .rp-list b {flex-shrink:0;color:var(--rt-muted)}
+#rt-roadmap .rp-list>div {display:flex;gap:5px 14px;flex-wrap:wrap}
+#rt-roadmap .rp-list span {display:inline-block;min-width:44px;color:#2e59bd;font-weight:750}
+#rating #rt-roadmap .rp-list img {width:22px;height:22px;vertical-align:middle;margin-right:4px}
+#rating #rt-preview-quick {width:100%;min-height:44px;margin-top:12px;color:#2452bf;background:#f1f6ff;border-color:#d6e4ff;font-size:14px}
+#rating #rt-preview-quick:hover,#rating #rt-roadmap summary:hover {background:#e5edff}
+@container (max-width:360px) {
+  #rt-roadmap table {font-size:13px}
+  #rt-roadmap .rp-price b {font-size:16px}
+  #rt-roadmap :is(th,td) {padding-inline:2px}
+  #rt-roadmap .rp-list {gap:8px}
+  #rt-roadmap .rp-levels div:has(button:nth-child(7)) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #rt-roadmap .rp-list>div {flex-direction:column}
+}
+@container (max-width:299px) {
+  #rating #rt-roadmap summary {padding-inline:8px;font-size:14px;gap:5px}
+  #rt-roadmap summary span {font-size:12px}
+  #rt-roadmap summary svg {display:none}
+  #rt-roadmap .rp-price b {font-size:14px}
+  #rt-roadmap .rp-price svg {width:15px;height:15px}
+  #rt-roadmap table {font-size:12px}
+  #rating #rt-roadmap .rp-levels button {min-width:38px}
+}

@@ -11,11 +11,13 @@
   const controls = ['island','strength','score','type','incense','event'].map(f);
   const storeKey = 'atlas-night-v1';
   const slider = get('first-score');
+  // A partially typed total can shrink the slider. Keep its original preference.
+  let firstPreference=Number(slider.value);
   const metric = get('rank-metric');
   const count = (id,p) => thresholds[id].findLast(entry=>p>=entry[0])[1];
   const base = {incense:'none',event:1};
   const snorlax = new Image(110,100);
-  snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
+  snorlax.loading='lazy';snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
   document.querySelector('.rank-progress').append(snorlax);
   const parse = field => {
     const s=field.value.trim().normalize('NFKC');
@@ -34,13 +36,13 @@
         if(typeof obj[c.id]!=='string' || (c.options && ![...c.options].some(o=>o.value===obj[c.id])))continue;
         c.value=obj[c.id];
       }
-      slider.max=Math.max(1,parse(f('score'))-1);
-      slider.value=obj[slider.id]||30;
+      const preference=Number(obj[slider.id]);
+      if(Number.isInteger(preference)&&preference>=1&&preference<=99)firstPreference=preference;
       toggleExtras(f('incense').value!=='none'||Number(f('event').value)!==1);
     } catch {}
   }
   function persist() {
-    try{localStorage.setItem(storeKey, JSON.stringify(Object.fromEntries([...controls,metric,slider].map(c=>[c.id,c.value]))));}catch{}
+    try{localStorage.setItem(storeKey, JSON.stringify({...Object.fromEntries([...controls,metric].map(c=>[c.id,c.value])),[slider.id]:String(firstPreference)}));}catch{}
   }
   let model;
   const reward = (power,island,bonus) => WEEK_ENGINE.night(sets,model.type,island,power,bonus);
@@ -100,7 +102,7 @@
       a.href='#enc-analysis';
       a.title='查看'+p.name+'的相遇曲线 · 采样睡意之力 '+fmt(row[0]*100);
       const icon=new Image(38,38);
-      icon.alt=''; icon.src=AtlasArt.pokemon[p.id];
+      icon.alt=''; icon.loading='lazy';icon.src=AtlasArt.pokemon[p.id];
       const number=document.createElement('b');
       number.textContent=(simulated?'≈ ':'')+row[1].toFixed(2)+'%';
       a.append(icon,p.name,number);
@@ -124,6 +126,7 @@
     text('split-basis',names[island-1]+' · 共 '+score+' 分');
     if(!valid) {text('split-summary','至少需要 2 分才能进行分配。');return;}
     slider.max=score-1;
+    slider.value=Math.min(score-1,firstPreference);
     const first=Number(slider.value), second=score-first;
     text('split-first',first+' 分'); text('split-second',second+' 分');
     const session = s => {
@@ -179,10 +182,10 @@
   f('form').addEventListener('input',render);
   f('strength').onblur=()=>{if(Number.isFinite(parse(f('strength')))){ f('strength').value=fmt(parse(f('strength'))); if(model)persist(); }};
   get('night-reset').onclick=()=>{
-    f('form').reset(); slider.max=99; slider.value=30;metric.selectedIndex=0;
+    f('form').reset(); firstPreference=30;metric.selectedIndex=0;
     toggleExtras(false);render();
   };
-  slider.oninput=()=>{split();if(model)persist();};
+  slider.oninput=()=>{firstPreference=Number(slider.value);split();if(model)persist();};
   metric.onchange=()=>{if(model){renderRanks();persist();}};
   get('go-styles').onclick=()=>{if(model)window.setStyleSearch(model.map,model.energy);};
   get('go-chart').onclick=()=>{if(model)window.focusAtlasChart(model.power,metric.value,model.type);};

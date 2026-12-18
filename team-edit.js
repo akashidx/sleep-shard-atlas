@@ -19,9 +19,9 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.row.uid,revision.name,revision.row.inventory);
- const delta=sim(copy).totals.total-A.data.totals.total;
- handoff.firstElementChild.textContent=revision.name+' · 队伍日能量 '+(delta>0?'+':'')+f(delta);
+ copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory);
+ const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
+ handoff.firstElementChild.textContent=revision.name+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
 }
 document.addEventListener('atlas:rating',updateLink);
 const navigationObserver=new MutationObserver(()=>{
@@ -32,7 +32,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -80,8 +80,9 @@ function member(){
    editing.name=by('name').value.trim()||p.name;
    editing.inventory=by('bag').value||undefined;
    const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory);
-   const result=sim(temp);const diff=result.totals.total-A.data.totals.total;
-   by('diff').innerHTML='日能量 '+small(result.members[active].total)+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+'　日触发 '+small(result.members[active].skills);
+   const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
+   by('diff').innerHTML=v.label+'能量 '+small(v.scores[active])+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+
+     (v.id==='whistle'?'':'　技能触发 '+small(v.data.members[active].skills*v.n)+' 次');
  }
  by('member').oninput=preview;
  by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory),'伙伴配置已更新')};
@@ -183,14 +184,22 @@ Object.assign(actions,{
  rated:()=>{const {id,config}=getRating();if(add(newMember(id,config),replace,reserve))close()},
  remove:()=>{close();edit(t=>discard(t,active),'已从所有时段移除该伙伴')},
  double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name,editing.inventory),-1,line().idx.length===5))close()},
- left:()=>move(-1),right:()=>move(1),shareone:()=>A.shareMember(active),
- inspect:()=>{close();revision={t:team(),row:team().members[active],i:active,id:editing.id,name:editing.name};visitRating(editing.id,{...editing.config,...props(team().env,A.fields),hb:Math.min(4,A.data.bonuses.hb-(A.data.members[active].active.includes('helperBonus')?1:0))},editing.uid)},
+ left:()=>move(-1),right:()=>move(1),shareone:()=>{if(by('member').reportValidity())A.shareMember(active,newMember(editing.id,editing.config,undefined,editing.name,editing.inventory))},
+ inspect:()=>{
+   if(!by('member').reportValidity())return;
+   const t=team(),v=A.periodView;
+   const party=(line().idx.includes(active)?line():t.sessions.find(s=>s.idx.includes(active)))?.idx||[];
+   const hb=party.filter(i=>i!==active&&A.data.members[i].active.includes('helperBonus')).length;
+   const fullBag=(editing.inventory||t.env.inventory)==='full'&&E.canFullBag(dex.get(editing.id));
+   close();revision={t,row:t.members[active],i:active,id:editing.id,name:editing.name,inventory:editing.inventory,uid:editing.uid};
+   visitRating(editing.id,{...editing.config,...props(t.env,A.fields),energy:t.env.startEnergy,hb,fullBag,hours:v.hours},editing.uid)
+ },
  form:id=>{
    const before=dex.get(editing.id),p=dex.get(id),c=editing.config;
    const diff=E.defaultConfig(p).evolutions-E.defaultConfig(before).evolutions;
    editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory);member();
  },
- savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
+ savebox:()=>{if(!by('member').reportValidity())return;const uid=saveAtlasHelper(editing.id,editing.config,undefined,editing.name);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
  'foods-all':()=>{M.keys.forEach(k=>by('unlock'+k).checked=true);by('unlock1').setCustomValidity('')},
  settings:()=>environment(team().env),pull:()=>{const cfg=getRating().config;environment(env({...team().env,...props(cfg,A.fields),startEnergy:cfg.energy}))},
  push:()=>{if(!collect())return;const cur=getRating();openRating(cur.id,{...cur.config,...props(env(draft),A.fields)});close();edit(t=>t.env=env(draft),'已同步到个体评级')},

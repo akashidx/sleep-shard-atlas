@@ -12,7 +12,7 @@
     get('count').textContent = '图鉴数据尚未加载，请刷新页面。';
     return;
   }
-  const encounters = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id),p.series.filter(s=>s.rows?.length)]));
+  const encounters = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id),p.series.filter(s=>(s.rowCount??s.rows?.length))]));
   const encounterId = p => p.id.replace(/^(71[01])-[234]$/, '$1');
   const grouped = p => /^(710|711)$/.test(encounterId(p));
   const carry = p => window.AtlasEval?.baseCarry?.(p) ?? p.carry;
@@ -48,7 +48,7 @@
         '" title="基础帮忙间隔"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>' + interval(p.seconds) + '</span>';
     }
   };
-  const image = (p, size = 88) => '<img src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
+  const image = (p, size = 88) => '<img loading="lazy" decoding="async" src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
   const compareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-4-4m5 14H5l4 4"/></svg>';
   const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
 
@@ -136,7 +136,7 @@
   }
   function ingredients(p, lv) {
     return '<span class="dex-foods">' + p.ingredients[lv].map(([id, qty]) =>
-      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
+      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img loading="lazy" decoding="async" alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
       ' <b>×' + qty + '</b></button>'
     ).join('') + '</span>';
   }
@@ -206,7 +206,7 @@
         '<div class="dex-tags"><span>' + p.type + '</span><span>' + p.specialty + '专长</span><span>' + p.sleep + '</span></div></div></div>' +
       (series.length?'':'<p class="dex-sub">'+(p.name.includes('万圣节')||p.name.includes('佳节')?'节日限定造型':'特殊获取的宝可梦')+'暂缺常规岛屿的相遇数据。</p>')+
       '<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
-        '<button type="button" data-train="'+p.expType+'" title="沿用当前培养计划并切换经验类型">计算培养成本</button>'+
+        '<button type="button" data-train="'+p.expType+'" title="在简易计算中使用该宝可梦的经验类型，保留已有培养计划">计算培养成本</button>'+
         '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
       '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + (label==='主技能'?'<button type="button" data-skill-jump title="查看逐级效果">'+value(p)+'</button>':value(p)) + '</dd></div>').join('') + '</dl>' +
       window.AtlasSkillPanel(p) +
@@ -326,18 +326,13 @@
     }
     if (train) {
       sheet.close();
-      const group=document.getElementById('xp-group');
-      group.value=['','normal','slow','legendary','mythical'][train];
-      group.dispatchEvent(new Event('change',{bubbles:true}));
+      const key=['','normal','slow','legendary','mythical'][train];
       navigate('experience');
+      if (key) document.querySelector('#xp-target-panel [data-xgroup="'+key+'"]')?.click();
     }
     if (map) {
       sheet.close();
-      window.setStyleSearch(map, energy);
-      const target=document.getElementById('sb-search');
-      target.value=mon;
-      document.getElementById('sb-stars').value=star;
-      target.dispatchEvent(new Event('input',{bubbles:true}));
+      window.setStyleSearch(map, energy, mon, star);
       navigate('styles');
       requestAnimationFrame(() => document.getElementById('styles').scrollIntoView({block:'start',behavior:'instant'}));
     }

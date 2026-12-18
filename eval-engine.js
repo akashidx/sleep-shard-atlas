@@ -163,7 +163,7 @@
       slots:foodLevels.map((lv,i)=>int(c.slots?.[i],0,(p?.ingredients?.[lv]?.length||1)-1,0)),
       camp:!!c.camp,favorite:map?favTypes.includes(p.type):!!c.favorite,bonus:bound(c.bonus,0,100,0),
       map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),hours,shiny:canShine(p)&&!!c.shiny,
-      fullBag,judge:fullBag&&hours!==3&&!metricAvailable(judge,{hours,fullBag})?'auto':judge,
+      fullBag,judge:metricAvailable(judge,{hours,fullBag})?judge:hours===3?'total':'auto',
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
       direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
       dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
@@ -484,15 +484,18 @@
     const {pool,columns}=distribution(p,out.config);
     const values=columns[out.metricKey];
     let count=0,probability=0;
-    const threshold=out.metric*(1+improvement/100),eps=tolerance(threshold);
+    // A percentage gain over zero is undefined. Count only strictly better outcomes.
+    const relativeAvailable=out.metric>0;
+    const relative=relativeAvailable&&improvement>0;
+    const threshold=relative?out.metric*(1+improvement/100):out.metric,eps=tolerance(threshold);
     for(let i=0;i<pool.size;i++){
       if(requireBonus&&!pool.bonus[i])continue;
-      if(improvement>0?values[i]>=threshold-eps:values[i]>threshold+eps){
+      if(relative?values[i]>=threshold-eps:values[i]>threshold+eps){
         probability+=pool.odds[i];
         count+=pool.counts[i];
       }
     }
-    return {count,samples:pool.samples,probability:Math.min(1,probability),threshold,label:out.metricLabel};
+    return {count,samples:pool.samples,probability:Math.min(1,probability),threshold,relativeAvailable,label:out.metricLabel};
   }
   function percentile(p,config){
     const out=evaluate(p,config);
@@ -500,7 +503,7 @@
       rank:null,denseRank:null,distinct:0,lower:0,better:0,ties:0,best:null,graduation:null};
     const c=out.config;
     const stats=compare(distribution(p,c),out.metricKey,out.metric);
-    const pr=stats.percentile??50;
+    const pr=stats.percentile;
     const grade=stats.percentile===null?'—':pr>=99?'S+':pr>=95?'S':pr>=85?'A':pr>=60?'B':pr>=30?'C':'D';
     const graduation=window.AtlasGraduation?.evaluate?.(p,c)||null;
     const graduated=!!graduation?.graduated;

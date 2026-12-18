@@ -27,7 +27,7 @@
       const n=document.createElement('i');n.className='enc-swatch';n.setAttribute('aria-hidden','true');n.style.setProperty('--island-color',palette(name));
       if(ex(name))n.style.borderTopStyle='dashed';return n;
     }
-    const catalog=(window.ENCOUNTER_CATALOG||[]).filter(s=>Array.isArray(s.series)&&s.series.some(t=>t.rows?.length));
+    const catalog=(window.ENCOUNTER_CATALOG||[]).filter(s=>Array.isArray(s.series)&&s.series.some(t=>(t.rowCount??t.rows?.length)));
     if(!catalog.length){el('main').hidden=true;el('missing').hidden=false;text('missing','相遇数据暂未加载，请刷新页面。');document.querySelectorAll('#encounter .enc-controls select,#encounter .enc-controls input').forEach(n=>n.disabled=true);return;}
     const allNames=Array.from(new Set([...base,...catalog.flatMap(s=>s.series.map(t=>t.island))]));
     const islandFilter=el('filter-island');
@@ -58,10 +58,18 @@
       const p=points[idx],x=frame.x(p);marker.line.setAttribute('x1',x);marker.line.setAttribute('x2',x);
       marker.dots.forEach(([s,dot])=>{const r=s.at.get(p);dot.setAttribute('visibility',r?'visible':'hidden');if(r){dot.setAttribute('cx',x);dot.setAttribute('cy',frame.y(r[1]));}});
     }
+    const multiPanel=el('multi');
+    function updateComparison(){
+      if(multiPanel?.open)multiPanel.dispatchEvent(new CustomEvent('atlas:compare-power',{detail:requested}));
+    }
+    multiPanel?.addEventListener('toggle',updateComparison);
     function display(i,message){
+      updateComparison();
       idx=i;const p=idx<0?null:points[i],active=current(),r=active?.at.get(p);
       text('power',p===null?'—':fmt(p));text('energy',p===null?'—':fmt(p/100));text('chance',r?pc(r[1]):'—');text('count',count(r));
       const hasCandy=r && hasNum(r[3]);el('candy-row').hidden=!hasCandy;text('candy',hasCandy?fmt(r[3]*100)+' 颗':'—');
+      // Upper bound on rounding error: 0.005 pp plus 0.005 individuals x 100 nights.
+      el('check').hidden=!(r&&!active.simulated&&hasNum(r[2])&&r[1]>100*r[2]+0.505001);
       text('match',message+(active && p===active.peak?' · 本岛最高概率':'')+(p!==null&&!r?(active?' · 本岛在此点暂无数据':' · 本岛暂无数据'):''));
       const best = Math.max(...series.map(s => s.at.get(p)?.[1] ?? -1));
       const leading = series.filter(s => s.at.get(p)?.[1] === best);
@@ -247,12 +255,8 @@
     let favorites = new Set();
     let expanded = false;
     let starredOnly = false;
-    function loadStars() {
-      try {
-        const stored = JSON.parse(localStorage.getItem(starKey) || '[]');
-        if (Array.isArray(stored)) favorites = new Set(stored.map(String).filter(id => byId.has(id)));
-      } catch { /* A browser can deny offline storage. Keep using this tab's selection. */ }
-    }
+    const starRecords = AtlasCollection(starKey, id => byId.has(id),get('enc-save-error'),'相遇收藏');
+    function loadStars() { favorites = starRecords.load(); }
     loadStars();
     const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s()（）·・\-]/g,'');
     function matches(p,raw){
@@ -264,6 +268,294 @@
       if(Number(p.id)===7006)words.push('阿罗拉六尾','阿罗拉的六尾','六尾阿罗拉','alolanvulpix','vulpix');
       return words.some(s=>norm(s).includes(term));
     }
+    // BEGIN MULTI TARGET MODEL
+    // The catalogs use distinct grids. Take the nearest sample on each curve,
+    // choosing the lower power at the midpoint, just like the single-target chart.
+    function compareIslands(targets, islands, power, priority, inPool) {
+      if (!Number.isSafeInteger(power) || power < 0 || !targets.length) return [];
+      const focus = targets.length === 1 ? 0 : targets.findIndex(p => String(p.id) === priority);
+      function sample(p, island) {
+        const curve = p.series.find(s => s.island === island);
+        if (!curve) return {kind:inPool(p,island) === false ? 'absent' : 'missing'};
+        const simulated = !!curve.simulated;
+        const rows = curve.rows;
+        if (!rows?.length) return {kind:'missing'};
+        const at = i => 100 * rows[i][0];
+        if (power < at(0) || power > at(rows.length - 1)) return {kind:'range',simulated};
+        let lo = 0, hi = rows.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (at(mid) < power) lo = mid + 1;
+          else hi = mid;
+        }
+        if (lo && power - at(lo-1) <= at(lo) - power) lo--;
+        const [,chance,mean] = rows[lo];
+        if (!Number.isFinite(chance) || chance < 0 || chance > 100) return {kind:'missing'};
+        const check = !simulated && Number.isFinite(mean) && chance > mean*100 + 0.505001;
+        return {kind:'value',chance,simulated,check,power:at(lo)};
+      }
+      const ranked = islands.map(island => {
+        const cells = targets.map(p => sample(p,island));
+        const coverage = cells.filter(c => c.chance > 0).length;
+        // A missing estimate has no positive evidence. Never display it as 0%.
+        return {island, cells, coverage, score:cells[focus]?.chance ?? 0};
+      });
+      // No cross-species probability arithmetic. Only use positive coverage and,
+      // optionally, the marginal probability of the one species the user chose.
+      return ranked.sort((a,b) => b.score - a.score || b.coverage - a.coverage);
+    }
+    // END MULTI TARGET MODEL
+
+    function installComparison() {
+      const panel = get('enc-multi');
+      if (!panel) return;
+      const field = key => get('em-' + key);
+      const search = field('query'), stars = field('stars'), current = field('current');
+      const order = field('order'), choices = field('choices'), picks = field('picks');
+      const input = get('enc-value'), unit = get('enc-unit'), island = get('enc-island');
+      const islands = Array.from(islandFilter.options,o=>o.value).filter(Boolean);
+      const selected = new Set(), limit = 4;
+      const fmt = n => n.toLocaleString('en-US');
+      const compact = n => n >= 1e8 && n % 1e6 === 0 ? n / 1e8 + '亿' :
+        n >= 1e4 && n % 1e4 === 0 ? n / 1e4 + '万' : fmt(n);
+      const make = (tag,caption) => {
+        const elem = document.createElement(tag);
+        if (tag === 'button') elem.type = 'button';
+        if (caption != null) elem.textContent = caption;
+        return elem;
+      };
+      function icon(p) {
+        const img = make('img');
+        img.alt = '';
+        img.width = img.height = 32;
+        img.loading = 'lazy';
+        if (avatar(p)) img.src = avatar(p);
+        else img.hidden = true;
+        return img;
+      }
+      let initialized = false, onlySaved = false, power = null, lastDraw = '', frame;
+      // Call an island absent only if both the dex and regular style pool agree.
+      let pools;
+      function inPool(p, name) {
+        const styles = window.AtlasStyles, maps = data.get(String(p.id))?.maps;
+        if (!styles?.islands || !styles.styles || !Array.isArray(maps)) return;
+        if (!pools) {
+          pools = new Map();
+          for (const [id,site] of Object.entries(styles.islands)) {
+            const ids = new Set(site.levels.flatMap(l => l[2].map(i => styles.styles[i]?.[0])));
+            pools.set(site.name, {id:Number(id),ids});
+          }
+        }
+        const pool = pools.get(name);
+        if (!pool || !styles.pokemon?.[p.id] || !pool.ids.size) return;
+        return maps.includes(pool.id) || pool.ids.has(p.id);
+      }
+
+      function candidates() {
+        if (!panel.open) return;
+        const full = selected.size >= limit;
+        const searching = !!search.value.trim();
+        const entry = byId.get(select.value);
+        current.hidden = full || !entry || selected.has(select.value);
+        if (!current.hidden) current.textContent = '＋ 当前 · ' + entry.name;
+        search.parentElement.hidden = full;
+        stars.setAttribute('aria-pressed',String(onlySaved));
+        choices.hidden = full || !(searching || onlySaved);
+        choices.replaceChildren();
+        if (choices.hidden) return;
+        const found = sorted.filter(p => (!onlySaved || favorites.has(String(p.id))) &&
+          !selected.has(String(p.id)) && matches(p,search.value));
+        if (!found.length) {
+          choices.append(make('span',onlySaved && !favorites.size ? '还没有相遇收藏。点上方星标即可收藏。' :
+            '没有可添加的目标，请换个关键词或检查收藏筛选。'));
+          return;
+        }
+        for (const p of found) {
+          const btn = make('button');
+          btn.dataset.add = p.id;
+          btn.setAttribute('aria-label','添加'+p.name+'，'+p.sleep);
+          btn.append(icon(p),make('span',p.name),make('small',p.sleep));
+          choices.append(btn);
+        }
+        choices.scrollTop = 0;
+      }
+      function edit(id, remove=false) {
+        if (remove) selected.delete(id);
+        else {
+          if (selected.size >= limit || !byId.has(id)) return;
+          selected.add(id);
+          search.value = '';
+          onlySaved = false;
+        }
+        refresh();
+      }
+      function refresh() {
+        const previous = order.value;
+        order.replaceChildren(new Option('优先覆盖种数',''));
+        if (selected.size > 1) {
+          for (const id of selected) order.add(new Option('优先'+byId.get(id).name,id));
+          if (selected.has(previous)) order.value = previous;
+        }
+        order.hidden = selected.size < 2;
+        field('count').textContent = '已选 ' + selected.size + ' / ' + limit + ' 种';
+        candidates();
+        lastDraw = '';
+        draw();
+      }
+      function inspect(id,name) {
+        const curve = byId.get(id).series.find(s=>s.island === name);
+        if (!curve) return;
+        if (islandFilter.value && islandFilter.value !== name) islandFilter.value = '';
+        if (!sourceMatch(curve)) sourceFilter.value = '';
+        panel.open = false;
+        selectCard(id);
+        island.value = name;
+        island.dispatchEvent(new Event('change',{bubbles:true}));
+        get('enc-analysis').scrollIntoView({block:'start',behavior:'instant'});
+        island.focus({preventScroll:true});
+      }
+
+      function draw() {
+        if (!panel.open) return;
+        const key = [power,order.value,unit.value].join('/');
+        if (lastDraw === key) return;
+        lastDraw = key;
+        const targets = Array.from(selected,id => byId.get(id));
+        const ranked = compareIslands(targets,islands,power,order.value,inPool);
+        const grid = field('islands'), note = field('note'), result = field('result');
+        field('basis').textContent = power === null ? '请在上方输入有效的非负整数' :
+          '睡意之力 ' + fmt(power) + (unit.value==='energy' ? ' · 100 分' : '');
+        panel.style.setProperty('--em-size',targets.length || 1);
+        picks.replaceChildren();
+        grid.replaceChildren();
+        note.hidden = !ranked.length;
+        field('hint').hidden = !ranked.length;
+        for (const [i,p] of targets.entries()) {
+          const btn = make('button');
+          btn.dataset.remove = p.id;
+          btn.setAttribute('aria-label','移除'+p.name+'，'+p.sleep);
+          const samples = new Set(ranked.map(r=>r.cells[i].power).filter(Number.isFinite));
+          const x = make('span','×');
+          x.setAttribute('aria-hidden','true');
+          btn.append(x,icon(p),make('b',p.name.replace(/（(.+?)(?:的样子)?）/,'·$1')),make('small',p.sleep));
+          if (samples.size) btn.append(make('small',samples.size===1 ? compact([...samples][0]) : '各岛不同'));
+          picks.append(btn);
+        }
+        if (!ranked.length) {
+          result.textContent = targets.length ? '' : '请添加要找的宝可梦';
+          return;
+        }
+        const top = ranked[0];
+        const ties = ranked.filter(r => r.score === top.score && r.coverage === top.coverage);
+        const hasSample = ranked.some(r => r.cells.some(c=>c.kind==='value'));
+        const checked = ranked.some(r => r.cells.some(c=>c.check));
+        const leading = ties.length > 1 ? ties.length+' 岛并列' : top.island;
+        const requested = byId.get(order.value);
+        result.textContent = top.coverage ? (requested && !top.score ? requested.name+'暂无非零概率，改按覆盖排序' :
+          leading + (targets.length === 1 ? ' · 最高 '+top.score.toFixed(2)+'%' : ' · 覆盖 '+top.coverage+'/'+targets.length+' 种')) :
+          hasSample ? '当前采样点未见非零概率' : '该睡意之力暂无可比数据';
+        field('hint').textContent = '每列按对应睡眠类型查最近的睡意之力采样点。覆盖仅计概率大于 0 的目标。点概率看曲线。' +
+          (checked ? ' * 原表概率与预计只数不一致。' : '');
+        const maxima = targets.map((_,i) => Math.max(...ranked.map(r=>r.cells[i].chance || 0)));
+        for (const row of ranked) {
+          const line = make('div');
+          line.className = 'em-row';
+          line.dataset.best = !!top.coverage && ties.includes(row);
+          const label = make('div');
+          label.append(make('b',row.island),make('small','覆盖 '+row.coverage+'/'+targets.length));
+          line.append(label);
+          for (const [i,c] of row.cells.entries()) {
+            const target = targets[i];
+            const valid = c.kind === 'value';
+            const cell = make(valid ? 'button' : 'span');
+            cell.dataset.kind = c.kind;
+            cell.append(icon(target));
+            if (valid) {
+              const pc = (c.chance ? c.chance.toFixed(2) : '0')+'%'+(c.check ? '*' : '');
+              cell.dataset.target = target.id;
+              cell.dataset.island = row.island;
+              cell.dataset.high = c.chance > 0 && c.chance === maxima[i];
+              cell.title = target.name+' · '+row.island+' · '+target.sleep+' · 采样睡意之力 '+fmt(c.power);
+              cell.setAttribute('aria-label',cell.title+'，'+(c.simulated?'模拟':'原表')+' '+pc+'，查看曲线');
+              cell.append(make('b',pc));
+            } else {
+              const reason = c.kind==='absent' ? '不可出' : c.kind==='range' ? '超范围' : '无数据';
+              cell.append(make('small',reason));
+              cell.setAttribute('aria-label',target.name+' · '+row.island+' · '+reason);
+            }
+            if (c.simulated !== undefined) {
+              const origin = make('small',c.simulated?'模拟':'原表');
+              origin.className = 'ec-source-chip';
+              origin.dataset.simulated = c.simulated;
+              cell.append(origin);
+            }
+            line.append(cell);
+          }
+          grid.append(line);
+        }
+      }
+
+      panel.addEventListener('atlas:compare-power',e=>{
+        power = e.detail;
+        field('import').hidden = true;
+        if (!initialized) {
+          initialized = true;
+          edit(select.value);
+        } else {
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(draw);
+        }
+      });
+      panel.addEventListener('toggle',candidates);
+      if (panel.open) panel.dispatchEvent(new Event('toggle'));
+      select.addEventListener('change',candidates);
+      star.addEventListener('click',candidates);
+      window.addEventListener('storage',event => { if (event.key===starKey || event.key===null) candidates(); });
+      search.addEventListener('input',candidates);
+      search.addEventListener('keydown',e=>{
+        if(e.isComposing || e.keyCode===229)return;
+        if(e.key==='Enter' && choices.childElementCount===1 && choices.firstElementChild.dataset.add) {
+          e.preventDefault();
+          edit(choices.firstElementChild.dataset.add);
+        } else if (e.key==='ArrowDown' && choices.querySelector('button')) {
+          e.preventDefault();
+          choices.querySelector('button').focus();
+        }
+      });
+      stars.addEventListener('click',()=>{onlySaved=!onlySaved;candidates();});
+      current.addEventListener('click',()=>edit(select.value));
+      order.addEventListener('change',draw);
+      panel.addEventListener('click',e=>{
+        const button = e.target.closest('button');
+        if (!button) return;
+        const {add,remove,target,island} = button.dataset;
+        if (target) inspect(target,island);
+        else if (add || remove) {
+          edit(add || remove,!!remove);
+          if (!e.detail) (search.parentElement.hidden ? picks.lastElementChild : search).focus({preventScroll:true});
+        }
+      });
+      field('tonight').addEventListener('click',()=>{
+        const raw = id => get('finder-'+id)?.value.trim().normalize('NFKC') || '';
+        const number = str => /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(str) ? Number(str.replaceAll(',','')) : NaN;
+        const energy = number(raw('strength')), score = number(raw('score'));
+        const note = field('import');
+        if (!Number.isSafeInteger(energy*score) || !(score>=1 && score<=100)) {
+          note.textContent = '请在「今晚的研究」中检查能量和睡眠分数。';
+        } else {
+          if (unit.value !== 'power') {
+            unit.value = 'power';
+            unit.dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          input.value = fmt(energy*score);
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          note.textContent = '已带入今晚能量 '+fmt(energy)+' × '+score+' 分。'+
+            (score<100?'按相同睡意之力查 100 分曲线，实际段位可能更高。':'');
+        }
+        note.hidden = false;
+      });
+    }
+
     function setTab(id){
       const next=exposed.includes(id)?id:exposed.includes(select.value)?select.value:exposed[0]||'';
       if(roving && cards.has(roving))cards.get(roving).tabIndex=-1;
@@ -324,7 +616,7 @@
       const id=String(p.id), code='#'+String(dex(p)).padStart(3,'0'), btn=document.createElement('button'),img=document.createElement('img');
       btn.type='button';btn.className='fg-gallery-card';btn.dataset.pokemon=id;btn.tabIndex=-1;
       btn.setAttribute('aria-label',p.name+'，图鉴编号 '+dex(p));btn.title=p.name+' · '+code;
-      img.alt='';img.width=img.height=42;img.decoding='async';if(avatar(p))img.src=avatar(p);
+      img.alt='';img.width=img.height=42;img.loading='lazy';img.decoding='async';if(avatar(p))img.src=avatar(p);
       const caption=document.createElement('span'),number=document.createElement('small'),name=document.createElement('strong');
       caption.className='fg-gallery-caption';number.className='fg-gallery-code';number.textContent=code;
       name.className='fg-gallery-name';name.textContent=p.name.replace(/（(.+?)(?:的样子)?）/,' · $1');
@@ -384,12 +676,9 @@
     star.addEventListener('click',() => {
       const id = select.value;
       if (!byId.has(id)) return;
-      if (favorites.has(id)) favorites.delete(id);
-      else favorites.add(id);
+      favorites = starRecords.set(id,!favorites.has(id));
       showFavorite();
       filter();
-      try { localStorage.setItem(starKey,JSON.stringify([...favorites])); }
-      catch { get('fg-gallery-selection').textContent = '收藏仅在当前页面有效'; }
     });
     window.addEventListener('storage',event => {
       if (event.key !== starKey && event.key !== null) return;
@@ -423,6 +712,7 @@
       e.preventDefault();cards.get(exposed[Math.max(0,Math.min(exposed.length-1,targets[e.key]))]).focus();
     });
     select.addEventListener('change',sync);
+    if(sorted.length && sourceFilter)installComparison();
     sync();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
@@ -518,7 +808,7 @@
     const ceiling = curves[state.group][cap];
     return fromTotal(state.group, state.total + Math.min(ceiling - state.total, exp));
   }
-  function feed(input, qty, to, nature, mode) {
+  function feed(input, qty, to, nature, mode, wallet = Infinity) {
     const start = checkedState(input);
     const rates = candyRates(mode);
     const values = choose(natureValues, nature, "经验性格");
@@ -528,7 +818,8 @@
       const base = values[state.level < 25 ? 0 : state.level < 30 ? 1 : 2];
       const each = Math.round(base * rates.xp / 10);
       const cost = Math.round(price[state.level] * rates.shards / 10);
-      const take = Math.min(qty - used, Math.ceil(state.remaining / each));
+      const take = Math.min(qty - used, Math.ceil(state.remaining / each), Math.floor((wallet - shards) / cost));
+      if (!take) break;
       const amount = take * each;
       used += take;
       shards += take * cost;
@@ -541,6 +832,14 @@
   function candy(input, qty, nature = "normal", mode = "normal") {
     integer(qty, 0, Number.MAX_SAFE_INTEGER, "糖果数量");
     return feed(input, qty, cap, nature, mode);
+  }
+  // Stop before the first unaffordable candy. A missing balance is unconstrained.
+  function affordable(input, qty, {stock, wallet} = {}, nature = "normal", mode = "normal") {
+    integer(qty, 0, Number.MAX_SAFE_INTEGER, "糖果数量");
+    if (stock !== undefined) integer(stock, 0, Number.MAX_SAFE_INTEGER, "现有糖果数量");
+    if (wallet !== undefined) integer(wallet, 0, Number.MAX_SAFE_INTEGER, "现有梦之碎片");
+    const run = feed(input, Math.min(qty, stock ?? Infinity), cap, nature, mode, wallet);
+    return {...run, unused:qty - run.used};
   }
   function target(input, level, nature = "normal", mode = "normal") {
     integer(level, 1, cap, "目标等级");
@@ -559,7 +858,7 @@
     const nap = {normalDays, boostDays, tickets:boostDays / 7, normalRate, boostRate};
     return {...result, required, nap};
   }
-  return Object.freeze({cap, modes, need, create, applyExp, candy, target, quick});
+  return Object.freeze({cap, modes, need, create, applyExp, candy, affordable, target, quick});
 });
 
 ;
@@ -589,9 +888,10 @@
     if (!Number.isSafeInteger(n)) throw new RangeError(field + "须为有效的非负整数。");
     return n;
   }
-  function minutesFromDays(value) {
-    const days = number(value, "天数");
-    const n = days * DAY;
+  function minutesFromDays(value) { return minutesFrom(value, DAY, "天数"); }
+  function minutesFromHours(value) { return minutesFrom(value, 60, "午睡券剩余小时"); }
+  function minutesFrom(value, scale, label) {
+    const n = number(value, label) * scale;
     // Correct the machine's representation of exact minute boundaries.
     const nearest = Math.round(n);
     return whole(Math.abs(n - nearest) <= Number.EPSILON * Math.max(1, n) ?
@@ -659,7 +959,29 @@
       early, capped: totalMinutes > MAX_STAY
     };
   }
-  return Object.freeze({calculate, minutesBetween, minutesFromDays,
+  // A 365-day stay yields an integer amount. If the final stay would be
+  // shorter than seven days, move a whole week out of the preceding stay.
+  // This avoids the early-withdrawal penalty without adding any idle time.
+  function targetTime(required, nature = "normal", boosted = false) {
+    required = whole(required, "目标经验");
+    if (!required) return {minutes:0, shiftWeek:false};
+    const tickets = boosted ? Math.ceil(MAX_STAY / TICKET) : 0;
+    const year = calculate({minutes:MAX_STAY, nature, tickets}).xp;
+    const years = Math.floor((required - 1) / year);
+    let rest = required - years * year;
+    const week = calculate({minutes:TICKET, nature, tickets}).xp;
+    const shiftWeek = years > 0 && rest < week;
+    if (shiftWeek) rest += week;
+    let low = 1, high = MAX_STAY;
+    while (low < high) {
+      const minutes = Math.floor((low + high) / 2);
+      if (calculate({minutes,nature,tickets}).xp >= rest) high = minutes;
+      else low = minutes + 1;
+    }
+    const minutes = years * MAX_STAY - (shiftWeek ? TICKET : 0) + low;
+    return {minutes:whole(minutes, "总寄放分钟数"), shiftWeek};
+  }
+  return Object.freeze({calculate, minutesBetween, minutesFromDays, minutesFromHours, targetTime,
     DAY_MINUTES: DAY, TICKET_MINUTES: TICKET, MAX_STAY_MINUTES: MAX_STAY});
 });
 
@@ -675,7 +997,7 @@
     if (!X || !N) { $('start').textContent = '计算模块未能载入，请刷新后重试。'; return; }
     root.dataset.xpReady = 'true';
     const key = 'sleep-atlas.training.v2';
-    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','goal','stock'];
+    const fields = ['group','level','remaining','banked','nature','continue','prior-days','prior-ticket','anchor','goal','stock','wallet'];
     const labels = {normal:'普通糖果',boost:'糖果增强',mini:'迷你糖果增强',custom:'自定义倍率'};
     const modes = '<option value="normal">普通糖果</option><option value="boost">糖果增强</option><option value="mini">迷你糖果增强</option><option value="custom">自定义倍率</option>';
     const fmt = n => n.toLocaleString('zh-CN');
@@ -706,20 +1028,38 @@
     let steps = [], calcTimes = [], orderMsg = '';
     $('anchor').value = local(Date.now());
     $('level').max = $('goal').max = X.cap;
+    const rescueKey = key+'.recovery';
+    let original=null, rescue=null, warning='', pinnedAnchor=false;
     try {
-      const saved=JSON.parse(localStorage.getItem(key));
+      original=localStorage.getItem(key);
+      rescue=localStorage.getItem(rescueKey);
+      const saved=JSON.parse(original);
+      if (original!==null && (!saved || typeof saved.fields!=='object' || !saved.fields ||
+          Array.isArray(saved.fields) || !Array.isArray(saved.steps))) throw Error('无法读取培养计划。');
       if (saved && saved.fields && Array.isArray(saved.steps)) {
         for (const f of fields) {
-          if (f==='continue') $(f).checked=saved.fields[f]===true;
-          else if(typeof saved.fields[f]==='string') $(f).value=saved.fields[f];
+          if (!Object.hasOwn(saved.fields,f)) continue;
+          const value=saved.fields[f];
+          if (f==='continue' && typeof value==='boolean') $(f).checked=value;
+          else if (f!=='continue' && typeof value==='string') {
+            const previous=$(f).value;
+            $(f).value=value;
+            if ($(f).value!==value) {rescue=original;$(f).value=previous;}
+          } else rescue=original;
         }
         // Older plans used candy timestamps to position later duration-only stays.
         let formerCandyTime=null;
-        steps=saved.steps.filter(s=>s && (s.kind==='nap'||s.kind==='candy')).map(s=>{
+        steps=saved.steps.filter(s=>{
+          if (s?.kind==='candy') return typeof s.qty==='string';
+          if (s?.kind==='nap') return s.timing==='dates' ? typeof s.start==='string' &&
+            typeof s.end==='string' : typeof s.days==='string';
+          return false;
+        }).map(s=>{
           const copy=makeStep(s.kind);
           for(const k of Object.keys(copy)) if(k!=='kind' && typeof s[k]==='string') copy[k]=s[k];
-          if(copy.kind==='candy' && !Object.hasOwn(labels,copy.mode)) copy.mode='normal';
-          if(copy.kind==='nap' && copy.timing!=='dates') copy.timing='days';
+          if (Object.keys(copy).some(k=>Object.hasOwn(s,k)&&typeof s[k]!=='string')) rescue=original;
+          if (copy.kind==='candy' && !Object.hasOwn(labels,copy.mode)) {rescue=original;copy.mode='normal';}
+          if (copy.kind==='nap' && !['days','dates'].includes(copy.timing)) {rescue=original;copy.timing='days';}
           if (saved.version!==3) {
             if(copy.kind==='candy' && s.at) {
               try {formerCandyTime=time(s.at);}catch {formerCandyTime=null;}
@@ -730,10 +1070,59 @@
           }
           return copy;
         });
+        if (steps.length!==saved.steps.length) rescue=original;
+        pinnedAnchor=typeof saved.pinnedAnchor==='boolean' ? saved.pinnedAnchor : steps.some(s=>s.kind==='nap');
       }
-    } catch {}
-    function save(){
-      try {const data={}; for(const f of fields)data[f]=f==='continue' ? $(f).checked : $(f).value; localStorage.setItem(key,JSON.stringify({version:3,fields:data,steps}));}catch{}
+    } catch {
+      if (original!==null) rescue=original;
+      else warning='无法读取本机存档，当前修改可能不会保存。';
+    }
+    function serialize() {
+      const data={};
+      for (const f of fields) data[f]=f==='continue'?$(f).checked:$(f).value;
+      return JSON.stringify({version:3,fields:data,steps,pinnedAnchor});
+    }
+    function showStorageStatus() {
+      $('storage').hidden=rescue===null && !warning;
+      $('recovery').hidden=rescue===null;
+      $('unsaved').hidden=!warning;
+      $('warning').textContent=warning;
+    }
+    function downloadPlan(name, data) {
+      const link=document.createElement('a');
+      const href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
+      link.href=href;
+      link.download=name+'.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(href),30000);
+    }
+    $('get-original').addEventListener('click',()=>downloadPlan('培养计划原存档',rescue));
+    $('get-current').addEventListener('click',()=>downloadPlan('培养计划',serialize()));
+    function save() {
+      try {
+        if (Array.from($('plan-panel').querySelectorAll('input')).some(el=>el.validity.badInput)) {
+          warning='输入尚未填完，修正后会自动保存。';
+          return;
+        }
+        if (localStorage.getItem(key)!==original) {
+          warning='其他页面已修改计划。本页更改未保存，请先导出再刷新。';
+          return;
+        }
+        if (rescue!==null && rescue===original) {
+          const prev=localStorage.getItem(rescueKey);
+          if (prev!==null && prev!==rescue) {
+            warning='已保留另一份原存档。为避免覆盖，当前更改未保存。';
+            return;
+          }
+          if (prev===null) localStorage.setItem(rescueKey,rescue);
+        }
+        const next=serialize();
+        if (next!==original) localStorage.setItem(key,next);
+        original=next;
+        warning='';
+      } catch {warning='未能保存到本机，离开前请导出当前计划。';}
     }
     function renderSteps() {
       const html=steps.map((s,i)=>{
@@ -751,9 +1140,17 @@
         return '<li class="xp-step" data-index="'+i+'" data-kind="'+s.kind+'"><div class="xp-step-head"><span class="xp-step-number">'+pad(i+1)+'</span><h4>'+title+'</h4><div class="xp-step-tools"><button type="button" data-action="up" aria-label="上移第 '+(i+1)+' 步" '+(i?'':'disabled')+'>↑</button><button type="button" data-action="down" aria-label="下移第 '+(i+1)+' 步" '+(i<steps.length-1?'':'disabled')+'>↓</button><button type="button" data-action="remove" aria-label="移除第 '+(i+1)+' 步">移除</button></div></div><div class="xp-fields">'+body+'</div><div class="xp-step-result" aria-live="polite"></div></li>';
       }).join('');
       $('steps').innerHTML=html;
-      Array.from($('steps').children).forEach((li,i)=>{for(const el of li.querySelectorAll('[data-field]')) el.value=steps[i][el.dataset.field];});
+      Array.from($('steps').children).forEach((li,i)=>{for(const el of li.querySelectorAll('[data-field]')) {
+        const value=steps[i][el.dataset.field];
+        el.value=value;
+        if (el.value!==value && original!==null) rescue=original;
+      }});
       const napCount=steps.filter(s=>s.kind==='nap').length;
       $('empty').hidden=steps.length>0; $('anchor-row').hidden=napCount===0; $('sort').hidden=napCount<2;
+    }
+    function anchorTime() {
+      try {return time($('anchor').value);}
+      catch {return Date.now();}
     }
     function napTimes(s,prev) {
       const start=s.start ? time(s.start) : prev;
@@ -770,12 +1167,27 @@
       if (heading) { const b=document.createElement('strong');b.textContent=heading;el.append(b); }
       el.append(document.createTextNode(detail));
     }
-    function stockNote(el, stock, cost, context) {
-      el.hidden = stock === null || cost === null;
-      if (el.hidden) return;
-      const difference = stock - cost;
-      el.classList.toggle('xp-shortage', difference < 0);
-      el.textContent = context + (difference < 0 ? '还缺 ' : '剩余 ') + fmt(Math.abs(difference)) + ' 颗糖果';
+    function optionalAmount(id,label) {
+      const input=$(id);
+      if (input.validity.badInput) throw Error(label+'须为非负整数。');
+      return whole(input.value || '0', label);
+    }
+    // Blank means unbounded. Invalid input must not be treated as free resources.
+    function readBalance(id) {
+      const input=$(id);
+      input.removeAttribute('aria-invalid');
+      if (input.value==='' && !input.validity.badInput) return undefined;
+      try {return whole(input.value,'库存');}
+      catch {input.setAttribute('aria-invalid','true');return null;}
+    }
+    function stockNote(id,balance,cost,unit) {
+      const note=$(id+'-result');
+      note.hidden=balance===undefined || (balance!==null && cost===null);
+      if (note.hidden) {note.textContent='';return;}
+      const difference=balance-cost;
+      note.classList.toggle('xp-shortage',balance!==null && difference<0);
+      note.textContent=balance===null?'请填非负整数':difference===0?'刚好够用':
+        (difference<0?'还缺 ':'剩余 ')+fmt(Math.abs(difference))+unit;
     }
     function updateProgress(state, goal) {
       $('progress').hidden = !state;
@@ -805,7 +1217,7 @@
       for (const field of [...controls,'rem']) q(field).value = settings[field];
     }
     hydrate();
-    quick.querySelectorAll('[data-face]').forEach(img => {img.src = window.AtlasArt.pokemon[img.dataset.face];});
+    quick.querySelectorAll('[data-face]').forEach(img => {img.loading='lazy';img.src = window.AtlasArt.pokemon[img.dataset.face];});
     const fixed = n => (Math.floor(n*100+1e-8)/100).toFixed(2);
     function planMatches(v) {
       return planEnd && planEnd.level === v.level && planEnd.group === v.group &&
@@ -816,22 +1228,12 @@
         $('group').value!=='normal' || $('nature').value!=='normal' || $('level').value!=='1' ||
         $('remaining').value!=='' || $('goal').value!=='30';
     }
-    // Find the first minute a withdrawal actually clears the requested threshold.
-    function earliest(required, rate, nature, boosted) {
-      const year=rate*365;
-      const years=Math.floor((required-1)/year);
-      let low=1,high=N.MAX_STAY_MINUTES;
-      while (low<high) {
-        const minutes=Math.floor((low+high)/2);
-        const xp=N.calculate({minutes,nature,tickets:boosted?53:0}).xp;
-        if(xp>=required-years*year)high=minutes;else low=minutes+1;
-      }
-      const total=years*N.MAX_STAY_MINUTES+low;
+    function formatTime(total) {
       return [Math.floor(total/1440)+' 天',Math.floor(total%1440/60)+' 小时',total%60+' 分钟']
         .filter(v=>!v.startsWith('0 ')).join(' ');
 
     }
-    function renderQuick() {
+    function renderQuick(store=true) {
       const values={};
       for (const name of controls) {
         const field=q(name), slider=q(name+'-slider');
@@ -861,7 +1263,7 @@
       q('rem').removeAttribute('aria-invalid');
       q('rem').max=full ?? '';
       q('hint').textContent=full?'刚升级填 0，最多 '+fmt(full):'刚升级填 0';
-      q('avatar').src=window.AtlasArt.pokemon[icons[group]];
+      q('avatar').loading='lazy';q('avatar').src=window.AtlasArt.pokemon[icons[group]];
       q('badge').textContent=preset?labels[preset]:'自定义倍率';
       q('custom').hidden=!!preset;
       q('error').hidden=true;
@@ -880,7 +1282,10 @@
         if (level>=goal) throw Error('目标等级需要高于当前等级。');
         result=X.quick(state);
         Object.assign(settings,{level:String(level),goal:String(goal),rem:String(remaining),rate:String(rate),cost:String(cost)});
-        try {localStorage.setItem(storageKey,JSON.stringify(settings));} catch {}
+        if (store) {
+          try {localStorage.setItem(storageKey,JSON.stringify(settings));}
+          catch {q('error').textContent='当前试算可用，设置未能保存到本机。';q('error').hidden=false;}
+        }
       } catch (e) {
         q('error').textContent=e.message;
         q('error').hidden=false;
@@ -901,8 +1306,11 @@
         '按每日经验折算，未满 7 天取回时经验减半。';
       q('real').hidden=!nap;
       if (nap) {
-        q('normal-min').textContent=earliest(result.required,nap.normalRate,nature,false);
-        q('boost-min').textContent=earliest(result.required,nap.boostRate,nature,true);
+        const normal=N.targetTime(result.required,nature);
+        const boosted=N.targetTime(result.required,nature,true);
+        q('normal-min').textContent=formatTime(normal.minutes);
+        q('boost-min').textContent=formatTime(boosted.minutes);
+        if(normal.shiftWeek)q('nap-note').textContent='普通寄放分次计算。倒数第二段寄放 358 天，让最后一段也满 7 天，避免经验减半。';
       }
       const occupied=hasPlan(), match=result && planMatches(state);
       q('send').disabled=!ready || (occupied && !match && (!planEnd || planEnd.level===X.cap));
@@ -933,6 +1341,13 @@
       renderQuick();
       $('simple-tab').click();
     }
+    // A rating trial only populates this form. Neither saved quick settings nor the plan are replaced.
+    window.openAtlasQuickTrial = ({level,goal,nature,group}) => {
+      Object.assign(settings,initial,{group,nature,level:String(level),goal:String(goal)});
+      hydrate();
+      renderQuick(false);
+      $('simple-tab').click();
+    };
     function applyQuick() {
       if (!ready) return;
       const {state,result,preset}=ready;
@@ -988,13 +1403,15 @@
       else updateField(type==='change'?name:'editing');
     });
 
-    function calculate() {
+    function calculate(store=true) {
       const nature=$('nature').value, cont=$('continue').checked;
       $('cont-fields').hidden=!cont;
       $('banked-hint').textContent=cont ? '填岛上面板累计 EXP' : '填尚未计入等级的可领取值';
       const rows=Array.from($('steps').querySelectorAll('.xp-step-result'));
       let initState=null,raw=null,state=null,prior=0,bank=0,carry=0,shards=0,used=0,valid=true,last=null,anchor=null;
       let bankGain=0,napGain=0,candyGain=0;
+      const stock=readBalance('stock'), wallet=readBalance('wallet');
+      let limited=null;
       try {anchor=time($('anchor').value);}catch{}
       $('start').classList.remove('xp-error');
       $('remaining-hint').textContent='刚升级可留空'; $('remaining').placeholder='';
@@ -1003,16 +1420,17 @@
         const full=X.need(group,level);
         $('remaining').max=full;
         $('remaining').placeholder=String(full);
-        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'刚升级可留空';
-        raw=X.create(group,level,$('remaining').value===''?undefined:whole($('remaining').value,'剩余经验'));
-        bank=whole($('banked').value||'0','已获得经验');
+        $('remaining-hint').textContent=level===X.cap?'已满级，填 0 或留空':'刚升级填 0 或留空';
+        const rem=optionalAmount('remaining','剩余经验');
+        raw=X.create(group,level,rem || undefined);
+        bank=optionalAmount('banked','已获得经验');
         let credited=bank;
         if(cont){
           prior=N.minutesFromDays($('prior-days').value);
           if(prior<1)throw Error('继续当前寄放时，请填写已经过的寄放天数（可填小数）。');
+          if ($('prior-ticket').validity.badInput) throw Error('请填写有效的午睡券剩余小时数。');
           const hours=$('prior-ticket').value||'0';
-          carry=Math.floor(Number(hours)*60);
-          if(!Number.isSafeInteger(carry)||carry<0)throw Error('午睡券剩余小时须为非负数。');
+          carry=N.minutesFromHours(hours);
           const r=N.calculate({minutes:0,priorMinutes:prior,priorXp:bank,carryMinutes:carry,nature});
           credited=r.xp;
         }
@@ -1046,7 +1464,14 @@
             if(r.xpUpper>r.xp)detail+=' 面板省略小数，实际可能多 1 EXP。';
             if(state.total-before.total<r.xp)detail+=' 已到等级上限，实际计入 '+fmt(state.total-before.total)+' EXP。';
           } else {
-            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,s.mode==='custom'?{xp:Number(s.xp),shards:Number(s.shards)}:s.mode);
+            const mode=s.mode==='custom'?{xp:Number(s.xp),shards:Number(s.shards)}:s.mode;
+            const r=X.candy(state,whole(s.qty,'糖果数量'),nature,mode);
+            if (!limited && stock!==null && wallet!==null &&
+                (used+r.used>stock || shards+r.shards>wallet)) {
+              const balance={stock:stock===undefined?undefined:stock-used,wallet:wallet===undefined?undefined:wallet-shards};
+              const stopped=X.affordable(state,r.used,balance,nature,mode);
+              limited={step:i+1, count:stopped.used, state:stopped.state};
+            }
             used+=r.used;shards+=r.shards;candyGain+=r.exp;state=r.state;
             detail=labels[s.mode]+' '+fmt(r.used)+' 颗，获得 '+fmt(r.exp)+' EXP，消耗 '+fmt(r.shards)+' 梦之碎片。';
             if(r.unused)detail+=' 已满级，剩余 '+fmt(r.unused)+' 颗未使用。';
@@ -1067,16 +1492,11 @@
       $('recap-note').classList.toggle('xp-error',!valid);
       $('recap-note').textContent=!valid?'请检查上方标出的输入。修正后会重新汇总。':state.level===X.cap?'已达等级上限。汇总只计入实际获得的经验和用掉的糖果。':'';
       $('order-note').textContent=orderMsg;
-      let stock = null;
-      $('stock').removeAttribute('aria-invalid');
-      $('stock-hint').textContent = '用于核算还缺多少颗';
-      try {
-        if ($('stock').value !== '') stock = whole($('stock').value, '糖果数量');
-      } catch (e) {
-        $('stock').setAttribute('aria-invalid', 'true');
-        $('stock-hint').textContent = e.message;
-      }
-      stockNote($('stock-result'), stock, valid ? used : null, '执行计划后，');
+      stockNote('stock',stock,valid?used:null,' 颗');
+      stockNote('wallet',wallet,valid?shards:null,'');
+      $('limit').hidden=!valid || !limited;
+      $('limit').textContent=valid && limited ?
+        '按现有库存，第 '+limited.step+' 步'+(limited.count?'只能喂 '+fmt(limited.count)+' 颗':'无法继续喂糖')+'，停在 '+stateText(limited.state)+'。' : '';
       planEnd=valid?state:null;
       $('follow').disabled=!planEnd || planEnd.level===X.cap;
       const goal=$('goal').valueAsNumber;
@@ -1084,8 +1504,10 @@
       $('goal').setAttribute('aria-invalid',String(!ok));
       if (!ok && valid) $('recap-note').textContent='计划目标等级须为 1 至 '+X.cap+' 的整数。';
       updateProgress(ok?planEnd:null,goal);
-      renderQuick();
-      save();
+      if (ok && valid && limited) $('progress-title').textContent='完整计划目标 Lv. '+goal;
+      renderQuick(false);
+      if (store) save();
+      showStorageStatus();
     }
     function rerender() { renderSteps();calculate(); }
     function reposition(index,newIndex) {const [s]=steps.splice(index,1);steps.splice(newIndex,0,s);}
@@ -1113,6 +1535,7 @@
       const btn=ev.target.closest('button');if(!btn || !root.contains(btn))return;
       let focus=null;
       if(btn===$('sort')){sortSteps();return;}
+      if (btn===$('add-nap') && !pinnedAnchor && !steps.some(s=>s.kind==='nap')) $('anchor').value=local(Date.now());
       if(btn===$('add-nap') || btn===$('add-candy')){steps.push(makeStep(btn===$('add-nap')?'nap':'candy'));focus=steps.length-1;}
       else if(btn.dataset.action){
         const i=Number(btn.closest('.xp-step').dataset.index);
@@ -1125,6 +1548,7 @@
     function input(ev){
       const el=ev.target;
       if(!el.matches('input,select'))return;
+      if (el===$('anchor')) pinnedAnchor=true;
       const isStep=el.hasAttribute('data-field');
       if(isStep) {
         const index=Number(el.closest('.xp-step').dataset.index),s=steps[index],field=el.dataset.field;
@@ -1134,11 +1558,15 @@
           renderSteps();$('steps').children[index]?.querySelector('[data-field=mode]')?.focus({preventScroll:true});
         }
         if(field==='timing'){
+          // Convert the active inputs, never resurrect values from an older edit.
           if(s.timing==='dates'){
-            const t=calcTimes[index];let a;
-            try{a=t?.start??time(s.start||$('anchor').value);}catch{a=Date.now();}
-            if(!s.start)s.start=local(a);
-            if(!s.end)s.end=local(t?.end??a+7*86400000);
+            const t=calcTimes[index];
+            if(!s.start)s.start=local(t?.start??anchorTime());
+            try {s.end=local(time(s.start)+N.minutesFromDays(s.days)*60000);}
+            catch {s.end='';}
+          }else{
+            try {s.days=String(N.minutesBetween(s.start,s.end)/N.DAY_MINUTES);}
+            catch {s.days='';}
           }
           renderSteps();$('steps').children[index]?.querySelector('[data-field=timing]')?.focus({preventScroll:true});
         }
@@ -1146,11 +1574,12 @@
       orderMsg='';calculate();
     }
     root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',input);
-    $('rules-copy').innerHTML='<p>当前上限为 Lv. '+X.cap+'。普通、大器晚成、传说和幻兽的累计经验倍率依次为 1、1.5、1.8、2.2。简易计算的剩余 EXP 填 0 或留空时，从刚升到当前等级算起。已获得部分经验时，填游戏显示的升级剩余 EXP。所需经验按目标门槛计算，含最后一整颗糖的实际经验可能略高。<a href="https://wiki.pokesleep.com/en/level" target="_blank" rel="noopener">查看等级与碎片表</a></p>'
+    $('rules-copy').innerHTML='<p>当前上限为 Lv. '+X.cap+'。普通、大器晚成、传说和幻兽的累计经验倍率依次为 1、1.5、1.8、2.2。简易计算和培养计划中，剩余 EXP 填 0 或留空时，从刚升到当前等级算起。已获得部分经验时，填游戏显示的升级剩余 EXP。所需经验按目标门槛计算，含最后一整颗糖的实际经验可能略高。<a href="https://wiki.pokesleep.com/en/level" target="_blank" rel="noopener">查看等级与碎片表</a></p>'
     +'<p>每颗糖果按喂食当时的等级结算经验和碎片。正常性格在 Lv. 1–24、25–29、30 以上分别获得 40、35、25 EXP。糖果增强为 2 倍经验、5 倍碎片，迷你增强为 2 倍经验、4 倍碎片。自定义倍率为 1 至 10 倍，按每颗糖的经验和消耗分别四舍五入。计划按输入数量和步骤顺序估算总花费，两种增强均不设每日喂糖上限。游戏内当期活动规则见公告。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" target="_blank" rel="noopener">糖果增强公告</a> · <a href="https://www.pokemonsleep.net/en/news/343537393639393336313131373633343537/" target="_blank" rel="noopener">迷你增强公告</a> · <a href="https://wiki.pokesleep.com/en/candy" target="_blank" rel="noopener">性格与糖果经验对照</a></p>'
     +'<p>简易计算按完整日速率折算天数与用券量，保留两位小数并向下截取，备券数向上取整。实际领取请用培养计划核算。午睡岛每 24 小时提供 150 EXP，午睡券生效时共 600 EXP。每张券生效 168 小时，取回后暂停剩余时间。加经验性格增加 18%，减经验性格不扣减岛上经验。每次寄放未满 7 天取回，整段经验减半。累计满 7 天可领全额，单次最多累计 365 天。<a href="https://www.pokemonsleep.net/zh/news/343231333934393334303030353137313236/" target="_blank" rel="noopener">午睡岛官方说明</a></p>'
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
-    renderSteps();calculate();
+    $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
+    renderSteps();calculate(false);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -1171,7 +1600,7 @@
     get('count').textContent = '图鉴数据尚未加载，请刷新页面。';
     return;
   }
-  const encounters = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id),p.series.filter(s=>s.rows?.length)]));
+  const encounters = new Map((window.ENCOUNTER_CATALOG || []).map(p => [String(p.id),p.series.filter(s=>(s.rowCount??s.rows?.length))]));
   const encounterId = p => p.id.replace(/^(71[01])-[234]$/, '$1');
   const grouped = p => /^(710|711)$/.test(encounterId(p));
   const carry = p => window.AtlasEval?.baseCarry?.(p) ?? p.carry;
@@ -1207,7 +1636,7 @@
         '" title="基础帮忙间隔"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>' + interval(p.seconds) + '</span>';
     }
   };
-  const image = (p, size = 88) => '<img src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
+  const image = (p, size = 88) => '<img loading="lazy" decoding="async" src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
   const compareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-4-4m5 14H5l4 4"/></svg>';
   const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
 
@@ -1295,7 +1724,7 @@
   }
   function ingredients(p, lv) {
     return '<span class="dex-foods">' + p.ingredients[lv].map(([id, qty]) =>
-      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
+      '<button type="button" data-dex-food="' + id + '" class="dex-food" title="查看食材图鉴"><img loading="lazy" decoding="async" alt="" src="' + art.food[id] + '" width="23" height="23">' + foods[id] +
       ' <b>×' + qty + '</b></button>'
     ).join('') + '</span>';
   }
@@ -1365,7 +1794,7 @@
         '<div class="dex-tags"><span>' + p.type + '</span><span>' + p.specialty + '专长</span><span>' + p.sleep + '</span></div></div></div>' +
       (series.length?'':'<p class="dex-sub">'+(p.name.includes('万圣节')||p.name.includes('佳节')?'节日限定造型':'特殊获取的宝可梦')+'暂缺常规岛屿的相遇数据。</p>')+
       '<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
-        '<button type="button" data-train="'+p.expType+'" title="沿用当前培养计划并切换经验类型">计算培养成本</button>'+
+        '<button type="button" data-train="'+p.expType+'" title="在简易计算中使用该宝可梦的经验类型，保留已有培养计划">计算培养成本</button>'+
         '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
       '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + (label==='主技能'?'<button type="button" data-skill-jump title="查看逐级效果">'+value(p)+'</button>':value(p)) + '</dd></div>').join('') + '</dl>' +
       window.AtlasSkillPanel(p) +
@@ -1485,18 +1914,13 @@
     }
     if (train) {
       sheet.close();
-      const group=document.getElementById('xp-group');
-      group.value=['','normal','slow','legendary','mythical'][train];
-      group.dispatchEvent(new Event('change',{bubbles:true}));
+      const key=['','normal','slow','legendary','mythical'][train];
       navigate('experience');
+      if (key) document.querySelector('#xp-target-panel [data-xgroup="'+key+'"]')?.click();
     }
     if (map) {
       sheet.close();
-      window.setStyleSearch(map, energy);
-      const target=document.getElementById('sb-search');
-      target.value=mon;
-      document.getElementById('sb-stars').value=star;
-      target.dispatchEvent(new Event('input',{bubbles:true}));
+      window.setStyleSearch(map, energy, mon, star);
       navigate('styles');
       requestAnimationFrame(() => document.getElementById('styles').scrollIntoView({block:'start',behavior:'instant'}));
     }
@@ -1535,7 +1959,7 @@
   const groups=['全部','咖喱与浓汤','沙拉','点心与饮料'];
   const berryPower=(base,level)=>Math.round(Math.max(base+level-1,base*Math.pow(1.025,level-1)));
   const number=n=>n.toLocaleString('zh-CN');
-  const photo=(src,w)=>'<img alt="" width="'+w+'" height="'+w+'" src="'+src+'">';
+  const photo=(src,w)=>'<img loading="lazy" decoding="async" alt="" width="'+w+'" height="'+w+'" src="'+src+'">';
   const button=(attr,label)=>'<button type="button" '+attr+'>'+label+'</button>';
   const helperOrder=(a,b)=>b.berryQty-a.berryQty || a.seconds-b.seconds || a.number-b.number;
   const slots=(p,id)=>[1,30,60].map(lv=>p.ingredients[lv]?.find(row=>row[0]===id)?.[1] || 0);
@@ -1583,7 +2007,9 @@
   function matches(x){
     if (!filterText) return true;
     const names=x.sources.map(p=>p.name+' '+p.english+' '+p.traditional).join(' ');
-    return [x.name,x.type||aliases[Number(x.id)],names].join(' ').toLowerCase().includes(filterText);
+    const type=x.type?x.type+'系 '+x.type+'属性':aliases[Number(x.id)];
+    const keys=[x.name,type,names].join(' ').normalize('NFKC').toLowerCase();
+    return filterText.split(/\s+/).every(term=>keys.includes(term));
   }
   function entries(){
     const rows=lists[book].filter(matches);
@@ -1594,11 +2020,21 @@
   function renderList(){
     const rows=entries();
     list.innerHTML=rows.map(x=>button('data-pick-resource="'+x.id+'" aria-pressed="'+(x===selected[book])+'"',
-      photo(x.art,38)+'<span><strong>'+x.name+'</strong><small>'+(x.type?x.type+' · Lv.'+level+' · ':'基础 ')+
-      '<b>'+power(x)+'</b></small></span>')).join('') ||
+      photo(x.art,38)+'<span><strong>'+x.name+'</strong><small>'+(order==='sources'?
+        '来源 <b>'+x.sources.length+'</b> 只':(x.type?x.type+' · Lv.'+level+' · ':'基础 ')+'<b>'+power(x)+'</b>')+
+      '</small></span>')).join('') ||
       '<p class="dr-none">没有匹配项。'+button('data-reset-resources','清除搜索')+'</p>';
-    picker.innerHTML=lists[book].map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
-    picker.value=selected[book].id;
+    const current=selected[book], matched=rows.includes(current);
+    picker.innerHTML=rows.map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
+    if (!matched) {
+      const opt=new Option(current.name,current.id);
+      opt.disabled=true;
+      picker.prepend(opt);
+    }
+    picker.value=current.id;
+    picker.disabled=!rows.length;
+    for (const b of panel.querySelectorAll('[data-move]')) b.disabled=!rows.length || (matched && rows.length===1);
+    get('.dr-all').textContent=filterText?'筛选 '+rows.length:'总览';
   }
   function levelCells(){
     return Array.from({length:100},(_,i)=>button('data-choose-level="'+(i+1)+'" aria-pressed="'+(level===i+1)+'"',
@@ -1606,6 +2042,7 @@
   }
   function renderDetail(){
     const x=selected[book], berry=book==='berry';
+    const keepChartOpen=detail.querySelector('.dr-chart')?.open;
     const badge=berry ? x.type+'属性' : x.recipes.length+' 道料理';
     const meta=berry ? '<div><span>单颗能量</span><b id="dr-energy">'+power(x)+'</b></div>'+
       '<div><span>喜好 ×2</span><b id="dr-loved">'+2*power(x)+'</b></div>' :
@@ -1620,7 +2057,10 @@
       '<input id="dr-range" type="range" min="1" max="100" value="'+level+'" aria-label="拖动选择帮手等级">'+
       '<details class="dr-chart"><summary>查看全部 100 级能量表</summary><div>'+levelCells()+'</div></details>'+
       '<p class="dr-note">不含场地加成。Lv.71–100 为推算值。</p></div>':'');
-    if (berry) updateLevel(level);
+    if (berry) {
+      updateLevel(level);
+      if (keepChartOpen) get('.dr-chart').open=true;
+    }
   }
   function updateLevel(v,editing=false){
     level=Math.max(1,Math.min(100,Math.round(v)||1));
@@ -1630,10 +2070,16 @@
     get('#dr-loved').textContent=2*power(selected.berry);
     get('[data-step="-1"]').disabled=level===1;
     get('[data-step="1"]').disabled=level===100;
-    for (const b of panel.querySelectorAll('[data-choose-level]')) b.setAttribute('aria-pressed',String(Number(b.dataset.chooseLevel)===level));
-    const rows=entries();
-    if (order==='power') renderList();
-    else rows.forEach((x,i)=>{list.children[i].querySelector('small').innerHTML=x.type+' · Lv.'+level+' · <b>'+power(x)+'</b>';});
+    for (const b of panel.querySelectorAll('[data-choose-level][aria-pressed=true]')) b.setAttribute('aria-pressed','false');
+    for (const b of panel.querySelectorAll('[data-choose-level="'+level+'"]')) b.setAttribute('aria-pressed','true');
+    if (order==='sources') return;
+    // Berry power is strictly increasing with base power at every level.
+    // Only the numbers change. Keep the same icons, selection and scroll position.
+    entries().forEach((x,i)=>{
+      const line=list.children[i].querySelector('small');
+      line.firstChild.data=x.type+' · Lv.'+level+' · ';
+      line.querySelector('b').textContent=power(x);
+    });
   }
   function renderSources(x){
     const berry=book==='berry', id=Number(x.id);
@@ -1691,8 +2137,8 @@
     if (panel.hidden) return;
     search.value=filterText='';
     order=get('#dr-sort').value='default';
-    search.placeholder=key==='berry'?'树果、属性或宝可梦':'食材或宝可梦';
-    search.setAttribute('aria-label','搜索'+search.placeholder);
+    search.placeholder=key==='berry'?'树果或属性':'食材或宝可梦';
+    search.setAttribute('aria-label',key==='berry'?'搜索树果、属性或宝可梦':'搜索食材或宝可梦');
     if (item) {category=0;section='recipes';}
     choose(item||selected[book],scroll);
   }
@@ -1706,9 +2152,12 @@
     const b=event.target.closest('button');
     if (b && book!==b.dataset.book) switchBook(b.dataset.book);
   });
-  search.addEventListener('input',()=>{filterText=search.value.trim().toLowerCase();renderList();});
+  search.addEventListener('input',()=>{filterText=search.value.normalize('NFKC').trim().toLowerCase();renderList();});
   get('#dr-sort').addEventListener('change',e=>{order=e.target.value;renderList();});
-  picker.addEventListener('change',()=>choose(lists[book].find(x=>x.id===picker.value)));
+  picker.addEventListener('change',()=>{
+    const item=entries().find(x=>x.id===picker.value);
+    if (item) {toggleIndex(false);choose(item);}
+  });
   panel.addEventListener('input',e=>{
     if (e.target.id==='dr-range') updateLevel(Number(e.target.value));
     if (e.target.id==='dr-lv' && e.target.value) updateLevel(Number(e.target.value),true);
@@ -1723,11 +2172,13 @@
       const item=lists[book].find(x=>x.id===d.pickResource);
       toggleIndex(false);
       choose(item,detail.getBoundingClientRect().top<0);
-      list.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+      (picker.offsetWidth?picker:list.querySelector('[aria-pressed=true]'))?.focus({preventScroll:true});
     }
     if (d.move){
-      const array=lists[book];
-      choose(array[(array.indexOf(selected[book])+Number(d.move)+array.length)%array.length]);
+      const array=entries(), index=array.indexOf(selected[book]), step=Number(d.move);
+      if (!array.length) return;
+      const next=index<0?(step>0?0:array.length-1):(index+step+array.length)%array.length;
+      choose(array[next]);
     }
     if (d.resetResources!=null) {search.value=filterText='';renderList();search.focus();}
     if (d.chooseLevel) updateLevel(Number(d.chooseLevel));
@@ -1749,10 +2200,7 @@
       const dish=kitchen.recipes.find(r=>r.id===Number(d.dish));
       const link=document.querySelector('a[href="#kitchen"]');
       if(link) link.click();else location.hash='kitchen';
-      document.getElementById('meal-reset').click();
-      const q=document.getElementById('meal-query');
-      q.value=dish.name;q.dispatchEvent(new Event('input',{bubbles:true}));
-      requestAnimationFrame(()=>q.scrollIntoView({block:'center',behavior:'instant'}));
+      window.openMealRecipe(dish.id);
     }
   });
 })();
@@ -1797,7 +2245,7 @@
     return node;
   }
   function icon(id) {
-    const img = create('img');
+    const img = create('img');img.loading='lazy';img.decoding='async';
     img.alt = '';
     if (window.AtlasArt?.food?.[id]) img.src = window.AtlasArt.food[id];
     else img.hidden = true;
@@ -1814,29 +2262,51 @@
   function fits(qty, recipe) {
     return valid(qty) && Number.isSafeInteger(qty * recipe.energy);
   }
+  // Retain unreadable data on the device before writing a recovered plan.
+  let recovery='', backedUp=false, savedPlan, otherWindow=false;
   function load() {
+    let raw;
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (!saved) return;
-      for (const key of Object.keys(foods)) {
-        if (valid(saved.inventory?.[key])) inventory[key] = saved.inventory[key];
+      raw=savedPlan=localStorage.getItem(storageKey);
+      if (raw==null) return;
+      const saved=JSON.parse(raw);
+      if (!saved || typeof saved!=='object' || Array.isArray(saved)) {
+        recovery=raw;
+        return;
+      }
+      const stock=saved.inventory;
+      if (!stock || typeof stock!=='object' || Array.isArray(stock)) recovery=raw;
+      else for (const [key,value] of Object.entries(stock)) {
+        if (Object.hasOwn(foods,key) && valid(value)) inventory[key]=value;
+        else recovery=raw;
       }
       if (Array.isArray(saved.plan)) {
         for (const item of saved.plan) {
-          if (!Array.isArray(item)) continue;
-          const [id, qty] = item;
-          if (byId.has(id) && qty > 0 && fits(qty,byId.get(id))) plan.set(id,qty);
+          if (!Array.isArray(item)) {recovery=raw;continue;}
+          const [id,qty]=item;
+          if (byId.has(id) && qty>0 && fits(qty,byId.get(id)) && !plan.has(id)) plan.set(id,qty);
+          else recovery=raw;
         }
-      }
-      if (valid(saved.capacity) && saved.capacity > 0) {
-        capacity = saved.capacity;
-        el('pot').value = String(capacity);
-      }
-    } catch { storeFailed = true; }
+      } else recovery=raw;
+      if (valid(saved.capacity) && saved.capacity>0) {
+        capacity=saved.capacity;
+        el('pot').value=String(capacity);
+      } else if (saved.capacity!=null) recovery=raw;
+    } catch {
+      if (raw!=null) recovery=raw;
+      else storeFailed=true;
+    }
   }
   function save() {
     try {
-      localStorage.setItem(storageKey,JSON.stringify({inventory,plan:[...plan],capacity}));
+      otherWindow=savedPlan!==undefined&&localStorage.getItem(storageKey)!==savedPlan;
+      if(otherWindow||savedPlan===undefined){storeFailed=true;return}
+      if (recovery && !backedUp) {
+        localStorage.setItem(storageKey+'.recovery.'+Date.now(),recovery);
+        backedUp=true;
+      }
+      const data=JSON.stringify({inventory,plan:[...plan],capacity});
+      localStorage.setItem(storageKey,data);savedPlan=data;
       storeFailed = false;
     } catch { storeFailed = true; }
   }
@@ -1844,31 +2314,151 @@
     plan.clear();
     for(const id of ids)if(byId.has(id))plan.set(id,(plan.get(id)||0)+1);
     render();
+    return !storeFailed;
   };
+  // Viewing a recipe should not overwrite pot, stock or the user's filters.
+  let preview = null, origin = null;
+  const resultsHead = root.querySelector('.meal-results-head');
+  const resultsTitle = resultsHead.querySelector('h2');
+  const stockError = '库存需为非负整数，错误项暂按上次有效数量计算。';
+
+  function stockInput(key) {
+    const input = create('input');
+    input.type = 'number';
+    input.min = '0';
+    input.step = '1';
+    input.inputMode = 'numeric';
+    input.placeholder = '0';
+    input.value = inventory[key] || '';
+    input.setAttribute('aria-label',foods[key]+'库存');
+    input.addEventListener('input',() => {
+      const n = input.value === '' ? 0 : input.valueAsNumber;
+      const ok = input.validity.valid && valid(n);
+      input.setAttribute('aria-invalid',String(!ok));
+      if (ok) {
+        inventory[key] = n;
+        for (const mirror of [stockInputs.get(key),preview?.rows.get(key)?.input]) {
+          if (mirror && mirror !== input) {
+            mirror.value = input.value;
+            mirror.removeAttribute('aria-invalid');
+          }
+        }
+      }
+      el('stock-error').textContent = el('stock-grid').querySelector('[aria-invalid=true]') ? stockError : '';
+      render(ok);
+    });
+    return input;
+  }
   function stockEditor() {
     for (const [key, name] of Object.entries(foods)) {
       el('food').add(new Option(name,key));
       const label = create('label');
-      const input = create('input');
-      input.type = 'number';
-      input.min = '0';
-      input.step = '1';
-      input.inputMode = 'numeric';
-      input.placeholder = '0';
-      input.value = inventory[key] || '';
+      const input = stockInput(key);
       input.id = 'meal-stock-' + key;
-      input.addEventListener('input',() => {
-        const n = input.value === '' ? 0 : input.valueAsNumber;
-        const ok = input.validity.valid && valid(n);
-        input.setAttribute('aria-invalid',String(!ok));
-        if (ok) inventory[key] = n;
-        el('stock-error').textContent = el('stock-grid').querySelector('[aria-invalid=true]') ? '库存需为非负整数，错误项暂按上次有效数量计算。' : '';
-        render();
-      });
       stockInputs.set(key, input);
       label.append(icon(key), create('span','',name), input);
       el('stock-grid').append(label);
     }
+  }
+  // Reserve the existing plan first. A new serving can only use its remainder.
+  function nextServing(recipe,needed) {
+    let available=Infinity, shortage=0;
+    for (const [id,n] of recipe.ingredients) {
+      const left=Math.max(0,(inventory[id] || 0)-(needed[id] || 0));
+      available=Math.min(available,Math.floor(left/n));
+      shortage+=Math.max(0,n-left);
+    }
+    return {recipe,available,shortage};
+  }
+  function inspectRecipe(id,source) {
+    const recipe = byId.get(Number(id));
+    if (!recipe) return;
+    origin = source;
+    const card = create('article','meal-focus');
+    card.dataset.recipe = recipe.id;
+    card.dataset.type = recipe.type;
+    const picture = create('div','meal-picture');
+    const heading = create('div','meal-focus-title');
+    heading.append(create('small','',categories[recipe.type]),create('h3','',recipe.name),
+      create('strong','',fmt(recipe.energy)+' 基础能量'));
+    picture.append(icon(recipe.id),heading);
+    const body = create('div','meal-focus-body');
+    const rowHead = create('div','meal-focus-labels');
+    for (const label of ['食材','单份','背包库存','还缺']) rowHead.append(create('span','',label));
+    body.append(rowHead);
+    const rows = new Map();
+    for (const [id,n] of recipe.ingredients) {
+      const key=String(id);
+      const row=create('label','meal-focus-row'), name=create('span');
+      const input=stockInput(key), gap=create('b');
+      name.append(icon(key),document.createTextNode(foods[key]));
+      row.append(name,create('span','',n),input,gap);
+      body.append(row);
+      rows.set(key,{input,gap,n});
+    }
+    const note = create('p','meal-focus-note');
+    const status = create('p','meal-error');
+    status.setAttribute('role','status');
+    const foot = create('div','meal-card-foot');
+    const label = create('span','meal-can-make');
+    label.setAttribute('aria-live','polite');
+    const show = button('查看清单','show','查看备餐清单');
+    const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
+    foot.append(label,show,add);
+    const supply = create('button','supply-start','这份食材谁来采集？');
+    supply.type='button';supply.id='meal-supply-preview';
+    supply.setAttribute('aria-haspopup','dialog');
+    body.append(note,status,foot,supply);
+    card.append(picture,body);
+    preview = {recipe,rows,note,status,label,show,add,supply};
+    el('list').replaceChildren(card);
+    el('list').classList.add('is-preview');
+    resultsTitle.firstChild.textContent='食谱详情 ';
+    el('reset').textContent = '返回筛选';
+    el('empty').hidden = el('more').hidden = true;
+    render(false);
+    requestAnimationFrame(()=>{
+      if (root.hidden || !preview) return;
+      resultsTitle.tabIndex=-1;
+      resultsTitle.focus({preventScroll:true});
+      resultsHead.scrollIntoView({block:'start',behavior:'instant'});
+    });
+  }
+  window.openMealRecipe=id=>inspectRecipe(id);
+  function leavePreview() {
+    if (!preview) return;
+    preview = null;
+    el('list').classList.remove('is-preview');
+    resultsTitle.firstChild.textContent='料理食谱 ';
+    el('reset').textContent='重置筛选';
+  }
+  function renderPreview(needed) {
+    const {recipe,rows,note,status,label,show,add}=preview;
+    const count=plan.get(recipe.id)||0;
+    const {available,shortage}=nextServing(recipe,needed);
+    const potGap=capacity?Math.max(0,recipe.size-capacity):0;
+    el('count').textContent='所需锅量 '+recipe.size;
+    let invalid=false;
+    for (const [key,{input,gap,n}] of rows) {
+      const left=Math.max(0,(inventory[key]||0)-(needed[key]||0));
+      gap.textContent=left<n?fmt(n-left):'齐备';
+      gap.classList.toggle('meal-short',left<n);
+      invalid ||= input.getAttribute('aria-invalid')==='true';
+    }
+    note.textContent=plan.size?'已预留备餐食材，按再做一份计算缺口。':'直接修改库存，查看做一份还缺多少。';
+    const messages=[];
+    if (potGap) messages.push('当前锅容量 '+capacity+'，还差 '+potGap+'。');
+    preview.supply.hidden=!shortage;
+    preview.supply.disabled=invalid;
+    preview.supply.onclick=()=>AtlasRestock.open(recipe.name+' · '+(plan.size?'额外一份':'一份'),
+      AtlasRestock.shortage(Object.fromEntries(recipe.ingredients),inventory,needed));
+    if (invalid) messages.push(stockError);
+    status.textContent=messages.join(' ');
+    show.hidden=!count;
+    show.textContent='已选 '+fmt(count)+' 份';
+    add.textContent=count?'＋ 再加一份':'＋ 加入备餐';
+    label.dataset.enough=String(available>0);
+    label.textContent=available?(potGap?'食材够 ':(count?'还可做 ':'可做 '))+fmt(available)+' 份':'还缺 '+fmt(shortage)+' 个食材';
   }
   function toggleStock(open, scroll = false) {
     el('stock').hidden = !open;
@@ -1924,35 +2514,41 @@
     const link = button('查看备餐','show','查看备餐清单');
     const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
     foot.append(create('small','meal-can-make'),link,add);
-    body.append(create('h3','',recipe.name),stats,ingredients,foot);
+    const title = create('h3');
+    const open = button(recipe.name,'inspect','查看'+recipe.name+'食谱和库存');
+    title.append(open);
+    body.append(title,stats,ingredients,foot);
     card.append(picture,body);
     return card;
   }
   function renderRecipes(needed,totalStock) {
-    const query = norm(el('query').value), food = Number(el('food').value);
+    if (preview) return renderPreview(needed);
+    const query = el('query').value.split(/[\s、，,]+/).filter(Boolean).map(norm);
+    const food = Number(el('food').value);
     const selected = [];
     for (const recipe of recipes) {
       if (category && recipe.type !== category) continue;
       if (capacity && recipe.size > capacity) continue;
-      if (query && !terms.get(recipe.id).includes(query)) continue;
+      if (!query.every(word=>terms.get(recipe.id).includes(word))) continue;
       if (food && !recipe.ingredients.some(([id])=>id===food)) continue;
-      const available = Math.min(...recipe.ingredients.map(([id,n]) =>
-        Math.floor(Math.max(0,(inventory[id] || 0) - (needed[id] || 0)) / n)));
-      if (el('ready').checked && !available) continue;
-      selected.push({recipe,available});
+      const serving=nextServing(recipe,needed);
+      if (el('ready').checked && !serving.available) continue;
+      selected.push(serving);
     }
     const sort = el('order').value;
     const key = sort==='small'||sort==='large' ? 'size' : 'energy';
     const direction = sort==='small'||sort==='low' ? 1 : -1;
-    selected.sort((a,b) => direction * (a.recipe[key]-b.recipe[key]) || a.recipe.id-b.recipe.id);
-    const next = selected.slice(0,limit).map(({recipe,available}) => {
+    selected.sort((a,b) => (sort==='gap' && a.shortage-b.shortage) ||
+      direction * (a.recipe[key]-b.recipe[key]) || a.recipe.id-b.recipe.id);
+    const next = selected.slice(0,limit).map(({recipe,available,shortage}) => {
       if (!cards.has(recipe.id)) cards.set(recipe.id,buildCard(recipe));
       const card = cards.get(recipe.id);
       const count = plan.get(recipe.id) || 0;
       const label = card.querySelector('.meal-can-make');
-      label.textContent = available ? '可做 '+fmt(available)+' 份' : totalStock ? '食材不足' : '';
+      label.textContent = available ? (count?'还可做 ':'可做 ')+fmt(available)+' 份' :
+        totalStock || sort==='gap' ? (count?'再做缺 ':'缺 ')+fmt(shortage)+' 个' : '';
       label.dataset.enough = String(available>0);
-      label.hidden = count>0;
+      label.hidden = !label.textContent;
       const link = card.querySelector('[data-action=show]');
       link.hidden = !count;
       link.textContent = '已选 '+fmt(count)+' 份';
@@ -2007,6 +2603,10 @@
       return row;
     });
     el('materials').replaceChildren(...rows);
+    const launch=el('supply');
+    launch.hidden=!totalGap;
+    launch.disabled=!!el('stock-error').textContent;
+    launch.onclick=()=>AtlasRestock.open('备餐清单 · '+fmt(portions)+' 份', AtlasRestock.shortage(needed,inventory));
     el('gap').textContent = totalGap ? '还缺 '+fmt(totalGap)+' 个食材' : '所需食材已备齐';
   }
   function changeQuantity(recipe,n) {
@@ -2031,7 +2631,12 @@
     renderPlan(needed,portions,energy,overPot);
     renderRecipes(needed,totalStock);
     if (persist) save();
-    el('message').textContent=el('pot').getAttribute('aria-invalid')==='true'?'锅容量需为正整数，留空可查看全部容量。':storeFailed?'浏览器无法保存，当前计划仅在本页面有效。':'';
+    const messages=[];
+    if (el('pot').getAttribute('aria-invalid')==='true') messages.push('锅容量需为正整数，暂用上次的有效设置。留空可查看全部容量。');
+    if (recovery) messages.push('部分备餐存档无法读取，已保留原存档。');
+    if(otherWindow)messages.push('另一窗口已更新备餐计划。本次修改仅在此页保留，请记下变动，刷新后再次核对。');
+    else if (storeFailed) messages.push('浏览器无法保存，当前计划仅在本页面有效。');
+    el('message').textContent=messages.join(' ');
   }
   function setCategory(id) {
     category=id;
@@ -2040,6 +2645,16 @@
     }
   }
   function resetFilters() {
+    if (preview) {
+      leavePreview();
+      render(false);
+      if (origin?.isConnected) {
+        origin.focus({preventScroll:true});
+        origin.scrollIntoView({block:'center',behavior:'instant'});
+      } else resultsHead.scrollIntoView({block:'start',behavior:'instant'});
+      origin=null;
+      return;
+    }
     setCategory(0);
     el('food').value = el('query').value = el('pot').value = '';
     el('pot').removeAttribute('aria-invalid');
@@ -2063,6 +2678,12 @@
     control.addEventListener('blur',reset);
   }
   load();
+  if (recovery) {
+    const link=create('a','meal-recovery','下载原存档');
+    link.href=URL.createObjectURL(new Blob([recovery],{type:'application/json'}));
+    link.download='眠岛手记-备餐原存档.json';
+    el('message').after(link);
+  }
   stockEditor();
   root.querySelector('.meal-sampler').append(icon(5),icon(8),icon(3));
   togglePlan(!compact.matches);
@@ -2080,11 +2701,16 @@
       input.value='';
       input.removeAttribute('aria-invalid');
     }
+    if (preview) for (const {input} of preview.rows.values()) {
+      input.value='';
+      input.removeAttribute('aria-invalid');
+    }
     el('stock-error').textContent='';
   });
   root.querySelector('.meal-categories').addEventListener('click',event=>{
     const tab=event.target.closest('[data-category]');
     if (!tab)return;
+    leavePreview();
     setCategory(Number(tab.dataset.category));
     limit=12;
     render(false);
@@ -2095,16 +2721,17 @@
       const n=pot.value===''?null:pot.valueAsNumber;
       const ok=pot.validity.valid && (n===null || (valid(n)&&n>0));
       pot.setAttribute('aria-invalid',String(!ok));
-      capacity=ok?n:null;
-    }
+      if (ok) capacity=n;
+    } else leavePreview();
     if (event.target===el('ready') && el('ready').checked && !Object.values(inventory).some(Boolean)) toggleStock(true);
     limit=12;
-    render(event.target===pot && pot.validity.valid);
+    render(event.target===pot && pot.getAttribute('aria-invalid')==='false');
   });
   root.addEventListener('click',event=>{
     const action=event.target.closest('[data-action]')?.dataset.action;
     if (!action)return;
     const recipe=byId.get(Number(event.target.closest('[data-recipe]').dataset.recipe));
+    if (action==='inspect') return inspectRecipe(recipe.id,event.target.closest('button'));
     if (action==='show') {
       togglePlan(true);
       el('plan').scrollIntoView({block:'start'});
@@ -2145,21 +2772,17 @@
   // the table does not reassign checks. Ditto has several different four-star poses.
   const keys = data.styles.map(([id, pose, grade]) => id + ':' + grade + ':' + pose);
   const indices = new Map(keys.map((key, id) => [key, id]));
+  const records = AtlasCollection(storageKey, key => indices.has(key), get('save-error'), '已收集睡姿');
   let collected = readCollection();
   const states = [...root.querySelectorAll('[data-status]')];
   const pageSize = 12;
   let levels, entries, strength, rankIndex, matches;
+  let exactForm = null;
   let page = 0;
   let status = 'all';
 
   function readCollection() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      if (Array.isArray(saved)) return new Set(saved.map(key => indices.get(key)).filter(Number.isInteger));
-    } catch {
-      get('save-error').hidden = false;
-    }
-    return new Set();
+    return new Set(Array.from(records.load(), key => indices.get(key)));
   }
 
   function updateProgress() {
@@ -2173,14 +2796,8 @@
     const input = event.target;
     if (!input.matches('input[data-style-id]')) return;
     const style = Number(input.dataset.styleId);
-    if (input.checked) collected.add(style);
-    else collected.delete(style);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...collected].map(id => keys[id])));
-      get('save-error').hidden = true;
-    } catch {
-      get('save-error').hidden = false;
-    }
+    const result = records.set(keys[style], input.checked);
+    collected = new Set(Array.from(result, key => indices.get(key)));
     updateProgress();
     if (!collection.value) {
       input.nextElementSibling.textContent = input.checked ? '已收集' : '未收集';
@@ -2264,6 +2881,7 @@
       if (collection.value && collected.has(row.style) !== (collection.value === 'saved')) return false;
       if (stars.value && row.grade !== Number(stars.value)) return false;
       if (sleep.value && row.sleepType !== sleep.value) return false;
+      if (exactForm !== null) return String(row.id) === exactForm;
       if (!term) return true;
       if (/^\d+$/.test(number)) return row.number === number || String(row.id) === number;
       return row.key.includes(term);
@@ -2298,7 +2916,7 @@
       const image = document.createElement('img');
       image.width = image.height = 42;
       image.alt = '';
-      image.src = src;
+      image.loading='lazy';image.decoding='async';image.src = src;
       who.append(image);
     }
     const caption = make('span', 'sb-caption');
@@ -2354,6 +2972,7 @@
     get('results').scrollIntoView({block: 'start',behavior:'instant'});
   }
   function resetFilters() {
+    exactForm = null;
     search.value = sleep.value = stars.value = collection.value = '';
     order.value = 'near';
     status = 'all';
@@ -2369,7 +2988,7 @@
   get('jump').addEventListener('click',() => goToRank(rankIndex + 1));
   energy.addEventListener('input',recalculate);
   energy.addEventListener('blur',() => { if (strength !== null) energy.value = format(strength); });
-  search.addEventListener('input',filter);
+  search.addEventListener('input',()=>{exactForm=null;filter();});
   for (const control of [sleep,stars,order,collection]) control.addEventListener('change',filter);
   get('list').addEventListener('change', markStyle);
   window.addEventListener('storage', event => {
@@ -2382,12 +3001,17 @@
   get('reset').addEventListener('click',() => { resetFilters(); filter(); });
   get('prev').addEventListener('click',() => turnPage(-1));
   get('more').addEventListener('click',() => turnPage(1));
-  window.setStyleSearch = (islandId, value) => {
+  window.setStyleSearch = (islandId, value, form, star) => {
     const parsed = readStrength(value);
     if (!Object.hasOwn(data.islands, islandId) || parsed === null) return false;
     island.value = String(islandId);
     energy.value = format(parsed);
     resetFilters();
+    if (dex.has(String(form))) {
+      exactForm = String(form);
+      search.value = dex.get(exactForm).name;
+      if (/^[1-4]$/.test(star)) stars.value = String(star);
+    }
     buildRows();
     return true;
   };
@@ -2409,11 +3033,13 @@
   const controls = ['island','strength','score','type','incense','event'].map(f);
   const storeKey = 'atlas-night-v1';
   const slider = get('first-score');
+  // A partially typed total can shrink the slider. Keep its original preference.
+  let firstPreference=Number(slider.value);
   const metric = get('rank-metric');
   const count = (id,p) => thresholds[id].findLast(entry=>p>=entry[0])[1];
   const base = {incense:'none',event:1};
   const snorlax = new Image(110,100);
-  snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
+  snorlax.loading='lazy';snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
   document.querySelector('.rank-progress').append(snorlax);
   const parse = field => {
     const s=field.value.trim().normalize('NFKC');
@@ -2432,13 +3058,13 @@
         if(typeof obj[c.id]!=='string' || (c.options && ![...c.options].some(o=>o.value===obj[c.id])))continue;
         c.value=obj[c.id];
       }
-      slider.max=Math.max(1,parse(f('score'))-1);
-      slider.value=obj[slider.id]||30;
+      const preference=Number(obj[slider.id]);
+      if(Number.isInteger(preference)&&preference>=1&&preference<=99)firstPreference=preference;
       toggleExtras(f('incense').value!=='none'||Number(f('event').value)!==1);
     } catch {}
   }
   function persist() {
-    try{localStorage.setItem(storeKey, JSON.stringify(Object.fromEntries([...controls,metric,slider].map(c=>[c.id,c.value]))));}catch{}
+    try{localStorage.setItem(storeKey, JSON.stringify({...Object.fromEntries([...controls,metric].map(c=>[c.id,c.value])),[slider.id]:String(firstPreference)}));}catch{}
   }
   let model;
   const reward = (power,island,bonus) => WEEK_ENGINE.night(sets,model.type,island,power,bonus);
@@ -2498,7 +3124,7 @@
       a.href='#enc-analysis';
       a.title='查看'+p.name+'的相遇曲线 · 采样睡意之力 '+fmt(row[0]*100);
       const icon=new Image(38,38);
-      icon.alt=''; icon.src=AtlasArt.pokemon[p.id];
+      icon.alt=''; icon.loading='lazy';icon.src=AtlasArt.pokemon[p.id];
       const number=document.createElement('b');
       number.textContent=(simulated?'≈ ':'')+row[1].toFixed(2)+'%';
       a.append(icon,p.name,number);
@@ -2522,6 +3148,7 @@
     text('split-basis',names[island-1]+' · 共 '+score+' 分');
     if(!valid) {text('split-summary','至少需要 2 分才能进行分配。');return;}
     slider.max=score-1;
+    slider.value=Math.min(score-1,firstPreference);
     const first=Number(slider.value), second=score-first;
     text('split-first',first+' 分'); text('split-second',second+' 分');
     const session = s => {
@@ -2577,10 +3204,10 @@
   f('form').addEventListener('input',render);
   f('strength').onblur=()=>{if(Number.isFinite(parse(f('strength')))){ f('strength').value=fmt(parse(f('strength'))); if(model)persist(); }};
   get('night-reset').onclick=()=>{
-    f('form').reset(); slider.max=99; slider.value=30;metric.selectedIndex=0;
+    f('form').reset(); firstPreference=30;metric.selectedIndex=0;
     toggleExtras(false);render();
   };
-  slider.oninput=()=>{split();if(model)persist();};
+  slider.oninput=()=>{firstPreference=Number(slider.value);split();if(model)persist();};
   metric.onchange=()=>{if(model){renderRanks();persist();}};
   get('go-styles').onclick=()=>{if(model)window.setStyleSearch(model.map,model.energy);};
   get('go-chart').onclick=()=>{if(model)window.focusAtlasChart(model.power,metric.value,model.type);};
@@ -2603,6 +3230,7 @@
       if (excluded.has(i)) excluded.delete(i);
       else excluded.add(i);
       draw();
+      saveTarget();
     });
     get('days').append(b);
     return b;
@@ -2614,6 +3242,28 @@
   tag.id='hunt-origin';
   tag.className='ec-source-chip';
   get('title').append(tag);
+  const huntKey='sleep-atlas.hunt.v1';
+  function saveTarget() {
+    try {
+      localStorage.setItem(huntKey, JSON.stringify({species:species.value,island:island.value,excluded:[...excluded]}));
+    } catch { /* Storage may be disabled. Keep this session usable. */ }
+  }
+  function restoreTarget() {
+    let saved, legacy;
+    try {
+      saved=JSON.parse(localStorage.getItem(huntKey));
+      if(!saved)legacy=JSON.parse(localStorage.getItem('sleep-atlas.week.v1'))?.draft;
+    } catch { /* Restore defaults on a bad saved draft. */ }
+    const id=saved?.species??legacy?.['hunt-species'];
+    if(typeof id==='string'&&catalog.has(id)){
+      species.value=id;
+      if(Array.isArray(saved?.excluded)){
+        excluded=new Set(saved.excluded.filter(i=>Number.isInteger(i)&&i>=0&&i<buttons.length));
+      }
+      selectIsland(saved?.island??legacy?.['hunt-island']);
+      if(legacy)saveTarget();
+    }else selectIsland();
+  }
   function draw() {
     const entry = catalog.get(species.value);
     if (!entry) return;
@@ -2641,9 +3291,10 @@
       } else {gaps++;btn.title='睡意之力无效或超出已收录范围';}
       btn.lastElementChild.textContent=caption;
     });
-    get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):'请选择要计入的夜晚';
-    get('value').textContent=nights?(100*(1-miss)).toFixed(2)+'%':'—';
-    get('explain').textContent='沿用上方每天的能量和分数，假设选中的夜晚都是「'+entry.sleep+'」。点击日期可排除或重新计入。';
+    get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):gaps===buttons.length?'本周暂无可计算的夜晚':'请选择要计入的夜晚';
+    const rounded=(100*(1-miss)).toFixed(2);
+    get('value').textContent=!nights?'—':miss>0&&rounded==='100.00'?'>99.99%':rounded+'%';
+    get('explain').textContent='沿用上方每天的能量和分数，按「'+island.value+'」和「'+entry.sleep+'」估算。点击日期可排除或重新计入。';
     get('note').textContent=(gaps?gaps+' 晚缺少有效采样，未计入。':'')+'按各晚相互独立估算，使用最近采样点。结果为 1 减去各晚都没遇到的概率，未计入活动或熏香。';
   }
   function selectIsland(preferred) {
@@ -2654,15 +3305,18 @@
     get('img').src=window.AtlasArt?.pokemon?.[entry.id]||entry.portrait||window.AtlasArt?.pokemon?.[number(entry)]||'';
     draw();
   }
-  island.addEventListener('change',draw);
-  species.addEventListener('change',()=>selectIsland());
+  island.addEventListener('change',()=>{draw();saveTarget();});
+  species.addEventListener('change',()=>{selectIsland();saveTarget();});
   document.addEventListener('atlas:week-powers',e=>{powers=e.detail;draw();});
   document.getElementById('enc-to-week').addEventListener('click',()=>{
     species.value=document.getElementById('enc-species').value;
     excluded.clear();
     selectIsland(document.getElementById('enc-island').value);
+    saveTarget();
   });
-  selectIsland();
+  restoreTarget();
+  // Also hydrate when the calculator bundle was deferred until after week.init().
+  document.dispatchEvent(new Event('atlas:request-week-powers'));
 })();
 
 ;
@@ -3051,9 +3705,56 @@
      return {id,name:name||p.name,config:engine.normalize(p,r.config),uid};
    });
  }
- try{items=sanitize(JSON.parse(localStorage.getItem(key)||'[]'))}catch{message('读取盒子失败，请先检查浏览器的存储设置。')}
+ window.AtlasReadHelpers=sanitize;
+ const recoveryKey=key+':recovery';
+ let snapshot,damaged='',rescue='',blocked=false;
+ function recovery(){
+   const panel=el('rescue');
+   panel.hidden=!rescue&&!damaged&&!blocked;
+   panel.firstElementChild.textContent=blocked?'无法读取本机存储，暂时无法保存。':
+     damaged?'原存档部分损坏，已读取可恢复的伙伴。下次保存前会保留原文件。':'已在本机保留损坏前的原始文件。';
+   el('original').hidden=!rescue&&!damaged;
+ }
+ el('original').onclick=()=>{
+   const link=make('a'),url=URL.createObjectURL(new Blob([damaged||rescue],{type:'application/json'}));
+   link.href=url;link.download='眠岛伙伴-原始存档.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ function read(){
+   let raw;
+   try{raw=localStorage.getItem(key);rescue=localStorage.getItem(recoveryKey)||''}
+   catch{blocked=true;recovery();return}
+   snapshot=raw;damaged='';blocked=false;
+   try{items=sanitize(raw==null?[]:JSON.parse(raw))}
+   catch{
+     damaged=raw||' ';items=[];
+     const seen=new Set();
+     try{
+       const rows=JSON.parse(raw);
+       if(Array.isArray(rows))for(const v of rows){
+         try{
+           const [one]=sanitize([v]);
+           if(seen.has(one.uid))one.uid=unique();
+           items.push(one);seen.add(one.uid);
+         }catch{}
+       }
+     }catch{}
+   }
+   recovery();
+ }
+ read();
  function save(list){
-   try{localStorage.setItem(key,JSON.stringify(list))}catch{
+   try{
+     if(blocked||localStorage.getItem(key)!==snapshot){
+       message('本机存档不可用或已在另一窗口更改，请刷新核对后再保存。');return false;
+     }
+     if(damaged){
+       const prior=localStorage.getItem(recoveryKey);
+       if(prior&&prior!==damaged){message('已有其他恢复文件，请先下载并核对原始存档。');return false}
+       localStorage.setItem(recoveryKey,damaged);rescue=damaged;
+     }
+     const data=JSON.stringify(list);
+     localStorage.setItem(key,data);snapshot=data;damaged='';recovery();
+   }catch{
      message('保存失败。请检查浏览器的存储权限和剩余空间。');return false;
    }
    items=list;
@@ -3062,16 +3763,16 @@
    return true;
  }
  window.getAtlasHelpers=()=>JSON.parse(JSON.stringify(items));
- window.saveAtlasHelper=(id,c,uid)=>{
+ window.saveAtlasHelper=(id,c,uid,nickname)=>{
    const p=mons.get(String(id));if(!p)return;
    const old=items.find(t=>t.uid===uid&&t.id===String(id));
-   const row={id:String(id),uid:old?.uid||unique(),name:old?.name||p.name,config:engine.normalize(p,c)};
+   const row={id:String(id),uid:old?.uid||unique(),name:old?.name||String(nickname||p.name).slice(0,30),config:engine.normalize(p,c)};
    if(!save([row,...items.filter(t=>t.uid!==row.uid)]))return;
    return row.uid;
  };
  addEventListener('storage',e=>{
    if(e.key!==key&&e.key!==null)return;
-   try{items=sanitize(JSON.parse(localStorage.getItem(key)||'[]'))}catch{return}
+   read();
    window.detachRating?.();
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
  });
@@ -3085,7 +3786,7 @@
    return cache.get(ckey);
  }
  function photo(id){
-   const n=make('img');n.alt='';n.width=n.height=52;n.src=AtlasArt.pokemon[id];return n;
+   const n=make('img');n.alt='';n.width=n.height=52;n.loading='lazy';n.decoding='async';n.src=AtlasArt.pokemon[id];return n;
  }
  function compare(){
    const dest=el('comparison'),sel=items.filter(x=>picked.has(x.uid));
@@ -3110,9 +3811,15 @@
    for(const [text,k,d] of [['同种百分位','percentile',1],['综合能量','total',0],['技能率 %','skillRate',2],['食材能量','foodEnergy',0],['食材率 %','foodRate',2],['树果能量','berryEnergy',0],['食材数量','foodCount',1],['技能触发','skills',2],['帮忙次数','helps',1]]){
      const r=tbl.insertRow();r.append(make('th',text));
      const vals=rows.map(a=>a.v.valid?a.v[k]:null),best=Math.max(...vals);
-     vals.forEach(v=>{
-       const td=r.insertCell();td.textContent=fmt(v,d)+(k==='percentile'&&v!=null?'%':'');
-       if(v!=null&&v===best&&vals.some(x=>x!=null&&x<best))td.className='lb-best';
+     const sameAxis=k!=='percentile'||rows.every(a=>a.v.metricKey===rows[0].v.metricKey);
+     vals.forEach((v,i)=>{
+       const td=r.insertCell(),res=rows[i].v;
+       td.textContent=fmt(v,d);
+       if(k==='percentile'&&res.valid){
+         td.textContent=v==null?'并列':fmt(v,d)+'%';
+         td.append(make('small',res.metricLabel));
+       }
+       if(sameAxis&&v!=null&&v===best&&vals.some(x=>x!=null&&x<best))td.className='lb-best';
      });
    }
    const n=tbl.insertRow();n.append(make('th','性格'));
@@ -3126,7 +3833,7 @@
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
    header.append(photo(h.id),body,grade);
    const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
-   const detail=make('div',v.valid?'同种 '+fmt(v.percentile,1)+'%　·　日能量 '+fmt(v.total):v.reason,'lb-stat');
+   const detail=make('div',v.valid?v.metricLabel+' · 同种'+(v.percentile==null?'并列':' '+fmt(v.percentile,1)+'%')+'　·　日能量 '+fmt(v.total):v.reason,'lb-stat');
    const row=make('div',null,'lb-row');
    const check=action(picked.has(h.uid)?'已对比':'对比',()=>{
      if(picked.has(h.uid))picked.delete(h.uid);
@@ -3156,7 +3863,7 @@
    for(const k of picked)if(!items.some(t=>t.uid===k))picked.delete(k);
    const q=el('query').value.trim().toLowerCase(),order=el('order').value;
    const shown=items.filter(t=>(t.name+mons.get(t.id).name+mons.get(t.id).english).toLowerCase().includes(q));
-   if(order!=='recent')shown.sort((a,b)=>result(b)[order]-result(a)[order]);
+   if(order!=='recent')shown.sort((a,b)=>(result(b)[order]??-1)-(result(a)[order]??-1));
    for(const t of shown.slice(0,limit))grid.append(card(t));
    el('more').hidden=shown.length<=limit;
    if(!shown.length){
@@ -3215,7 +3922,7 @@
   const list=(obj,f)=>Object.entries(obj).map(([id,v])=>option(id,f(v))).join('');
   const types=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const berries=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
-  const icons=t=>'<img alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
+  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
   const pack=get('pack'),interval=s=>Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒';
   const groups=[
     ['树果与速度',['fruitS','helperBonus','speedM','speedS']],
@@ -3254,11 +3961,11 @@
       }).join('')+'</div>';
     };
     const fixed=island.types.length>0;
-    const ex=island.boost&&c.hours!==3;
+    const ex=island.boost,whistle=c.hours===3;
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
      group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
-     (ex?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
-     (ex&&c.favTypes.length?(c.fullBag?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
+     (ex&&!whistle?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
+     (ex&&c.favTypes.length?(c.fullBag||whistle?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
     const focus=box.contains(document.activeElement)?document.activeElement.dataset:null;
     box.innerHTML=markup;
     if(focus)box.querySelector('[data-list="'+focus.list+'"][data-type="'+focus.type+'"]')?.focus({preventScroll:true});
@@ -3317,7 +4024,7 @@
   }
   function change(key,value) {
     const patch={[key]:value};
-    if(key==='hours'&&!engine.metricAvailable(c.judge,{...c,hours:value}))patch.judge='auto';
+    if(key==='hours'&&!engine.metricAvailable(c.judge,{...c,hours:value}))patch.judge=value===3?'total':'auto';
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];
@@ -3484,23 +4191,46 @@
   let request=0,active,url,file,theme='dusk',faceSet;
   async function loadFaces(){
     if(window.AtlasFaces)return;
-    // Optional larger originals. The atlas has embedded thumbnails for offline fallback.
+    // Optional larger originals. Use the smaller local illustration if the full-size original cannot be loaded.
     if(!faceSet)faceSet=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='./atlas-faces.js';
-      script.onload=script.onerror=()=>resolve();
-      setTimeout(resolve,5500);
+      script.src='./atlas-faces.js?v=4fb58d680a68';
+      const finish=()=>{
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        faceSet=null;
+        resolve();
+      };
+      const timer=setTimeout(finish,5500);
+      script.onload=script.onerror=finish;
       document.head.append(script);
     });
     await faceSet;
   }
+  class MissingArt extends Error {}
+  async function picture(src,label){
+    if(!src)throw new MissingArt(label);
+    const im=new Image();
+    let timer;
+    try{
+      im.src=src;
+      await Promise.race([
+        im.decode(),
+        new Promise((_,stop)=>{timer=setTimeout(stop,5500)})
+      ]);
+      if(!im.naturalWidth||!im.naturalHeight)throw Error('empty');
+      return im;
+    }catch{
+      im.removeAttribute('src');
+      throw new MissingArt(label);
+    }finally{clearTimeout(timer)}
+  }
   async function face(p){
-    const src=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
-    for(const key of [src,AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number]]){
-      if(!key)continue;
-      const im=new Image();
-      try{im.src=key;await im.decode();return im;}catch{}
+    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
+    if(original){
+      try{return await picture(original,'头像')}catch{}
     }
+    return picture(AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number],'头像');
   }
   function studio(c,scale){
     const surface=document.createElement('canvas');
@@ -3574,7 +4304,7 @@
         if(x<580&&y>100&&y<395)continue;
         dot(x,y,rand()*2.5+.3,['#ffffff5c','#ffffff33','#fff8bba8'][i%3]);
       }
-      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,113,15],[990,201,13],[660,345,12],[1010,356,22],[551,332,8],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
+      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,96,12],[990,201,13],[642,371,11],[1010,356,22],[589,247,7],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
       for(const [x,y,n] of solo?[[522,96,137],[868,329,106]]:[[507,205,180],[698,110,116],[879,363,160]]){
         g.save();g.translate(x,y);g.rotate(-.46);
         rect(0,0,n,2,gradient(0,0,n,0,['#fff6cd97','#fff6cd00']));dot(0,1,2.8,'#ffedce');g.restore();
@@ -3613,16 +4343,13 @@
   const foodIcons=new Map();
   async function foodIcon(id){
     if(!foodIcons.has(id)){
-      const im=new Image();
-      im.src=AtlasArt.food[id];
-      foodIcons.set(id,im.decode().then(()=>im).catch(err=>{foodIcons.delete(id);throw err}));
+      foodIcons.set(id,picture(AtlasArt.food[id],'食材图标').catch(err=>{foodIcons.delete(id);throw err}));
     }
     return foodIcons.get(id);
   }
   const quantity=q=>q>0&&q<.05?'<0.1':num(q,1);
-  async function foodGrid(ctx,c,items,y,solo=false){
+  function foodGrid(ctx,c,items,icons,y,solo=false){
     if(!items.length)return;
-    const icons=await Promise.all(items.map(({id})=>foodIcon(id)));
     const cols=solo?items.length:Math.min(5,items.length);
     const step=solo?225:Math.min(244,940/cols);
     const size=solo?65:52;
@@ -3745,9 +4472,8 @@
       right(value,x+409,y,33,ink,820,198);
     });
   }
-  async function outputs(ctx,c,d){
+  function outputs(ctx,c,d,{foods,icons}){
     const {center,rect,g}=ctx,r=d.r;
-    const foods=harvest(r.ingredients);
     const y=foods.length?1226:1256;
     rect(66,1180,948,foods.length?166:157,c.tint,27);
     const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],['技能发动',num(r.skills,2),'次']];
@@ -3763,12 +4489,12 @@
       ctx.text(value,start,foods.length?y:y+27,sz,c.ink,850,w);
       ctx.text(unit,start+n+7,foods.length?y+2:y+31,23,c.quiet,630);
     });
-    if(foods.length)await foodGrid(ctx,c,foods,1297,true);
+    if(foods.length)foodGrid(ctx,c,foods,icons,1297,true);
   }
-  async function rating(ctx,c,d){
+  function rating(ctx,c,d,art){
     const {p,g,kind,c:cfg,provisional}=d;
     const {text,center,rect,star,faceIn,backdrop,gradient}=ctx;
-    const hero=await face(p);
+    const hero=art.images[0];
     backdrop('No. '+String(p.number).padStart(3,'0'),true);
     const name=p.name+(cfg.shiny?' ✦':'');
     text(name,67,141,Math.min(64,556/name.length),'#fff',850,556);
@@ -3787,21 +4513,36 @@
     headline(ctx,c,d);
     profile(ctx,c,d);
     abilityPanel(ctx,c,d);
-    await outputs(ctx,c,d);
+    outputs(ctx,c,d,art);
   }
 
-  async function teamReport(ctx,c,{t,v}){
+  function teamReport(ctx,c,{t,v},{rows,images,foods,icons}){
     const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
     const whistle=id==='whistle',totals=data.totals;
-    const foods=harvest(totals.ingredients,n);
-    const rows=data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s);
-    const images=await Promise.all(rows.map(({r})=>face(r.p)));
     const colours=['#809ff1','#57caab','#ffbb50'];
     backdrop('队伍分析    /    '+label+'  '+hours+'h');
-    text(t.name,60,152,56,'#fff',840,644);
+    // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
+    const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null;
+    function teamLabel(value,x,y,size,minSize,color,weight,width){
+      const units=segmenter?Array.from(segmenter.segment(value),s=>s.segment):Array.from(value);
+      const g=ctx.g;
+      const setFont=()=>g.font=weight+' '+size+'px "Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      setFont();
+      const natural=g.measureText(value).width;
+      if(natural>width){
+        size=Math.max(minSize,size*width/natural);
+        setFont();
+        if(g.measureText(value).width>width+1){
+          while(units.length&&g.measureText(units.join('')+'…').width>width)units.pop();
+          value=units.join('')+'…';
+        }
+      }
+      text(value,x,y,size,color,weight,width);
+    }
+    teamLabel(t.name,60,152,56,38,'#fff',840,560);
     text('上场伙伴  ·  '+rows.length+' 只',66,212,28,'#f1f6ff',630,590);
-    text(num(total),59,313,99,c.accent,900,615);
+    text(num(total),59,313,99,c.accent,900,562);
     text(label+'预计能量',67,392,30,'#fff',720,500);
     let offset=74;
     for(let i=0;i<3;i++){
@@ -3809,7 +4550,7 @@
       if(w>0)rect(offset,488,Math.max(2,w-Math.min(w*.12,4)),17,colours[i],8);
       offset+=w;
     }
-    const counts=[num(totals.berryCount*n,1)+' 颗',quantity(totals.foodCount*n)+' 份',num(totals.skills*n,2)+' 次'];
+    const counts=[num(totals.berryCount*n,1)+' 颗',cooked?num(v.mealCount,1)+' 餐':quantity(totals.foodCount*n)+' 份',num(totals.skills*n,2)+' 次'];
     for(let i=0;i<3;i++){
       const x=81+i*318;
       dot(x+10,540,10,colours[i]);
@@ -3836,7 +4577,7 @@
       rect(67,y,946,rowHeight-3,k%2?c.paper:c.tint,15);
       faceIn(images[k],119,mid,Math.min(38,rowHeight*.39),jewels[k%5]);
       const flag=whistle?'':r.inventory==='full'?'满包':r.inventory==='infinite'?'无限':'';
-      text(h.name,dense?151:164,dense?mid:mid-13,dense?23:27,c.ink,770,dense?136:234);
+      teamLabel(h.name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?136:234);
       text('Lv.'+h.config.level+(dense?'':' · '+r.p.specialty)+(flag?' · '+flag:''),dense?299:165,dense?mid:mid+16,dense?18:21,c.quiet,630,dense?103:230);
       right(num(r.berryCount*n,1),534,mid,dense?23:27,c.ink,700,120);
       right(num(r.foodCount*n,1),671,mid,dense?23:27,c.ink,700,118);
@@ -3847,17 +4588,31 @@
     rect(66,foodTop,948,1307-foodTop,c.tint,22);
     text('食材产出',87,foodTop+30,27,c.ink,800);
     right((totals.skillFoodCount>0?'含技能获取  ·  ':'')+foods.length+' 种  ·  '+quantity(totals.foodCount*n)+' 份',987,foodTop+30,24,c.blue,720,675);
-    if(foods.length)await foodGrid(ctx,c,foods,foodTop+80);
+    if(foods.length)foodGrid(ctx,c,foods,icons,foodTop+80);
     else center('该时段无食材产出',540,foodTop+78,25,c.quiet,650);
     const message=whistle?'当前时段  ·  帮忙 3 小时  ·  不发动技能，忽略背包上限':
-      (cooked?'按料理排程计算，依原料贡献分摊':'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段'+
+      (cooked?(id==='day'?'按排程日均料理，依原料贡献分摊':'按料理排程计算，依原料贡献分摊'):'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段'+
       (Math.abs(totalScore-total)>1?'  ·  未分摊 '+num(total-totalScore):'');
     center(message,540,1340,23,c.quiet,650,928);
   }
-  async function exportPng(style,task,scale){
+  // Resolve images before allocating a high-resolution canvas. Missing assets
+  // must never turn into a successful download with blank portraits.
+  async function artwork({team,payload}){
+    const {p,r,t,v}=payload;
+    const foods=team?harvest(v.data.totals.ingredients,v.n):harvest(r.ingredients);
+    const {data,scores}=v||{};
+    const rows=team?data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s):[];
+    const units=team?rows.map(({r})=>r.p):[p];
+    const [images,icons]=await Promise.all([
+      Promise.all(units.map(face)),
+      Promise.all(foods.map(({id})=>foodIcon(id)))
+    ]);
+    return {foods,icons,rows,images};
+  }
+  async function exportPng(style,task,scale,art){
     const ctx=studio(style,scale);
     try{
-      await (task.team?teamReport:rating)(ctx,style,task.payload);
+      (task.team?teamReport:rating)(ctx,style,task.payload,art);
       return await new Promise((resolve,reject)=>ctx.surface.toBlob(b=>b?resolve(b):reject(Error('encode')),'image/png'));
     }finally{ctx.surface.width=ctx.surface.height=1}
   }
@@ -3868,6 +4623,10 @@
   async function draw(){
     const id=++request,task=active,style=palette[theme];
     const busy=$('busy');
+    $('retry').hidden=true;
+    save.hidden=false;
+    $('note').textContent='';
+    img.style.visibility='hidden';
     busy.textContent=task.team?'正在绘制队伍图…':'正在绘制评价图…';busy.hidden=false;
     save.setAttribute('aria-disabled','true');save.removeAttribute('href');
     send.hidden=true;
@@ -3875,16 +4634,18 @@
     try{
       await Promise.all([loadFaces(),document.fonts.ready]);
       if(request!==id)return;
+      const art=await artwork(task);
+      if(request!==id)return;
       let scale=3,blob;
-      try{blob=await exportPng(style,task,scale)}catch{
+      try{blob=await exportPng(style,task,scale,art)}catch{
         if(request!==id)return;
-        scale=2;blob=await exportPng(style,task,scale);
+        scale=2;blob=await exportPng(style,task,scale,art);
       }
       if(request!==id)return;
       release();
       const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+'.png';
       url=URL.createObjectURL(blob);const d=task.payload,counts=task.team?d.v.data.totals:d.r,n=task.team?d.v.n:1;
-      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(counts.skills*n,2)+' 次。';img.src=url;img.hidden=false;
+      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(counts.skills*n,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
       save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
       busy.hidden=true;
       $('note').textContent=1080*scale+' × '+1440*scale+'  ·  手机可长按图片保存';
@@ -3892,7 +4653,13 @@
         try{file=new File([blob],fileName,{type:'image/png'});send.hidden=!navigator.canShare({files:[file]})}catch{}
       }
     }catch(err){
-      if(request===id){release();busy.textContent='生成失败，请切换主题重试。';$('note').textContent='无法导出图片。'}
+      if(request!==id)return;
+      release();
+      save.hidden=true;
+      $('retry').hidden=false;
+      const missing=err instanceof MissingArt;
+      busy.textContent=missing?err.message+'未能加载':'图片生成失败';
+      $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
     }
   }
   function present(task){
@@ -3912,7 +4679,8 @@
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   }};
-  dialog.onclose=()=>{request++;release();active=null};
+  dialog.onclose=()=>{if(dialog.open)return;request++;release();active=null};
+  $('retry').onclick=()=>{if(dialog.open&&active)draw()};
   $('styles').onclick=e=>{
     const choice=e.target.closest('[data-theme]')?.dataset.theme;
     if(choice&&choice!==theme){theme=choice;draw();}
@@ -4130,6 +4898,130 @@
 
     return messages.slice(0,1).map(text=>'<p>'+text+'</p>').join('');
   }
+  // Keep trial levels separate from the editable helper, saved teams and box.
+  let trial;
+  function mountRoadmap(results,current) {
+    const card=results.querySelector('.gv-verdict'), X=window.SleepXP;
+    if(!card||!X)return;
+    const c=current.config, mon=p, cap=X.cap, level=c.level;
+    const history=level>=cap, simulated=level>cap;
+    const low=history?1:level+1, high=history?level-1:cap;
+    const options=Array.from({length:high-low+1},(_,i)=>low+i);
+    const stops=options.filter(n=>n===cap||engine.levels.includes(n)||foodLevels.slice(1).includes(n));
+    const label=history?'回看起点':'目标等级';
+    const status=simulated?'推演':history?'已满级':'';
+    if(!trial||trial.id!==mon.id||trial.level!==level) {
+      trial={id:mon.id,level,choice:simulated?cap:history?stops.at(-1):stops[0]};
+    }
+    const bounds=()=>history?[trial.choice,level]:[level,trial.choice];
+    const preview=document.createElement('details');
+    preview.id='rt-roadmap';
+    preview.innerHTML='<summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18l7-7 4 4 7-9M14 6h7v7"/></svg>培养预览<span></span></summary>';
+    const range=preview.querySelector('summary span');
+    function setRange() {
+      const [from,to]=bounds();
+      range.textContent=(status?status+' · ':'')+'Lv.'+from+' → Lv.'+to;
+    }
+    setRange();
+    card.append(preview);
+    function show() {
+      if(!preview.open||!preview.isConnected||preview.children.length>1)return;
+      const controls=document.createElement('div');
+      controls.className='rp-levels';
+      controls.innerHTML=`<label>${label}<select id="rt-preview-level" aria-label="培养预览${label}">
+        ${options.map(n=>'<option value="'+n+'">Lv.'+n+'</option>').join('')}</select></label>`+
+        (stops.length>1?'<div role="group" aria-label="关键等级">'+stops.map(n=>
+          `<button type="button" data-preview-level="${n}" aria-label="${label} ${n} 级">${n}</button>`).join('')+'</div>':'');
+      const select=controls.querySelector('select');
+      const out=document.createElement('div');
+      out.setAttribute('aria-live','polite');
+      if(options.length>1)preview.append(controls);
+      preview.append(out);
+      function compare(value) {
+        if(!options.includes(value))return;
+        trial.choice=value;
+        setRange();
+        select.value=value;
+        for(const b of controls.querySelectorAll('button'))
+          b.setAttribute('aria-pressed',Number(b.dataset.previewLevel)===value);
+        const [from,to]=bounds();
+        // Re-evaluate both endpoints at 24 h. A whistle suppresses even a stored full-bag setting.
+        const daily=level=>engine.evaluate(mon,{...c,hours:24,fullBag:current.fullBag,level});
+        const a=daily(from), b=daily(to);
+        if(!a.valid||!b.valid) {
+          out.innerHTML='<p>所选等级缺少基础数据，暂时无法预览。</p>';
+          return;
+        }
+        const unlocked=[];
+        for(let n=from+1;n<=to;n++){
+          const i=engine.levels.indexOf(n), j=foodLevels.indexOf(n);
+          if(i>=0) {
+            const name=sub.get(c.subskills[i])?.name;
+            unlocked.push([n,c.subskills[i]&&name?name:'副技能未选，按无加成计算']);
+          }
+          if(j>=0) {
+            const [id,count]=mon.ingredients[n][c.slots[j]];
+            unlocked.push([n,foodImg(id)+foods[id]+' × '+count+(b.foodExtra?'（EX 另加 '+b.foodExtra+'）':'')]);
+          }
+        }
+        const lines=unlocked.length?'<div class="rp-list"><b>新解锁</b><div>'+unlocked.map(([n,text])=>
+          `<div><span>Lv.${n}</span>${text}</div>`).join('')+'</div></div>':'<p>这段等级没有新副技能或食材槽。</p>';
+        const fields=[['total','总能量',0],['berryCount','树果数',1]];
+        if(!b.fullBag)fields.push(['foodCount','食材数',1],['skills','技能次数',2]);
+        else fields.push(['helps','帮忙次数',1]);
+        const rows=fields.map(([key,name,digits])=>{
+          const scale=10**digits;
+          const diff=(Math.round(b[key]*scale)-Math.round(a[key]*scale))/scale;
+          const value=(diff>0?'+':'')+num(diff,digits);
+          const cls=diff>0?'rp-plus':diff<0?'rp-minus':'';
+          return `<tr><th scope="row">${name}</th><td>${num(a[key],digits)}</td>
+            <td>${num(b[key],digits)}</td><td class="${cls}">${value}</td></tr>`;
+        }).join('');
+        const note=b.fullBag?'全天满包只计树果。':c.hours===3?'按正常一天估算，不使用帮手哨。':'';
+        const report=`<table aria-label="每日产出对比"><thead><tr><th scope="col">每日预计</th>
+          <th scope="col">Lv.${from}</th><th scope="col">Lv.${to}</th><th scope="col">变化</th></tr></thead>
+          <tbody>${rows}</tbody></table>${note?'<p>'+note+'</p>':''}${lines}`;
+        if(simulated) {
+          out.innerHTML=report+'<p>超过 Lv.'+cap+' 的产出为推演，暂无对应的糖果和碎片数据。</p>';
+          return;
+        }
+        const group=['','normal','slow','legendary','mythical'][mon.expType];
+        const groupName=['','普通','大器晚成','传说','幻兽'][mon.expType];
+        const trait=engine.natures.find(n=>n.id===c.nature);
+        const nature=trait?.up==='E'?'up':trait?.down==='E'?'down':'normal';
+        const effect={up:'经验提升',down:'经验降低',normal:'经验无修正'}[nature];
+        if(!group) {
+          out.innerHTML=report+'<p>图鉴暂缺经验类型，无法计算成本。</p>';
+          return;
+        }
+        const args={group,nature,level:from,goal:to};
+        const cost=X.quick(args);
+        const amounts=[['xp-target-candy','糖果',cost.used],['xp-target-shards','梦之碎片',cost.shards],['xp-q-need','所需经验',cost.required]];
+        const price=amounts.map(([id,name,n])=>{
+          const svg=document.getElementById(id)?.closest('div')?.querySelector('svg')?.outerHTML||'';
+          return `<div><span>${svg}${name}</span><b>${num(n,0)}</b></div>`;
+        }).join('');
+        out.innerHTML=`<div class="rp-price">${price}</div>
+          <p class="rp-sub">${groupName}组 · ${effect} · 刚到 Lv.${from} · 普通糖果</p>${report}`;
+        if(window.openAtlasQuickTrial) {
+          const apply=document.createElement('button');
+          apply.id='rt-preview-quick';
+          apply.type='button';
+          apply.textContent='填入经验速算 →';
+          apply.title='可继续调整升级剩余经验和增强倍率，已有培养计划保持不变';
+          apply.onclick=()=>window.openAtlasQuickTrial(args);
+          out.append(apply);
+        }
+      }
+      select.onchange=()=>compare(Number(select.value));
+      controls.onclick=event=>{
+        const key=event.target.closest('button')?.dataset.previewLevel;
+        if(key)compare(Number(key));
+      };
+      compare(trial.choice);
+    }
+    preview.ontoggle=show;
+  }
   function renderResult() {
     const r=engine.percentile(p,config);
     const results=get('results');
@@ -4171,6 +5063,7 @@
       [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
       '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
+    mountRoadmap(results,r);
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
     const growth=results.querySelector('.rt-growth');
     function renderGrowth() {
@@ -4358,18 +5251,19 @@ function boot(){
  function figure(n){return fmt(rounded(n,digits),digits)+unit}
  function photo(p){
    const src=art.pokemon?.[p.id]||art.pokemon?.[String(p.id).split('-')[0]];
-   return src?'<img class="sr-photo" alt="" src="'+src+'">':'<span class="sr-photo">#'+esc(p.number)+'</span>';
+   return src?'<img loading="lazy" decoding="async" class="sr-photo" alt="" src="'+src+'">':'<span class="sr-photo">#'+esc(p.number)+'</span>';
  }
  function menu(r){
    const list=Object.entries(r.out.ingredients||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
-   return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
+   return list.map(([id,n])=>'<span title="'+esc(foods[id])+'">'+(art.food?.[id]?'<img loading="lazy" decoding="async" src="'+art.food[id]+'" alt="'+esc(foods[id])+'">':esc(foods[id]))+fmt(n,1)+'</span>').join('');
  }
  // Keep the reference population stable across sorts.
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
    for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','skillBoost','pityMode',
-     ...(clone?['subskills','nature','skillLevel','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
+     'direction','dragonCount','latiasActive',
+     ...(clone?['subskills','nature','skillLevel','skillId','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
    return env;
  }
  const cached=new Map();
@@ -4404,9 +5298,23 @@ function boot(){
    }
    return winner;
  }
+ let dirty=true;
+ const refresh=new MutationObserver(()=>{
+   if(dirty&&!root.closest('[hidden]'))paint();
+ });
+ for(const panel of [root,root.closest('[data-atlas-view]')]){
+   if(panel)refresh.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ }
  function paint(){
+   if(root.closest('[hidden]')){dirty=true;return;}
+   dirty=false;
    page=0;
-   mode=by('mode').value;
+   // A restored history entry from an older version may have no selected option.
+   for(const k of ['mode','stage','level','role','map','target']){
+     const field=by(k);
+     if(field.selectedIndex<0&&field.options.length)field.selectedIndex=0;
+   }
+   mode=by('mode').value||'current';
    boxMode=mode==='box';
    const helpers=window.getAtlasHelpers?.()||[], owned=new Set(helpers.map(x=>String(x.id)));
    by('level').disabled=boxMode;
@@ -4426,14 +5334,15 @@ function boot(){
    const populationById=boxMode?null:population(level,mode==='clone');
    const source=boxMode?helpers.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
    for(const [p,h] of source){
-     if(!p||role&&p.specialty!==role||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
+     if(!p||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
+     if(role&&(role==='energy'?AtlasGraduation.kind(p)!=='energy':p.specialty!==role))continue;
      if(!boxMode&&by('missing').checked&&owned.has(String(p.id)))continue;
      const route=hunts.get(p.id)?.find(r=>!map||map===r.key);
      if(map&&!route)continue;
      const current=mode==='current'&&candidate?.id===p.id;
      const r=h?build(p,engine.evaluate(p,{...h.config,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
      if(!r||selectedFood&&r.n<=0)continue;
-     if(target&&axis!=='foodCount'&&target!==(skillAxes.has(axis)?r.out.skillName||p.skill:p.type))continue;
+     if(target&&axis!=='foodCount'&&(skillAxes.has(axis)?target!==p.skill&&target!==r.out.skillName:target!==p.type))continue;
      data.push({...r,key:current?p.id:r.key,current,route});
    }
    data.sort((a,b)=>b.n-a.n||b.out.total-a.out.total);
@@ -4478,7 +5387,7 @@ function boot(){
  function search(){
    page=0;
    const q=by('query').value.toLowerCase().trim().replace(/^#0*/,'');
-   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
+   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
    by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';
@@ -4491,7 +5400,7 @@ function boot(){
    const {p,out}=r;
    if(measure==='foodCount'||measure==='foodEnergy'||measure==='foodRate')return menu(r)||'当前模式不采集食材';
    if(measure==='berryEnergy'||measure==='berryCount')return esc(p.fruit)+' · '+fmt(out.berryCount,1)+' 颗 · 能量 '+fmt(out.berryEnergy);
-   if(skillAxes.has(measure))return esc(out.skillName||p.skill)+' · Lv.'+out.skillLevel+' · '+(measure==='skills'?'发动率 '+fmt(out.skillRate,2)+'%':'预计 '+fmt(out.skills,2)+' 次');
+   if(skillAxes.has(measure))return esc(out.skillSummary)+' · '+(measure==='skills'?'发动率 '+fmt(out.skillRate,2)+'%':'预计 '+fmt(out.skills,2)+' 次');
    if(measure==='helps'||measure==='carry')return fmt(out.interval)+' 秒 / 次 · 持有 '+fmt(out.carry)+' 个';
    return '树果 '+fmt(out.berryEnergy)+' · 食材 '+fmt(out.foodEnergy)+' · 技能 '+fmt(out.skillEnergy||0);
  }
@@ -4666,10 +5575,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const higher=Number(byPanel('goal').value),hb=byPanel('bonus').checked;
     const r=engine.screening(p,state.config,higher,hb);
     if(!r)return;
+    const goal=byPanel('goal');
+    for(const o of goal.options)o.disabled=o.value!=='0'&&!r.relativeAvailable;
+    if(!r.relativeAvailable)goal.value='0';
     const msg=byPanel('result'),note=byPanel('explain');
     const val=document.createElement('b');val.textContent=r.probability>0&&r.probability<0.0001?'<0.01%':(100*r.probability).toFixed(2)+'%';
     msg.replaceChildren(val,'　'+fmt(r.count)+' / '+fmt(r.samples)+' 组符合');
-    note.textContent='同种、同食材组合与同等培养条件下，'+r.label+(higher?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
+    note.textContent=(r.relativeAvailable?'':'当前值为 0，无法按百分比提升，只比较是否更高。')+'同种、同食材组合与同等培养条件下，'+r.label+(higher&&r.relativeAvailable?'至少达到 ':'超过 ')+fmt(r.threshold,2)+(hb?' 且已解锁帮手奖励':'')+'。概率按金蓝白技能的抽取权重估算，不含遇见、捕获或抽到指定食材的概率。';
   }
   function update(){
     p=dex.get(state.id);
@@ -4858,7 +5770,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const keys=['total','berryCount','berryEnergy','foodCount','foodEnergy','skills','skillEnergy','shards','pot','crit',
     'helps','normalHelps','overflowHelps','extraHelps','healing','activeHours','candy','juice','indirect','berryHelps','foodHelps','eventBerries','eventBerryEnergy','skillFoodCount','skillBerryCount','bonusSkills'];
   const zero=Object.fromEntries(keys.map(k=>[k,0]));
-  const stats=()=>({...zero,ingredients:{},berries:{},interval:0});
+  const stats=()=>({...zero,ingredients:{},berries:{},berryEnergies:{},interval:0});
   const add=(obj,key,n)=>{obj[key]=(obj[key]||0)+n};
   function sum(list){
     const r=stats();
@@ -4866,6 +5778,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       for(const k of keys)r[k]+=row[k];
       for(const k in row.ingredients)add(r.ingredients,k,row.ingredients[k]);
       for(const k in row.berries)add(r.berries,k,row.berries[k]);
+      for(const k in row.berryEnergies)add(r.berryEnergies,k,row.berryEnergies[k]);
     }
     r.interval=r.helps>0?r.activeHours*perHour/r.helps:0;
     return r;
@@ -4905,7 +5818,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function berry(s,h,n,zone,skill=false){
     if(!n)return;
     const power=n*berryGain(h,zone);
-    add(s.berries,h.p.fruit,n);s.berryCount+=n;s.berryEnergy+=power;s.total+=power;
+    add(s.berries,h.p.fruit,n);add(s.berryEnergies,h.p.fruit,power);s.berryCount+=n;s.berryEnergy+=power;s.total+=power;
     if(skill){s.indirect+=power;s.skillBerryCount+=n}
   }
   function production(h,n,overflow,zone,extra=false){
@@ -4943,7 +5856,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       skillLevel:v.skillLevel,unitBerry:v.unitBerry,berryQty:qty,startEnergy,wakeReady:0,awake:stats(),asleep:stats(),hourly:[]};
     return {p,index,v,c,result,foods,qty,mean,eventBerry,room:v.carry/mean,rate:v.effectiveSkillRate/100,
       clock:600,interval:v.interval,energy:startEnergy,area:1+v.config.bonus/100,rolls:0,pending:0,
-      healing:nature.up==='V'?1.2:nature.down==='V'?.88:1,inUse:false,energyArea:0,multArea:0};
+      healing:nature.up==='V'?1.2:nature.down==='V'?.88:1,inUse:false,energyDelta:0,energyArea:0,multArea:0};
   }
   const bonusNames={hb:'helperBonus',energy:'energy',dream:'dream',expR:'expR',expSleep:'expSleep'};
   function activeBonuses(party){
@@ -4964,7 +5877,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(ids.length>5)warn.add('同一时段最多使用前 5 名成员。');
       if(!ids.length&&helpers.length)warn.add('空白时段未计入任何产出。');
       const party=ids.slice(0,5).map(i=>helpers[i]),last=spans.at(-1);
-      if(last&&last.party.length===party.length&&last.party.every((h,j)=>party[j]===h))last.to=to;
+      if(last&&last.party.length===party.length&&last.party.every(h=>party.includes(h)))last.to=to;
       else spans.push({from,to,party,bonuses:activeBonuses(party)});
     }
     return spans;
@@ -4974,7 +5887,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const complementary=name=>/^(正电|负电)/.test(name);
   // Random effects are spread across the active team, weighting cheer toward tired helpers.
   // Triggered extra helps never emit skill rolls or consume normal bag capacity.
-  function effect(h,party,ctx,name,times,level,allowBonus=true){
+  const excludedFromCopy=new Set(['梦魇（能量填充M）','治愈波动（活力疗愈S）','流星群（树果遽增）','精神击破（树果领域）']);
+  function effect(h,party,ctx,name,times,level,allowBonus=true,source=h){
     if(times<=0)return;
     const s=h.out, pick=a=>a[Math.min(level,a.length)-1];
     const resource=E.resource[name]?pick(E.resource[name][1]):0;
@@ -4984,17 +5898,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     function heal(target,amount){
       const gain=amount*target.healing*times;
       s.healing+=gain;
-      if(ctx.dynamic&&gain>0)target.energy=Math.min(150,target.energy+gain);
+      if(ctx.dynamic&&gain>0)target.energyDelta+=gain;
     }
     function randomHeal(amount){
-      const lo=Math.min(...party.map(t=>t.energy)), ties=party.filter(t=>t.energy===lo).length;
-      for(const t of party)heal(t,amount*.5*(1/party.length+(t.energy===lo?1/ties:0)));
+      // energy is the snapshot at the start of this batch. Tiny differences
+      // from summing earlier expected effects should not break a lowest-energy tie.
+      const lo=Math.min(...party.map(t=>t.energy));
+      const lowest=t=>ctx.dynamic?t.energy-lo<=1e-9:t.energy===lo;
+      const ties=party.filter(lowest).length;
+      for(const t of party)heal(t,amount*.5*(1/party.length+(lowest(t)?1/ties:0)));
     }
     function ingredients(ids,count){
       for(const id of ids)food(s,id,times*count/ids.length,h.area,true);
     }
     function burstFor(own,others){
-      for(const t of party)berry(s,t,times*(h===t?own:others),ctx.zone,true);
+      for(const t of party)berry(s,t,times*(h===t?own:others),ctx.batchZone,true);
     }
     function giveRolls(rolls){
       if(!allowBonus)return;
@@ -5005,7 +5923,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     switch(name){
     case '梦魇（能量填充M）':
-      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energy=Math.max(0,t.energy-12*times);
+      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
       break;
     case '精神击破（树果领域）':
       ctx.zone=Math.min(.24,ctx.zone+pick([.006,.008,.01,.012,.016,.020])*times);
@@ -5029,7 +5947,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     case '礼物（食材获取S）':
       ingredients(ctx.foods,resource);s.candy+=times*4/3;break;
     case '食材精选S':
-      ingredients(h.p.ingredients[60].map(r=>r[0]),resource);break;
+      ingredients(source.p.ingredients[60].map(r=>r[0]),resource);break;
     case '怪力钳（食材精选S）':
       ingredients([4,10,12,16],pick(E.resource['食材精选S'][1])*1.185);break;
     case '超幸运（食材精选S）':
@@ -5061,11 +5979,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       burstFor(pick([8,10,15,17,19,21])*(1+2*lucky/times),pick(burstOthers));break;
     }
     case '帮手支援S':
-      for(const t of party)production(t,times*resource/party.length,0,ctx.zone,true);
+      for(const t of party)production(t,times*resource/party.length,0,ctx.batchZone,true);
       break;
     case '帮手加速（属性）': {
       const n=pick(boosts)[typeIndex(party,h.p.type)];
-      for(const t of party)production(t,times*n,0,ctx.zone,true);
+      for(const t of party)production(t,times*n,0,ctx.batchZone,true);
       break;
     }
     case '治愈波动（活力疗愈S）': {
@@ -5073,20 +5991,21 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const weight=Math.min(1,2/party.length);
       for(const t of party){
         heal(t,pick([6,8,10,13,17,22])*weight);
-        production(t,times*n*weight,0,ctx.zone,true);
+        production(t,times*n*weight,0,ctx.batchZone,true);
       }
       break;
     }
     case '蹭蹭脸颊（活力疗愈S）':
-      randomHeal(pick([9,12,16,20,27,35]));giveRolls(level+1);break;
+      randomHeal(pick([9,12,16,20,27,35]));giveRolls(pick([2,3,4,5,6,7]));break;
     case '帮手照应S':
-      for(const t of party)production(t,times*pick([3,3,4,4,5,6,7])/party.length,0,ctx.zone,true);
+      for(const t of party)production(t,times*pick([3,3,4,4,5,6,7])/party.length,0,ctx.batchZone,true);
       giveRolls(pick([1,2,2,3,4,5,6]));break;
     case '模仿（技能复制）':
     case '变身（技能复制）': {
-      const list=party.filter(t=>t!==h&&!t.v.skillName.includes('技能复制'));
-      if(!list.length)effect(h,party,ctx,'活力填充S',times,level,allowBonus);
-      for(const t of list)effect(h,party,ctx,t.v.skillName,times/list.length,level,allowBonus);
+      const list=party.filter(t=>t!==h&&!excludedFromCopy.has(t.v.skillName));
+      const fallback='能量填充S(X)';
+      if(!list.length)effect(h,party,ctx,fallback,times,level,allowBonus);
+      for(const t of list)effect(h,party,ctx,t.v.skillName.includes('技能复制')?fallback:t.v.skillName,times/list.length,level,allowBonus,t);
       break;
     }
     case '挥指':
@@ -5121,13 +6040,27 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     h.rolls+=occupied;
     production(h,occupied,helps-occupied,ctx.zone);
   }
+  function settleActivity(party){
+    // One net change per target, bounded once. Nominal healing is still
+    // attributed to each caster, before recovery limits or opposing drains.
+    for(const h of party)if(h.energyDelta!==0){
+      h.energy=Math.min(150,Math.max(0,h.energy+h.energyDelta));
+      h.energyDelta=0;
+    }
+  }
   function collect(party,ctx){
+    // A roll granted by an earlier helper must survive the next helper's turn.
+    for(const h of party)h.pending=0;
     for(const h of party){
       const [one,expected]=stock(h);
-      h.ready=100*one;h.rolls=0;h.pending=0;
+      h.ready=100*one;h.rolls=0;
       activate(h,party,ctx,expected);
     }
+    // Extra activations see the completed primary batch.
+    if(ctx.dynamic)settleActivity(party);
+    ctx.batchZone=ctx.zone;
     for(const h of party)if(h.pending>0)activate(h,party,ctx,h.pending,true);
+    if(ctx.dynamic)settleActivity(party);
   }
   function point(hour,energy=0,ready=0){
     return {hour,energy,ready,total:0,berryEnergy:0,foodEnergy:0,skillEnergy:0,skills:0,helps:0};
@@ -5196,7 +6129,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
         }
         if(t===day)for(const h of helpers)h.beforeWake=h.energy;
-        if(t>0&&collections.has(t))collect(party,ctx);
+        if(t>0&&collections.has(t)){
+          // Existing berries are not retroactively boosted by Psystrike.
+          // Apply this convention to all berries generated in one skill batch.
+          ctx.batchZone=ctx.zone;
+          collect(party,ctx);
+        }
         else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         if(t===day)for(const h of party){
           h.energy=h.beforeWake;h.result.wakeReady=h.ready;
@@ -5208,7 +6146,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
+    if(ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
     const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
+    if(ctx.zone>0)warnings.add('树果领域按批次估算。同批技能取得的树果沿用这批开始时的倍率，新增效果从下一批起生效。');
     if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');
@@ -5229,7 +6169,7 @@ const clamp=(v,l,h,fallback)=>Number.isFinite(+v)?Math.max(l,Math.min(+v,h)):fal
 const btn=(a,t,i='',cls='')=>`<button type="button" class="${cls}" data-tm="${a}" data-i="${esc(i)}">${t}</button>`;
 const opt=(v,t,a)=>`<option value="${esc(v)}"${String(v)===String(a)?' selected':''}>${esc(t)}</option>`;
 const options=(dict,v)=>Object.entries(dict).map(([k,l])=>opt(k,l,v)).join('');
-const img=(id,n=48,type='pokemon')=>art[type]?.[id]?`<img src="${art[type][id]}" width="${n}" height="${n}" alt="">`:'';
+const img=(id,n=48,type='pokemon')=>art[type]?.[id]?`<img loading="lazy" decoding="async" src="${art[type][id]}" width="${n}" height="${n}" alt="">`:'';
 const tint=['#496be0','#24a08d','#d98a32','#9971dc','#dc668d','#509bbc','#b16a54','#76883c','#cb54b5','#3f7b87'];
 const clone=v=>JSON.parse(JSON.stringify(v)), key='atlas-squads-v1';
 const fields=['map','favTypes','exFood','exBerry','skillBoost','bonus','camp','sleepHours','energy','checkHours','pityMode'];
@@ -5285,13 +6225,37 @@ function squad(a={}){
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
- return {name:String(a.name||'我的队伍').slice(0,28),members,sessions,env:env(a.env),cook:M.normalize(a.cook),demo:!!a.demo,cooked:!!a.cooked};
+ return {name:String(a.name||'我的队伍').slice(0,28),members,sessions,env:env(a.env),cook:M.normalize(a.cook),demo:!!a.demo,cooked:!!a.cooked,sundayCooked:a.sundayCooked!==false};
 }
 function sample(){
  return squad({name:'示例队伍',demo:true,env:{map:1,favTypes:['电','火','水']},members:['25','6','9','3','700'].map(id=>newMember(id))});
 }
 let teams=[],index=0,slot=0,tab='report',period=7,prior,toastTimer,report,plan,drag;
-try{const p=JSON.parse(localStorage.getItem(key));teams=p.teams.map(squad);index=teams[p.index]?+p.index:0}catch{}
+let savedRoster,otherWindow=false;
+let rescue='',recovered=false,saveFailed=false,readBlocked=false;
+const saveWarning=document.createElement('div');
+saveWarning.id='tm-savewarning';
+saveWarning.setAttribute('role','status');
+tm('environment').after(saveWarning);
+const rescueKey=key+':recovery';
+try{
+ const raw=savedRoster=localStorage.getItem(key);
+ if(raw!==null){
+   try{
+     const p=JSON.parse(raw);
+     if(!Array.isArray(p?.teams))throw Error('队伍格式无效');
+     for(const [i,row] of p.teams.entries()){
+       try{
+         const t=squad(row);
+         if(+p.index===i)index=teams.length;
+         teams.push(t);
+       }catch{rescue=raw}
+     }
+   }catch{rescue=raw}
+ }
+ recovered=!!rescue;
+ if(!rescue)rescue=localStorage.getItem(rescueKey)||'';
+}catch{readBlocked=saveFailed=true}
 if(!teams.length)teams=[sample()];
 const team=()=>teams[index], line=()=>team().sessions[slot]||team().sessions[0];
 const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')};
@@ -5306,14 +6270,27 @@ function toast(text,undo=false,jump=false){
 }
 new MutationObserver(()=>{if(root.hidden)tm('toast').hidden=true}).observe(root,{attributes:true,attributeFilter:['hidden']});
 function persist(){
- try{localStorage.setItem(key,JSON.stringify({teams,index}));return true}catch{toast('保存失败，请导出阵容备份。');return false}
+ try{
+   if(readBlocked)throw Error('本地存储不可读');
+   otherWindow=localStorage.getItem(key)!==savedRoster;
+   if(otherWindow){
+     saveFailed=true;toast('另一窗口有更新，已保留本次编辑。请先导出再刷新。');return false;
+   }
+   if(rescue&&localStorage.getItem(rescueKey)!==rescue){
+     if(localStorage.getItem(rescueKey))throw Error('请先备份原存档');
+     localStorage.setItem(rescueKey,rescue);
+   }
+   const text=JSON.stringify({teams,index});
+   localStorage.setItem(key,text);savedRoster=text;saveFailed=false;return true;
+ }catch{saveFailed=true;toast('本地保存失败，请导出队伍备份。');return false}
 }
 function edit(fn,msg,jump=false){
+ if(!msg)tm('toast').hidden=true;
  prior=clone({teams,index,slot});fn(team());slot=Math.min(slot,team().sessions.length-1);
  if(team().demo&&JSON.stringify(prior.teams[prior.index])!==JSON.stringify(team())&&prior.index===index){team().demo=false;if(team().name==='示例队伍')team().name='我的队伍'}
  const ok=persist();show();if(ok&&msg)toast(msg,true,jump);
 }
-function select(i){if(!teams[i])return;index=i;slot=0;persist();show()}
+function select(i,preserveSlot=false){if(!teams[i])return;index=i;slot=preserveSlot&&team().sessions[slot]?slot:0;persist();show()}
 function create(a,msg){edit(()=>{teams.push(squad(a));index=teams.length-1;slot=0},msg)}
 function discard(t,i){
  t.members.splice(i,1);for(const s of t.sessions)s.idx=s.idx.filter(v=>v!==i).map(v=>v>i?v-1:v);
@@ -5346,12 +6323,12 @@ function rank(power,map=team().env.map){
 // Daily simulations and the 21-meal plan remain the source of truth for
 // editors. Every display (including the downloadable card) uses this projection.
 const periodNames={day:'单日',week:'一周',sunday:'周日',whistle:'帮手哨'};
-let periodId='week',periodView,sundayCooks=true;
+let periodId='week',periodView;
 function whistleReport(t,raw,which){
  const active=new Set((t.sessions[which]||t.sessions[0]).idx);
  const hb=raw.members.filter((m,i)=>active.has(i)&&m.active.includes('helperBonus')).length;
  const numeric=Object.keys(raw.totals.awake).filter(k=>typeof raw.totals.awake[k]==='number');
- const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{}});
+ const empty=()=>({...Object.fromEntries(numeric.map(k=>[k,0])),ingredients:{},berries:{},berryEnergies:{}});
  const timeline=(row,enabled)=>Array.from({length:4},(_,hour)=>({
    hour,energy:enabled?100:0,active:enabled,ready:0,skills:0,skillEnergy:0,
    total:row.total*hour/3,berryEnergy:row.berryEnergy*hour/3,foodEnergy:row.foodEnergy*hour/3,helps:row.helps*hour/3
@@ -5365,9 +6342,9 @@ function whistleReport(t,raw,which){
    if(present){
      for(const k of ['berryCount','berryEnergy','foodCount','foodEnergy','total','helps','interval'])awake[k]=v[k];
      Object.assign(awake,{activeHours:3,normalHelps:v.helps,foodHelps:v.foodRolls,berryHelps:v.helps-v.foodRolls,
-       berries:{[m.p.fruit]:v.berryCount},ingredients:v.ingredients});
+       berries:{[m.p.fruit]:v.berryCount},berryEnergies:{[m.p.fruit]:v.berryEnergy},ingredients:v.ingredients});
      for(const k of numeric)sums[k]+=awake[k];
-     for(const type of ['berries','ingredients'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
+     for(const type of ['berries','ingredients','berryEnergies'])for(const [key,value] of Object.entries(awake[type]))sums[type][key]=(sums[type][key]||0)+value;
    }
    const distribution=[{kind:'berry',id:m.p.fruit,qty:v.berryQty,probability:100-v.foodRate,helps:awake.berryHelps},
      ...rows.map(([id,qty])=>({kind:'food',id,qty,probability:v.foodRate/rows.length,helps:awake.foodHelps/rows.length}))];
@@ -5382,7 +6359,7 @@ function whistleReport(t,raw,which){
 function project(t,raw,planned,id=periodId,which=slot){
  const whistle=id==='whistle',sunday=id==='sunday',week=id==='week';
  const data=whistle?whistleReport(t,raw,which):raw;
- const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?sundayCooks:t.cooked);
+ const n=week?7:1,hours=whistle?3:24*n,cooked=!whistle&&(sunday?t.sundayCooked!==false:t.cooked);
  const a=data.totals;
  const meals=[];
  if(cooked){
@@ -5404,7 +6381,8 @@ function project(t,raw,planned,id=periodId,which=slot){
  const foodFactor=cooked?(a.foodEnergy?meal/a.foodEnergy:0):n;
  const score=x=>(x.berryEnergy+x.skillEnergy)*n+x.foodEnergy*foodFactor;
  const scores=data.members.map(score);
- return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,foodFactor,
+ const mealCount=!cooked?0:id==='day'?planned.mealCount/7:meals.filter(x=>x.plain>0).length;
+ return {id,label:periodNames[id],hours,n,data,cooked,parts,total,scores,score,meal,meals,mealCount,foodFactor,
    unassigned:cooked&&!a.foodEnergy?meal:0};
 }
 function refreshPeriod(){
@@ -5459,7 +6437,10 @@ function lineup(){
    ${adjustments(h,i,s)}</div>`;
  }).join('');
  const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
- tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):'<span>自动保存</span>'}`;
+ tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):saveFailed?'<span>未保存</span>':'<span>自动保存</span>'}`;
+ saveWarning.hidden=!saveFailed&&!recovered;
+ saveWarning.innerHTML=(recovered?'<p>有队伍存档无法完整读取，已保留原文件。'+btn('tsRecovery','导出原存档')+'</p>':'')+
+   (saveFailed?'<p>'+(otherWindow?'另一窗口已更新队伍。为避免覆盖，本次编辑仅在此页保留，请导出后再刷新。':'当前更改未保存到本机。')+btn('tsExport','导出当前队伍备份')+'</p>':'');
  tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
@@ -5481,7 +6462,7 @@ Object.assign(actions,{
    tm('summary').querySelector('[data-tm="period"][data-i="'+next+'"]')?.focus({preventScroll:true});
  },
  basis:()=>{
-   if(periodId==='sunday'){sundayCooks=!sundayCooks;refreshPeriod()}
+   if(periodId==='sunday')edit(t=>t.sundayCooked=!t.sundayCooked);
    else if(periodId!=='whistle')edit(t=>t.cooked=!t.cooked);
  },session:i=>{slot=+i;refreshPeriod()},
  new:()=>create({name:'队伍 '+(teams.length+1),env:team().env},'已新建空队伍'),
@@ -5502,7 +6483,7 @@ tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.d
 tm('cards').ondragover=e=>e.preventDefault();
 tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};
@@ -5532,9 +6513,9 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.row.uid,revision.name,revision.row.inventory);
- const delta=sim(copy).totals.total-A.data.totals.total;
- handoff.firstElementChild.textContent=revision.name+' · 队伍日能量 '+(delta>0?'+':'')+f(delta);
+ copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory);
+ const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
+ handoff.firstElementChild.textContent=revision.name+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
 }
 document.addEventListener('atlas:rating',updateLink);
 const navigationObserver=new MutationObserver(()=>{
@@ -5545,7 +6526,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.row.uid,v.name,v.row.inventory),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -5593,8 +6574,9 @@ function member(){
    editing.name=by('name').value.trim()||p.name;
    editing.inventory=by('bag').value||undefined;
    const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory);
-   const result=sim(temp);const diff=result.totals.total-A.data.totals.total;
-   by('diff').innerHTML='日能量 '+small(result.members[active].total)+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+'　日触发 '+small(result.members[active].skills);
+   const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
+   by('diff').innerHTML=v.label+'能量 '+small(v.scores[active])+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+
+     (v.id==='whistle'?'':'　技能触发 '+small(v.data.members[active].skills*v.n)+' 次');
  }
  by('member').oninput=preview;
  by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory),'伙伴配置已更新')};
@@ -5696,14 +6678,22 @@ Object.assign(actions,{
  rated:()=>{const {id,config}=getRating();if(add(newMember(id,config),replace,reserve))close()},
  remove:()=>{close();edit(t=>discard(t,active),'已从所有时段移除该伙伴')},
  double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name,editing.inventory),-1,line().idx.length===5))close()},
- left:()=>move(-1),right:()=>move(1),shareone:()=>A.shareMember(active),
- inspect:()=>{close();revision={t:team(),row:team().members[active],i:active,id:editing.id,name:editing.name};visitRating(editing.id,{...editing.config,...props(team().env,A.fields),hb:Math.min(4,A.data.bonuses.hb-(A.data.members[active].active.includes('helperBonus')?1:0))},editing.uid)},
+ left:()=>move(-1),right:()=>move(1),shareone:()=>{if(by('member').reportValidity())A.shareMember(active,newMember(editing.id,editing.config,undefined,editing.name,editing.inventory))},
+ inspect:()=>{
+   if(!by('member').reportValidity())return;
+   const t=team(),v=A.periodView;
+   const party=(line().idx.includes(active)?line():t.sessions.find(s=>s.idx.includes(active)))?.idx||[];
+   const hb=party.filter(i=>i!==active&&A.data.members[i].active.includes('helperBonus')).length;
+   const fullBag=(editing.inventory||t.env.inventory)==='full'&&E.canFullBag(dex.get(editing.id));
+   close();revision={t,row:t.members[active],i:active,id:editing.id,name:editing.name,inventory:editing.inventory,uid:editing.uid};
+   visitRating(editing.id,{...editing.config,...props(t.env,A.fields),energy:t.env.startEnergy,hb,fullBag,hours:v.hours},editing.uid)
+ },
  form:id=>{
    const before=dex.get(editing.id),p=dex.get(id),c=editing.config;
    const diff=E.defaultConfig(p).evolutions-E.defaultConfig(before).evolutions;
    editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory);member();
  },
- savebox:()=>{const uid=saveAtlasHelper(editing.id,editing.config);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
+ savebox:()=>{if(!by('member').reportValidity())return;const uid=saveAtlasHelper(editing.id,editing.config,undefined,editing.name);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
  'foods-all':()=>{M.keys.forEach(k=>by('unlock'+k).checked=true);by('unlock1').setCustomValidity('')},
  settings:()=>environment(team().env),pull:()=>{const cfg=getRating().config;environment(env({...team().env,...props(cfg,A.fields),startEnergy:cfg.energy}))},
  push:()=>{if(!collect())return;const cur=getRating();openRating(cur.id,{...cur.config,...props(env(draft),A.fields)});close();edit(t=>t.env=env(draft),'已同步到个体评级')},
@@ -5729,7 +6719,7 @@ Object.assign(actions,{
      if(source==='member')add((i+1)+' · '+m.name,v.score(x));
      if(source==='skill')add(m.skillName||m.p.skill,x.skillEnergy*v.n);
      if(source==='food')for(const [k,n] of Object.entries(x.ingredients))add(KitchenData.foods[k],n*AtlasEval.foodBase[k]*(1+team().env.bonus/100)*v.foodFactor);
-     if(source==='berry')add(m.p.fruit,x.berryEnergy*v.n);
+     if(source==='berry')for(const [k,n] of Object.entries(x.berryEnergies))add(k,n*v.n);
    }
    if((source==='member'||source==='food')&&state==='all'&&v.unassigned)add('库存料理',v.unassigned);
    const entries=Object.entries(grouped).sort((a,b)=>b[1]-a[1]).filter(([,n])=>n>0);
@@ -5741,7 +6731,7 @@ Object.assign(actions,{
    if(whistle&&source==='skill')source='member';
    const b=v.data,a=s==='all'?b.totals:b.totals[s],n=v.n,ms=b.members.filter(m=>!whistle||m.activeHours);
    const cols=['成员',v.cooked?'折算能量':'总能量','树果','食材',...(whistle?[]:['技能触发']),'帮忙次数'];
-   if(details)cols.push('树果能量','食材原值','间隔',...(whistle?['食材率']:['技能能量','协助贡献¹','活力系数','持有','满包时间','醒来有技能','平均活力','净回复','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率']));
+   if(details)cols.push('树果能量','食材原值','间隔',...(whistle?['食材率']:['技能能量','协助贡献¹','活力系数','持有','满包时间','醒来有技能','平均活力','技能回复量','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率']));
    const rows=ms.map(m=>{
      const x=s==='all'?m:m[s];
      const r=[`<button class="tm-name" data-tm="member" data-i="${m.index}">${img(m.id,30)}${esc(m.name)}</button>`,f(v.score(x)),f(n*x.berryCount,1),f(n*x.foodCount,1),...(whistle?[]:[f(n*x.skills,2)]),f(n*x.helps,1)];
@@ -5918,7 +6908,7 @@ Object.assign(actions,{
  function render(){
    const t=team(),c=t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
    const shortage=Object.fromEntries(p.short.map((n,i)=>[i+1,n]).filter(([,n])=>n>0));
-   let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${btn('basis',t.cooked?'已计入总能量':'用料理计算总能量','',t.cooked?'tm-primary':'')}</div></div>
+   let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${A.periodView.id==='whistle'?'<small>帮手哨不计料理</small>':btn('basis',A.periodView.cooked?'已计入'+A.periodView.label+'总能量':'用料理计算'+A.periodView.label+'总能量','',A.periodView.cooked?'tm-primary':'')}</div></div>
    <div class="tm-metrics">${stats('一周料理能量',f(p.mean))}${stats('安排餐次',p.mealCount+' / 21')}${stats('平日 / 周日锅量',cap(0)+' / '+cap(18))}${stats('原料增值',ingredients?'× '+f(p.mean/ingredients,2):'—')}</div>
    ${Object.keys(shortage).length?'<p>另需补充</p><div class="tm-opts">'+foodList(shortage)+'</div>':''}
    ${tabs('culinary',{schedule:'21 餐',coverage:'食谱覆盖',stock:'食材收支',crit:'大成功与锅量'},section)}<div class="tk-body">`;
@@ -5963,7 +6953,7 @@ Object.assign(actions,{
    const ids=A.plan.slots.filter(x=>x.r).map(x=>x.r.id);
    if(!ids.length)return A.toast('还没有可同步的食谱。');
    modal('同步备餐清单',`<p>用这 ${ids.length} 餐替换「料理规划」原有的备餐清单。保留背包和锅量，不计散装填充。</p><div class="tm-opts">${btn('close','取消')}${btn('yespack','替换清单','','tm-primary')}</div>`);
- },yespack:()=>{close();window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast('已送到料理规划。')}});
+ },yespack:()=>{close();const saved=window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast(saved?'已送到料理规划。':'清单已在本页更新，本地保存失败。')}});
  A.views.cook=render;
 })();
 
@@ -6122,7 +7112,7 @@ Object.assign(actions,{
      ${found?'<div class="tc-proposal">'+parts+'</div><button class="tm-primary" type="button" id="tc-apply">应用建议轮换</button>':'<p>本轮没有找到能量更高的组合。可以调整时段或补充候补。</p>'}
      <p>试算了 ${tests} 组搭配。逐段填空和换位${alternatives.length>1?'，并尝试在就寝时换班':''}。${t.cooked?'按原料能量筛选后，用料理排程复核。':''}结果仅代表本轮搜索。</p>`);
    if(found)document.getElementById('tc-apply').onclick=()=>{
-     close();edit(x=>{x.sessions=selected;A.setSlot(0)},'已应用轮换建议');
+     close();edit(x=>{x.sessions=selected;if(A.periodView.id!=='whistle')A.setSlot(0)},'已应用轮换建议');
    };
  }
 
@@ -6131,7 +7121,7 @@ Object.assign(actions,{
    const t={...src};
    if(common){t.env=team().env;t.cook=team().cook}
    if(lv)t.members=src.members.map(m=>({...m,config:{...m.config,level:lv}}));
-   t.cooked=team().cooked;
+   t.cooked=team().cooked;t.sundayCooked=team().sundayCooked;
    const self=i===A.index,v=self&&!lv?A.periodView:A.project(t,sim(t));
    const n=v.n,values=v.parts,r=v.data.totals;
    return {i,t,self,values,r,all:v.total,berry:values[0],food:values[1],skill:values[2],skills:r.skills*n,foodCount:r.foodCount*n};
@@ -6145,7 +7135,7 @@ Object.assign(actions,{
    const best=list[0],second=list[1],winner=best.self?second:best;
    const names=i=>esc(A.teams[i].name)+(A.teams.some((v,j)=>i!==j&&v.name===A.teams[i].name)?' #'+(i+1):'');
    const intro=`<div class="tm-opts tc-controls">${tabs('tcEnv',{same:'统一环境',own:'各自环境'},common?'same':'own')}
-     <select id="tc-level" aria-label="对照等级">${[0,25,30,50,60,65,75,100].map(v=>A.opt(v,v?'统一 Lv.'+v:'实际等级',lv)).join('')}</select>
+     <select id="tc-level" aria-label="对照等级">${[0,25,30,50,60,65,70,75,80,100].map(v=>A.opt(v,v?'统一 Lv.'+v:'实际等级',lv)).join('')}</select>
      <select id="tc-axis" aria-label="对照指标">${A.options(labels,sort)}</select>${btn('tcCopy','复制本队试改')}</div>`;
    if(!second){
      pane.innerHTML=`<div class="tm-row"><div><h3>比较不同搭配</h3><p>复制当前队伍后，试着替换伙伴或调整轮换，这里会显示两队差距。</p></div>${btn('tcCopy','复制本队试改','','tm-primary')}</div>`;
@@ -6182,7 +7172,7 @@ Object.assign(actions,{
  Object.assign(A.actions,{
    tcSplit:()=>split(-1),tcMove:()=>split(A.slot),
    tcDrop:()=>{if(A.slot>0)edit(t=>{t.sessions.splice(A.slot,1);A.setSlot(A.slot-1)},'已并入前一时段')},
-   tcPick:i=>pick(+i),tcOptimize:optimize,tcEnv:i=>{common=i==='same';duel()},tcUse:i=>A.select(+i),
+   tcPick:i=>pick(+i),tcOptimize:optimize,tcEnv:i=>{common=i==='same';duel()},tcUse:i=>A.select(+i,A.periodView.id==='whistle'),
    tcCopy:()=>{
      const t=clone(team());t.name=t.name.slice(0,21)+' · 方案 '+(A.teams.length+1);t.demo=false;
      A.create(t,'已复制。可在上方调整伙伴或设定');
@@ -6201,7 +7191,7 @@ const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
 const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
-const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked});
+const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked,sundayCooked:t.sundayCooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
@@ -6270,8 +7260,8 @@ function unpack(t){
    ok(own(x)&&typeof x.at==='number'&&x.at<=23.75&&(i?x.at>sessions[i-1].at:x.at===0));
    ok(Array.isArray(x.idx)&&x.idx.length<=5&&new Set(x.idx).size===x.idx.length&&x.idx.every(j=>Number.isInteger(j)&&j>=0&&j<members.length));
  });
- ok(typeof t.cooked==='boolean');
- const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked});
+ ok(typeof t.cooked==='boolean'&&(t.sundayCooked===undefined||typeof t.sundayCooked==='boolean'));
+ const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
  for(const key of ['env','cook'])for(const k of Object.keys(t[key]))ok(same(t[key][k],normalized[key][k]));
  return normalized;
 }
@@ -6294,7 +7284,7 @@ const importForm='<div class="ts-block"><label for="ts-code">导入队伍或伙�
 function manage(message=''){
  dialog('队伍管理','<form id="ts-rename"><label for="ts-name">当前队名</label><div class="ts-line"><input id="ts-name" required maxlength="28" autocomplete="off" value="'+esc(team().name)+'"><button type="submit">保存名称</button></div></form>'+
   '<div class="tm-opts">'+action('Duplicate','复制队伍')+action('Demo','添加示例')+action('Ask','删除当前队伍')+'</div>'+
-  importForm+'<div class="ts-block">'+action('Export','备份全部 '+A.teams.length+' 支队伍 · JSON')+'<small>导入会新增队伍，保留已有阵容。备份不含盒子关联。</small></div>');
+  importForm+'<div class="ts-block">'+(A.recovery?action('Recovery','导出原存档'):'')+action('Export','备份全部 '+A.teams.length+' 支队伍 · JSON')+'<small>导入会新增队伍，保留已有阵容。备份不含盒子关联。</small></div>');
  el('rename').onsubmit=e=>{
    e.preventDefault();const name=el('name').value.trim();
    if(!name){notify('请输入队名');el('name').focus();return}
@@ -6366,12 +7356,13 @@ Object.assign(A.actions,{
  tsDemo:()=>{close();A.create(A.sample(),'已加入示例队伍')},
  tsAsk:()=>dialog('删除队伍',row(team())+'<p>将删除这支队伍及其排程，盒子中的伙伴会保留。</p><div class="tm-opts tm-foot">'+action('Return','取消')+action('Remove','确认删除')+'</div>'),
  tsRemove:()=>{close();A.removeTeam()},
+ tsRecovery:()=>{if(A.recovery)download(new Blob([A.recovery],{type:'application/json'}),'队伍原存档.json')},
  tsExport:()=>download(new Blob([JSON.stringify({v:1,teams:A.teams.map(localTeam)},null,2)],{type:'application/json'}),'队伍备份-'+new Date().toISOString().slice(0,10)+'.json'),
  tsFile:()=>el('file').click(),tsPreview:()=>preview(el('code').value),tsReturn:()=>manage(),
  tsCopy:()=>copy(false),tsLink:()=>copy(true),
  tsPicture:async(_,b)=>{b.disabled=true;try{await picture()}catch{notify('分析图生成失败，请重新尝试。')}finally{b.disabled=false}}
 });
-A.shareMember=i=>{const m=team().members[i];if(m)share(m)};
+A.shareMember=(i,m=team().members[i])=>{if(m)share(m)};
 A.handleLink=()=>{
  const url=new URL(location.href);
  if(!url.searchParams.has('squad'))return;
@@ -6438,7 +7429,7 @@ function open(){
    const items=filtered.slice(0,limit);
    at('list').innerHTML=items.map(({p,num,row,src},i)=>{
      const art=A.art.pokemon[p.id]||p.portrait||A.art.pokemon[num];
-     const icon=art?'<img alt="" width="38" height="38" src="'+esc(art)+'">':'<i></i>';
+     const icon=art?'<img loading="lazy" decoding="async" alt="" width="38" height="38" src="'+esc(art)+'">':'<i></i>';
      const tag='<small class="tn-'+src+'">'+(src==='rx'?'RaenonX 原表':'本站模拟')+'</small>';
      const body=icon+'<div><b>'+esc(p.name)+'</b>'+tag+'</div>';
      return row?'<a href="#enc-analysis" title="采样睡意之力 '+f(row[0]*100)+'" data-tn="'+i+'">'+body+'<strong>'+row[1].toFixed(2)+'%</strong></a>':
@@ -6509,6 +7500,10 @@ A.actions.night=open;
   const input = get('global-query');
   const list = get('search-results');
   const pages = [
+    ['rt-roadmap','培养预览','升级预览 养成建议 培养路线 糖果开销 碎片成本 产出提升'],
+    ['enc-multi','多目标选岛','多只 相遇 全岛对比 一起捕捉'],
+    ['kitchen','补货助手','备餐 缺口 食材缺口 采集伙伴 推荐采集'],
+    ['library','存档迁移','备份 下载 恢复 换设备 导入 导出 收藏 伙伴 队伍 镜像 睡姿'],
     ['finder','单晚速查','睡眠收益 梦之碎片 睡意之力 研究 EXP 分睡'],
     ['explore','八岛对比','收益曲线 数据表'],
     ['weekly','一周规划','周计划 熏香 活动 对照'],
@@ -6518,39 +7513,45 @@ A.actions.night=open;
     ['rating','个体评级','评分 评测 性格 词条 副技能 产能 毕业 评估 培养 潜力'],
     ['strength','宝可梦强度排行','排名 榜单 强度榜 树果 食材 技能 产量 捕捉 推荐'],
     ['box','我的盒子','个体 备份 导入 导出 伙伴 对比'],
-    ['calendar','活动日历','历年日程 好眠日 新月日 活动 礼包 赠礼 限定任务'],
+    ['calendar','活动日历','添加到日历 日历文件 下载 ics 历年日程 好眠日 新月日 活动 礼包 赠礼 限定任务'],
     ['dex','宝可梦图鉴','对比帮手 主技能 逐级效果'],
     ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
     ['ingredients','食材图鉴','食材能量 获取 来源'],
     ['kitchen','料理规划','料理 食谱 背包 食材'],
-    ['experience','经验计算器','简易计算 目标等级 糖果增强 午睡岛 培养计划 梦之碎片']
+    ['experience','经验计算器','简易计算 目标等级 糖果增强 午睡岛 升级 梦之碎片'],
+    ['xp-plan-panel','培养计划','经验计算器 分步培养 寄放 午睡岛 多阶段 糖果']
   ];
   const entries = pages.map(([id, title, words]) => ({
-    title, words, hint:'工具', action:() => id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
+    title, words, hint:'工具', action:() => id==='library'?document.querySelector('[data-open-library]').click():id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
   }));
   for (const p of window.AtlasDex) {
-    entries.push({title:p.name, words:(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
-      hint:'宝可梦图鉴', image:AtlasArt.pokemon[p.id], number:p.number, action:() => window.openAtlasDex(p.id)});
+    entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
+      hint:'#'+String(p.number).padStart(3,'0')+' · '+p.type+' · '+(AtlasGraduation.kind(p)==='energy'?'能量':p.specialty), image:AtlasArt.pokemon[p.id], number:p.number,
+      rate:()=>{const current=window.getRating?.();window.visitRating(p.id,current?.id===p.id?current.config:undefined);},
+      action:() => {window.openDexResource('pokemon');window.openAtlasDex(p.id);}});
   }
   for(const [i,type] of ['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'].entries()){
     const fruit=AtlasDex.find(p=>p.type===type)?.fruit;
-    if(fruit)entries.push({title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>openDexResource('berry',type)});
+    if(fruit)entries.push({group:"food",title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>openDexResource('berry',type)});
   }
+  const ingredientAliases={4:'土豆 马铃薯',7:'香肠 豆肉',8:'牛奶',9:'蜂蜜',12:'西红柿',19:'牛油果 鳄梨'};
   for(const [id,name] of Object.entries(KitchenData.foods)){
-    entries.push({title:name, words:'食材 原料',hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>openDexResource('food',id)});
+    entries.push({group:'food',title:name, words:'食材 原料 '+(ingredientAliases[id]||''),hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>openDexResource('food',id)});
   }
   for (const recipe of KitchenData.recipes) {
-    const foods = recipe.ingredients.map(([id]) => KitchenData.foods[id]);
-    entries.push({title:recipe.name, words:foods.join(' '), hint:'料理 · ' + recipe.size + ' 个食材', image:AtlasArt.food[recipe.id],
+    const foods = recipe.ingredients.map(([id]) => KitchenData.foods[id]+' '+(ingredientAliases[id] || ''));
+    entries.push({group:'food',title:recipe.name, words:'料理 食谱 '+foods.join(' '), hint:'料理 · ' + recipe.size + ' 个食材', image:AtlasArt.food[recipe.id],
       action:() => {
         go('kitchen');
-        get('meal-reset').click();
-        get('meal-query').value = recipe.name;
-        get('meal-query').dispatchEvent(new Event('input',{bubbles:true}));
+        window.openMealRecipe(recipe.id);
       }});
   }
   for(const item of [...window.SleepCalendarData.rows].reverse()){
-    entries.push({title:item.title,words:item.start.slice(0,7),hint:item.start.slice(0,10)+' · '+(item.kind==='pack'?'礼包':'日历'),
+    const pack=item.kind==='pack';
+    const date=item.start.slice(0,10);
+    const label=pack?'礼包':({event:'活动',gift:'赠礼',debut:'登场'}[item.kind]||'日历');
+    const content=(item.packs||item.details||[]).map(s=>[s.name,s.title,s.price,...s.items].join(' ')).join(' ');
+    entries.push({group:'event',title:item.title,words:[date,item.end.slice(0,10),label,content,item.note].join(' '),hint:date+' · '+label,
       action:()=>{go('calendar');window.openSleepEvent(item.id)}});
   }
   function go(id) {
@@ -6560,57 +7561,511 @@ A.actions.night=open;
     anchor.click();
     anchor.remove();
   }
-  const clean = value => value.normalize('NFKC').toLowerCase().replace(/[\s#]/g,'');
-  function render() {
-    list.replaceChildren();
-    const term = clean(input.value);
-    const matches = term ? entries.filter(item => /^\d+$/.test(term)
-      ? item.number === Number(term)
-      : clean(item.title+' '+item.words).includes(term)) : entries.slice(0, pages.length);
-    matches.sort((a,b) => Number(clean(b.title).startsWith(term)) - Number(clean(a.title).startsWith(term)));
-    if (!matches.length) list.textContent = '没有匹配结果，试试宝可梦编号或食材名。';
-    for (const item of matches.slice(0, 40)) {
-      const button = document.createElement('button');
-      if (item.image) {
-        const img = new Image(36,36);
-        img.src = item.image;
-        img.alt = '';
-        button.appendChild(img);
-      }
-      const hint = document.createElement('span');
-      hint.textContent = item.hint;
-      button.append(item.title, hint);
-      button.addEventListener('click', () => {dialog.close(); item.action();});
-      list.appendChild(button);
-    }
+  const clean = value => value.normalize('NFKC').toLowerCase().replace(/[，,。·.！「」：\-（）()、\/\s#]/g,'').replaceAll('薰','熏').replaceAll('機率','概率').replaceAll('机率','概率');
+  const scopes=get('search-groups'), count=get('search-count');
+  const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动礼包',tool:'工具'};
+  for(const it of entries){
+    it.group ||= 'tool';
+    it.titleKey=clean(it.title);
+    it.keys=it.titleKey+' '+clean(it.words);
   }
-  function open() {
-    input.value = '';
-    render();
-    dialog.showModal();
-    input.focus();
+  let scope='all', shown=24, matches=[];
+  const btn=(label,fn,cls)=>{
+    const b=document.createElement('button');
+    b.type='button'; b.className=cls; b.textContent=label; b.onclick=fn;
+    return b;
+  };
+  for(const [id,label] of Object.entries(filters)){
+    const b=btn(label,()=>{scope=id;render();},'search-scope');
+    b.dataset.scope=id;
+    scopes.append(b);
+  }
+  function render(){
+    const raw=input.value.normalize('NFKC').trim();
+    const parts=raw.split(/\s+/).map(clean).filter(Boolean);
+    const term=parts.join('');
+    // A year can match the calendar, while an explicit # always means a dex number.
+    const dexNo=/^#\s*\d+$/.test(raw)||/^\d{1,3}$/.test(raw)||/^0\d+$/.test(raw);
+    const available=entries.filter(e=>scope==='all'||e.group===scope);
+    const rank=e=>e.titleKey===term?0:e.titleKey.startsWith(term)?1:e.titleKey.includes(term)?2:e.group==='event'?4:3;
+    matches=term?available.filter(e=>(dexNo||/^\d{4,}$/.test(raw))&&e.number===Number(term) ||
+      !dexNo && parts.every(k=>e.keys.includes(k))):
+      available.filter(e=>scope!=='all'||e.group==='tool');
+    if(term)matches.sort((a,b)=>rank(a)-rank(b));
+    for(const b of scopes.children)b.setAttribute('aria-pressed',String(scope===b.dataset.scope));
+    list.replaceChildren();
+    list.scrollTop=0;
+    shown=0;
+    if(!matches.length){
+      count.textContent='没有匹配结果';
+      const msg=document.createElement('p');
+      msg.className='search-empty';
+      msg.textContent=scope==='all'?'试试图鉴编号、简称，或用空格分开关键词。':'试试在全部分类中搜索。';
+      list.append(msg);
+      list.append(btn(scope==='all'?'清空搜索':'查看全部分类',()=>{
+        if(scope==='all')input.value='';
+        scope='all';render();input.focus();
+      },'search-more'));
+      return;
+    }
+    count.textContent=!term && scope==='all'?'常用工具':matches.length+' 条结果';
+    more();
+  }
+  function more(){
+    const prev=shown;
+    list.querySelector('.search-more')?.remove();
+    const frag=document.createDocumentFragment();
+    for (const item of matches.slice(prev,prev+24)) {
+      const row=document.createElement('div');
+      row.className='search-row';
+      const open=btn('',()=>{dialog.close();item.action();},'search-hit');
+      if(item.image){
+        const img=new Image(38,38);
+        img.loading='lazy';img.decoding='async';img.src = item.image;
+        img.alt='';
+        open.append(img);
+      }
+      const copy=document.createElement('span');
+      const caption=document.createElement('small');
+      caption.textContent=item.hint;
+      copy.append(item.title);
+      if(item.group!=='tool')copy.append(caption);
+      open.append(copy);
+      row.append(open);
+      if(item.rate){
+        const rate=btn('评级',()=>{dialog.close();item.rate()},'search-rate');
+        rate.setAttribute('aria-label','评级'+item.title);
+        row.append(rate);
+      }
+      frag.append(row);
+      shown++;
+    }
+    list.append(frag);
+    if(shown<matches.length)list.append(btn('查看更多（还有 '+(matches.length-shown)+' 条）',more,'search-more'));
+    if(prev)list.children[prev].querySelector('button').focus();
+  }
+  function open(){
+    input.value='';scope='all';render();
+    dialog.showModal();input.focus();
   }
   get('all-search').addEventListener('click',open);
   get('search-close').addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('click', e => {
-    if (e.target !== dialog) return;
-    const r = dialog.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   });
   input.addEventListener('input',render);
-  document.addEventListener('keydown', e => {
-    if (e.isComposing) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && !document.querySelector('dialog[open]')) {
-      e.preventDefault();
-      open();
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing)return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+      e.preventDefault();open();return;
     }
-    if (!dialog.open) return;
-    if (e.key==='Enter' && e.target === input) list.firstElementChild?.click();
-    if (e.key==='ArrowDown' || e.key==='ArrowUp') {
-      e.preventDefault();
-      const items = [input,...list.children];
-      const idx = items.indexOf(document.activeElement);
-      items[(idx + (e.key==='ArrowDown'?1:-1) + items.length) % items.length].focus();
-    }
+    if(!dialog.open)return;
+    if(e.key==='Enter'&&e.target===input){e.preventDefault();list.querySelector('.search-hit')?.click();return;}
+    if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+    e.preventDefault();
+    const items=[input,...list.querySelectorAll('.search-hit,.search-more')];
+    const idx=Math.max(0,items.indexOf(document.activeElement));
+    items[(idx+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();
   });
+})();
+
+;
+/* library.js */
+// Only user-created records are portable. Preferences and visit settings stay in this browser.
+(() => {
+ 'use strict';
+ const el=id=>document.getElementById('lib-'+id);
+ const dialog=el('dialog');
+ const keys={helpers:'sleep-atlas.helpers.v1',teams:'atlas-squads-v1',styles:'sleep-atlas.styles.collected.v1',favorites:'sleep-atlas.encounter.favorites'};
+ const names={helpers:'盒中伙伴',teams:'队伍',styles:'已收集睡姿',favorites:'相遇收藏'};
+ const kinds=Object.keys(keys);
+ const fmt=n=>n.toLocaleString('zh-CN');
+ const build=(tag,value)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;return e};
+ const check=(test)=>{if(!test)throw TypeError('格式无效')};
+ const isRecord=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const validUid=s=>typeof s==='string'&&/^[a-z0-9-]{6,64}$/i.test(s);
+ const isConfig=r=>isRecord(r)&&typeof r.name==='string'&&isRecord(r.config)&&Number.isInteger(r.config.level);
+ function normalized(k,v){
+   check(Array.isArray(v));
+   if(k==='helpers'){
+     check(v.every(r=>isConfig(r)&&validUid(r.uid)));
+     return window.AtlasReadHelpers(v);
+   }
+   if(k==='teams'){
+     return v.map(t=>{
+       check(isRecord(t)&&typeof t.name==='string'&&Array.isArray(t.members)&&t.members.length<=10&&t.members.every(isConfig));
+       check(Array.isArray(t.sessions)&&t.sessions.length>=1&&t.sessions.length<=6&&t.sessions.every(s=>Array.isArray(s.idx)&&s.idx.every(i=>Number.isInteger(i)&&t.members[i])));
+       return TeamUI.squad(t);
+     });
+   }
+   const valid=k==='styles'?new Set(AtlasStyles.styles.map(([id,pose,grade])=>id+':'+grade+':'+pose)):new Set(ENCOUNTER_CATALOG.map(p=>String(p.id)));
+   check(v.every(s=>valid.has(s)));
+   return Array.from(new Set(v));
+ }
+ function read(k){
+   const raw=localStorage.getItem(keys[k]);
+   const data=raw===null?null:JSON.parse(raw);
+   const list=raw===null?[]:k==='teams'?data.teams:data;
+   const rows=normalized(k,list);
+   return {raw,rows,index:k==='teams'&&rows[data?.index]?data.index:0};
+ }
+ function note(text,err=false){
+   el('note').textContent=text;el('note').classList.toggle('lib-warn',err);
+ }
+ function download(value,title){
+   const url=URL.createObjectURL(new Blob([value],{type:'application/json'}));
+   const a=build('a');a.href=url;a.download=title+'-'+new Date().toISOString().slice(0,10)+'.json';
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ let plan=null;
+ function describe(items,mode){
+   const list=el('counts');
+   list.replaceChildren();
+   for(const k of kinds){
+     const line=build('li'), n=items[k];
+     line.append(build('span',names[k]),build('strong',n==null?'暂不可读':(mode==='add'?'＋':'')+fmt(n)));
+     list.append(line);
+   }
+ }
+ function reset(){
+   plan=null;el('file').value='';
+   el('confirm').hidden=true;el('save').hidden=false;el('cancel').hidden=true;
+   el('heading').textContent='本机已保存';
+   const nums={};
+   for(const k of kinds){try{nums[k]=read(k).rows.length}catch{nums[k]=null}}
+   describe(nums);
+   el('save').disabled=!Object.values(nums).some(Boolean);
+   note(Object.values(nums).includes(null)?'暂不可读的分类不会导出或被更改。请检查存档或浏览器存储权限。':'仅在本机处理。备份含伙伴昵称和队名，请自行保管。',Object.values(nums).includes(null));
+ }
+ function open(){
+   reset();
+   dialog.showModal();
+   dialog.scrollTop=0;
+ }
+ document.querySelectorAll('[data-open-library]').forEach(b=>b.addEventListener('click',open));
+ el('close').onclick=()=>dialog.close();
+ el('cancel').onclick=reset;
+ dialog.addEventListener('close',()=>{plan=null;el('file').value=''});
+ el('save').onclick=()=>{
+   const data={},skipped=[];
+   for(const k of kinds){
+     try{
+       const {rows}=read(k);
+       if(rows.length)data[k]=rows;
+     }catch{skipped.push(names[k])}
+   }
+   if(!Object.keys(data).length)return note('暂无可导出的记录。',true);
+   download(JSON.stringify({app:'sleep-atlas',version:1,created:new Date().toISOString(),data},null,2),'眠岛手记-收藏与队伍');
+   note(skipped.length?'已请求下载。未包含 '+skipped.join('、'):'已请求下载，请核对文件后再更换设备。',skipped.length>0);
+ };
+ // A helper edited independently on both devices gets a separate stable id.
+ function alternate(uid,signature){
+   let h=2166136261;
+   for(let i=0;i<signature.length;i++)h=Math.imul(h^signature.charCodeAt(i),16777619);
+   return uid.slice(0,52)+'-'+(h>>>0).toString(36);
+ }
+ function prepare(archive){
+   check(archive?.app==='sleep-atlas'&&archive.version===1&&isRecord(archive.data));
+   const entries=Object.keys(archive.data);
+   check(entries.length&&entries.every(k=>kinds.includes(k)));
+   const changes=[],nums={},mapping=new Map();
+   for(const k of kinds){
+     nums[k]=0;
+     if(!Object.hasOwn(archive.data,k))continue;
+     const incoming=normalized(k,archive.data[k]);
+     if(!incoming.length)continue;
+     const {raw,rows,index}=read(k),size=rows.length;
+     if(k==='helpers'){
+       const byId=new Map(rows.map(h=>[h.uid,h]));
+       const identity=h=>JSON.stringify([h.id,h.name,h.config]);
+       for(const record of incoming){
+         const before=byId.get(record.uid);
+         if(before){
+           if(identity(before)===identity(record))continue;
+           const uid=alternate(record.uid,identity(record));
+           mapping.set(record.uid,uid);record.uid=uid;
+           if(byId.has(uid)){check(identity(byId.get(uid))===identity(record));continue}
+         }
+         rows.push(record);byId.set(record.uid,record);
+       }
+     }else if(k==='teams'){
+       const present=new Set(rows.map(t=>JSON.stringify(t)));
+       for(const t of incoming){
+         for(const m of t.members)if(mapping.has(m.uid))m.uid=mapping.get(m.uid);
+         const identity=JSON.stringify(t);
+         if(present.has(identity))continue;
+         present.add(identity);rows.push(t);
+       }
+     }else{
+       const present=new Set(rows);
+       for(const s of incoming)if(!present.has(s))rows.push(s);
+     }
+     const n=nums[k]=rows.length-size;
+     if(n)changes.push({key:keys[k],before:raw,after:JSON.stringify(k==='teams'?{teams:rows,index}:rows)});
+   }
+   return {changes,nums};
+ }
+ el('pick').onclick=()=>el('file').click();
+ let version=0;
+ dialog.addEventListener('close',()=>{version++});
+ el('file').onchange=async()=>{
+   const file=el('file').files[0];
+   if(!file)return;
+   const id=++version;
+   reset();
+   try{
+     check(file.size>0&&file.size<=12*1024*1024);
+     const value=await file.text();
+     if(id!==version||!dialog.open)return;
+     const archive=JSON.parse(value,(k,v)=>{
+       check(!['__proto__','constructor','prototype'].includes(k));
+       return v;
+     });
+     const preview=prepare(archive);
+     if(!preview.changes.length)return note('记录已在本机，无需重复导入。');
+     plan=preview.changes;
+     el('heading').textContent='将要新增';
+     describe(preview.nums,'add');
+     el('save').hidden=true;el('confirm').hidden=false;el('cancel').hidden=false;
+     note('只新增记录，保留本机数据。确认后将重新载入页面，请先保存正在编辑的内容。');
+   }catch{
+     if(id===version)note('未导入。请检查本机存档，选择从这里导出的 JSON 备份（不超过 12 MB）。单独的盒子文件请在「我的盒子」中导入。',true);
+   }
+ };
+ el('confirm').onclick=()=>{
+   if(!plan)return;
+   const done=[];
+   try{
+     for(const c of plan)if(localStorage.getItem(c.key)!==c.before){
+       reset();note('预览后本机记录有变化，请重新选择文件核对。',true);return;
+     }
+     for(const c of plan){localStorage.setItem(c.key,c.after);done.push(c)}
+   }catch{
+     let reverted=true;
+     for(const c of done.reverse()){
+       try{
+         if(localStorage.getItem(c.key)!==c.after){reverted=false;continue}
+         if(c.before==null)localStorage.removeItem(c.key);else localStorage.setItem(c.key,c.before);
+       }catch{reverted=false}
+     }
+     reset();note(reverted?'写入失败，未更改记录。请检查存储权限与剩余空间。':'部分写入失败，请刷新后核对各分类。',true);
+     return;
+   }
+   plan=null;el('confirm').disabled=true;
+   note('导入完成，正在重新载入。');location.reload();
+ };
+})();
+
+;
+/* restock.js */
+// Ingredient supply projections. This calculator never edits the roster or the pantry.
+(() => {
+  'use strict';
+  function shortage(needs, stock, reserved={}) {
+    const result={};
+    for (const [key,n] of Object.entries(needs)) {
+      const gap=n-Math.max(0,(stock[key]||0)-(reserved[key]||0));
+      if(gap>0)result[key]=gap;
+    }
+    return result;
+  }
+  function project(gaps, picks, days) {
+    const remaining={}, supplied={};
+    let total=0, missing=0;
+    for(const [id,n] of Object.entries(gaps)) {
+      total+=n;
+      supplied[id]=picks.reduce((sum,h)=>sum+(h.qty[id]||0)*days,0);
+      remaining[id]=Math.max(0,n-supplied[id]);
+      missing+=remaining[id];
+    }
+    return {remaining,supplied,total,missing};
+  }
+  // Each addition is scored against only the still-missing quantities. Compare all
+  // legal ingredient slots, then collapse to one alternative per helper.
+  function choices(pool, remaining, used, days, focus='') {
+    const best=new Map();
+    for (const h of pool) {
+      if(used.has(h.key))continue;
+      let fill=0, speed=0;
+      for(const id in remaining) {
+        if(!remaining[id])continue;
+        const rate=h.qty[id]||0;
+        fill+=Math.min(remaining[id],rate*days);
+        speed+=rate;
+      }
+      const priority=focus?(h.qty[focus]||0):0;
+      if(focus?!priority:!fill)continue;
+      const prev=best.get(h.key);
+      if(!prev||priority>prev.priority||priority===prev.priority&&(fill>prev.fill||fill===prev.fill&&speed>prev.speed))
+        best.set(h.key,{...h,fill,speed,priority});
+    }
+    return [...best.values()].sort((a,b)=>b.priority-a.priority||b.fill-a.fill||b.speed-a.speed);
+  }
+  function suggest(pool,gaps,days,initial=[]) {
+    const picks=initial.slice();
+    while(picks.length<5) {
+      const {remaining}=project(gaps,picks,days);
+      const best=choices(pool,remaining,new Set(picks.map(h=>h.key)),days)[0];
+      if(!best)break;
+      picks.push(best);
+    }
+    return picks;
+  }
+  function population(gaps, box, level) {
+    const engine=window.AtlasEval, dex=window.AtlasDex;
+    const pool=[];
+    const add=(p,key,nickname,c)=>{
+      const v=engine.evaluate(p,c);
+      if(!v.valid||!Object.keys(gaps).some(id=>v.ingredients[id]>0))return;
+      const pattern=[1,30,60].filter(l=>l<=v.config.level).map((_,i)=>'ABC'[v.config.slots[i]]||'?').join('');
+      pool.push({key,id:String(p.id),name:nickname||p.name,species:p.name,pattern,level:v.config.level,qty:v.ingredients});
+    };
+    if(box) {
+      for(const item of box) {
+        const p=dex.find(s=>String(s.id)===String(item.id));
+        if(p)add(p,item.uid,item.name,{...item.config,hours:24});
+      }
+    } else for(const p of dex) {
+      const config={...engine.ratingDefaults(p),level,hours:24};
+      const sizes=[1,30,60].map(l=>l>level?1:p.ingredients[l]?.length||1);
+      if(![1,30,60].some(l=>l<=level&&p.ingredients[l]?.some(([id])=>gaps[id])))continue;
+      for(let i=0;i<sizes[0];i++)for(let j=0;j<sizes[1];j++)for(let k=0;k<sizes[2];k++)
+        add(p,p.id,'',{...config,slots:[i,j,k]});
+    }
+    return pool;
+  }
+  function open(title, gaps) {
+    const dialog=document.getElementById('supply-dialog');
+    if(!Object.keys(gaps).length||dialog.open)return;
+    const foods=window.KitchenData.foods, art=window.AtlasArt;
+    const box=window.getAtlasHelpers?.()||[];
+    let days=1, level=60, focus='', picks=[], pool=[], count=6;
+    const $=id=>document.getElementById('supply-'+id);
+    const node=(tag,cls='',text='')=>{
+      const el=document.createElement(tag);
+      el.className=cls;
+      el.textContent=text;
+      return el;
+    };
+    const decimal=n=>n>0&&n<.05?'<0.1':n.toLocaleString('zh-CN',{maximumFractionDigits:1});
+    function pic(key,src,alt) {
+      const img=node('img',key);img.alt=alt;img.src=src;img.decoding='async';return img;
+    }
+    function btn(cls,name,fn,label=name) {
+      const b=node('button',cls,name);
+      b.type='button';b.setAttribute('aria-label',label);b.onclick=fn;
+      return b;
+    }
+    function reset() {
+      focus='';count=6;
+      pool=population(gaps,$('source').value==='box'?box:null,level);
+      picks=suggest(pool,gaps,days);
+      update();
+    }
+    function changeMax() {
+      const usingBox=$('source').value==='box';
+      $('level').hidden=usingBox;
+      $('rule').textContent=(usingBox?'按盒中各自等级和已保存的配置，统一折算一天。':'图鉴采用满活力、中性性格、无副技能、无队友金帮，每 3 小时收取，睡眠 8.5 小时。每种只选一只，择优搭配已解锁食材。')
+        +' A、B、C 表示各等级的食材选项顺序。只统计直接采集，不计技能送食材和队友互动。试排时每次选择能补最多剩余缺口的伙伴，最多 5 只。结果是期望值，实际产量会波动。';
+      reset();
+    }
+    function update(moveFocus=false) {
+      const {remaining,supplied,missing,total}=project(gaps,picks,days);
+      const used=new Set(picks.map(h=>h.key));
+      $('summary').textContent=days+' 天后预计'+(missing>0?'还缺 '+decimal(missing)+' 个':'可补齐');
+      $('bar').max=total;$('bar').value=total-missing;
+      $('amount').textContent='原缺 '+decimal(total)+' 个';
+      const list=$('gaps');
+      list.replaceChildren();
+      for(const [key,n] of Object.entries(gaps)) {
+        const row=node('div','su-gap');
+        const food=node('span','su-food',foods[key]);
+        food.prepend(pic('su-ico',art.food[key],''));
+        const lack=node('strong',remaining[key]>0?'':'su-ok',remaining[key]>0?decimal(remaining[key]):'已齐');
+        row.append(food,node('span','',decimal(n)),node('span','',decimal(supplied[key])),lack);
+        list.append(row);
+      }
+      $('size').textContent=picks.length+' / 5';
+      $('clear').disabled=!picks.length;
+      const sel=$('chosen');sel.replaceChildren();
+      for(const h of picks) {
+        const name=h.name===h.species?h.name:h.species+' · '+h.name;
+        const row=node('div','su-picked');
+        const remove=btn('su-remove','−',()=>{
+          picks=picks.filter(m=>m.key!==h.key);focus='';count=6;update(true);
+        },'移除'+name+'，Lv.'+h.level+'，食材 '+h.pattern);
+        remove.title='移除'+name+' · Lv.'+h.level+' '+h.pattern;
+        const info=node('div','su-body');
+        info.append(node('strong','',name),node('small','','Lv.'+h.level+' '+h.pattern));
+        const qty=node('div','su-qty');
+        for(const [key,n] of Object.entries(h.qty))if(gaps[key]&&n>0) {
+          const v=node('span','',decimal(n));
+          v.prepend(pic('su-ico',art.food[key],foods[key]));
+          v.title=foods[key]+' '+decimal(n)+' 个/天';
+          qty.append(v);
+        }
+        row.append(pic('su-face',art.pokemon[h.id],''),info,qty,remove);
+        sel.append(row);
+      }
+      $('nothing').hidden=!!picks.length;
+      if(picks.length===5||!missing)focus='';
+      const results=choices(pool,remaining,used,days,focus);
+      const area=$('candidates');
+      $('target').value=focus;
+      $('target').disabled=picks.length===5||!missing;
+      const full=picks.length>=5;
+      const note=full&&missing?'选择已满。点击上方头像移除一只，再试其他组合。':
+        !missing?'已覆盖本次食材缺口。试排不会更改队伍或背包。':
+        results.length?'':$('source').value==='box'?'盒中暂无可补该缺口的伙伴，可以切换到图鉴。':'没有其他可补该缺口的伙伴，试试调整等级或天数。';
+      $('status').textContent=note;
+      $('status').hidden=!note;
+      area.replaceChildren();
+      if(!note)for(const h of results.slice(0,count)) {
+        const chosen=btn('su-candidate','',()=>{
+          if(picks.length>=5||picks.some(v=>v.key===h.key))return;
+          picks.push(h);focus='';count=6;update(true);
+        },'选择'+h.name+'，Lv.'+h.level+'，食材 '+h.pattern+'，预计补足 '+decimal(h.fill)+' 个');
+        const body=node('span','su-body');
+        body.append(node('strong','',h.name),node('small','',(h.species!==h.name?h.species+' · ':'')+'Lv.'+h.level+' '+h.pattern));
+        const qty=node('span','su-qty');
+        for(const [key,n] of Object.entries(h.qty)) {
+          if(!(n>0))continue;
+          const v=node('span',gaps[key]?'':'su-muted',decimal(n));
+          v.prepend(pic('su-ico',art.food[key],foods[key]));
+          v.title=foods[key]+' '+decimal(n)+' 个/天';
+          qty.append(v);
+        }
+        body.append(qty);
+        chosen.append(pic('su-face',art.pokemon[h.id],''),body,node('b','','＋'));
+        area.append(chosen);
+      }
+      $('more').hidden=!!note||count>=results.length;
+      if(moveFocus) {
+        $('selected').focus({preventScroll:true});
+        $('selected').scrollIntoView({block:'nearest',behavior:'instant'});
+      }
+    }
+    $('title').textContent=title;
+    $('source').options[0].disabled=!box.length;
+    $('source').options[0].textContent='我的盒子（'+box.length+'）';
+    $('source').value=box.length?'box':'dex';
+    $('target').replaceChildren(new Option('按剩余缺口',''));
+    for(const key of Object.keys(gaps))$('target').add(new Option(foods[key],key));
+    $('level').value='60';$('days').value='1';
+    $('source').onchange=changeMax;
+    $('level').onchange=()=>{level=+$('level').value;reset()};
+    $('days').onchange=()=>{days=+$('days').value;focus='';update()};
+    $('target').onchange=()=>{focus=$('target').value;count=6;update()};
+    $('clear').onclick=()=>{picks=[];focus='';update()};
+    $('auto').onclick=()=>{picks=suggest(pool,gaps,days);focus='';update()};
+    $('more').onclick=()=>{const old=count;count+=8;update();$('candidates').children[old]?.focus({preventScroll:true})};
+    $('close').onclick=()=>dialog.close();
+    dialog.querySelector('details').open=false;
+    changeMax();
+    dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  window.AtlasRestock={shortage,project,choices,suggest,population,open};
 })();

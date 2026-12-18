@@ -41,7 +41,7 @@
  function render(){
    const t=team(),c=t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
    const shortage=Object.fromEntries(p.short.map((n,i)=>[i+1,n]).filter(([,n])=>n>0));
-   let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${btn('basis',t.cooked?'已计入总能量':'用料理计算总能量','',t.cooked?'tm-primary':'')}</div></div>
+   let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${A.periodView.id==='whistle'?'<small>帮手哨不计料理</small>':btn('basis',A.periodView.cooked?'已计入'+A.periodView.label+'总能量':'用料理计算'+A.periodView.label+'总能量','',A.periodView.cooked?'tm-primary':'')}</div></div>
    <div class="tm-metrics">${stats('一周料理能量',f(p.mean))}${stats('安排餐次',p.mealCount+' / 21')}${stats('平日 / 周日锅量',cap(0)+' / '+cap(18))}${stats('原料增值',ingredients?'× '+f(p.mean/ingredients,2):'—')}</div>
    ${Object.keys(shortage).length?'<p>另需补充</p><div class="tm-opts">'+foodList(shortage)+'</div>':''}
    ${tabs('culinary',{schedule:'21 餐',coverage:'食谱覆盖',stock:'食材收支',crit:'大成功与锅量'},section)}<div class="tk-body">`;
@@ -86,6 +86,6 @@
    const ids=A.plan.slots.filter(x=>x.r).map(x=>x.r.id);
    if(!ids.length)return A.toast('还没有可同步的食谱。');
    modal('同步备餐清单',`<p>用这 ${ids.length} 餐替换「料理规划」原有的备餐清单。保留背包和锅量，不计散装填充。</p><div class="tm-opts">${btn('close','取消')}${btn('yespack','替换清单','','tm-primary')}</div>`);
- },yespack:()=>{close();window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast('已送到料理规划。')}});
+ },yespack:()=>{close();const saved=window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast(saved?'已送到料理规划。':'清单已在本页更新，本地保存失败。')}});
  A.views.cook=render;
 })();

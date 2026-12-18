@@ -73,7 +73,7 @@ body:has(#ga-dialog[open]){overflow:hidden}
 #ga-styles button:before{content:"";width:17px;height:17px;background:linear-gradient(155deg,#1e2c64,#5668ba 60%,#ffda94);border-radius:50%}
 #ga-styles button[data-theme=dawn]:before{background:linear-gradient(155deg,#389998,#ffc58f)}
 #ga-styles button[aria-pressed=true]{background:#e9f0ff;color:#224eb2;border-color:#9fbcff}
-#ga-actions #ga-save{background:#305ac7;color:white;flex:1.9}
+#ga-actions #ga-save,#ga-actions #ga-retry{background:#305ac7;color:white;flex:1.9}
 #ga-save[aria-disabled=true]{opacity:.5;pointer-events:none}
 #ga-dialog #ga-note{font-size:12px;color:#506689;text-align:center;line-height:1.5}
 @media(max-width:1060px){#lab #rating #rt-grade svg{display:none}}

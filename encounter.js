@@ -26,7 +26,7 @@
       const n=document.createElement('i');n.className='enc-swatch';n.setAttribute('aria-hidden','true');n.style.setProperty('--island-color',palette(name));
       if(ex(name))n.style.borderTopStyle='dashed';return n;
     }
-    const catalog=(window.ENCOUNTER_CATALOG||[]).filter(s=>Array.isArray(s.series)&&s.series.some(t=>t.rows?.length));
+    const catalog=(window.ENCOUNTER_CATALOG||[]).filter(s=>Array.isArray(s.series)&&s.series.some(t=>(t.rowCount??t.rows?.length)));
     if(!catalog.length){el('main').hidden=true;el('missing').hidden=false;text('missing','相遇数据暂未加载，请刷新页面。');document.querySelectorAll('#encounter .enc-controls select,#encounter .enc-controls input').forEach(n=>n.disabled=true);return;}
     const allNames=Array.from(new Set([...base,...catalog.flatMap(s=>s.series.map(t=>t.island))]));
     const islandFilter=el('filter-island');
@@ -57,10 +57,18 @@
       const p=points[idx],x=frame.x(p);marker.line.setAttribute('x1',x);marker.line.setAttribute('x2',x);
       marker.dots.forEach(([s,dot])=>{const r=s.at.get(p);dot.setAttribute('visibility',r?'visible':'hidden');if(r){dot.setAttribute('cx',x);dot.setAttribute('cy',frame.y(r[1]));}});
     }
+    const multiPanel=el('multi');
+    function updateComparison(){
+      if(multiPanel?.open)multiPanel.dispatchEvent(new CustomEvent('atlas:compare-power',{detail:requested}));
+    }
+    multiPanel?.addEventListener('toggle',updateComparison);
     function display(i,message){
+      updateComparison();
       idx=i;const p=idx<0?null:points[i],active=current(),r=active?.at.get(p);
       text('power',p===null?'—':fmt(p));text('energy',p===null?'—':fmt(p/100));text('chance',r?pc(r[1]):'—');text('count',count(r));
       const hasCandy=r && hasNum(r[3]);el('candy-row').hidden=!hasCandy;text('candy',hasCandy?fmt(r[3]*100)+' 颗':'—');
+      // Upper bound on rounding error: 0.005 pp plus 0.005 individuals x 100 nights.
+      el('check').hidden=!(r&&!active.simulated&&hasNum(r[2])&&r[1]>100*r[2]+0.505001);
       text('match',message+(active && p===active.peak?' · 本岛最高概率':'')+(p!==null&&!r?(active?' · 本岛在此点暂无数据':' · 本岛暂无数据'):''));
       const best = Math.max(...series.map(s => s.at.get(p)?.[1] ?? -1));
       const leading = series.filter(s => s.at.get(p)?.[1] === best);
@@ -246,12 +254,8 @@
     let favorites = new Set();
     let expanded = false;
     let starredOnly = false;
-    function loadStars() {
-      try {
-        const stored = JSON.parse(localStorage.getItem(starKey) || '[]');
-        if (Array.isArray(stored)) favorites = new Set(stored.map(String).filter(id => byId.has(id)));
-      } catch { /* A browser can deny offline storage. Keep using this tab's selection. */ }
-    }
+    const starRecords = AtlasCollection(starKey, id => byId.has(id),get('enc-save-error'),'相遇收藏');
+    function loadStars() { favorites = starRecords.load(); }
     loadStars();
     const norm=v=>String(v||'').normalize('NFKC').toLocaleLowerCase().replace(/[\s()（）·・\-]/g,'');
     function matches(p,raw){
@@ -263,6 +267,294 @@
       if(Number(p.id)===7006)words.push('阿罗拉六尾','阿罗拉的六尾','六尾阿罗拉','alolanvulpix','vulpix');
       return words.some(s=>norm(s).includes(term));
     }
+    // BEGIN MULTI TARGET MODEL
+    // The catalogs use distinct grids. Take the nearest sample on each curve,
+    // choosing the lower power at the midpoint, just like the single-target chart.
+    function compareIslands(targets, islands, power, priority, inPool) {
+      if (!Number.isSafeInteger(power) || power < 0 || !targets.length) return [];
+      const focus = targets.length === 1 ? 0 : targets.findIndex(p => String(p.id) === priority);
+      function sample(p, island) {
+        const curve = p.series.find(s => s.island === island);
+        if (!curve) return {kind:inPool(p,island) === false ? 'absent' : 'missing'};
+        const simulated = !!curve.simulated;
+        const rows = curve.rows;
+        if (!rows?.length) return {kind:'missing'};
+        const at = i => 100 * rows[i][0];
+        if (power < at(0) || power > at(rows.length - 1)) return {kind:'range',simulated};
+        let lo = 0, hi = rows.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (at(mid) < power) lo = mid + 1;
+          else hi = mid;
+        }
+        if (lo && power - at(lo-1) <= at(lo) - power) lo--;
+        const [,chance,mean] = rows[lo];
+        if (!Number.isFinite(chance) || chance < 0 || chance > 100) return {kind:'missing'};
+        const check = !simulated && Number.isFinite(mean) && chance > mean*100 + 0.505001;
+        return {kind:'value',chance,simulated,check,power:at(lo)};
+      }
+      const ranked = islands.map(island => {
+        const cells = targets.map(p => sample(p,island));
+        const coverage = cells.filter(c => c.chance > 0).length;
+        // A missing estimate has no positive evidence. Never display it as 0%.
+        return {island, cells, coverage, score:cells[focus]?.chance ?? 0};
+      });
+      // No cross-species probability arithmetic. Only use positive coverage and,
+      // optionally, the marginal probability of the one species the user chose.
+      return ranked.sort((a,b) => b.score - a.score || b.coverage - a.coverage);
+    }
+    // END MULTI TARGET MODEL
+
+    function installComparison() {
+      const panel = get('enc-multi');
+      if (!panel) return;
+      const field = key => get('em-' + key);
+      const search = field('query'), stars = field('stars'), current = field('current');
+      const order = field('order'), choices = field('choices'), picks = field('picks');
+      const input = get('enc-value'), unit = get('enc-unit'), island = get('enc-island');
+      const islands = Array.from(islandFilter.options,o=>o.value).filter(Boolean);
+      const selected = new Set(), limit = 4;
+      const fmt = n => n.toLocaleString('en-US');
+      const compact = n => n >= 1e8 && n % 1e6 === 0 ? n / 1e8 + '亿' :
+        n >= 1e4 && n % 1e4 === 0 ? n / 1e4 + '万' : fmt(n);
+      const make = (tag,caption) => {
+        const elem = document.createElement(tag);
+        if (tag === 'button') elem.type = 'button';
+        if (caption != null) elem.textContent = caption;
+        return elem;
+      };
+      function icon(p) {
+        const img = make('img');
+        img.alt = '';
+        img.width = img.height = 32;
+        img.loading = 'lazy';
+        if (avatar(p)) img.src = avatar(p);
+        else img.hidden = true;
+        return img;
+      }
+      let initialized = false, onlySaved = false, power = null, lastDraw = '', frame;
+      // Call an island absent only if both the dex and regular style pool agree.
+      let pools;
+      function inPool(p, name) {
+        const styles = window.AtlasStyles, maps = data.get(String(p.id))?.maps;
+        if (!styles?.islands || !styles.styles || !Array.isArray(maps)) return;
+        if (!pools) {
+          pools = new Map();
+          for (const [id,site] of Object.entries(styles.islands)) {
+            const ids = new Set(site.levels.flatMap(l => l[2].map(i => styles.styles[i]?.[0])));
+            pools.set(site.name, {id:Number(id),ids});
+          }
+        }
+        const pool = pools.get(name);
+        if (!pool || !styles.pokemon?.[p.id] || !pool.ids.size) return;
+        return maps.includes(pool.id) || pool.ids.has(p.id);
+      }
+
+      function candidates() {
+        if (!panel.open) return;
+        const full = selected.size >= limit;
+        const searching = !!search.value.trim();
+        const entry = byId.get(select.value);
+        current.hidden = full || !entry || selected.has(select.value);
+        if (!current.hidden) current.textContent = '＋ 当前 · ' + entry.name;
+        search.parentElement.hidden = full;
+        stars.setAttribute('aria-pressed',String(onlySaved));
+        choices.hidden = full || !(searching || onlySaved);
+        choices.replaceChildren();
+        if (choices.hidden) return;
+        const found = sorted.filter(p => (!onlySaved || favorites.has(String(p.id))) &&
+          !selected.has(String(p.id)) && matches(p,search.value));
+        if (!found.length) {
+          choices.append(make('span',onlySaved && !favorites.size ? '还没有相遇收藏。点上方星标即可收藏。' :
+            '没有可添加的目标，请换个关键词或检查收藏筛选。'));
+          return;
+        }
+        for (const p of found) {
+          const btn = make('button');
+          btn.dataset.add = p.id;
+          btn.setAttribute('aria-label','添加'+p.name+'，'+p.sleep);
+          btn.append(icon(p),make('span',p.name),make('small',p.sleep));
+          choices.append(btn);
+        }
+        choices.scrollTop = 0;
+      }
+      function edit(id, remove=false) {
+        if (remove) selected.delete(id);
+        else {
+          if (selected.size >= limit || !byId.has(id)) return;
+          selected.add(id);
+          search.value = '';
+          onlySaved = false;
+        }
+        refresh();
+      }
+      function refresh() {
+        const previous = order.value;
+        order.replaceChildren(new Option('优先覆盖种数',''));
+        if (selected.size > 1) {
+          for (const id of selected) order.add(new Option('优先'+byId.get(id).name,id));
+          if (selected.has(previous)) order.value = previous;
+        }
+        order.hidden = selected.size < 2;
+        field('count').textContent = '已选 ' + selected.size + ' / ' + limit + ' 种';
+        candidates();
+        lastDraw = '';
+        draw();
+      }
+      function inspect(id,name) {
+        const curve = byId.get(id).series.find(s=>s.island === name);
+        if (!curve) return;
+        if (islandFilter.value && islandFilter.value !== name) islandFilter.value = '';
+        if (!sourceMatch(curve)) sourceFilter.value = '';
+        panel.open = false;
+        selectCard(id);
+        island.value = name;
+        island.dispatchEvent(new Event('change',{bubbles:true}));
+        get('enc-analysis').scrollIntoView({block:'start',behavior:'instant'});
+        island.focus({preventScroll:true});
+      }
+
+      function draw() {
+        if (!panel.open) return;
+        const key = [power,order.value,unit.value].join('/');
+        if (lastDraw === key) return;
+        lastDraw = key;
+        const targets = Array.from(selected,id => byId.get(id));
+        const ranked = compareIslands(targets,islands,power,order.value,inPool);
+        const grid = field('islands'), note = field('note'), result = field('result');
+        field('basis').textContent = power === null ? '请在上方输入有效的非负整数' :
+          '睡意之力 ' + fmt(power) + (unit.value==='energy' ? ' · 100 分' : '');
+        panel.style.setProperty('--em-size',targets.length || 1);
+        picks.replaceChildren();
+        grid.replaceChildren();
+        note.hidden = !ranked.length;
+        field('hint').hidden = !ranked.length;
+        for (const [i,p] of targets.entries()) {
+          const btn = make('button');
+          btn.dataset.remove = p.id;
+          btn.setAttribute('aria-label','移除'+p.name+'，'+p.sleep);
+          const samples = new Set(ranked.map(r=>r.cells[i].power).filter(Number.isFinite));
+          const x = make('span','×');
+          x.setAttribute('aria-hidden','true');
+          btn.append(x,icon(p),make('b',p.name.replace(/（(.+?)(?:的样子)?）/,'·$1')),make('small',p.sleep));
+          if (samples.size) btn.append(make('small',samples.size===1 ? compact([...samples][0]) : '各岛不同'));
+          picks.append(btn);
+        }
+        if (!ranked.length) {
+          result.textContent = targets.length ? '' : '请添加要找的宝可梦';
+          return;
+        }
+        const top = ranked[0];
+        const ties = ranked.filter(r => r.score === top.score && r.coverage === top.coverage);
+        const hasSample = ranked.some(r => r.cells.some(c=>c.kind==='value'));
+        const checked = ranked.some(r => r.cells.some(c=>c.check));
+        const leading = ties.length > 1 ? ties.length+' 岛并列' : top.island;
+        const requested = byId.get(order.value);
+        result.textContent = top.coverage ? (requested && !top.score ? requested.name+'暂无非零概率，改按覆盖排序' :
+          leading + (targets.length === 1 ? ' · 最高 '+top.score.toFixed(2)+'%' : ' · 覆盖 '+top.coverage+'/'+targets.length+' 种')) :
+          hasSample ? '当前采样点未见非零概率' : '该睡意之力暂无可比数据';
+        field('hint').textContent = '每列按对应睡眠类型查最近的睡意之力采样点。覆盖仅计概率大于 0 的目标。点概率看曲线。' +
+          (checked ? ' * 原表概率与预计只数不一致。' : '');
+        const maxima = targets.map((_,i) => Math.max(...ranked.map(r=>r.cells[i].chance || 0)));
+        for (const row of ranked) {
+          const line = make('div');
+          line.className = 'em-row';
+          line.dataset.best = !!top.coverage && ties.includes(row);
+          const label = make('div');
+          label.append(make('b',row.island),make('small','覆盖 '+row.coverage+'/'+targets.length));
+          line.append(label);
+          for (const [i,c] of row.cells.entries()) {
+            const target = targets[i];
+            const valid = c.kind === 'value';
+            const cell = make(valid ? 'button' : 'span');
+            cell.dataset.kind = c.kind;
+            cell.append(icon(target));
+            if (valid) {
+              const pc = (c.chance ? c.chance.toFixed(2) : '0')+'%'+(c.check ? '*' : '');
+              cell.dataset.target = target.id;
+              cell.dataset.island = row.island;
+              cell.dataset.high = c.chance > 0 && c.chance === maxima[i];
+              cell.title = target.name+' · '+row.island+' · '+target.sleep+' · 采样睡意之力 '+fmt(c.power);
+              cell.setAttribute('aria-label',cell.title+'，'+(c.simulated?'模拟':'原表')+' '+pc+'，查看曲线');
+              cell.append(make('b',pc));
+            } else {
+              const reason = c.kind==='absent' ? '不可出' : c.kind==='range' ? '超范围' : '无数据';
+              cell.append(make('small',reason));
+              cell.setAttribute('aria-label',target.name+' · '+row.island+' · '+reason);
+            }
+            if (c.simulated !== undefined) {
+              const origin = make('small',c.simulated?'模拟':'原表');
+              origin.className = 'ec-source-chip';
+              origin.dataset.simulated = c.simulated;
+              cell.append(origin);
+            }
+            line.append(cell);
+          }
+          grid.append(line);
+        }
+      }
+
+      panel.addEventListener('atlas:compare-power',e=>{
+        power = e.detail;
+        field('import').hidden = true;
+        if (!initialized) {
+          initialized = true;
+          edit(select.value);
+        } else {
+          cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(draw);
+        }
+      });
+      panel.addEventListener('toggle',candidates);
+      if (panel.open) panel.dispatchEvent(new Event('toggle'));
+      select.addEventListener('change',candidates);
+      star.addEventListener('click',candidates);
+      window.addEventListener('storage',event => { if (event.key===starKey || event.key===null) candidates(); });
+      search.addEventListener('input',candidates);
+      search.addEventListener('keydown',e=>{
+        if(e.isComposing || e.keyCode===229)return;
+        if(e.key==='Enter' && choices.childElementCount===1 && choices.firstElementChild.dataset.add) {
+          e.preventDefault();
+          edit(choices.firstElementChild.dataset.add);
+        } else if (e.key==='ArrowDown' && choices.querySelector('button')) {
+          e.preventDefault();
+          choices.querySelector('button').focus();
+        }
+      });
+      stars.addEventListener('click',()=>{onlySaved=!onlySaved;candidates();});
+      current.addEventListener('click',()=>edit(select.value));
+      order.addEventListener('change',draw);
+      panel.addEventListener('click',e=>{
+        const button = e.target.closest('button');
+        if (!button) return;
+        const {add,remove,target,island} = button.dataset;
+        if (target) inspect(target,island);
+        else if (add || remove) {
+          edit(add || remove,!!remove);
+          if (!e.detail) (search.parentElement.hidden ? picks.lastElementChild : search).focus({preventScroll:true});
+        }
+      });
+      field('tonight').addEventListener('click',()=>{
+        const raw = id => get('finder-'+id)?.value.trim().normalize('NFKC') || '';
+        const number = str => /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(str) ? Number(str.replaceAll(',','')) : NaN;
+        const energy = number(raw('strength')), score = number(raw('score'));
+        const note = field('import');
+        if (!Number.isSafeInteger(energy*score) || !(score>=1 && score<=100)) {
+          note.textContent = '请在「今晚的研究」中检查能量和睡眠分数。';
+        } else {
+          if (unit.value !== 'power') {
+            unit.value = 'power';
+            unit.dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          input.value = fmt(energy*score);
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+          note.textContent = '已带入今晚能量 '+fmt(energy)+' × '+score+' 分。'+
+            (score<100?'按相同睡意之力查 100 分曲线，实际段位可能更高。':'');
+        }
+        note.hidden = false;
+      });
+    }
+
     function setTab(id){
       const next=exposed.includes(id)?id:exposed.includes(select.value)?select.value:exposed[0]||'';
       if(roving && cards.has(roving))cards.get(roving).tabIndex=-1;
@@ -323,7 +615,7 @@
       const id=String(p.id), code='#'+String(dex(p)).padStart(3,'0'), btn=document.createElement('button'),img=document.createElement('img');
       btn.type='button';btn.className='fg-gallery-card';btn.dataset.pokemon=id;btn.tabIndex=-1;
       btn.setAttribute('aria-label',p.name+'，图鉴编号 '+dex(p));btn.title=p.name+' · '+code;
-      img.alt='';img.width=img.height=42;img.decoding='async';if(avatar(p))img.src=avatar(p);
+      img.alt='';img.width=img.height=42;img.loading='lazy';img.decoding='async';if(avatar(p))img.src=avatar(p);
       const caption=document.createElement('span'),number=document.createElement('small'),name=document.createElement('strong');
       caption.className='fg-gallery-caption';number.className='fg-gallery-code';number.textContent=code;
       name.className='fg-gallery-name';name.textContent=p.name.replace(/（(.+?)(?:的样子)?）/,' · $1');
@@ -383,12 +675,9 @@
     star.addEventListener('click',() => {
       const id = select.value;
       if (!byId.has(id)) return;
-      if (favorites.has(id)) favorites.delete(id);
-      else favorites.add(id);
+      favorites = starRecords.set(id,!favorites.has(id));
       showFavorite();
       filter();
-      try { localStorage.setItem(starKey,JSON.stringify([...favorites])); }
-      catch { get('fg-gallery-selection').textContent = '收藏仅在当前页面有效'; }
     });
     window.addEventListener('storage',event => {
       if (event.key !== starKey && event.key !== null) return;
@@ -422,6 +711,7 @@
       e.preventDefault();cards.get(exposed[Math.max(0,Math.min(exposed.length-1,targets[e.key]))]).focus();
     });
     select.addEventListener('change',sync);
+    if(sorted.length && sourceFilter)installComparison();
     sync();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();

@@ -25,21 +25,17 @@
   // the table does not reassign checks. Ditto has several different four-star poses.
   const keys = data.styles.map(([id, pose, grade]) => id + ':' + grade + ':' + pose);
   const indices = new Map(keys.map((key, id) => [key, id]));
+  const records = AtlasCollection(storageKey, key => indices.has(key), get('save-error'), '已收集睡姿');
   let collected = readCollection();
   const states = [...root.querySelectorAll('[data-status]')];
   const pageSize = 12;
   let levels, entries, strength, rankIndex, matches;
+  let exactForm = null;
   let page = 0;
   let status = 'all';
 
   function readCollection() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-      if (Array.isArray(saved)) return new Set(saved.map(key => indices.get(key)).filter(Number.isInteger));
-    } catch {
-      get('save-error').hidden = false;
-    }
-    return new Set();
+    return new Set(Array.from(records.load(), key => indices.get(key)));
   }
 
   function updateProgress() {
@@ -53,14 +49,8 @@
     const input = event.target;
     if (!input.matches('input[data-style-id]')) return;
     const style = Number(input.dataset.styleId);
-    if (input.checked) collected.add(style);
-    else collected.delete(style);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...collected].map(id => keys[id])));
-      get('save-error').hidden = true;
-    } catch {
-      get('save-error').hidden = false;
-    }
+    const result = records.set(keys[style], input.checked);
+    collected = new Set(Array.from(result, key => indices.get(key)));
     updateProgress();
     if (!collection.value) {
       input.nextElementSibling.textContent = input.checked ? '已收集' : '未收集';
@@ -144,6 +134,7 @@
       if (collection.value && collected.has(row.style) !== (collection.value === 'saved')) return false;
       if (stars.value && row.grade !== Number(stars.value)) return false;
       if (sleep.value && row.sleepType !== sleep.value) return false;
+      if (exactForm !== null) return String(row.id) === exactForm;
       if (!term) return true;
       if (/^\d+$/.test(number)) return row.number === number || String(row.id) === number;
       return row.key.includes(term);
@@ -178,7 +169,7 @@
       const image = document.createElement('img');
       image.width = image.height = 42;
       image.alt = '';
-      image.src = src;
+      image.loading='lazy';image.decoding='async';image.src = src;
       who.append(image);
     }
     const caption = make('span', 'sb-caption');
@@ -234,6 +225,7 @@
     get('results').scrollIntoView({block: 'start',behavior:'instant'});
   }
   function resetFilters() {
+    exactForm = null;
     search.value = sleep.value = stars.value = collection.value = '';
     order.value = 'near';
     status = 'all';
@@ -249,7 +241,7 @@
   get('jump').addEventListener('click',() => goToRank(rankIndex + 1));
   energy.addEventListener('input',recalculate);
   energy.addEventListener('blur',() => { if (strength !== null) energy.value = format(strength); });
-  search.addEventListener('input',filter);
+  search.addEventListener('input',()=>{exactForm=null;filter();});
   for (const control of [sleep,stars,order,collection]) control.addEventListener('change',filter);
   get('list').addEventListener('change', markStyle);
   window.addEventListener('storage', event => {
@@ -262,12 +254,17 @@
   get('reset').addEventListener('click',() => { resetFilters(); filter(); });
   get('prev').addEventListener('click',() => turnPage(-1));
   get('more').addEventListener('click',() => turnPage(1));
-  window.setStyleSearch = (islandId, value) => {
+  window.setStyleSearch = (islandId, value, form, star) => {
     const parsed = readStrength(value);
     if (!Object.hasOwn(data.islands, islandId) || parsed === null) return false;
     island.value = String(islandId);
     energy.value = format(parsed);
     resetFilters();
+    if (dex.has(String(form))) {
+      exactForm = String(form);
+      search.value = dex.get(exactForm).name;
+      if (/^[1-4]$/.test(star)) stars.value = String(star);
+    }
     buildRows();
     return true;
   };

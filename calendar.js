@@ -1,5 +1,61 @@
 (() => {
  'use strict';
+ // Export only a single interval backed by an official announcement.
+ function calendarWindow(r){
+   if(!['event','pack'].includes(r?.kind)||!['当地时间','北京时间'].includes(r.zone))return null;
+   if(typeof r.id!=='string'||!/^[a-z0-9_-]{1,80}$/i.test(r.id)||typeof r.title!=='string'||!r.title.trim())return null;
+   if(!Array.isArray(r.links)||!r.links.some(l=>/^https:\/\/www\.pokemonsleep\.net\/zh\/news\/[\w-]+\/?$/.test(l?.url)))return null;
+   const minute=s=>{
+     if(typeof s!=='string'||!/^\d{4}-\d\d-\d\d [0-2]\d:[0-5]\d$/.test(s))return NaN;
+     const iso=s.replace(' ','T')+':00.000Z';
+     const d=new Date(iso);
+     return Number.isFinite(+d)&&d.toISOString()===iso?+d:NaN;
+   };
+   const start=minute(r.start),end=minute(r.end);
+   if(!(start<end))return null;
+   // Keep game wall times floating. The shop uses one instant worldwide.
+   const fixed=r.zone==='北京时间';
+   const stamp=ms=>new Date(ms-(fixed?8*3600000:0)).toISOString().slice(0,19).replace(/[-:]/g,'')+(fixed?'Z':'');
+   // The agenda includes the entire final minute. RFC 5545 DTEND is exclusive.
+   return {start:stamp(start),end:stamp(end+60000)};
+ }
+ function calendarFile(r,page,now=new Date()){
+   const interval=calendarWindow(r);
+   if(!interval)return null;
+   const url=new URL(page);
+   url.search=url.username=url.password='';
+   url.hash='calendar/'+r.id;
+   const href=/^https?:$/.test(url.protocol)?url.href:'';
+   const description=(r.kind==='pack'?'售卖时段':'活动时段')+'（'+r.zone+'）\n'+
+     r.start+' 至 '+r.end+(href?'\n眠岛手记 · 查看详情\n'+href:'');
+   const escape=s=>s.replace(/[\\,;]/g,'\\$&').replace(/\r\n?|\n|\u2028|\u2029/g,'\\n').replace(/[\x00-\x1f\x7f-\x9f]/g,' ');
+   const utf8=new TextEncoder();
+   function fold(line){
+     let bytes=0,out='';
+     for(const char of line){
+       const size=utf8.encode(char).length;
+       if(bytes+size>75){out+='\r\n ';bytes=1;}
+       out+=char;
+       bytes+=size;
+     }
+     return out;
+   }
+   const text=[
+     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mian Dao Shou Ji//Sleep Atlas//ZH',
+     'BEGIN:VEVENT','UID:miandao-shouji.sleep-atlas.'+r.id,
+     'DTSTAMP:'+now.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z'),
+     'DTSTART:'+interval.start,'DTEND:'+interval.end,'TRANSP:TRANSPARENT',
+     'SUMMARY:'+escape(r.title),'DESCRIPTION:'+escape(description),
+     ...(href?['URL:'+href]:[]),'END:VEVENT','END:VCALENDAR',''
+   ].map(fold).join('\r\n');
+   const title=r.title.replace(/[\x00-\x1f\x7f-\x9f<>:"/\\|?*\u2028-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim();
+   return {name:'眠岛手记-'+r.start.slice(0,10)+'-'+Array.from(title).slice(0,42).join('')+'.ics',text};
+ }
+ if(typeof document==='undefined'&&typeof module==='object'){
+   module.exports={calendarWindow,calendarFile};
+   return;
+ }
+
  const root=document.getElementById('calendar'), $=id=>document.getElementById('cal-'+id);
  const {rows,monthly}=window.SleepCalendarData;
  const byID=new Map(rows.map(r=>[r.id,r]));
@@ -15,7 +71,7 @@
  const fmt=d=>d.slice(0,10).replaceAll('-','.')+d.slice(10);
  const toISO=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
  const now=()=>toISO(new Date());
- const today=now();
+ let today=now();
  const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
  const normalize=x=>x.toLowerCase().normalize('NFKC').replace(/[\s·.！「」：\-（）、()]/g,'').replace(/薰/g,'熏').replace(/机率/g,'概率');
  const symbols={
@@ -29,7 +85,7 @@
  const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+symbols[k]+'</svg>';
  const type=r=>r.kind==='event'&&/好眠日|新月日/.test(r.title)?'lunar':r.kind;
  const range=r=>fmt(r.start)+(r.end===r.start?'':' – '+fmt(r.end))+' · '+r.zone;
- const last=rows.map(r=>r.end.slice(0,7)).sort().pop(), min='2023-07', max=last>today.slice(0,7)?last:today.slice(0,7);
+ const last=rows.map(r=>r.end.slice(0,7)).sort().pop(), min='2023-07'; let max=last>today.slice(0,7)?last:today.slice(0,7);
  const state={month:today.slice(0,7),filter:'all',selected:'',q:''};
  const allMonths=()=>{let out=[];for(let m=min;m<=max;m=monthShift(m,1))out.push(m);return out};
  const months=allMonths(),years=Array.from(new Set(months.map(m=>m.slice(0,4))));
@@ -38,17 +94,20 @@
    r.begin=r.start.slice(0,10);
    r.finish=r.kind==='event'&&r.end.endsWith(' 03:59')&&r.end.slice(0,10)>r.begin?shift(r.end,-1):r.end.slice(0,10);
    r.long=r.kind!=='event'&&diff(r.finish,r.begin)>=28;
-   research.set(r.id,normalize([r.title,r.start.slice(0,4),r.details?.map(s=>s.items.join(' ')).join(' '),r.packs?.map(s=>s.name+' '+s.items.join(' ')).join(' ')].join(' ')));
+   research.set(r.id,normalize([r.title,r.start.slice(0,4),r.note,r.details?.map(s=>s.title+' '+s.items.join(' ')).join(' '),r.packs?.map(s=>s.name+' '+s.price+' '+s.items.join(' ')).join(' ')].join(' ')));
  }
  const artNames=[['好眠日','35'],['新月日','491'],['佳节2026','447'],['佳节','471'],['技能周vol.4','58'],['伊布','133'],['万圣','94'],['情人节','700'],['研究！追寻超梦','150'],['发电厂','81'],['宝蓝湖畔','147'],['新年','25'],['春日','152'],['夏日','7'],['周年','151'],['快快长大','172'],['料理周','143'],['树果周','25']];
  const dex=[...window.AtlasDex].sort((a,b)=>b.name.length-a.name.length);
  function portrait(r){
    const species=artNames.find(([phrase])=>r.title.includes(phrase))?.[1]||dex.find(p=>r.title.includes(p.name))?.id;
    const src=window.AtlasArt.pokemon[species];
-   return src&&r.kind!=='pack'?'<img alt="" src="'+src+'">':icon(type(r));
+   return src&&r.kind!=='pack'?'<img loading="lazy" decoding="async" alt="" src="'+src+'">':icon(type(r));
  }
  const inPeriod=(r,a,b)=>r.begin<=b&&r.finish>=a;
- const selectedRows=()=>rows.filter(r=>(state.filter==='all'||r.kind===state.filter)&&(!state.q||research.get(r.id).includes(state.q)));
+ const selectedRows=()=>{
+   const terms=state.q.split(' ').filter(Boolean);
+   return rows.filter(r=>(state.filter==='all'||r.kind===state.filter)&&terms.every(part=>research.get(r.id).includes(part)));
+ };
  const isSmall=()=>matchMedia('(max-width:650px)').matches;
  const lunarTitle=t=>t.replace(/^第(\d+)次「(.+?)」/,'$2 · $1');
  const compact=t=>lunarTitle(t).replace(/（洗翠的样子）/g,'').replace('强化发动！','').replace(/：.+/,'').replace(/\s*vol\.(\d+)/i,' · $1').replace('宝可梦培育包','培育包').replace('来什么都吃光光！','');
@@ -67,17 +126,27 @@
  function row(r) {
    const from=(state.q?r.begin.slice(0,4)+'.':'')+short(r.begin);
    const to=r.begin===r.finish?'':' – '+(r.finish.slice(0,4)!==r.begin.slice(0,4)?r.finish.slice(0,4)+'.':'')+short(r.finish);
-   const tag=r.kind==='pack'?r.packs.length+' 款礼包':names[r.kind];
+   const ending=period(r)===0 && r.end.length===16 && r.end.slice(0,10)===moment(r).slice(0,10);
+   const tag=ending && r.start!==r.end ? r.end.slice(11)+' 截止' : r.kind==='pack'?r.packs.length+' 款礼包':names[r.kind];
    return button('data-open="'+r.id+'" data-tone="'+type(r)+'"', '<span class="ca-icon">'+portrait(r)+'</span><span class="ca-desc"><small>'+from+to+'<i>'+tag+'</i></small><b>'+esc(lunarTitle(r.title))+'</b></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>','ca-item');
  }
  function renderAgenda(list,first,end){
    const {selected,q}=state;
-   let result=list.filter(r=>q||inPeriod(r,selected||first,selected||end));
+   // Keep the previous game day visible while the last night still qualifies.
+   const overnight=r=>r.kind==='event'&&r.finish<today&&period(r)===0;
+   let result=list.filter(r=>q||inPeriod(r,selected||first,selected||end)||
+     (selected?selected===today:monthIsToday())&&overnight(r));
+   function monthIsToday(){return first<=today&&today<=end;}
    const label=selected?short(selected)+' 周'+days[(date(selected).getUTCDay()+6)%7]:q?'全部月份':Number(state.month.slice(5))+' 月日程';
    $('view').innerHTML=label+'<small>'+result.length+'</small>';
    $('reset').hidden=!selected&&!q;
+   $('reset').textContent=q?'清除搜索':'查看整月';
    const liveMonth=!q&&!selected&&first<=today&&today<=end;
-   if(q)result.sort((a,b)=>Number(normalize(b.title).includes(q))-Number(normalize(a.title).includes(q))||b.start.localeCompare(a.start));
+   if(q){
+     const terms=q.split(' ');
+     const score=t=>terms.filter(w=>normalize(t).includes(w)).length;
+     result.sort((a,b)=>score(b.title)-score(a.title)||b.start.localeCompare(a.start));
+   }
    else if(liveMonth)result.sort((a,b)=>period(a)-period(b)||(period(a)===3?b.end.localeCompare(a.end):a.start.localeCompare(b.start)));
    else result.sort((a,b)=>Number(a.long)-Number(b.long)||(selected?order.indexOf(a.kind)-order.indexOf(b.kind):a.start.localeCompare(b.start)));
    const box=$('list');
@@ -121,11 +190,12 @@
        const narrow=small&&(right-l<=1);
        const attrs='data-open="'+r.id+'" title="'+esc(r.title)+'" aria-label="'+esc(r.title+' '+range(r))+'" data-tone="'+type(r)+'" style="grid-column:'+(l+1)+' / '+(right+2)+';grid-row:'+(2+y)+'"';
        const text=narrow?(l===right?'':compact(r.title).slice(0,3)):right-l>=5?r.title.replace(/vol\./i,' · '):compact(r.title);
-       bars+=button(attrs,icon(type(r))+(text?'<span>'+esc(text)+'</span>':''),'ca-bar'+(r.begin<week?' ca-before':'')+(r.finish>finish?' ca-after':'')+(!text?' ca-solo':''));
+       const glyph=l===right&&r.kind==='debut'?portrait(r):icon(type(r));
+       bars+=button(attrs,glyph+(text?'<span>'+esc(text)+'</span>':''),'ca-bar'+(l===right?' ca-day-bar':'')+(r.begin<week?' ca-before':'')+(r.finish>finish?' ca-after':'')+(!text?' ca-solo':''));
      }
      for(let i=0;i<7;i++){
        const d=shift(week,i),other=d.slice(0,7)!==month;
-       const count=list.filter(r=>inPeriod(r,d,d)).length;
+       const count=list.filter(r=>inPeriod(r,d,d)||d===today&&r.kind==='event'&&period(r)===0).length;
        const cls='ca-cell'+(other?' ca-dim':'')+(d===selected?' ca-pick':'')+(d===today?' ca-today':'');
        const disabled=d.slice(0,7)<min||d.slice(0,7)>max;
        cells+='<div class="'+cls+'" style="grid-column:'+(i+1)+';grid-row:1/-1">'+button('data-day="'+d+'" aria-pressed="'+(d===selected)+'" aria-label="'+d+'，'+count+'项"'+(disabled?' disabled':''),'<span>'+Number(d.slice(8))+'</span>'+(overflow[i]?'<i>+'+overflow[i]+'</i>':''),'ca-date')+'</div>';
@@ -135,11 +205,40 @@
    $('grid').innerHTML=grid;
    renderAgenda(list,first,end);
  }
- const links=arr=>'<div class="ca-sources">'+arr.map(l=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">'+esc(l.label)+' <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>').join('')+'</div>';
+ function calendarAction(r){
+   if(!calendarWindow(r))return '';
+   const label='添加到日历，'+r.title+'，下载 .ics 文件';
+   return button('data-ics="'+esc(r.id)+'" aria-label="'+esc(label)+'" title="下载 .ics 日历文件"',
+     '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5"/></svg>添加到日历<small>.ics</small>',
+     'ca-ics');
+ }
+ function saveCalendarFile(b){
+   const status=b.parentElement.querySelector('.ca-ics-status');
+   try{
+     const file=calendarFile(byID.get(b.dataset.ics),location.href);
+     if(!file)return;
+     const link=document.createElement('a');
+     link.download=file.name;
+     link.hidden=true;
+     link.href=URL.createObjectURL(new Blob([file.text],{type:'text/calendar;charset=utf-8'}));
+     try{
+       dialog.append(link);
+       link.click();
+       status.textContent='打开下载的 .ics 文件，在日历中确认添加。';
+     }finally{
+       link.remove();
+       setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+     }
+   }catch{
+     status.textContent='无法下载日历文件，请在系统浏览器中重试。';
+   }
+ }
+
+ const links=(arr,r)=>'<div class="ca-sources">'+calendarAction(r)+arr.map(l=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">'+esc(l.label)+' <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>').join('')+'<span class="ca-ics-status" role="status"></span></div>';
  const note=t=>t?'<p class="ca-note">'+esc(t)+'</p>':'';
  const cards=a=>a.map(p=>'<div class="ca-pack"><div><h4>'+esc(p.name)+'</h4><strong>'+esc(p.price)+'</strong></div><small>'+esc(p.limit)+'</small><ul>'+p.items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul></div>').join('');
  function packGroup(r,child){
-   return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+cards(r.packs)+note(r.note)+links(r.links)+'</div>';
+   return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+links(r.links,r)+cards(r.packs)+note(r.note)+'</div>';
  }
  const dialog=$('dialog');
  let current;
@@ -154,12 +253,15 @@
    }else if(tab==='packs'){
      html=r.bundles.map(k=>packGroup(byID.get(k),true)).join('');
    }else{
-     html=links(r.links)+note(r.note)+(r.kind==='event'&&!r.bundles?.length?note('截至资料更新日，暂未查到这场活动的专属礼包公告。'):'')+r.details.map(s=>{
+     html=links(r.links,r)+note(r.note)+(r.kind==='event'&&!r.bundles?.length?note('截至资料更新日，暂未查到这场活动的专属礼包公告。'):'')+r.details.map(s=>{
        const text='<ul>'+s.items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
        return '<div class="ca-section"><h3>'+esc(s.title)+'</h3>'+text+'</div>';
      }).join('');
    }
    $('content').innerHTML=html;
+   $('link-fallback').hidden=true;
+   $('share').hidden=r.kind==='monthly';
+   $('share').textContent='复制链接';
    $('content').scrollTop=0;
  }
  function openItem(id){
@@ -193,7 +295,7 @@
    chooseMonth(opts.includes(m)?m:m<opts[0]?opts[0]:opts.at(-1));
  };
  $('month').onchange=e=>chooseMonth(e.target.value);
- $('query').oninput=e=>{state.q=normalize(e.target.value);state.selected='';render()};
+ $('query').oninput=e=>{state.q=e.target.value.split(/[\s，,]+/).map(normalize).filter(Boolean).join(' ');state.selected='';render()};
  root.addEventListener('click',event=>{
    const b=event.target.closest('button')||event.target.closest('.ca-cell')?.querySelector('button');
    if(!b||b.disabled)return;
@@ -205,7 +307,8 @@
      if(matchMedia('(max-width:850px)').matches&&state.selected)$('view').closest('aside').scrollIntoView({block:'start'});
    }
    if(b.id==='cal-now'){
-     state.filter='all';state.month=now().slice(0,7);state.selected=now();render();
+     today=now();$('query').value=state.q='';state.filter='all';state.month=today.slice(0,7);state.selected=today;render();
+     if(matchMedia('(max-width:850px)').matches)$('view').closest('aside').scrollIntoView({block:'start'});
    }
    if(b.id==='cal-reset'){
      $('query').value=state.q=state.selected='';render();
@@ -214,6 +317,7 @@
    if(b.id==='cal-regular'||b.id==='cal-monthly')openItem('monthly');
    if(d.open)openItem(d.open);
    if(d.tab)detailTab(d.tab);
+   if(d.ics)saveCalendarFile(b);
    if(b.id==='cal-close')dialog.close();
  });
  dialog.addEventListener('click',e=>{
@@ -221,8 +325,81 @@
    const b=dialog.getBoundingClientRect();
    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close();
  });
- const featured=rows.find(r=>r.kind==='event'&&r.finish>=today);
- $('next').innerHTML=featured?button('data-open="'+featured.id+'"',(featured.begin<=today?'进行中':'下一场')+'　'+short(featured.begin)+'　'+esc(compact(featured.title))+' <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'):'从开服到现在，查活动与限定礼包';
+ // Share just the public schedule id, never another tool's URL parameters.
+ const shared=()=>location.hash.match(/^#calendar\/([a-z0-9_-]+)(\/packs)?$/i);
+ function readShared(){
+   const m=shared();
+   if(!m||!byID.has(m[1]))return;
+   if(dialog.open&&current?.id===m[1]){
+     detailTab(m[2]&&current.bundles?.length?'packs':'rules');
+     return;
+   }
+   jump(m[1]);
+   if(m[2]&&current.bundles?.length)detailTab('packs');
+ }
+ window.addEventListener('hashchange',readShared);
+ dialog.addEventListener('close',()=>{
+   if(!dialog.open&&shared()){
+     try{history.replaceState(history.state,'','#calendar')}catch{}
+   }
+ });
+ $('share').onclick=async()=>{
+   const entry=current;
+   if(!entry?.id)return;
+   const url=new URL(location.href);url.search='';
+   const packs=$('tabs').querySelector('[data-tab="packs"][aria-pressed="true"]');
+   url.hash='calendar/'+entry.id+(packs?'/packs':'');
+   try{
+     await navigator.clipboard.writeText(url.href);
+     if(current===entry&&dialog.open)$('share').textContent='已复制';
+   }catch{
+     if(current!==entry||!dialog.open)return;
+     const input=$('link-fallback');
+     input.hidden=false;input.value=url.href;input.focus();input.select();input.setSelectionRange(0,input.value.length);
+     $('share').textContent='手动复制';
+   }
+ };
+ function feature(){
+ const featured=rows.find(r=>r.kind==='event'&&period(r)===0)||rows.find(r=>r.kind==='event'&&period(r)===1);
+ $('next').innerHTML=featured?button('data-open="'+featured.id+'"',(period(featured)===0?'进行中':'下一场')+'　'+short(featured.begin)+'　'+esc(compact(featured.title))+' <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'):'从开服到现在，查活动与限定礼包';
+ }
+ function timeKey(){
+   const day=now();
+   const cn=moment({zone:'北京时间'}).slice(0,10);
+   return day+'|'+cn+'|'+rows.filter(r=>{
+       const date=r.zone==='北京时间'?cn:day;
+       return r.begin===date||r.end.slice(0,10)===date;
+     })
+      .map(r=>period(r)).join('');
+ }
+ let lastKey=timeKey();
+ function tick(){
+   if(document.hidden||root.hidden)return;
+   const key=timeKey();
+   if(key===lastKey)return;
+   lastKey=key;
+   const old=today;today=now();
+   if(state.selected===old)state.selected=today;
+   if(state.month===old.slice(0,7)&&!state.q&&(!state.selected||state.selected===today)){
+     const m=today.slice(0,7);
+     if(m>max)appendMonth(m);
+     state.month=m;
+   }
+   const offset=$('list').scrollTop;
+   feature();render();$('list').scrollTop=offset;
+ }
+ function appendMonth(m){
+   while(max<m){
+     max=monthShift(max,1);
+     months.push(max);
+     const year=max.slice(0,4);
+     if(!years.includes(year)){years.push(year);$('year').add(new Option(year+' 年',year));}
+   }
+ }
+ document.addEventListener('visibilitychange',tick);
+ window.addEventListener('pageshow',tick);
+ new MutationObserver(tick).observe(root,{attributes:true,attributeFilter:['hidden']});
+ setInterval(tick,30000);
  matchMedia('(max-width:650px)').addEventListener('change',render);
- render();
+ feature();render();readShared();
 })();

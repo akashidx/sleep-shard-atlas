@@ -42,9 +42,56 @@
      return {id,name:name||p.name,config:engine.normalize(p,r.config),uid};
    });
  }
- try{items=sanitize(JSON.parse(localStorage.getItem(key)||'[]'))}catch{message('读取盒子失败，请先检查浏览器的存储设置。')}
+ window.AtlasReadHelpers=sanitize;
+ const recoveryKey=key+':recovery';
+ let snapshot,damaged='',rescue='',blocked=false;
+ function recovery(){
+   const panel=el('rescue');
+   panel.hidden=!rescue&&!damaged&&!blocked;
+   panel.firstElementChild.textContent=blocked?'无法读取本机存储，暂时无法保存。':
+     damaged?'原存档部分损坏，已读取可恢复的伙伴。下次保存前会保留原文件。':'已在本机保留损坏前的原始文件。';
+   el('original').hidden=!rescue&&!damaged;
+ }
+ el('original').onclick=()=>{
+   const link=make('a'),url=URL.createObjectURL(new Blob([damaged||rescue],{type:'application/json'}));
+   link.href=url;link.download='眠岛伙伴-原始存档.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ };
+ function read(){
+   let raw;
+   try{raw=localStorage.getItem(key);rescue=localStorage.getItem(recoveryKey)||''}
+   catch{blocked=true;recovery();return}
+   snapshot=raw;damaged='';blocked=false;
+   try{items=sanitize(raw==null?[]:JSON.parse(raw))}
+   catch{
+     damaged=raw||' ';items=[];
+     const seen=new Set();
+     try{
+       const rows=JSON.parse(raw);
+       if(Array.isArray(rows))for(const v of rows){
+         try{
+           const [one]=sanitize([v]);
+           if(seen.has(one.uid))one.uid=unique();
+           items.push(one);seen.add(one.uid);
+         }catch{}
+       }
+     }catch{}
+   }
+   recovery();
+ }
+ read();
  function save(list){
-   try{localStorage.setItem(key,JSON.stringify(list))}catch{
+   try{
+     if(blocked||localStorage.getItem(key)!==snapshot){
+       message('本机存档不可用或已在另一窗口更改，请刷新核对后再保存。');return false;
+     }
+     if(damaged){
+       const prior=localStorage.getItem(recoveryKey);
+       if(prior&&prior!==damaged){message('已有其他恢复文件，请先下载并核对原始存档。');return false}
+       localStorage.setItem(recoveryKey,damaged);rescue=damaged;
+     }
+     const data=JSON.stringify(list);
+     localStorage.setItem(key,data);snapshot=data;damaged='';recovery();
+   }catch{
      message('保存失败。请检查浏览器的存储权限和剩余空间。');return false;
    }
    items=list;
@@ -53,16 +100,16 @@
    return true;
  }
  window.getAtlasHelpers=()=>JSON.parse(JSON.stringify(items));
- window.saveAtlasHelper=(id,c,uid)=>{
+ window.saveAtlasHelper=(id,c,uid,nickname)=>{
    const p=mons.get(String(id));if(!p)return;
    const old=items.find(t=>t.uid===uid&&t.id===String(id));
-   const row={id:String(id),uid:old?.uid||unique(),name:old?.name||p.name,config:engine.normalize(p,c)};
+   const row={id:String(id),uid:old?.uid||unique(),name:old?.name||String(nickname||p.name).slice(0,30),config:engine.normalize(p,c)};
    if(!save([row,...items.filter(t=>t.uid!==row.uid)]))return;
    return row.uid;
  };
  addEventListener('storage',e=>{
    if(e.key!==key&&e.key!==null)return;
-   try{items=sanitize(JSON.parse(localStorage.getItem(key)||'[]'))}catch{return}
+   read();
    window.detachRating?.();
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
  });
@@ -76,7 +123,7 @@
    return cache.get(ckey);
  }
  function photo(id){
-   const n=make('img');n.alt='';n.width=n.height=52;n.src=AtlasArt.pokemon[id];return n;
+   const n=make('img');n.alt='';n.width=n.height=52;n.loading='lazy';n.decoding='async';n.src=AtlasArt.pokemon[id];return n;
  }
  function compare(){
    const dest=el('comparison'),sel=items.filter(x=>picked.has(x.uid));
@@ -101,9 +148,15 @@
    for(const [text,k,d] of [['同种百分位','percentile',1],['综合能量','total',0],['技能率 %','skillRate',2],['食材能量','foodEnergy',0],['食材率 %','foodRate',2],['树果能量','berryEnergy',0],['食材数量','foodCount',1],['技能触发','skills',2],['帮忙次数','helps',1]]){
      const r=tbl.insertRow();r.append(make('th',text));
      const vals=rows.map(a=>a.v.valid?a.v[k]:null),best=Math.max(...vals);
-     vals.forEach(v=>{
-       const td=r.insertCell();td.textContent=fmt(v,d)+(k==='percentile'&&v!=null?'%':'');
-       if(v!=null&&v===best&&vals.some(x=>x!=null&&x<best))td.className='lb-best';
+     const sameAxis=k!=='percentile'||rows.every(a=>a.v.metricKey===rows[0].v.metricKey);
+     vals.forEach((v,i)=>{
+       const td=r.insertCell(),res=rows[i].v;
+       td.textContent=fmt(v,d);
+       if(k==='percentile'&&res.valid){
+         td.textContent=v==null?'并列':fmt(v,d)+'%';
+         td.append(make('small',res.metricLabel));
+       }
+       if(sameAxis&&v!=null&&v===best&&vals.some(x=>x!=null&&x<best))td.className='lb-best';
      });
    }
    const n=tbl.insertRow();n.append(make('th','性格'));
@@ -117,7 +170,7 @@
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
    header.append(photo(h.id),body,grade);
    const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
-   const detail=make('div',v.valid?'同种 '+fmt(v.percentile,1)+'%　·　日能量 '+fmt(v.total):v.reason,'lb-stat');
+   const detail=make('div',v.valid?v.metricLabel+' · 同种'+(v.percentile==null?'并列':' '+fmt(v.percentile,1)+'%')+'　·　日能量 '+fmt(v.total):v.reason,'lb-stat');
    const row=make('div',null,'lb-row');
    const check=action(picked.has(h.uid)?'已对比':'对比',()=>{
      if(picked.has(h.uid))picked.delete(h.uid);
@@ -147,7 +200,7 @@
    for(const k of picked)if(!items.some(t=>t.uid===k))picked.delete(k);
    const q=el('query').value.trim().toLowerCase(),order=el('order').value;
    const shown=items.filter(t=>(t.name+mons.get(t.id).name+mons.get(t.id).english).toLowerCase().includes(q));
-   if(order!=='recent')shown.sort((a,b)=>result(b)[order]-result(a)[order]);
+   if(order!=='recent')shown.sort((a,b)=>(result(b)[order]??-1)-(result(a)[order]??-1));
    for(const t of shown.slice(0,limit))grid.append(card(t));
    el('more').hidden=shown.length<=limit;
    if(!shown.length){

@@ -1,0 +1,30 @@
+
+/* Touch targets use layout space, so adjoining controls never share a hit area. */
+@media (pointer:coarse), (max-width:850px) {
+  #finder .night-actions :is(#night-bonus,#night-reset), #finder #first-score,
+  #explore :is(#charttab,#tabletab), #weekly .week-day .week-edit, #styles :is(#sb-jump,#sb-reset),
+  #encounter :is(.enc-selector,#enc-expand,#fg-gallery-clear), #encounter #enc-legend button,
+  #rating #rt-reset, #rating #rs-shine, #rating #rt-presets button, #team #tm-environment button,
+  #kitchen .meal-card h3 button[data-action="inspect"], #kitchen .meal-categories button, #kitchen #meal-reset {
+    min-height:40px;touch-action:manipulation;
+  }
+  #finder .night-actions #night-reset { min-width:40px }
+  #experience .xp-switch #xp-reset-quick { min-width:38px }
+  :is(#weekly,#styles,#encounter,#team,#dex,#kitchen,#experience,#lab,#lab-notes) details>summary,
+  #lab-notes>summary { min-height:40px;box-sizing:border-box;padding-block:8px }
+}
+
+#encounter #enc-save-error:not([hidden]), #styles #sb-save-error:not([hidden]) {
+ margin:10px 0;padding:10px 14px;background:#fff4da;color:#6b410d;line-height:1.65;
+ border-radius:12px;font-size:14px;overflow-wrap:anywhere
+}
+#encounter #enc-save-error button, #styles #sb-save-error button {
+ color:#324bb0;border:0;min-height:40px;font-weight:700;background:none;padding:4px;cursor:pointer
+}
+
+#release-dialog section a { flex:1;text-decoration:none;border-radius:9px }
+#release-dialog section a:is(:hover,:focus-visible) h3 { color:#345bd4 }
+#release-dialog section h3 span { float:right;font-size:23px;line-height:1;color:#4567c6 }
+/* Account for both sticky lab bars above the linked verdict. */
+#rating #rt-roadmap { scroll-margin-top:150px }
+@media(max-width:925px) and (max-height:480px){ #rating #rt-roadmap { scroll-margin-top:6px } }

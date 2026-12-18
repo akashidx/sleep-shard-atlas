@@ -7,6 +7,11 @@
    let p=catalog.find(r=>r.id===id);
    if (!p) {p={id,name,sleep,series:[]};catalog.push(p)}
    for (const [island,skip,payload] of items){
+     const meta={island,source:'本站模拟',simulated:true};
+     if(window.makeEncounterSeries){
+       p.series.push(window.makeEncounterSeries(meta,step,payload,skip));
+       continue;
+     }
      const s=atob(payload),value=i=>(s.charCodeAt(i)+256*s.charCodeAt(i+1))/100;
      const rows=Array.from({length:199},(_,i)=>{
        let k=(i-skip)*6;

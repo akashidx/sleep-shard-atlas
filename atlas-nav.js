@@ -19,7 +19,7 @@
   function resolve() {
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
-    const anchor = hash ? get(hash) : null
+    const anchor = /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
       || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
     return {view, anchor}
@@ -31,7 +31,13 @@
     }
     activeEntry = key
     activeURL = location.href
-    if(get('cal-dialog')?.open && location.hash!=='#calendar')get('cal-dialog').close()
+    if (fromHistory) {
+      for (const id of ['site-search','release-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+        const modal=get(id);
+        if (modal?.open) modal.close();
+      }
+    }
+    if(get('cal-dialog')?.open && !/^#calendar(?:\/|$)/.test(location.hash))get('cal-dialog').close()
     const previousY = fromHistory ? positions.get(key) : undefined
     const {view, anchor} = resolve()
     const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
@@ -126,7 +132,7 @@
     news.querySelector('.news-body').scrollTop=0
   })
   get('release-close').addEventListener('click',()=>news.close())
-  news.querySelector('nav').addEventListener('click',e=>{
+  news.addEventListener('click',e=>{
     if(e.target.closest('a'))news.close()
     if(e.target.closest('a')?.hash==='#dex')window.openDexResource?.('pokemon')
   })
@@ -136,4 +142,10 @@
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)news.close()
   })
   route(true)
+  // The rating verdict is rendered by the tools bundle after the navigation is ready.
+  if (location.hash==='#rt-roadmap') {
+    document.addEventListener('DOMContentLoaded',()=>{
+      if(location.hash==='#rt-roadmap' && get('rt-roadmap')) route(true)
+    },{once:true})
+  }
 })()

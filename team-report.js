@@ -14,7 +14,7 @@
      if(source==='member')add((i+1)+' · '+m.name,v.score(x));
      if(source==='skill')add(m.skillName||m.p.skill,x.skillEnergy*v.n);
      if(source==='food')for(const [k,n] of Object.entries(x.ingredients))add(KitchenData.foods[k],n*AtlasEval.foodBase[k]*(1+team().env.bonus/100)*v.foodFactor);
-     if(source==='berry')add(m.p.fruit,x.berryEnergy*v.n);
+     if(source==='berry')for(const [k,n] of Object.entries(x.berryEnergies))add(k,n*v.n);
    }
    if((source==='member'||source==='food')&&state==='all'&&v.unassigned)add('库存料理',v.unassigned);
    const entries=Object.entries(grouped).sort((a,b)=>b[1]-a[1]).filter(([,n])=>n>0);
@@ -26,7 +26,7 @@
    if(whistle&&source==='skill')source='member';
    const b=v.data,a=s==='all'?b.totals:b.totals[s],n=v.n,ms=b.members.filter(m=>!whistle||m.activeHours);
    const cols=['成员',v.cooked?'折算能量':'总能量','树果','食材',...(whistle?[]:['技能触发']),'帮忙次数'];
-   if(details)cols.push('树果能量','食材原值','间隔',...(whistle?['食材率']:['技能能量','协助贡献¹','活力系数','持有','满包时间','醒来有技能','平均活力','净回复','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率']));
+   if(details)cols.push('树果能量','食材原值','间隔',...(whistle?['食材率']:['技能能量','协助贡献¹','活力系数','持有','满包时间','醒来有技能','平均活力','技能回复量','碎片','活动树果','活动能量','额外帮忙','满包帮忙','技能树果','技能食材','技能率','含保底技能率']));
    const rows=ms.map(m=>{
      const x=s==='all'?m:m[s];
      const r=[`<button class="tm-name" data-tm="member" data-i="${m.index}">${img(m.id,30)}${esc(m.name)}</button>`,f(v.score(x)),f(n*x.berryCount,1),f(n*x.foodCount,1),...(whistle?[]:[f(n*x.skills,2)]),f(n*x.helps,1)];
