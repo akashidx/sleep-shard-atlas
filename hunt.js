@@ -45,11 +45,28 @@
       if(legacy)saveTarget();
     }else selectIsland();
   }
+  let revision=0;
   function draw() {
     const entry = catalog.get(species.value);
     if (!entry) return;
     const curve=entry.series.find(s=>s.island===island.value);
     if(!curve)return;
+    const token=++revision, key=AtlasBoot.sleep[entry.sleep];
+    if(!AtlasBoot.has(key)){
+      if(!powers.length||get('title').closest('[hidden]'))return;
+      get('label').textContent='正在加载'+entry.name+'的相遇曲线…';
+      get('value').textContent='—';get('explain').textContent=get('note').textContent=tag.textContent='';
+      for(const b of buttons){b.disabled=true;b.lastElementChild.textContent='—';b.title=''}
+      AtlasBoot.need(key).then(()=>{
+        if(token===revision)draw();
+      },()=>{
+        if(token!==revision)return;
+        const retry=document.createElement('button');
+        retry.type='button';retry.textContent='重试';retry.onclick=draw;
+        get('label').replaceChildren('相遇曲线加载失败，',retry);
+      });
+      return;
+    }
     const {rows}=curve;
     tag.dataset.simulated=!!curve.simulated;
     tag.textContent=curve.simulated?'模拟估计':'RaenonX 原表';

@@ -40,3 +40,26 @@ test('首页内联导航、加载器与各分包和源文件一致，不再同�
    assert.ok(files.map(file=>'/* '+file+' */\n'+read(file)).join('\n;\n')===contents, f);
  }
 });
+
+test('相遇图鉴不依赖三套曲线，重复请求合并，完整分析再补齐',async()=>{
+ const scripts=[],links=[];
+ const noop=()=>{};
+ const document={addEventListener:noop,createElement:tag=>({tag}),head:{
+   appendChild(el){
+     if(el.tag==='link')links.push(el.href);
+     else {scripts.push(el.src);queueMicrotask(()=>el.onload())}
+   }
+ }};
+ const keys=['art','core','matches','dozing','snoozing','slumbering','rewards','night'];
+ const window={AtlasModules:Object.fromEntries(keys.map(k=>[k,k])),addEventListener:noop,removeEventListener:noop};
+ evaluate(['atlas-boot'],{document,window,location:{hash:'#encounter',search:''},addEventListener:noop,URLSearchParams});
+ const boot=window.AtlasBoot;
+ await boot.need('matches');
+ assert.deepEqual(scripts,['art','core','matches']);
+ assert.deepEqual(links,scripts);
+ await Promise.all([boot.need('snoozing'),boot.need('snoozing')]);
+ assert.deepEqual(scripts.slice(3),['snoozing']);
+ await boot.need('night');
+ assert.equal(scripts.at(-1),'night');
+ assert.deepEqual(scripts.sort(),keys.sort());
+});

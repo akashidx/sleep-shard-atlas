@@ -46,7 +46,7 @@
     el('favorite').after(rate);
     rate.addEventListener('click',()=>window.visitRating?.(String(entry.id)));
     let entry,series,list,points,requested=null,idx=-1,frame=null,marker=null,outRows=[];
-    let editUnit=unit.value;
+    let editUnit=unit.value, requestId=0;
     const isPower=()=>unit.value==='power',current=()=>list.get(island.value);
     const hasNum=n=>typeof n==='number' && Number.isFinite(n);
     function binary(p){
@@ -99,6 +99,11 @@
     }
     function refreshInput(){
       const n=parse(input.value),p=isPower()?n:n===null?null:n*100;
+      if(!points?.length){
+        requested=Number.isSafeInteger(p)?p:null;
+        updateComparison();
+        return;
+      }
       if(n===null || !Number.isSafeInteger(p)){requested=null;input.setAttribute('aria-invalid','true');display(-1,'请输入非负整数。');return;}
       requested=p;
       if(p<points[0] || p>points.at(-1)){input.setAttribute('aria-invalid','true');display(-1,'超出已收录的范围，暂无此次查询的概率。');return;}
@@ -129,6 +134,7 @@
       const group=node('g',{},svg);marker={group,line:node('line',{y1:top,y2:bottom,stroke:'#4364df','stroke-width':1.25,'stroke-dasharray':'4 4'},group),dots:ordered.map(s=>[s,node('circle',{r:s===current()?5:3.6,stroke:'white','stroke-width':1.5,fill:palette(s.island)},group)])};updateMarker();
     }
     function selectIsland(){
+      if(!points?.length)return;
       document.getElementById('enc-to-week').hidden=!current();
       const active=current();text('primary-label',island.value+' · 至少遇到一只');el('peak').disabled=!active;
       if(active){
@@ -149,6 +155,38 @@
     }
     function changeSpecies(){
       entry=catalog.find(s=>String(s.id)===species.value)||catalog[0];
+      const token=++requestId, key=AtlasBoot.sleep[entry.sleep];
+      const notice=el('missing'), main=el('main');
+      if(!AtlasBoot.has(key)){
+        // The gallery, filters and multi-target selector work while curves arrive.
+        const prior=island.value;
+        idx=-1;points=[];frame=marker=null;list=new Map();
+        text('name',entry.name);text('sleep',entry.sleep);text('available',fmt(entry.series.length)+' 座岛屿');
+        rate.hidden=!window.AtlasDex.some(p=>String(p.id)===String(entry.id));
+        rate.setAttribute('aria-label','给'+entry.name+'评级');
+        const available=entry.series.filter(s=>!sourceFilter.value||s.simulated===(sourceFilter.value==='simulated'));
+        island.replaceChildren(...allNames.map(name=>new Option(name,name)));
+        island.value=(available.find(s=>s.island===islandFilter.value)||available.find(s=>s.island===prior)||available[0]||entry.series[0]).island;
+        main.classList.add('ec-loading');
+        notice.hidden=false;
+        notice.textContent='正在加载'+entry.name+'的相遇曲线…';
+        if(!input.value && requested===null)input.value=fmt(isPower()?1e8:1e6);
+        refreshInput();
+        AtlasBoot.need(key).then(()=>{
+          if(token!==requestId)return;
+          const desired=island.value;
+          changeSpecies();
+          if(desired!==island.value){island.value=desired;selectIsland()}
+        },()=>{
+          if(token!==requestId)return;
+          const retry=document.createElement('button');
+          retry.type='button';retry.textContent='重试';retry.onclick=changeSpecies;
+          notice.replaceChildren('这组相遇曲线加载失败，可换一只或',retry);
+        });
+        return;
+      }
+      main.classList.remove('ec-loading');
+      notice.hidden=true;
       const prior=island.value;series=entry.series.map(s=>{
         const rows=s.rows.filter(r=>hasNum(r[0])&&hasNum(r[1])).slice().sort((a,b)=>a[0]-b[0]);
         if(!rows.length)return null;
@@ -204,6 +242,9 @@
     input.addEventListener('input',refreshInput);input.addEventListener('blur',()=>{const n=parse(input.value);if(n!==null)input.value=fmt(n);});
     unit.addEventListener('change',()=>{
       if(unit.value===editUnit)return;editUnit=unit.value;text('input-label',isPower()?'输入睡意之力':'输入卡比兽能量');input.placeholder=isPower()?'例如 100,000,000':'例如 1,000,000';
+      if(!points?.length && !isPower() && requested!==null && requested%100!==0){
+        input.value='';requested=null;updateComparison();return;
+      }
       if(!isPower() && requested!==null && requested%100!==0){
         if(idx>=0)selectAt(idx,'已定位到刚才显示的同一采样点，以整数卡比兽能量表示。');
         else{requested=null;input.value='';input.setAttribute('aria-invalid','true');display(-1,'请输入范围内的整数能量。');}return;
@@ -333,7 +374,7 @@
         else img.hidden = true;
         return img;
       }
-      let initialized = false, onlySaved = false, power = null, lastDraw = '', frame;
+      let initialized = false, onlySaved = false, power = null, lastDraw = '', frame, revision=0;
       // Call an island absent only if both the dex and regular style pool agree.
       let pools;
       function inPool(p, name) {
@@ -421,7 +462,9 @@
         if (lastDraw === key) return;
         lastDraw = key;
         const targets = Array.from(selected,id => byId.get(id));
-        const ranked = compareIslands(targets,islands,power,order.value,inPool);
+        const seq=++revision;
+        const missing=[...new Set(targets.map(p=>AtlasBoot.sleep[p.sleep]))].filter(type=>!AtlasBoot.has(type));
+        const ranked = missing.length?[]:compareIslands(targets,islands,power,order.value,inPool);
         const grid = field('islands'), note = field('note'), result = field('result');
         field('basis').textContent = power === null ? '请在上方输入有效的非负整数' :
           '睡意之力 ' + fmt(power) + (unit.value==='energy' ? ' · 100 分' : '');
@@ -440,6 +483,16 @@
           btn.append(x,icon(p),make('b',p.name.replace(/（(.+?)(?:的样子)?）/,'·$1')),make('small',p.sleep));
           if (samples.size) btn.append(make('small',samples.size===1 ? compact([...samples][0]) : '各岛不同'));
           picks.append(btn);
+        }
+        if(missing.length){
+          result.textContent='正在加载所选目标的相遇曲线…';
+          const again=()=>{if(revision===seq){lastDraw='';draw()}};
+          Promise.all(missing.map(AtlasBoot.need)).then(again,()=>{
+            if(revision!==seq)return;
+            const retry=make('button','重试');retry.onclick=again;
+            result.replaceChildren('曲线加载失败，',retry);
+          });
+          return;
         }
         if (!ranked.length) {
           result.textContent = targets.length ? '' : '请添加要找的宝可梦';
@@ -767,11 +820,28 @@
       if(legacy)saveTarget();
     }else selectIsland();
   }
+  let revision=0;
   function draw() {
     const entry = catalog.get(species.value);
     if (!entry) return;
     const curve=entry.series.find(s=>s.island===island.value);
     if(!curve)return;
+    const token=++revision, key=AtlasBoot.sleep[entry.sleep];
+    if(!AtlasBoot.has(key)){
+      if(!powers.length||get('title').closest('[hidden]'))return;
+      get('label').textContent='正在加载'+entry.name+'的相遇曲线…';
+      get('value').textContent='—';get('explain').textContent=get('note').textContent=tag.textContent='';
+      for(const b of buttons){b.disabled=true;b.lastElementChild.textContent='—';b.title=''}
+      AtlasBoot.need(key).then(()=>{
+        if(token===revision)draw();
+      },()=>{
+        if(token!==revision)return;
+        const retry=document.createElement('button');
+        retry.type='button';retry.textContent='重试';retry.onclick=draw;
+        get('label').replaceChildren('相遇曲线加载失败，',retry);
+      });
+      return;
+    }
     const {rows}=curve;
     tag.dataset.simulated=!!curve.simulated;
     tag.textContent=curve.simulated?'模拟估计':'RaenonX 原表';

@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=9dd0aa2ffe4d","rewards":"./atlas-rewards.js?v=73f266e19baa","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=633513dfee18","matches":"./atlas-matches.js?v=69027b33e1dc","search":"./atlas-search.js?v=0196adc29222","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=9dd0aa2ffe4d","rewards":"./atlas-rewards.js?v=73f266e19baa","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=633513dfee18","matches":"./atlas-matches.js?v=1b3519be5447","search":"./atlas-search.js?v=0196adc29222","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -12,7 +12,7 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
     core:['art'], xp:['art'], rewards:['core'], events:['core'],
     tools:['core','xp'], search:['tools','events'],
     dozing:['core'], snoozing:['core'], slumbering:['core'],
-    matches:['core','dozing','snoozing','slumbering'], night:['matches','rewards']
+    matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
   const modules = {lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
@@ -134,6 +134,8 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
       done();
     };
     if(ready.has(key)){finish();return}
+    // Start the common first selection in parallel with the gallery.
+    if(key==='matches'&&!new URLSearchParams(location.search).has('pokemon'))preload('dozing');
     requestAnimationFrame(()=>{if(current===n&&!ready.has(key))window.scrollTo({top:0,behavior:'instant'})});
     panel.inert=true;
     panel.setAttribute('aria-busy','true');
@@ -158,7 +160,11 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
   }
   function loadHunt(n){
     const block=get('hunt');
-    if(ready.has('matches')){block.inert=false;block.removeAttribute('aria-busy');return}
+    if(ready.has('matches')){
+      block.inert=false;block.removeAttribute('aria-busy');
+      document.dispatchEvent(new Event('atlas:request-week-powers'));
+      return;
+    }
     block.inert=true;
     block.setAttribute('aria-busy','true');
     need('matches').then(()=>{
@@ -242,7 +248,7 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=c3c694286f36">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=5b1f6fcf37c8">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}

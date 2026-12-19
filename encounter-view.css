@@ -411,4 +411,4 @@ body.field-guide #encounter {
   #enc-multi input {padding-inline:5px}
   #enc-multi #em-stars {padding-inline:7px}
 }
-
+#encounter #enc-main.ec-loading > :not(#enc-multi){display:none!important}

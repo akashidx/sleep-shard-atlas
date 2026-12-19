@@ -7,7 +7,7 @@
     core:['art'], xp:['art'], rewards:['core'], events:['core'],
     tools:['core','xp'], search:['tools','events'],
     dozing:['core'], snoozing:['core'], slumbering:['core'],
-    matches:['core','dozing','snoozing','slumbering'], night:['matches','rewards']
+    matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
   const modules = {lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
@@ -129,6 +129,8 @@
       done();
     };
     if(ready.has(key)){finish();return}
+    // Start the common first selection in parallel with the gallery.
+    if(key==='matches'&&!new URLSearchParams(location.search).has('pokemon'))preload('dozing');
     requestAnimationFrame(()=>{if(current===n&&!ready.has(key))window.scrollTo({top:0,behavior:'instant'})});
     panel.inert=true;
     panel.setAttribute('aria-busy','true');
@@ -153,7 +155,11 @@
   }
   function loadHunt(n){
     const block=get('hunt');
-    if(ready.has('matches')){block.inert=false;block.removeAttribute('aria-busy');return}
+    if(ready.has('matches')){
+      block.inert=false;block.removeAttribute('aria-busy');
+      document.dispatchEvent(new Event('atlas:request-week-powers'));
+      return;
+    }
     block.inert=true;
     block.setAttribute('aria-busy','true');
     need('matches').then(()=>{
