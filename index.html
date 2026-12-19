@@ -61,7 +61,7 @@
   },{once:true});
 })();
 </script>
-<link rel="stylesheet" href="./atlas-ui.css?v=d606d4bcc387">
+<link rel="stylesheet" href="./atlas-ui.css?v=464ab9262ab7">
 <link rel="stylesheet" href="./calendar.css?v=b5478693fe31">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
@@ -92,10 +92,10 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v18.0 更新公告</span><h2 id="release-title">培养预览与多目标选岛</h2>
+  <div class="news-sky"><span>眠岛手记　 /　v18.1 更新公告</span><h2 id="release-title">队伍全天活力曲线</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
-  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#rt-roadmap"><h3>这只值得练到几级？ <span aria-hidden="true">›</span></h3><p>在「培养预览」选目标等级，对照糖果、梦之碎片、每日产出和新解锁的能力。</p></a></section><section><b aria-hidden="true">02</b><a href="#enc-multi"><h3>想找的几只，去哪座岛？ <span aria-hidden="true">›</span></h3><p>在「多目标选岛」选最多 4 种宝可梦，比较各岛覆盖情况，查看每只的相遇概率。</p></a></section><section><b aria-hidden="true">03</b><a href="#kitchen"><h3>下一餐还缺什么？ <span aria-hidden="true">›</span></h3><p>点食谱或打开备餐清单，让补货助手从盒子或图鉴试排采集伙伴。</p></a></section><section><b aria-hidden="true">04</b><a href="#calendar"><h3>把活动记进日历 <span aria-hidden="true">›</span></h3><p>有明确起止时间和官方来源的活动、限时礼包支持下载 .ics 文件。</p></a></section><section><b aria-hidden="true">05</b><a href="#xp-plan-panel"><h3>手头的资源够升几级？ <span aria-hidden="true">›</span></h3><p>培养计划支持同时填糖果和碎片库存，逐步查看能升到哪一级。</p></a></section><section><b aria-hidden="true">06</b><a href="#box"><h3>换设备也能带走存档 <span aria-hidden="true">›</span></h3><p>在「我的盒子」备份伙伴、队伍、睡姿与相遇收藏，导入前先核对新增记录。</p></a></section><p class="news-tip">另修正了队员顺序影响收益、周日料理设置串队等问题。首屏加载更轻，分享图缺图时可原地重试。</p></div>
-  <nav aria-label="前往工具"><a href="#rt-roadmap">培养预览</a><a href="#enc-multi">多目标选岛</a></nav></dialog>
+  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#team"><h3>什么时候收取最合适？ <span aria-hidden="true">›</span></h3><p>在队伍页调整起床、入睡时间和收取间隔，查看全天活力和产出。点选成员能单独看曲线。</p></a></section><section><b aria-hidden="true">02</b><a href="#team"><h3>单奶都给了谁？ <span aria-hidden="true">›</span></h3><p>切到「模拟一天」，看每次收取的回复去向。单奶统计列出实际回复、溢出和没被选中的概率。</p></a></section><section><b aria-hidden="true">03</b><a href="#team"><h3>队员起始活力可以不同 <span aria-hidden="true">›</span></h3><p>打开队员卡片，填写个人起始活力，留空跟随队伍。作息和队员设定都能保存、分享。</p></a></section><p class="news-tip">动态活力按 512 次模拟取平均。单奶偏向低活力伙伴的具体概率为社区估算，详情见曲线下方。</p></div>
+  <nav aria-label="前往工具"><a href="#team">查看队伍活力</a></nav></nav></dialog>
 <dialog id="supply-dialog" aria-labelledby="supply-heading">
   <header>
     <div><h2 id="supply-heading">补货助手</h2><p id="supply-title"></p></div>
@@ -678,6 +678,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <div id="tm-cards"></div>
     <div id="tm-environment"></div>
   </div>
+  <section id="tm-vitality" class="tm-panel" aria-label="全天活力曲线"></section>
   <div class="tm-panel tm-analysis">
     <nav id="tm-tabs" aria-label="队伍报告"><button data-pane="report">产出明细</button><button data-pane="chart">趋势预测</button><button data-pane="cook">料理排程</button><button data-pane="shift">分时轮换</button><button data-pane="duel">阵容对照</button></nav>
     <div id="tm-pane"></div>
@@ -685,7 +686,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <details id="tm-notes" class="lb-notes">
     <summary>队伍分析的计算方法与限制</summary>
     <div id="tm-warnings"></div>
-    <p>每队同时上场最多 5 只，轮换期间只统计上场时段的产量。技能、背包、活力与额外帮忙按期望值估算。固定活力与随时间变化的活力会产生不同结果。技能保底按长期平均概率估算，复制与挥指按等权计算。跨天按同一日程重复，资源和触发时点与实机可能不同。</p>
+    <p>每队同时上场最多 5 只，轮换期间只统计上场时段的产量。技能、背包、活力与额外帮忙按期望值估算。固定活力与随时间变化的活力会产生不同结果。动态活力模拟连续未触发的保底进度，快速筛选与固定活力按长期平均估算。复制与挥指按等权计算。跨天按同一日程重复，资源和触发时点与实机可能不同。</p>
     <p>原料口径累加树果、食材基础能量和直接技能。料理口径用实际排程的预期料理能量替代原料，计入库存与补货假设。三餐均摊每日产量、扩锅与大成功增益，活力按设定的用餐时间单独恢复。轮换推荐按时段试换成员。排程搜索保留部分高分方案，结果不保证全局最优。能量区间只反映料理大成功的随机性。</p>
     <p>阵容保存在本浏览器。队伍码和链接包含分享时的配置与昵称，导入后各自编辑，不会持续同步。请在清理浏览器前备份。功能参考 <a href="https://pks.raenonx.cc/zh/team/analysis" target="_blank" rel="noopener noreferrer">RaenonX 队伍分析</a>、<a href="https://sdrice.name/pokesleepcalc/zh/helpspeedcalc" target="_blank" rel="noopener noreferrer">SleepCalc</a>，料理参照 <a href="https://wiki.pokesleep.com/en/cooking" target="_blank" rel="noopener noreferrer">PokéSleep Super Wiki</a> 与 <a href="https://wikiwiki.jp/poke_sleep/%E6%96%99%E7%90%86" target="_blank" rel="noopener noreferrer">食谱等级表</a>。本站独立计算。</p>
   </details>
@@ -1083,5 +1084,5 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 <script src="./skill-view.js?v=4f07caa553ba"></script>
 <script src="./calendar-data.js?v=add1f8a31f06"></script>
 <script src="./calendar.js?v=e6a205e7b4b6"></script>
-<script src="./atlas-tools.js?v=3d5373c9d773"></script>
+<script src="./atlas-tools.js?v=bec885a81524"></script>
 </body></html>

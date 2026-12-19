@@ -6,14 +6,14 @@ const el=k=>document.getElementById('ts-'+k);
 const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
-const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
+const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,startEnergy:m.startEnergy,config:m.config});
 const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked,sundayCooked:t.sundayCooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
 function pack(m) {
  const p=dex.get(m.id);
- return {id:m.id,inventory:m.inventory,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
+ return {...localMember(m),name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
 }
 function encode(t,m) {
  const data=m?{v:1,member:pack(m)}:{v:1,team:{...localTeam(t),members:t.members.map(pack),env:diff(t.env,A.env()),cook:diff(t.cook,A.M.normalize())}};
@@ -60,7 +60,8 @@ function member(m) {
  const p=dex.get(m.id),cfg=E.defaultConfig(p);
  optionsFor(m.config,cfg);
  ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory);
+ ok(m.startEnergy===undefined||(Number.isFinite(m.startEnergy)&&m.startEnergy>=0&&m.startEnergy<=150));
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory,m.startEnergy);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -77,8 +78,14 @@ function unpack(t){
    ok(Array.isArray(x.idx)&&x.idx.length<=5&&new Set(x.idx).size===x.idx.length&&x.idx.every(j=>Number.isInteger(j)&&j>=0&&j<members.length));
  });
  ok(typeof t.cooked==='boolean'&&(t.sundayCooked===undefined||typeof t.sundayCooked==='boolean'));
- const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
- for(const key of ['env','cook'])for(const k of Object.keys(t[key]))ok(same(t[key][k],normalized[key][k]));
+ // Older AS1 exports kept the rating energy separately, even for dynamic teams.
+ const env={...defaults,...t.env};
+ ok(env.energy>=0&&env.energy<=150);
+ if(!env.dynamicEnergy&&t.env.startEnergy===undefined)env.startEnergy=env.energy;
+ const normalized=A.squad({members,name:words(t.name,28),sessions,env,cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
+ for(const key of ['env','cook'])for(const k of Object.keys(t[key])){
+   if(key!=='env'||k!=='energy')ok(same(t[key][k],normalized[key][k]));
+ }
  return normalized;
 }
 function parse(text){
@@ -89,7 +96,7 @@ function parse(text){
  ok(Array.isArray(teams)&&teams.length>0);
  return {teams:teams.map(unpack)};
 }
-const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div><b>'+esc(m.name)+'</b><small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+'</small></div></div>';
+const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div><b>'+esc(m.name)+'</b><small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+(m.startEnergy==null?'':' · 起始活力 '+m.startEnergy+'%')+'</small></div></div>';
 const row=t=>'<div class="ts-team"><div><b>'+esc(t.name)+'</b><small>'+esc(E.maps[t.env.map]?.name||'自选喜好')+' · '+t.members.length+' 只 · '+t.sessions.length+' 个时段</small></div><div>'+t.members.map(m=>img(m.id,36)).join('')+'</div></div>';
 const action=(id,label,primary)=>btn('ts'+id,label,'',primary?'tm-primary':'');
 const alert='<p id="ts-alert" class="ts-alert" role="status"></p>';

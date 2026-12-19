@@ -14,10 +14,11 @@ const clone=v=>JSON.parse(JSON.stringify(v)), key='atlas-squads-v1';
 const fields=['map','favTypes','exFood','exBerry','skillBoost','bonus','camp','sleepHours','energy','checkHours','pityMode'];
 function env(c={}){
  const a=E.normalize(dex.get('25'),{...c,map:c.map??1});
+ const startEnergy=clamp(c.startEnergy??(c.dynamicEnergy===false?c.energy:undefined),0,150,100);
  return {...Object.fromEntries(fields.map(k=>[k,a[k]])),pity:a.pityMode,
  foodBonus:Math.round(clamp(c.foodBonus,0,10,0)),berryBonus:Math.round(clamp(c.berryBonus,0,10,0)),
  unlockedFoods:M.keys.map(Number).filter(i=>!Array.isArray(c.unlockedFoods)||!c.unlockedFoods.length||c.unlockedFoods.includes(i)),
- inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy:clamp(c.startEnergy,0,150,100),wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
+ inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy,energy:startEnergy,wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
 }
 const inventoryModes={normal:'正常收取',full:'始终满包',infinite:'无上限'};
 const inventoryOptions=(value,mode=team().env.inventory)=>options({'':'跟随队伍 · '+inventoryModes[mode],...inventoryModes},value||'');
@@ -54,13 +55,14 @@ tm('cards').addEventListener('change',e=>{
  }
  tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
 });
-const newMember=(id,c,uid,name,inventory)=>{
+const newMember=(id,c,uid,name,inventory,startEnergy)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
  return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ startEnergy:Number.isFinite(startEnergy)?clamp(startEnergy,0,150,undefined):undefined,
  inventory:Object.hasOwn(inventoryModes,inventory)?inventory:(c?.fullBag===true&&c.hours!==3&&E.canFullBag(p)?'full':undefined)};
 };
 function squad(a={}){
- const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory));
+ const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory,r.startEnergy));
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
@@ -99,7 +101,14 @@ if(!teams.length)teams=[sample()];
 const team=()=>teams[index], line=()=>team().sessions[slot]||team().sessions[0];
 const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')};
 const sessions=t=>t.sessions.map((x,i)=>({start:x.at,end:t.sessions[i+1]?.at??24,indices:x.idx}));
-const sim=(t=team())=>AtlasTeam.analyze(t.members,{...t.env,sessions:sessions(t)});
+function sim(t=team(),fast=false){
+ const rows=t.env.dynamicEnergy?t.members:t.members.map(m=>({...m,startEnergy:undefined}));
+ return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,sessions:sessions(t)});
+}
+function duration(hours){
+ const minutes=Math.round(hours*60), h=Math.floor(minutes/60), m=minutes%60;
+ return (h?h+' 小时':'')+(m||!h?m+' 分钟':'');
+}
 function toast(text,undo=false,jump=false){
  clearTimeout(toastTimer);const n=tm('toast');
  n.hidden=false;n.textContent=text+' ';
@@ -275,7 +284,7 @@ function lineup(){
    <i style="width:${periodView.total?Math.min(100,periodView.scores[i]/periodView.total*100):0}%"></i></button>
    ${adjustments(h,i,s)}</div>`;
  }).join('');
- const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
+ const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+duration(s.checkHours)+'收取 · 睡眠 '+duration(s.sleepHours);
  tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):saveFailed?'<span>未保存</span>':'<span>自动保存</span>'}`;
  saveWarning.hidden=!saveFailed&&!recovered;
  saveWarning.innerHTML=(recovered?'<p>有队伍存档无法完整读取，已保留原文件。'+btn('tsRecovery','导出原存档')+'</p>':'')+
@@ -283,6 +292,7 @@ function lineup(){
  tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
+ api.vitality?.();
  for(const b of tm('tabs').children)b.setAttribute('aria-pressed',String(tab===b.dataset.pane));
  const render=api.views[tab];
  if(render)render();
@@ -308,7 +318,7 @@ Object.assign(actions,{
  sync:()=>{
    const box=getAtlasHelpers(),list=team().members.map(h=>box.find(a=>a.uid===h.uid));
    if(!list.some(Boolean))return toast('没有已关联的盒中个体。可在成员编辑中存入盒子。');
- edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,{...h.config,fullBag:false},h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
+ edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,{...h.config,fullBag:false},h.uid,h.name,t.members[i].inventory,t.members[i].startEnergy)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
  }
 });
 tm('select').onchange=e=>select(+e.target.value);

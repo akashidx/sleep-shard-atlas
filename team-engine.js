@@ -28,8 +28,8 @@
   const berryGain=(h,zone)=>h.v.unitBerry*(h.p.type==='超能力'?1+zone:1);
   // Successful help rolls accumulate until one (two on Skill/All) is stored.
   // A fractional attempt is the weighted mixture of adjacent integer counts.
-  function stock(h){
-    const n=h.rolls,r=h.rate;
+  function stock(h,n=h.rolls){
+    const r=h.rate;
     if(n<=0||r<=0)return [0,0];
     if(r>=1)return [Math.min(n,1),Math.min(n,h.v.stock)];
     const k=Math.floor(n),f=n-k,q=1-r,z=Math.pow(q,k),one=1-z*(1-r*f);
@@ -87,7 +87,7 @@
     });
     const eventBerry=clamp(opts.berryBonus,0,10,0),qty=v.berryQty+eventBerry;
     const mean=qty+(foods.reduce((a,b)=>a+b[1],0)/foods.length-qty)*v.foodRate/100;
-    const startEnergy=clamp(row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
+    const startEnergy=clamp(opts.vitality&&opts.dynamicEnergy===false?null:row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
     const publicConfig={...v.config,energy:startEnergy};
     const modes=['normal','full','infinite'];
     const inventory=modes.includes(row.inventory)?row.inventory:modes.includes(opts.inventory)?opts.inventory:'normal';
@@ -125,7 +125,7 @@
 
   const randomFoods=E.foodBase.map((_,i)=>i).slice(1);
   const complementary=name=>/^(正电|负电)/.test(name);
-  // Random effects are spread across the active team, weighting cheer toward tired helpers.
+  // Resource totals and fast-mode approximations. dayModel resolves actual targets.
   // Triggered extra helps never emit skill rolls or consume normal bag capacity.
   const excludedFromCopy=new Set(['梦魇（能量填充M）','治愈波动（活力疗愈S）','流星群（树果遽增）','精神击破（树果领域）']);
   function effect(h,party,ctx,name,times,level,allowBonus=true,source=h){
@@ -136,11 +136,13 @@
     s.skillEnergy+=direct;s.total+=direct;
     if(name.includes('梦之碎片'))s.shards+=resource*times;
     function heal(target,amount){
+      if(ctx.traced&&ctx.dynamic)return;
       const gain=amount*target.healing*times;
       s.healing+=gain;
-      if(ctx.dynamic&&gain>0)target.energyDelta+=gain;
+      if(!ctx.traced&&ctx.dynamic&&gain>0)target.energyDelta+=gain;
     }
     function randomHeal(amount){
+      if(ctx.traced&&ctx.dynamic)return;
       // energy is the snapshot at the start of this batch. Tiny differences
       // from summing earlier expected effects should not break a lowest-energy tie.
       const lo=Math.min(...party.map(t=>t.energy));
@@ -155,7 +157,7 @@
       for(const t of party)berry(s,t,times*(h===t?own:others),ctx.batchZone,true);
     }
     function giveRolls(rolls){
-      if(!allowBonus)return;
+      if(!allowBonus||ctx.traced&&ctx.dynamic)return;
       for(const t of party){
         const chance=1-Math.pow(1-t.v.skillRate/100,rolls);
         t.pending=1-(1-t.pending)*Math.pow(1-chance/party.length,times);
@@ -163,7 +165,7 @@
     }
     switch(name){
     case '梦魇（能量填充M）':
-      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
+      if(!ctx.traced&&ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
       break;
     case '精神击破（树果领域）':
       ctx.zone=Math.min(.24,ctx.zone+pick([.006,.008,.01,.012,.016,.020])*times);
@@ -194,8 +196,8 @@
       ingredients([2,7,15,17],pick(E.resource['食材精选S'][1])*.842);
       s.shards+=times*pick([500,720,1030,1440,2000,2800,4000])*(.131+5*.027);break;
     case '活力疗愈S': randomHeal(resource);break;
-    case '活力全体疗愈S': for(const t of party)heal(t,resource);break;
-    case '活力填充S': heal(h,resource);break;
+    case '活力全体疗愈S': for(const t of party)heal(t,ctx.traced?pick([5,7,9,11.4,15,18.1]):resource);break;
+    case '活力填充S': heal(h,ctx.traced?pick([12,16.2,21.2,26.6,33.6,43.4]):resource);break;
     case '月光（活力填充S）':
       heal(h,pick([12,16.2,21.2,26.6,33.6,43.4]));
       randomHeal(.45*pick([6.3,7.7,10.1,13,17.2,22.8]));break;
@@ -336,6 +338,230 @@
       ...h.foods.map(([id,qty])=>({kind:'food',id,qty,probability:m.foodRate/h.foods.length,helps:m.foodHelps/h.foods.length}))];
     return m;
   }
+  // Daily mode: individual paths keep each recipient's decay clock, bag and charge
+  // count. The production ledger integrates over the same trajectories.
+  // Standalone analyze() remains available for cheap bulk lineup searches.
+  function dayModel(helpers,awake,ctx,spans){
+    const dynamic=ctx.dynamic, size=dynamic?512:1, preview=dynamic?8:1;
+    const trace={size,preview,awake:awake/60,points:[],visits:[],single:[],score:day-awake<5400?0:Math.min(100,Math.round((day-awake)/306))};
+    const names=helpers.map(h=>[h.p.id,h.result.skillName,h.result.startEnergy,h.result.inventory,h.result.config.level,
+      h.result.config.nature,h.v.skillLevel,h.rate,h.v.carry,h.v.interval,h.v.foodRate,h.v.active.join(',')].join('|'));
+    const order=(a,b)=>names[a.index]<names[b.index]?-1:names[a.index]>names[b.index]?1:a.index-b.index;
+    // Reproducible, separate streams for each trial. Never use team position
+    // as a tie breaker for a low-energy target.
+    const seeds=Uint32Array.from({length:size},(_,i)=>Math.imul(0x9e3779b1,i+1));
+    function draw(i){
+      let x=seeds[i];x^=x<<13;x^=x>>>17;x^=x<<5;
+      seeds[i]=x;return (x>>>0)/4294967296;
+    }
+    // Keep a separate stream for skill rolls so opening the app more often
+    // does not itself redraw the drought or the fractional progress of a help.
+    function wait(h,i,initial=false){
+      const a=h.path;
+      if(!a.rate)return Infinity;
+      if(a.rate>=1)return 1;
+      let x=a.stream[i];x^=x<<13;x^=x>>>17;x^=x<<5;
+      a.stream[i]=x;
+      const u=(x>>>0)/4294967296;
+      // A random starting point in a capped geometric renewal process.
+      const mass=initial?1-Math.pow(1-a.rate,a.cap):1;
+      return Math.min(a.cap,1+Math.floor(Math.log1p(-u*mass)/Math.log1p(-a.rate)));
+    }
+    let id=0;
+    for(const h of helpers.slice().sort(order)){
+      const onDuty=spans.some(s=>s.party.includes(h));
+      if(onDuty)id++;
+      h.path={e:new Float64Array(size).fill(h.energy),clock:new Float64Array(size).fill(600),
+        bag:new Float64Array(size),phase:new Float64Array(size),until:new Float64Array(size),
+        rate:h.v.skillRate/100,cap:h.v.config.pityMode?h.v.pity:Infinity,stream:new Uint32Array(size),
+        charges:new Uint8Array(size),bonus:new Uint8Array(size),
+        high:0,low:0,received:0,waste:0,hits:0,miss:new Uint8Array(size).fill(1)};
+      if(onDuty)for(let i=0;i<size;i++){
+        h.path.phase[i]=draw(i);
+        h.path.stream[i]=(Math.imul(id,0x85ebca6b)^Math.imul(i+1,0x9e3779b1))||1;
+        h.path.until[i]=wait(h,i,true);
+      }
+    }
+    let active=[],logs=[],singleCount=0;
+    function advance(h,dt){
+      const a=h.path,mode=h.result.inventory;
+      let work=0,area=0,normal=0,average=0;
+      for(let i=0;i<size;i++){
+        let e=a.e[i],left=dt,secs=0;
+        while(left>0){
+          const t=dynamic&&e>0?Math.min(left,a.clock[i]):left;
+          area+=e*t;secs+=t/factor(e);
+          if(e>80)a.high+=t;
+          if(e<=40)a.low+=t;
+          if(dynamic&&e>0&&(a.clock[i]-=t)<=0){a.clock[i]=600;e=Math.max(0,e-1)}
+          left-=t;
+        }
+        a.e[i]=e;average+=e;work+=secs;
+        const helps=secs/h.interval;
+        const regular=mode==='full'?0:mode==='infinite'?helps:Math.min(helps,Math.max(0,h.room-a.bag[i]));
+        if(dynamic){
+          const available=mode==='full'?0:mode==='normal'?Math.max(0,Math.ceil(h.room)+4-a.bag[i]):Infinity;
+          let n=Math.floor(a.phase[i]+Math.min(helps,available));
+          a.phase[i]=(a.phase[i]+helps)%1;
+          while(n>0&&a.charges[i]<h.v.stock){
+            if(n<a.until[i]){a.until[i]-=n;break}
+            n-=a.until[i];a.charges[i]++;a.until[i]=wait(h,i);
+          }
+        }
+        a.bag[i]=mode==='full'?0:Math.min(a.bag[i]+helps,mode==='normal'?Math.ceil(h.room)+4:Infinity);normal+=regular;
+      }
+      h.energy=average/size;h.energyArea+=area/size;h.multArea+=work/size;
+      h.out.activeHours+=dt/perHour;
+      production(h,normal/size,Math.max(0,work/h.interval-normal)/size,ctx.zone);
+    }
+    function target(i,prefer){
+      if(active.length===1)return active[0];
+      // Community estimate: 5 helpers with one lowest -> 70%, 7.5% each.
+      // Split the preference among ties; the unbiased portion includes self.
+      if(!prefer||draw(i)>=.625)return active[Math.floor(draw(i)*active.length)];
+      let low=Infinity,n=0;
+      for(const t of active)low=Math.min(low,t.path.e[i]);
+      for(const t of active)if(t.path.e[i]-low<1e-8)n++;
+      let k=Math.floor(draw(i)*n);
+      for(const t of active)if(t.path.e[i]-low<1e-8&&k--===0)return t;
+    }
+    function heal(h,i,t,raw,single=false){
+      const a=t.path,amount=Math.floor(raw*t.healing*10+1e-8)/10;
+      h.out.healing+=amount/size;
+      const fromEnergy=a.e[i],gain=Math.min(150-fromEnergy,amount);
+      if(gain>0){a.e[i]+=gain;a.clock[i]=600}
+      if(single){
+        a.received+=gain;a.waste+=amount-gain;a.hits++;a.miss[i]=0;singleCount++;
+      }
+      if(i<preview&&logs[i])logs[i].push({from:h.index,to:t.index,gain,single,fromEnergy,waste:amount-gain});
+    }
+    function apply(h,i,skill,extra=false){
+      const level=h.v.skillLevel,pick=arr=>arr[Math.min(level,arr.length)-1];
+
+      if(skill.includes('技能复制')){
+        const list=active.filter(t=>t!==h&&!excludedFromCopy.has(t.v.skillName));
+        skill=list[Math.floor(draw(i)*list.length)]?.v.skillName||'';
+      }
+      if(skill==='挥指')skill=rollPool[Math.floor(draw(i)*rollPool.length)];
+      function give(t,n){
+        if(!extra&&!t.path.bonus[i]&&draw(i)<1-Math.pow(1-t.v.skillRate/100,n))t.path.bonus[i]=1;
+      }
+      switch(skill){
+        case '活力疗愈S':heal(h,i,target(i,true),pick(E.resource[skill][1]),true);break;
+        case '活力填充S':heal(h,i,h,pick([12,16.2,21.2,26.6,33.6,43.4]));break;
+        case '活力全体疗愈S':
+        case '树果汁（活力全体疗愈S）':
+          for(const t of active)heal(h,i,t,pick([5,7,9,11.4,15,18.1]));break;
+        case '新月祈祷（活力全体疗愈S）':
+          for(const t of active)heal(h,i,t,pick([3,4,5,7,9,11]));break;
+        case '月光（活力填充S）':
+          heal(h,i,h,pick([12,16.2,21.2,26.6,33.6,43.4]));
+          if(draw(i)<.45)heal(h,i,target(i,false),pick([6.3,7.7,10.1,13,17.2,22.8]),true);
+          break;
+        case '负电（料理强化S）':
+          if(active.some(t=>t!==h&&complementary(t.v.skillName)))heal(h,i,target(i,false),pick([8,10,13,17,23,30,35]),true);
+          break;
+        case '蹭蹭脸颊（活力疗愈S）':{
+          const t=target(i,false);
+          heal(h,i,t,pick([9,12,16,20,27,35]),true);
+          give(t,pick([2,3,4,5,6,7]));break;
+        }
+        case '帮手照应S':give(target(i,false),pick([1,2,2,3,4,5,6]));break;
+        case '治愈波动（活力疗愈S）':{
+          const first=Math.floor(draw(i)*active.length),amount=pick([6,8,10,13,17,22]);
+          heal(h,i,active[first],amount);
+          if(active.length>1)heal(h,i,active[(first+1+Math.floor(draw(i)*(active.length-1)))%active.length],amount);
+          break;
+        }
+        case '梦魇（能量填充M）':
+          for(const t of active)if(t.p.type!=='恶')t.path.e[i]=Math.max(0,t.path.e[i]-12);
+          break;
+      }
+    }
+    function refresh(){
+      for(const h of active){
+        let sum=0;
+        for(const v of h.path.e)sum+=v;
+        h.energy=sum/size;
+      }
+    }
+    function take(t){
+      const before=singleCount;
+      logs=Array.from({length:preview},()=>[]);
+      ctx.batchZone=ctx.zone;
+      for(const h of active){
+        const a=h.path;
+        let pre=0,count=0;
+        for(let i=0;i<size;i++){
+          if(dynamic){pre+=Number(a.charges[i]>0);count+=a.charges[i]}
+          else{const [one,expected]=stock(h,a.bag[i]);pre+=one;count+=expected}
+          a.bag[i]=0;a.bonus[i]=0;
+        }
+        h.ready=100*pre/size;
+        activate(h,active,ctx,count/size);
+      }
+      if(dynamic){
+        for(let i=0;i<size;i++){
+          // Randomized collection order, with consecutive charges resolved one at a time.
+          const queue=active.filter(h=>h.path.charges[i]);
+          for(let j=queue.length-1;j>0;j--){
+            const k=Math.floor(draw(i)*(j+1));
+            [queue[j],queue[k]]=[queue[k],queue[j]];
+          }
+          for(const h of queue)for(let n=0;n<h.path.charges[i];n++)apply(h,i,h.v.skillName);
+          for(const h of active)if(h.path.bonus[i])apply(h,i,h.v.skillName,true);
+        }
+      }
+      ctx.batchZone=ctx.zone;
+      for(const h of active){
+        const bonus=dynamic?h.path.bonus.reduce((a,b)=>a+b,0)/size:h.pending;
+        if(bonus>0)activate(h,active,ctx,bonus,true);
+        h.pending=0;h.path.charges.fill(0);
+      }
+      refresh();
+      trace.visits.push({t:t/60,singles:(singleCount-before)/size,logs});
+    }
+    function adjust(kind,b){
+      if(!dynamic)return;
+      for(const h of active){
+        const a=h.path,cap=h.v.active.includes('energy')?105:100;
+        const sleepGain=trace.score*h.healing*(1+.14*b.energy);
+        for(let i=0;i<size;i++){
+          const e=a.e[i];
+          const gain=kind==='meal'?Math.min(150-e,meal(e)):Math.max(0,Math.min(cap-e,sleepGain));
+          if(gain>0){a.e[i]+=gain;a.clock[i]=600}
+        }
+      }
+      refresh();
+    }
+    function snap(t,kind){
+      const values=helpers.map(h=>active.includes(h)?h.energy:null);
+      const mean=active.length?active.reduce((s,h)=>s+h.energy,0)/active.length:null;
+      const trials=Array.from({length:preview},(_,i)=>{
+        const row=helpers.map(h=>active.includes(h)?h.path.e[i]:null);
+        row.push(active.length?active.reduce((s,h)=>s+h.path.e[i],0)/active.length:null);
+        return row;
+      });
+      values.push(mean);
+      trace.points.push({t:t/60,kind,values,trials});
+    }
+    function finish(){
+      trace.single=helpers.map(({path:a})=>({received:a.received/size,waste:a.waste/size,hits:a.hits/size,
+        missed:a.miss.reduce((s,v)=>s+v,0)/size,high:a.high/size/perHour,low:a.low/size/perHour}));
+      return trace;
+    }
+    function ready(h){
+      let prob=0;
+      if(dynamic){for(const n of h.path.charges)if(n>0)prob++}
+      else for(const n of h.path.bag)prob+=stock(h,n)[0];
+      return 100*prob/size;
+    }
+    function setParty(party){
+      for(const h of active)if(!party.includes(h)){h.path.bag.fill(0);h.path.charges.fill(0)}
+      active=party.slice().sort(order);
+    }
+    return {advance,take,adjust,snap,finish,setParty,ready};
+  }
   function analyze(input=[],opts={}){
     const sleep=clamp(opts.sleepHours,0,24,8.5),awake=Math.round((24-sleep)*perHour);
     const every=Math.round(perHour*clamp(opts.checkHours,.25,24,3)),warnings=new Set();
@@ -344,11 +570,18 @@
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
     for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
+    ctx.traced=!!opts.vitality;
+    const model=ctx.traced?dayModel(helpers,awake,ctx,spans):null;
     const hourly=[],bonuses=activeBonuses([]),collections=new Set([awake,day,...spans.map(s=>s.to)]);
     const meals=new Set((Array.isArray(opts.meals)?opts.meals:[.5,5.5,11.5]).slice(0,3)
       .map(n=>Math.round(Number(n)*perHour)).filter(t=>t>=0&&t<awake));
     for(let t=every;t<awake;t+=every)collections.add(t);
-    const events=[...new Set([...collections,...meals,...Array.from({length:25},(_,i)=>i*perHour)])].sort((a,b)=>a-b);
+    if(model&&sleep>0&&sleep<1.5)warnings.add('睡眠不足 90 分钟，次晨不计睡眠回复。');
+    if(model)for(const t of collections)if(t>awake&&t<day){
+      collections.delete(t);warnings.add('睡眠中换班只切换在场成员，不额外上线。离场伙伴未收取的蓄积不带回。');
+    }
+    const samples=model?Array.from({length:145},(_,i)=>i*600):[];
+    const events=[...new Set([...collections,...meals,...samples,...spans.map(s=>s.to),...Array.from({length:25},(_,i)=>i*perHour)])].sort((a,b)=>a-b);
     for(const {from,to,party,bonuses:b} of spans){
       for(const k in b)bonuses[k]=Math.max(bonuses[k],b[k]);
       for(const h of party){
@@ -357,25 +590,50 @@
         h.result.config.hb=Math.max(h.result.config.hb,external);
         h.ready=0;
       }
+      model?.setParty(party);
+      if(from>0&&model){
+        if(from>awake)for(const h of party)h.ready=model.ready(h);
+        model.snap(from,'shift');
+        if(from%perHour===0){
+          for(const h of helpers)h.result.hourly.pop();
+          hourly.pop();record(helpers,from/perHour,party,hourly);
+        }
+      }
       let prev=from;
       for(const t of events){
         if(t<from||t>to||t===from&&from!==0)continue;
         const state=t<=awake?'awake':'asleep';
         for(const h of party){
           h.out=h.result[state];
-          if(t>prev)progress(h,t-prev,ctx);
+          if(t>prev){
+            if(model)model.advance(h,t-prev);
+            else progress(h,t-prev,ctx);
+          }
         }
-        if(ctx.dynamic&&meals.has(t)){
-          for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
+        if(model){
+          const due=collections.has(t)&&t>0, eats=meals.has(t)&&ctx.dynamic;
+          if(due||eats)model.snap(t,t===0?'start':t===day?'preWake':'before');
+          if(eats){model.adjust('meal',b);model.snap(t,'meal')}
+          if(t===day){
+            for(const h of helpers)h.beforeWake=h.energy;
+            if(sleep>0&&ctx.dynamic){model.adjust('sleep',b);model.snap(t,'wake')}
+          }
+          if(due)model.take(t);
+          else if(t%perHour===0)for(const h of party)h.ready=model.ready(h);
+          if(!eats||due)model.snap(t,t===0?'start':t===day?'morning':t===awake?'bed':due?'collect':'tick');
+        }else{
+          if(ctx.dynamic&&meals.has(t)){
+            for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
+          }
+          if(t===day)for(const h of helpers)h.beforeWake=h.energy;
+          if(t>0&&collections.has(t)){
+            // Existing berries are not retroactively boosted by Psystrike.
+            // Apply this convention to all berries generated in one skill batch.
+            ctx.batchZone=ctx.zone;
+            collect(party,ctx);
+          }
+          else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         }
-        if(t===day)for(const h of helpers)h.beforeWake=h.energy;
-        if(t>0&&collections.has(t)){
-          // Existing berries are not retroactively boosted by Psystrike.
-          // Apply this convention to all berries generated in one skill batch.
-          ctx.batchZone=ctx.zone;
-          collect(party,ctx);
-        }
-        else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         if(t===day)for(const h of party){
           h.energy=h.beforeWake;h.result.wakeReady=h.ready;
         }
@@ -386,13 +644,14 @@
     const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
-    if(ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
+    if(model&&ctx.dynamic)warnings.add('全天活力按 512 组作息模拟。逐次收取并重选回复对象，夜间蓄积在次晨结算。');
+    if(!model&&ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
     const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
     if(ctx.zone>0)warnings.add('树果领域按批次估算。同批技能取得的树果沿用这批开始时的倍率，新增效果从下一批起生效。');
     if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');
-    return {members,totals,hourly,bonuses,warnings:[...warnings]};
+    return {members,totals,hourly,bonuses,warnings:[...warnings],...(model?{vitality:model.finish()}:{})};
   }
-  window.AtlasTeam={analyze};
+  window.AtlasTeam={analyze,analyzeDay:(input,opts)=>analyze(input,{...opts,vitality:true})};
 })();

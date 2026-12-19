@@ -5788,8 +5788,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const berryGain=(h,zone)=>h.v.unitBerry*(h.p.type==='超能力'?1+zone:1);
   // Successful help rolls accumulate until one (two on Skill/All) is stored.
   // A fractional attempt is the weighted mixture of adjacent integer counts.
-  function stock(h){
-    const n=h.rolls,r=h.rate;
+  function stock(h,n=h.rolls){
+    const r=h.rate;
     if(n<=0||r<=0)return [0,0];
     if(r>=1)return [Math.min(n,1),Math.min(n,h.v.stock)];
     const k=Math.floor(n),f=n-k,q=1-r,z=Math.pow(q,k),one=1-z*(1-r*f);
@@ -5847,7 +5847,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
     const eventBerry=clamp(opts.berryBonus,0,10,0),qty=v.berryQty+eventBerry;
     const mean=qty+(foods.reduce((a,b)=>a+b[1],0)/foods.length-qty)*v.foodRate/100;
-    const startEnergy=clamp(row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
+    const startEnergy=clamp(opts.vitality&&opts.dynamicEnergy===false?null:row.startEnergy,0,150,clamp(opts.startEnergy,0,150,100));
     const publicConfig={...v.config,energy:startEnergy};
     const modes=['normal','full','infinite'];
     const inventory=modes.includes(row.inventory)?row.inventory:modes.includes(opts.inventory)?opts.inventory:'normal';
@@ -5885,7 +5885,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   const randomFoods=E.foodBase.map((_,i)=>i).slice(1);
   const complementary=name=>/^(正电|负电)/.test(name);
-  // Random effects are spread across the active team, weighting cheer toward tired helpers.
+  // Resource totals and fast-mode approximations. dayModel resolves actual targets.
   // Triggered extra helps never emit skill rolls or consume normal bag capacity.
   const excludedFromCopy=new Set(['梦魇（能量填充M）','治愈波动（活力疗愈S）','流星群（树果遽增）','精神击破（树果领域）']);
   function effect(h,party,ctx,name,times,level,allowBonus=true,source=h){
@@ -5896,11 +5896,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     s.skillEnergy+=direct;s.total+=direct;
     if(name.includes('梦之碎片'))s.shards+=resource*times;
     function heal(target,amount){
+      if(ctx.traced&&ctx.dynamic)return;
       const gain=amount*target.healing*times;
       s.healing+=gain;
-      if(ctx.dynamic&&gain>0)target.energyDelta+=gain;
+      if(!ctx.traced&&ctx.dynamic&&gain>0)target.energyDelta+=gain;
     }
     function randomHeal(amount){
+      if(ctx.traced&&ctx.dynamic)return;
       // energy is the snapshot at the start of this batch. Tiny differences
       // from summing earlier expected effects should not break a lowest-energy tie.
       const lo=Math.min(...party.map(t=>t.energy));
@@ -5915,7 +5917,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       for(const t of party)berry(s,t,times*(h===t?own:others),ctx.batchZone,true);
     }
     function giveRolls(rolls){
-      if(!allowBonus)return;
+      if(!allowBonus||ctx.traced&&ctx.dynamic)return;
       for(const t of party){
         const chance=1-Math.pow(1-t.v.skillRate/100,rolls);
         t.pending=1-(1-t.pending)*Math.pow(1-chance/party.length,times);
@@ -5923,7 +5925,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     switch(name){
     case '梦魇（能量填充M）':
-      if(ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
+      if(!ctx.traced&&ctx.dynamic)for(const t of party)if(t.p.type!=='恶')t.energyDelta-=12*times;
       break;
     case '精神击破（树果领域）':
       ctx.zone=Math.min(.24,ctx.zone+pick([.006,.008,.01,.012,.016,.020])*times);
@@ -5954,8 +5956,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       ingredients([2,7,15,17],pick(E.resource['食材精选S'][1])*.842);
       s.shards+=times*pick([500,720,1030,1440,2000,2800,4000])*(.131+5*.027);break;
     case '活力疗愈S': randomHeal(resource);break;
-    case '活力全体疗愈S': for(const t of party)heal(t,resource);break;
-    case '活力填充S': heal(h,resource);break;
+    case '活力全体疗愈S': for(const t of party)heal(t,ctx.traced?pick([5,7,9,11.4,15,18.1]):resource);break;
+    case '活力填充S': heal(h,ctx.traced?pick([12,16.2,21.2,26.6,33.6,43.4]):resource);break;
     case '月光（活力填充S）':
       heal(h,pick([12,16.2,21.2,26.6,33.6,43.4]));
       randomHeal(.45*pick([6.3,7.7,10.1,13,17.2,22.8]));break;
@@ -6096,6 +6098,230 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       ...h.foods.map(([id,qty])=>({kind:'food',id,qty,probability:m.foodRate/h.foods.length,helps:m.foodHelps/h.foods.length}))];
     return m;
   }
+  // Daily mode: individual paths keep each recipient's decay clock, bag and charge
+  // count. The production ledger integrates over the same trajectories.
+  // Standalone analyze() remains available for cheap bulk lineup searches.
+  function dayModel(helpers,awake,ctx,spans){
+    const dynamic=ctx.dynamic, size=dynamic?512:1, preview=dynamic?8:1;
+    const trace={size,preview,awake:awake/60,points:[],visits:[],single:[],score:day-awake<5400?0:Math.min(100,Math.round((day-awake)/306))};
+    const names=helpers.map(h=>[h.p.id,h.result.skillName,h.result.startEnergy,h.result.inventory,h.result.config.level,
+      h.result.config.nature,h.v.skillLevel,h.rate,h.v.carry,h.v.interval,h.v.foodRate,h.v.active.join(',')].join('|'));
+    const order=(a,b)=>names[a.index]<names[b.index]?-1:names[a.index]>names[b.index]?1:a.index-b.index;
+    // Reproducible, separate streams for each trial. Never use team position
+    // as a tie breaker for a low-energy target.
+    const seeds=Uint32Array.from({length:size},(_,i)=>Math.imul(0x9e3779b1,i+1));
+    function draw(i){
+      let x=seeds[i];x^=x<<13;x^=x>>>17;x^=x<<5;
+      seeds[i]=x;return (x>>>0)/4294967296;
+    }
+    // Keep a separate stream for skill rolls so opening the app more often
+    // does not itself redraw the drought or the fractional progress of a help.
+    function wait(h,i,initial=false){
+      const a=h.path;
+      if(!a.rate)return Infinity;
+      if(a.rate>=1)return 1;
+      let x=a.stream[i];x^=x<<13;x^=x>>>17;x^=x<<5;
+      a.stream[i]=x;
+      const u=(x>>>0)/4294967296;
+      // A random starting point in a capped geometric renewal process.
+      const mass=initial?1-Math.pow(1-a.rate,a.cap):1;
+      return Math.min(a.cap,1+Math.floor(Math.log1p(-u*mass)/Math.log1p(-a.rate)));
+    }
+    let id=0;
+    for(const h of helpers.slice().sort(order)){
+      const onDuty=spans.some(s=>s.party.includes(h));
+      if(onDuty)id++;
+      h.path={e:new Float64Array(size).fill(h.energy),clock:new Float64Array(size).fill(600),
+        bag:new Float64Array(size),phase:new Float64Array(size),until:new Float64Array(size),
+        rate:h.v.skillRate/100,cap:h.v.config.pityMode?h.v.pity:Infinity,stream:new Uint32Array(size),
+        charges:new Uint8Array(size),bonus:new Uint8Array(size),
+        high:0,low:0,received:0,waste:0,hits:0,miss:new Uint8Array(size).fill(1)};
+      if(onDuty)for(let i=0;i<size;i++){
+        h.path.phase[i]=draw(i);
+        h.path.stream[i]=(Math.imul(id,0x85ebca6b)^Math.imul(i+1,0x9e3779b1))||1;
+        h.path.until[i]=wait(h,i,true);
+      }
+    }
+    let active=[],logs=[],singleCount=0;
+    function advance(h,dt){
+      const a=h.path,mode=h.result.inventory;
+      let work=0,area=0,normal=0,average=0;
+      for(let i=0;i<size;i++){
+        let e=a.e[i],left=dt,secs=0;
+        while(left>0){
+          const t=dynamic&&e>0?Math.min(left,a.clock[i]):left;
+          area+=e*t;secs+=t/factor(e);
+          if(e>80)a.high+=t;
+          if(e<=40)a.low+=t;
+          if(dynamic&&e>0&&(a.clock[i]-=t)<=0){a.clock[i]=600;e=Math.max(0,e-1)}
+          left-=t;
+        }
+        a.e[i]=e;average+=e;work+=secs;
+        const helps=secs/h.interval;
+        const regular=mode==='full'?0:mode==='infinite'?helps:Math.min(helps,Math.max(0,h.room-a.bag[i]));
+        if(dynamic){
+          const available=mode==='full'?0:mode==='normal'?Math.max(0,Math.ceil(h.room)+4-a.bag[i]):Infinity;
+          let n=Math.floor(a.phase[i]+Math.min(helps,available));
+          a.phase[i]=(a.phase[i]+helps)%1;
+          while(n>0&&a.charges[i]<h.v.stock){
+            if(n<a.until[i]){a.until[i]-=n;break}
+            n-=a.until[i];a.charges[i]++;a.until[i]=wait(h,i);
+          }
+        }
+        a.bag[i]=mode==='full'?0:Math.min(a.bag[i]+helps,mode==='normal'?Math.ceil(h.room)+4:Infinity);normal+=regular;
+      }
+      h.energy=average/size;h.energyArea+=area/size;h.multArea+=work/size;
+      h.out.activeHours+=dt/perHour;
+      production(h,normal/size,Math.max(0,work/h.interval-normal)/size,ctx.zone);
+    }
+    function target(i,prefer){
+      if(active.length===1)return active[0];
+      // Community estimate: 5 helpers with one lowest -> 70%, 7.5% each.
+      // Split the preference among ties; the unbiased portion includes self.
+      if(!prefer||draw(i)>=.625)return active[Math.floor(draw(i)*active.length)];
+      let low=Infinity,n=0;
+      for(const t of active)low=Math.min(low,t.path.e[i]);
+      for(const t of active)if(t.path.e[i]-low<1e-8)n++;
+      let k=Math.floor(draw(i)*n);
+      for(const t of active)if(t.path.e[i]-low<1e-8&&k--===0)return t;
+    }
+    function heal(h,i,t,raw,single=false){
+      const a=t.path,amount=Math.floor(raw*t.healing*10+1e-8)/10;
+      h.out.healing+=amount/size;
+      const fromEnergy=a.e[i],gain=Math.min(150-fromEnergy,amount);
+      if(gain>0){a.e[i]+=gain;a.clock[i]=600}
+      if(single){
+        a.received+=gain;a.waste+=amount-gain;a.hits++;a.miss[i]=0;singleCount++;
+      }
+      if(i<preview&&logs[i])logs[i].push({from:h.index,to:t.index,gain,single,fromEnergy,waste:amount-gain});
+    }
+    function apply(h,i,skill,extra=false){
+      const level=h.v.skillLevel,pick=arr=>arr[Math.min(level,arr.length)-1];
+
+      if(skill.includes('技能复制')){
+        const list=active.filter(t=>t!==h&&!excludedFromCopy.has(t.v.skillName));
+        skill=list[Math.floor(draw(i)*list.length)]?.v.skillName||'';
+      }
+      if(skill==='挥指')skill=rollPool[Math.floor(draw(i)*rollPool.length)];
+      function give(t,n){
+        if(!extra&&!t.path.bonus[i]&&draw(i)<1-Math.pow(1-t.v.skillRate/100,n))t.path.bonus[i]=1;
+      }
+      switch(skill){
+        case '活力疗愈S':heal(h,i,target(i,true),pick(E.resource[skill][1]),true);break;
+        case '活力填充S':heal(h,i,h,pick([12,16.2,21.2,26.6,33.6,43.4]));break;
+        case '活力全体疗愈S':
+        case '树果汁（活力全体疗愈S）':
+          for(const t of active)heal(h,i,t,pick([5,7,9,11.4,15,18.1]));break;
+        case '新月祈祷（活力全体疗愈S）':
+          for(const t of active)heal(h,i,t,pick([3,4,5,7,9,11]));break;
+        case '月光（活力填充S）':
+          heal(h,i,h,pick([12,16.2,21.2,26.6,33.6,43.4]));
+          if(draw(i)<.45)heal(h,i,target(i,false),pick([6.3,7.7,10.1,13,17.2,22.8]),true);
+          break;
+        case '负电（料理强化S）':
+          if(active.some(t=>t!==h&&complementary(t.v.skillName)))heal(h,i,target(i,false),pick([8,10,13,17,23,30,35]),true);
+          break;
+        case '蹭蹭脸颊（活力疗愈S）':{
+          const t=target(i,false);
+          heal(h,i,t,pick([9,12,16,20,27,35]),true);
+          give(t,pick([2,3,4,5,6,7]));break;
+        }
+        case '帮手照应S':give(target(i,false),pick([1,2,2,3,4,5,6]));break;
+        case '治愈波动（活力疗愈S）':{
+          const first=Math.floor(draw(i)*active.length),amount=pick([6,8,10,13,17,22]);
+          heal(h,i,active[first],amount);
+          if(active.length>1)heal(h,i,active[(first+1+Math.floor(draw(i)*(active.length-1)))%active.length],amount);
+          break;
+        }
+        case '梦魇（能量填充M）':
+          for(const t of active)if(t.p.type!=='恶')t.path.e[i]=Math.max(0,t.path.e[i]-12);
+          break;
+      }
+    }
+    function refresh(){
+      for(const h of active){
+        let sum=0;
+        for(const v of h.path.e)sum+=v;
+        h.energy=sum/size;
+      }
+    }
+    function take(t){
+      const before=singleCount;
+      logs=Array.from({length:preview},()=>[]);
+      ctx.batchZone=ctx.zone;
+      for(const h of active){
+        const a=h.path;
+        let pre=0,count=0;
+        for(let i=0;i<size;i++){
+          if(dynamic){pre+=Number(a.charges[i]>0);count+=a.charges[i]}
+          else{const [one,expected]=stock(h,a.bag[i]);pre+=one;count+=expected}
+          a.bag[i]=0;a.bonus[i]=0;
+        }
+        h.ready=100*pre/size;
+        activate(h,active,ctx,count/size);
+      }
+      if(dynamic){
+        for(let i=0;i<size;i++){
+          // Randomized collection order, with consecutive charges resolved one at a time.
+          const queue=active.filter(h=>h.path.charges[i]);
+          for(let j=queue.length-1;j>0;j--){
+            const k=Math.floor(draw(i)*(j+1));
+            [queue[j],queue[k]]=[queue[k],queue[j]];
+          }
+          for(const h of queue)for(let n=0;n<h.path.charges[i];n++)apply(h,i,h.v.skillName);
+          for(const h of active)if(h.path.bonus[i])apply(h,i,h.v.skillName,true);
+        }
+      }
+      ctx.batchZone=ctx.zone;
+      for(const h of active){
+        const bonus=dynamic?h.path.bonus.reduce((a,b)=>a+b,0)/size:h.pending;
+        if(bonus>0)activate(h,active,ctx,bonus,true);
+        h.pending=0;h.path.charges.fill(0);
+      }
+      refresh();
+      trace.visits.push({t:t/60,singles:(singleCount-before)/size,logs});
+    }
+    function adjust(kind,b){
+      if(!dynamic)return;
+      for(const h of active){
+        const a=h.path,cap=h.v.active.includes('energy')?105:100;
+        const sleepGain=trace.score*h.healing*(1+.14*b.energy);
+        for(let i=0;i<size;i++){
+          const e=a.e[i];
+          const gain=kind==='meal'?Math.min(150-e,meal(e)):Math.max(0,Math.min(cap-e,sleepGain));
+          if(gain>0){a.e[i]+=gain;a.clock[i]=600}
+        }
+      }
+      refresh();
+    }
+    function snap(t,kind){
+      const values=helpers.map(h=>active.includes(h)?h.energy:null);
+      const mean=active.length?active.reduce((s,h)=>s+h.energy,0)/active.length:null;
+      const trials=Array.from({length:preview},(_,i)=>{
+        const row=helpers.map(h=>active.includes(h)?h.path.e[i]:null);
+        row.push(active.length?active.reduce((s,h)=>s+h.path.e[i],0)/active.length:null);
+        return row;
+      });
+      values.push(mean);
+      trace.points.push({t:t/60,kind,values,trials});
+    }
+    function finish(){
+      trace.single=helpers.map(({path:a})=>({received:a.received/size,waste:a.waste/size,hits:a.hits/size,
+        missed:a.miss.reduce((s,v)=>s+v,0)/size,high:a.high/size/perHour,low:a.low/size/perHour}));
+      return trace;
+    }
+    function ready(h){
+      let prob=0;
+      if(dynamic){for(const n of h.path.charges)if(n>0)prob++}
+      else for(const n of h.path.bag)prob+=stock(h,n)[0];
+      return 100*prob/size;
+    }
+    function setParty(party){
+      for(const h of active)if(!party.includes(h)){h.path.bag.fill(0);h.path.charges.fill(0)}
+      active=party.slice().sort(order);
+    }
+    return {advance,take,adjust,snap,finish,setParty,ready};
+  }
   function analyze(input=[],opts={}){
     const sleep=clamp(opts.sleepHours,0,24,8.5),awake=Math.round((24-sleep)*perHour);
     const every=Math.round(perHour*clamp(opts.checkHours,.25,24,3)),warnings=new Set();
@@ -6104,11 +6330,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
     for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
+    ctx.traced=!!opts.vitality;
+    const model=ctx.traced?dayModel(helpers,awake,ctx,spans):null;
     const hourly=[],bonuses=activeBonuses([]),collections=new Set([awake,day,...spans.map(s=>s.to)]);
     const meals=new Set((Array.isArray(opts.meals)?opts.meals:[.5,5.5,11.5]).slice(0,3)
       .map(n=>Math.round(Number(n)*perHour)).filter(t=>t>=0&&t<awake));
     for(let t=every;t<awake;t+=every)collections.add(t);
-    const events=[...new Set([...collections,...meals,...Array.from({length:25},(_,i)=>i*perHour)])].sort((a,b)=>a-b);
+    if(model&&sleep>0&&sleep<1.5)warnings.add('睡眠不足 90 分钟，次晨不计睡眠回复。');
+    if(model)for(const t of collections)if(t>awake&&t<day){
+      collections.delete(t);warnings.add('睡眠中换班只切换在场成员，不额外上线。离场伙伴未收取的蓄积不带回。');
+    }
+    const samples=model?Array.from({length:145},(_,i)=>i*600):[];
+    const events=[...new Set([...collections,...meals,...samples,...spans.map(s=>s.to),...Array.from({length:25},(_,i)=>i*perHour)])].sort((a,b)=>a-b);
     for(const {from,to,party,bonuses:b} of spans){
       for(const k in b)bonuses[k]=Math.max(bonuses[k],b[k]);
       for(const h of party){
@@ -6117,25 +6350,50 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         h.result.config.hb=Math.max(h.result.config.hb,external);
         h.ready=0;
       }
+      model?.setParty(party);
+      if(from>0&&model){
+        if(from>awake)for(const h of party)h.ready=model.ready(h);
+        model.snap(from,'shift');
+        if(from%perHour===0){
+          for(const h of helpers)h.result.hourly.pop();
+          hourly.pop();record(helpers,from/perHour,party,hourly);
+        }
+      }
       let prev=from;
       for(const t of events){
         if(t<from||t>to||t===from&&from!==0)continue;
         const state=t<=awake?'awake':'asleep';
         for(const h of party){
           h.out=h.result[state];
-          if(t>prev)progress(h,t-prev,ctx);
+          if(t>prev){
+            if(model)model.advance(h,t-prev);
+            else progress(h,t-prev,ctx);
+          }
         }
-        if(ctx.dynamic&&meals.has(t)){
-          for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
+        if(model){
+          const due=collections.has(t)&&t>0, eats=meals.has(t)&&ctx.dynamic;
+          if(due||eats)model.snap(t,t===0?'start':t===day?'preWake':'before');
+          if(eats){model.adjust('meal',b);model.snap(t,'meal')}
+          if(t===day){
+            for(const h of helpers)h.beforeWake=h.energy;
+            if(sleep>0&&ctx.dynamic){model.adjust('sleep',b);model.snap(t,'wake')}
+          }
+          if(due)model.take(t);
+          else if(t%perHour===0)for(const h of party)h.ready=model.ready(h);
+          if(!eats||due)model.snap(t,t===0?'start':t===day?'morning':t===awake?'bed':due?'collect':'tick');
+        }else{
+          if(ctx.dynamic&&meals.has(t)){
+            for(const h of party){h.energy=Math.min(150,h.energy+meal(h.energy));h.clock=600}
+          }
+          if(t===day)for(const h of helpers)h.beforeWake=h.energy;
+          if(t>0&&collections.has(t)){
+            // Existing berries are not retroactively boosted by Psystrike.
+            // Apply this convention to all berries generated in one skill batch.
+            ctx.batchZone=ctx.zone;
+            collect(party,ctx);
+          }
+          else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         }
-        if(t===day)for(const h of helpers)h.beforeWake=h.energy;
-        if(t>0&&collections.has(t)){
-          // Existing berries are not retroactively boosted by Psystrike.
-          // Apply this convention to all berries generated in one skill batch.
-          ctx.batchZone=ctx.zone;
-          collect(party,ctx);
-        }
-        else if(t%perHour===0)for(const h of party)h.ready=stock(h)[0]*100;
         if(t===day)for(const h of party){
           h.energy=h.beforeWake;h.result.wakeReady=h.ready;
         }
@@ -6146,15 +6404,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const members=helpers.map(finish);
     const totals=sum(members);
     totals.awake=sum(members.map(m=>m.awake));totals.asleep=sum(members.map(m=>m.asleep));
-    if(ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
+    if(model&&ctx.dynamic)warnings.add('全天活力按 512 组作息模拟。逐次收取并重选回复对象，夜间蓄积在次晨结算。');
+    if(!model&&ctx.dynamic&&totals.healing>0)warnings.add('同次收取按批次开始时的活力判断最低者，合并活力增减后再限制到 0–150。额外触发按下一批估算。');
     const overflow=members.reduce((n,m)=>n+(m.inventory==='normal'?m.overflowHelps:0),0);
     if(ctx.zone>0)warnings.add('树果领域按批次估算。同批技能取得的树果沿用这批开始时的倍率，新增效果从下一批起生效。');
     if(overflow>.01)warnings.add('正常收取的伙伴预计满包后再帮忙 '+overflow.toFixed(1)+' 次，这部分只计树果。');
     if(members.some(m=>m.skillName==='挥指'||m.skillName.includes('技能复制')))warnings.add('挥指与技能复制按可用技能等权估算。');
     if(members.some(m=>/^(超幸运|怪力钳|月光|画皮|树果汁|礼物|蓄力)/.test(m.skillName)))warnings.add('特殊技能的随机加成按长期均值估算。');
-    return {members,totals,hourly,bonuses,warnings:[...warnings]};
+    return {members,totals,hourly,bonuses,warnings:[...warnings],...(model?{vitality:model.finish()}:{})};
   }
-  window.AtlasTeam={analyze};
+  window.AtlasTeam={analyze,analyzeDay:(input,opts)=>analyze(input,{...opts,vitality:true})};
 })();
 
 ;
@@ -6175,10 +6434,11 @@ const clone=v=>JSON.parse(JSON.stringify(v)), key='atlas-squads-v1';
 const fields=['map','favTypes','exFood','exBerry','skillBoost','bonus','camp','sleepHours','energy','checkHours','pityMode'];
 function env(c={}){
  const a=E.normalize(dex.get('25'),{...c,map:c.map??1});
+ const startEnergy=clamp(c.startEnergy??(c.dynamicEnergy===false?c.energy:undefined),0,150,100);
  return {...Object.fromEntries(fields.map(k=>[k,a[k]])),pity:a.pityMode,
  foodBonus:Math.round(clamp(c.foodBonus,0,10,0)),berryBonus:Math.round(clamp(c.berryBonus,0,10,0)),
  unlockedFoods:M.keys.map(Number).filter(i=>!Array.isArray(c.unlockedFoods)||!c.unlockedFoods.length||c.unlockedFoods.includes(i)),
- inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy:clamp(c.startEnergy,0,150,100),wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
+ inventory:['full','infinite'].includes(c.inventory)?c.inventory:'normal',dynamicEnergy:c.dynamicEnergy!==false,startEnergy,energy:startEnergy,wake:clamp(c.wake,0,23.99,7),meals:[.5,5.5,11.5].map((v,i)=>clamp(c.meals?.[i],0,23.99,v)).sort((a,b)=>a-b)};
 }
 const inventoryModes={normal:'正常收取',full:'始终满包',infinite:'无上限'};
 const inventoryOptions=(value,mode=team().env.inventory)=>options({'':'跟随队伍 · '+inventoryModes[mode],...inventoryModes},value||'');
@@ -6215,13 +6475,14 @@ tm('cards').addEventListener('change',e=>{
  }
  tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
 });
-const newMember=(id,c,uid,name,inventory)=>{
+const newMember=(id,c,uid,name,inventory,startEnergy)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
  return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ startEnergy:Number.isFinite(startEnergy)?clamp(startEnergy,0,150,undefined):undefined,
  inventory:Object.hasOwn(inventoryModes,inventory)?inventory:(c?.fullBag===true&&c.hours!==3&&E.canFullBag(p)?'full':undefined)};
 };
 function squad(a={}){
- const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory));
+ const members=(a.members||[]).slice(0,10).map(r=>newMember(r.id,r.config,r.uid,r.name,r.inventory,r.startEnergy));
  const sessions=(a.sessions||[]).slice(0,6).map(x=>({at:clamp(x.at,0,23.75,0),idx:[...new Set(x.idx.filter(i=>Number.isInteger(i)&&!!members[i]))].slice(0,5)})).sort((a,b)=>a.at-b.at).filter((x,i,all)=>!i||x.at>all[i-1].at);
  if(!sessions.length)sessions.push({at:0,idx:members.slice(0,5).map((_,i)=>i)});
  sessions[0].at=0;
@@ -6260,7 +6521,14 @@ if(!teams.length)teams=[sample()];
 const team=()=>teams[index], line=()=>team().sessions[slot]||team().sessions[0];
 const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)%1440;return String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')};
 const sessions=t=>t.sessions.map((x,i)=>({start:x.at,end:t.sessions[i+1]?.at??24,indices:x.idx}));
-const sim=(t=team())=>AtlasTeam.analyze(t.members,{...t.env,sessions:sessions(t)});
+function sim(t=team(),fast=false){
+ const rows=t.env.dynamicEnergy?t.members:t.members.map(m=>({...m,startEnergy:undefined}));
+ return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,sessions:sessions(t)});
+}
+function duration(hours){
+ const minutes=Math.round(hours*60), h=Math.floor(minutes/60), m=minutes%60;
+ return (h?h+' 小时':'')+(m||!h?m+' 分钟':'');
+}
 function toast(text,undo=false,jump=false){
  clearTimeout(toastTimer);const n=tm('toast');
  n.hidden=false;n.textContent=text+' ';
@@ -6436,7 +6704,7 @@ function lineup(){
    <i style="width:${periodView.total?Math.min(100,periodView.scores[i]/periodView.total*100):0}%"></i></button>
    ${adjustments(h,i,s)}</div>`;
  }).join('');
- const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+f(s.checkHours,2)+' 小时收取 · 睡眠 '+s.sleepHours+' 小时';
+ const conditions=periodView.id==='whistle'?'不受背包上限与露营券影响':(s.camp?'好露营券 · ':'')+'每 '+duration(s.checkHours)+'收取 · 睡眠 '+duration(s.sleepHours);
  tm('environment').innerHTML=`<button data-tm="settings">${m?.name||'自选喜好'} · 场地 +${s.bonus}%　${conditions}</button>${t.demo?'<span>编辑后自动保存</span>':t.members.length>group.idx.length?btn('roster','候补 '+(t.members.length-group.idx.length)):saveFailed?'<span>未保存</span>':'<span>自动保存</span>'}`;
  saveWarning.hidden=!saveFailed&&!recovered;
  saveWarning.innerHTML=(recovered?'<p>有队伍存档无法完整读取，已保留原文件。'+btn('tsRecovery','导出原存档')+'</p>':'')+
@@ -6444,6 +6712,7 @@ function lineup(){
  tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
+ api.vitality?.();
  for(const b of tm('tabs').children)b.setAttribute('aria-pressed',String(tab===b.dataset.pane));
  const render=api.views[tab];
  if(render)render();
@@ -6469,7 +6738,7 @@ Object.assign(actions,{
  sync:()=>{
    const box=getAtlasHelpers(),list=team().members.map(h=>box.find(a=>a.uid===h.uid));
    if(!list.some(Boolean))return toast('没有已关联的盒中个体。可在成员编辑中存入盒子。');
- edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,{...h.config,fullBag:false},h.uid,h.name,t.members[i].inventory)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
+ edit(t=>{list.forEach((h,i)=>{if(h)t.members[i]=newMember(h.id,{...h.config,fullBag:false},h.uid,h.name,t.members[i].inventory,t.members[i].startEnergy)})},'已同步 '+list.filter(Boolean).length+' 只盒中伙伴');
  }
 });
 tm('select').onchange=e=>select(+e.target.value);
@@ -6500,7 +6769,8 @@ const field=(label,key,html)=>'<label>'+label+'<select id="te-'+key+'">'+html+'<
 const number=(label,key,val,min,max,step=1)=>`<label>${label}<input id="te-${key}" type="number" step="${step}" min="${min}" max="${max}" value="${val}" required></label>`;
 const bool=(label,key,v)=>`<label class="tm-check"><input type="checkbox" id="te-${key}" ${v?'checked':''}>${label}</label>`;
 const small=(n,unit='')=>'<b>'+f(n,1)+unit+'</b>';
-const time=v=>String(Math.floor(v)).padStart(2,'0')+':'+String(Math.round(v*60)%60).padStart(2,'0');
+const time=v=>A.clock(0,{wake:v});
+const hours=v=>Number(v.toFixed(4));
 const parse=value=>{const [h,m]=value.split(':').map(Number);return h+m/60};
 const unique=v=>[...new Set(v.filter(Boolean))];
 const footer=(text='应用设置')=>`<div class="tm-opts tm-foot"><button type="button" data-tm="close">取消</button><button class="tm-primary" type="submit">${text}</button></div>`;
@@ -6513,7 +6783,7 @@ function updateLink(){
  handoff.hidden=selected.id!==revision.id;
  if(handoff.hidden)return;
  const copy=clone(team());
- copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory);
+ copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory,revision.startEnergy);
  const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
  handoff.firstElementChild.textContent=revision.name+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
 }
@@ -6526,7 +6796,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory,v.startEnergy),'已更新 '+v.name+' 的队伍配置');
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -6545,7 +6815,11 @@ function list(){
 function start(i){
  active=+i;editing=clone(team().members[i]);member();
 }
+function editedMember(uid){
+ return newMember(editing.id,editing.config,uid,editing.name,editing.inventory,editing.startEnergy);
+}
 function member(){
+ const settings=team().env;
  const p=dex.get(editing.id),c=editing.config, available=(p.previous?[p.previous]:[]).concat(p.next||[]);
  modal('编辑伙伴',`<form id="te-member">
  <div class="tm-row"><div class="tm-opts">${img(p.id,58)}<div><h3>${p.name}</h3><small>${p.type} · ${p.specialty}专长</small></div></div>
@@ -6555,6 +6829,7 @@ function member(){
  <label>昵称<input id="te-name" maxlength="30" value="${esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
+ <label>个人起始活力 %<input id="te-member-energy" type="number" inputmode="decimal" min="0" max="150" step="any" placeholder="跟随队伍 · ${settings.startEnergy}%" value="${editing.startEnergy??''}" ${settings.dynamicEnergy?'':'disabled'}></label>
  ${field('性格','nature',E.natures.map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
  ${number('主技能等级','skillLevel',c.skillLevel,1,8)}
  ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i+' 次',c.evolutions)).join(''))}
@@ -6562,6 +6837,7 @@ function member(){
  ${field('睡眠缎带','ribbon',E.ribbonHours.map(v=>opt(v,v?v+' 小时':'无',c.ribbon)).join(''))}
  ${number('基础持有上限 · 0 自动','carryBase',c.carryBase,0,150)}
  ${[1,30,60].map((v,i)=>field('Lv.'+v+' 食材','food'+i,p.ingredients[v].map(([k,n],j)=>opt(j,KitchenData.foods[k]+' ×'+n,c.slots[i])).join(''))).join('')}</div>
+ <p>${settings.dynamicEnergy?'个人起始活力可填 0–150，留空跟随队伍。':'全队固定活力 '+settings.startEnergy+'%，切回动态模式后恢复个人设置。'}</p>
  <h4>副技能</h4><div class="tm-fields">${E.levels.map((v,i)=>field('Lv.'+v,'sub'+i,E.subskills.map(l=>opt(l.id,l.name,c.subskills[i])).join(''))).join('')}</div>
  ${available.length?'<div class="tm-opts">切换形态 '+available.filter(id=>dex.has(id)).map(id=>btn('form',dex.get(id).name,id)).join('')+'</div>':''}
  <details><summary>更多操作</summary><div class="tm-opts">${btn('left','前移')}${btn('right','后移')}${btn('double','复制')}${btn('savebox',editing.uid?'另存入盒子':'存入盒子')}${btn('shareone','分享个体')}${btn('remove','移除成员','','tm-red')}</div></details>
@@ -6573,13 +6849,15 @@ function member(){
    E.levels.forEach((v,i)=>{for(const x of by('sub'+i).options)x.disabled=!!x.value&&c.subskills.some((q,j)=>i!==j&&q===x.value)});
    editing.name=by('name').value.trim()||p.name;
    editing.inventory=by('bag').value||undefined;
-   const temp=clone(team());temp.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory);
+   const energy=by('member-energy');
+   if(!energy.disabled && energy.validity.valid)editing.startEnergy=energy.value===''?undefined:energy.valueAsNumber;
+   const temp=clone(team());temp.members[active]=editedMember(editing.uid);
    const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
    by('diff').innerHTML=v.label+'能量 '+small(v.scores[active])+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+
      (v.id==='whistle'?'':'　技能触发 '+small(v.data.members[active].skills*v.n)+' 次');
  }
  by('member').oninput=preview;
- by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=newMember(p.id,c,editing.uid,editing.name,editing.inventory),'伙伴配置已更新')};
+ by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=editedMember(editing.uid),'伙伴配置已更新')};
  preview();
 }
 const types=Object.keys(E.berryBase),favorites=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
@@ -6594,12 +6872,13 @@ function environment(a){
  ${bool('好露营券','camp',d.camp)}</div><div id="te-fruit"></div>
  <h4>活力与收取</h4><div class="tm-fields">
  <label>起床时间<input type="time" id="te-wake" value="${time(d.wake)}" required></label>
- ${number('睡眠时长 · 小时','sleepHours',d.sleepHours,0,24,.25)}
- ${number('清醒时收取间隔 · 小时','checkHours',d.checkHours,.25,24,.25)}
+ ${number('睡眠时长 · 小时','sleepHours',hours(d.sleepHours),0,24,'any')}
+ ${number('清醒时收取间隔 · 小时','checkHours',hours(d.checkHours),.25,24,'any')}
  ${field('默认背包模式','inventory',options(A.inventoryModes,d.inventory))}
  ${field('活力模式','dynamicEnergy',options({1:'按时间与回复变化',0:'固定活力'},+d.dynamicEnergy))}
- ${number('起始或固定活力 %','startEnergy',d.dynamicEnergy?d.startEnergy:d.energy,0,150)}
+ ${number('起始或固定活力 %','startEnergy',d.startEnergy,0,150,'any')}
  ${bool('技能计入保底','pityMode',d.pityMode)}</div>
+ <p>收取间隔最短 15 分钟（0.25 小时）。动态模式支持在伙伴详情中单独指定起始活力。固定模式全队使用同一数值。</p>
  <p>始终满包时，常规帮忙只收树果，不采食材、不触发技能。无上限时忽略容量。</p>
  ${team().members.some(h=>h.inventory)?bool('将单独设置的 '+team().members.filter(h=>h.inventory).length+' 只伙伴也改为跟随队伍','reset-bags',false):''}
  <details><summary>活动加成与已解锁食材</summary>
@@ -6634,7 +6913,9 @@ function collect(){
  if(!by('env').reportValidity())return false;
  draft.unlockedFoods=M.keys.filter(k=>by('unlock'+k).checked).map(Number);
  if(!draft.unlockedFoods.length){by('unlocked').closest('details').open=true;by('unlock1').focus();by('unlock1').setCustomValidity('请至少选择一种食材');by('unlock1').reportValidity();by('unlocked').onchange=()=>by('unlock1').setCustomValidity('');return false}
- for(const k of ['map','bonus','berryBonus','foodBonus','sleepHours','checkHours','startEnergy','skillBoost'])draft[k]=+by(k).value;
+ for(const k of ['map','bonus','berryBonus','foodBonus','startEnergy','skillBoost'])draft[k]=+by(k).value;
+ // Preserve exact minute fractions unless the duration itself has changed.
+ for(const k of ['sleepHours','checkHours'])if(hours(draft[k])!==+by(k).value)draft[k]=+by(k).value;
  draft.dynamicEnergy=!!+by('dynamicEnergy').value;draft.energy=draft.startEnergy;
  draft.camp=by('camp').checked;draft.pityMode=by('pityMode').checked;draft.inventory=by('inventory').value;
  draft.wake=parse(by('wake').value);draft.meals=[0,1,2].map(i=>+by('meal'+i).value);
@@ -6648,18 +6929,18 @@ function move(step){
  close();edit(()=>{[ids[j],ids[j+step]]=[ids[j+step],ids[j]]});
 }
 function recommend(){
- modal('智能补位',`<p>保留当前成员，逐一试算候选加入后全队的原料日能量变化。满员时试算替换，轮换中的同一成员会一并更新。</p>
+ modal('智能补位',`<p>按快速估算比较候选加入前后的原料日能量，选用后按全天活力重新计算。满员时试算替换，轮换中的同一成员会一并更新。</p>
  <div class="tm-fields">${field('候选来源','source',options({box:'我的盒子',dex:'图鉴 · 中性 Lv.60'},getAtlasHelpers().length?'box':'dex'))}
  ${field('目标位置','target',(line().idx.length<5&&team().members.length<10?opt(-1,'空位',-1):'')+line().idx.map(i=>opt(i,'替换 '+team().members[i].name)).join(''))}</div><div id="te-list"></div>`);
  function run(){
    replace=+by('target').value;
    if(!by('target').options.length){by('list').textContent='已达 10 只上限，请从候补中选择。';return}
    const current=team(),deck=by('source').value==='box'?getAtlasHelpers().filter(h=>!current.members.some(r=>r.uid===h.uid)):AtlasDex;
-   const base=A.data.totals.total;
+   const base=sim(current,true).totals.total;
    matches=deck.map(h=>{
      const alt=clone(current), m=newMember(h.id,h.config,h.uid,h.name);
      if(replace<0)alt.sessions[A.slot].idx.push(alt.members.push(m)-1);else alt.members[replace]=m;
-     const r=sim(alt);
+     const r=sim(alt,true);
      return {...m,delta:r.totals.total-base};
    }).sort((a,b)=>b.delta-a.delta).slice(0,6);
    by('list').innerHTML=matches.map((h,i)=>`<div class="tm-row tm-candidate"><div class="tm-opts">${img(h.id,38)}${esc(h.name)}</div><div class="tm-opts"><b>${h.delta>0?'+':''}${f(h.delta)}</b>${btn('choose','选用',i)}</div></div>`).join('')||'<p>盒子中暂无可用候选，可切换到图鉴。</p>';
@@ -6673,27 +6954,29 @@ Object.assign(actions,{
      if(reserve||replace>=0&&!line().idx.includes(replace)||replace<0&&line().idx.length>=5){start(h.idx);return}
      close();edit(()=>{if(replace<0)line().idx.push(h.idx);else line().idx[line().idx.indexOf(replace)]=h.idx},'阵容已更新');return
    }
-   if(add(newMember(h.id,h.config,h.uid,h.name,h.inventory),replace,reserve))close();
+   if(add(newMember(h.id,h.config,h.uid,h.name,h.inventory,h.startEnergy),replace,reserve))close();
  },
  rated:()=>{const {id,config}=getRating();if(add(newMember(id,config),replace,reserve))close()},
  remove:()=>{close();edit(t=>discard(t,active),'已从所有时段移除该伙伴')},
- double:()=>{if(add(newMember(editing.id,editing.config,undefined,editing.name,editing.inventory),-1,line().idx.length===5))close()},
- left:()=>move(-1),right:()=>move(1),shareone:()=>{if(by('member').reportValidity())A.shareMember(active,newMember(editing.id,editing.config,undefined,editing.name,editing.inventory))},
+ double:()=>{if(by('member').reportValidity()&&add(editedMember(),-1,line().idx.length===5))close()},
+ left:()=>move(-1),right:()=>move(1),shareone:()=>{if(by('member').reportValidity())A.shareMember(active,editedMember())},
  inspect:()=>{
    if(!by('member').reportValidity())return;
    const t=team(),v=A.periodView;
    const party=(line().idx.includes(active)?line():t.sessions.find(s=>s.idx.includes(active)))?.idx||[];
    const hb=party.filter(i=>i!==active&&A.data.members[i].active.includes('helperBonus')).length;
    const fullBag=(editing.inventory||t.env.inventory)==='full'&&E.canFullBag(dex.get(editing.id));
-   close();revision={t,row:t.members[active],i:active,id:editing.id,name:editing.name,inventory:editing.inventory,uid:editing.uid};
-   visitRating(editing.id,{...editing.config,...props(t.env,A.fields),energy:t.env.startEnergy,hb,fullBag,hours:v.hours},editing.uid)
+   close();revision={t,row:t.members[active],i:active,id:editing.id,name:editing.name,inventory:editing.inventory,uid:editing.uid,startEnergy:editing.startEnergy};
+   const energy=t.env.dynamicEnergy?editing.startEnergy??t.env.startEnergy:t.env.startEnergy;
+   visitRating(editing.id,{...editing.config,...props(t.env,A.fields),energy,hb,fullBag,hours:v.hours},editing.uid)
  },
  form:id=>{
+   if(!by('member').reportValidity())return;
    const before=dex.get(editing.id),p=dex.get(id),c=editing.config;
    const diff=E.defaultConfig(p).evolutions-E.defaultConfig(before).evolutions;
-   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory);member();
+   editing=newMember(id,{...c,evolutions:+c.evolutions+diff,skillLevel:+c.skillLevel+diff},undefined,editing.name===before.name?p.name:editing.name,editing.inventory,editing.startEnergy);member();
  },
- savebox:()=>{if(!by('member').reportValidity())return;const uid=saveAtlasHelper(editing.id,editing.config,undefined,editing.name);if(uid){close();edit(t=>t.members[active]=newMember(editing.id,editing.config,uid,editing.name,editing.inventory),'已关联新存档')}},
+ savebox:()=>{if(!by('member').reportValidity())return;const uid=saveAtlasHelper(editing.id,editing.config,undefined,editing.name);if(uid){close();edit(t=>t.members[active]=editedMember(uid),'已关联新存档')}},
  'foods-all':()=>{M.keys.forEach(k=>by('unlock'+k).checked=true);by('unlock1').setCustomValidity('')},
  settings:()=>environment(team().env),pull:()=>{const cfg=getRating().config;environment(env({...team().env,...props(cfg,A.fields),startEnergy:cfg.energy}))},
  push:()=>{if(!collect())return;const cur=getRating();openRating(cur.id,{...cur.config,...props(env(draft),A.fields)});close();edit(t=>t.env=env(draft),'已同步到个体评级')},
@@ -7075,7 +7358,7 @@ Object.assign(actions,{
          const was=s.idx, list=[];
          for(const ids of swaps(was,n)){
            s.idx=ids;
-           const b=sim(t);
+           const b=sim(t,true);
            list.push({ids,b,score:A.periodView.id==='whistle'?power(t,b):b.totals.total});tests++;
            if(performance.now()-last>18){
              if(canceled())return;
@@ -7089,7 +7372,7 @@ Object.assign(actions,{
          let winner=was;
          for(const r of list.slice(0,t.cooked?4:1)){
            s.idx=r.ids;
-           const score=power(t,r.b);
+           const score=power(t);
            if(score>candidate+.01){candidate=score;winner=r.ids}
            if(performance.now()-last>18){await rest();last=performance.now();if(canceled())return}
          }
@@ -7190,14 +7473,14 @@ const el=k=>document.getElementById('ts-'+k);
 const own=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const ok=test=>{if(!test)throw Error('格式或数据有误')};
 const words=(v,n)=>{ok(typeof v==='string'&&v.length<=n);return v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim()};
-const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,config:m.config});
+const localMember=m=>({id:m.id,name:m.name,inventory:m.inventory,startEnergy:m.startEnergy,config:m.config});
 const localTeam=t=>({name:t.name,members:t.members.map(localMember),env:t.env,cook:t.cook,sessions:t.sessions,cooked:t.cooked,sundayCooked:t.sundayCooked});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(a,b)=>Object.fromEntries(Object.entries(a).filter(([k,v])=>!same(v,b[k])));
 // Keep URLs short without any remote shortener. The backup format retains every field.
 function pack(m) {
  const p=dex.get(m.id);
- return {id:m.id,inventory:m.inventory,name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
+ return {...localMember(m),name:m.name===p.name?undefined:m.name,config:diff(m.config,E.defaultConfig(p))};
 }
 function encode(t,m) {
  const data=m?{v:1,member:pack(m)}:{v:1,team:{...localTeam(t),members:t.members.map(pack),env:diff(t.env,A.env()),cook:diff(t.cook,A.M.normalize())}};
@@ -7244,7 +7527,8 @@ function member(m) {
  const p=dex.get(m.id),cfg=E.defaultConfig(p);
  optionsFor(m.config,cfg);
  ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory);
+ ok(m.startEnergy===undefined||(Number.isFinite(m.startEnergy)&&m.startEnergy>=0&&m.startEnergy<=150));
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory,m.startEnergy);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -7261,8 +7545,14 @@ function unpack(t){
    ok(Array.isArray(x.idx)&&x.idx.length<=5&&new Set(x.idx).size===x.idx.length&&x.idx.every(j=>Number.isInteger(j)&&j>=0&&j<members.length));
  });
  ok(typeof t.cooked==='boolean'&&(t.sundayCooked===undefined||typeof t.sundayCooked==='boolean'));
- const normalized=A.squad({members,name:words(t.name,28),sessions,env:{...defaults,...t.env},cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
- for(const key of ['env','cook'])for(const k of Object.keys(t[key]))ok(same(t[key][k],normalized[key][k]));
+ // Older AS1 exports kept the rating energy separately, even for dynamic teams.
+ const env={...defaults,...t.env};
+ ok(env.energy>=0&&env.energy<=150);
+ if(!env.dynamicEnergy&&t.env.startEnergy===undefined)env.startEnergy=env.energy;
+ const normalized=A.squad({members,name:words(t.name,28),sessions,env,cook:{...cooking,...t.cook},cooked:t.cooked,sundayCooked:t.sundayCooked});
+ for(const key of ['env','cook'])for(const k of Object.keys(t[key])){
+   if(key!=='env'||k!=='energy')ok(same(t[key][k],normalized[key][k]));
+ }
  return normalized;
 }
 function parse(text){
@@ -7273,7 +7563,7 @@ function parse(text){
  ok(Array.isArray(teams)&&teams.length>0);
  return {teams:teams.map(unpack)};
 }
-const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div><b>'+esc(m.name)+'</b><small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+'</small></div></div>';
+const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div><b>'+esc(m.name)+'</b><small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+(m.startEnergy==null?'':' · 起始活力 '+m.startEnergy+'%')+'</small></div></div>';
 const row=t=>'<div class="ts-team"><div><b>'+esc(t.name)+'</b><small>'+esc(E.maps[t.env.map]?.name||'自选喜好')+' · '+t.members.length+' 只 · '+t.sessions.length+' 个时段</small></div><div>'+t.members.map(m=>img(m.id,36)).join('')+'</div></div>';
 const action=(id,label,primary)=>btn('ts'+id,label,'',primary?'tm-primary':'');
 const alert='<p id="ts-alert" class="ts-alert" role="status"></p>';
@@ -7490,6 +7780,241 @@ function open(){
  render();
 }
 A.actions.night=open;
+})();
+
+;
+/* team-vitality.js */
+// The 24-hour report stays on its own time scale in week and Sunday views.
+(() => {
+ 'use strict';
+ const A=TeamUI,{tm,team,clock,f,esc,img}=A,root=tm('vitality');
+ const find=id=>root.querySelector('#tv-'+id);
+ const labels={start:'起床',before:'结算前',meal:'用餐后',collect:'收取后',bed:'睡前收取后',shift:'换班后',preWake:'次晨醒前',wake:'睡眠回复后',morning:'次晨收取后',tick:''};
+ const icon=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+ const pulse=icon('<path d="M2 12h5l3-9 4 18 3-9h5"/>');
+ const sun=icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>');
+ const moon=icon('<path d="M20.5 14.5A9 9 0 0 1 9.5 3.4a9 9 0 1 0 11 11.1Z"/><path d="M17 3v6m-3-3h6"/>');
+ const colors=['#435cda','#058273','#cf6b16','#8853c4','#ca4770','#228cb6','#a25034','#657927','#ad48a7','#486068'];
+ const mins=h=>Math.round(h*60);
+ const length=m=>(Math.floor(m/60)?Math.floor(m/60)+' 小时':'')+(m%60?' '+(m%60)+' 分钟':m?'':'0 分钟');
+ const pct=x=>x==null?'候补':f(x,1)+'%';
+ const minute=s=>{const [h,m]=s.split(':').map(Number);return 60*h+m};
+ const color=i=>i<0?'#3055ca':colors[i];
+ let previous,current,who=-1,trial=-1,focusTime=null,focusKind=null,lastTeam;
+ function display(){
+   const data=A.data,t=team(),env=t.env,whistle=A.periodView.id==='whistle';
+   root.hidden=whistle;
+   if(whistle||data===previous)return;
+   previous=data;
+   if(lastTeam!==t){who=-1;trial=-1;lastTeam=t;focusTime=null}
+   const {members,vitality:v}=data,active=members.filter(m=>m.activeHours>0);
+   if(!active.length){root.innerHTML='<h3>全天活力曲线</h3><p>先让至少一位伙伴出场，就能查看从起床到次晨的活力。</p>';return}
+   if(!active.some(m=>m.index===who))who=-1;
+   if(!env.dynamicEnergy)trial=-1;
+   const every=mins(env.checkHours),bed=clock(24-env.sleepHours),wake=clock(0);
+   const singles=v.single.reduce((s,r)=>s+r.hits,0);
+   const hasSingle=singles>0||active.some(m=>/活力疗愈S|负电|月光/.test(m.skillName));
+   root.innerHTML=`<div class="tv-head"><h3 id="tv-title">${pulse}全天活力曲线</h3>
+    <div id="tv-mode"></div></div>
+    <div class="tv-grid">
+     <form id="tv-form">
+       <div class="tv-times"><label>${sun}起床<input type="time" id="tv-wake" required value="${wake}"></label>
+       <label>${moon}入睡<input type="time" id="tv-bed" required value="${bed}"></label></div>
+       <div id="tv-length"></div>
+       <label for="tv-every">清醒时每隔多久上线收取</label>
+       <div class="tv-presets">${[30,60,120,180].map(m=>`<button type="button" data-minutes="${m}">${m===30?'30 分':(m/60)+' 小时'}</button>`).join('')}</div>
+       <div class="tv-custom"><label><input id="tv-every" type="number" required inputmode="numeric" min="15" max="1440" step="1" value="${every}">分钟</label><button class="tm-primary" type="submit">更新曲线</button></div>
+       <div class="tv-hint" id="tv-plan"></div>
+       ${env.dynamicEnergy?'':`<button class="tv-switch" data-tm="tvDynamic" type="button">当前活力固定 · 改用动态模拟</button>`}
+     </form>
+     <div class="tv-main">
+       <div id="tv-roster" class="tv-roster"></div>
+       <div id="tv-plot"></div>
+       <div id="tv-detail"></div>
+     </div>
+    </div>
+    <div id="tv-stats"></div>
+    <div id="tv-range-note"></div><div id="tv-history"></div>
+    ${hasSingle&&env.dynamicEnergy?singleReport(active,v,singles):''}
+    <details class="tv-help"><summary>单奶怎么选人？查看活力与收取规则</summary>
+      <p><b>单奶选人</b>　普通活力疗愈 S 可以选中自己。<a href="https://www.pokemonsleep.net/zh/news/333233323437383534383636393233353231/" target="_blank" rel="noopener noreferrer">官方说明</a>确认偏向活力最低者。按<a href="https://wikiwiki.jp/poke_sleep/検証/げんきエールの対象" target="_blank" rel="noopener noreferrer">社区待验证假说</a>，五人中唯一最低者约有 70% 机会被选，其他各约 7.5%。模型把 62.5% 分给并列最低者，其余 37.5% 全员均分。每次只回一人，双发时按回复后的活力重选。</p>
+      <p><b>特殊技能</b>　蹭蹭脸颊只给受疗者判定额外发动，每名队员在同一批最多获得一次，不继续连锁。月光先自疗，按 45% 估计额外单奶。负电需要另一位正电或负电伙伴。上述额外单奶按均匀随机估算。治愈波动选两位不同伙伴，单人时只回一次。</p>
+      <p><b>活力与效率</b>　动态模式从起床收取后的设定值出发。上场每 10 分钟减 1，睡觉也消耗，实际回复后重新计时。活力超过 80% 时帮忙最快。餐食按当前活力回复 1–9 点，技能受目标性格影响，最高 150%。在伙伴卡片可单独设起始活力。</p>
+      <p><b>收取与睡眠</b>　从起床起每隔设定时间收取，睡前、清醒换班时额外收取，重合只算一次。用餐不自动收取。白天换班和三餐沿用起床后偏移，睡着后暂停定时收取。次晨按成人单段睡眠估算 ${v.score} 分，先结算睡眠回复，再发动夜间蓄积。睡眠回复以 100% 为上限，持有活力回复奖励的伙伴本人为 105%，每层按全队回复量 +14% 估算。</p>
+      <p><b>蓄积与误差</b>　普通伙伴至多存 1 次，技能与全能专长 2 次。正常背包按平均掉落估算容量，刚满后最多另计 4 次技能判定。始终满包无常规触发。动态模式按技能率和保底设置模拟，初始保底进度抽样，同批收取顺序随机。未公开的日内概率调整无法精确还原。周报沿用同一日程。<a href="https://wikiwiki.jp/poke_sleep/げんき" target="_blank" rel="noopener noreferrer">活力资料</a> · <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">主技能资料</a></p>
+    </details>`;
+   const form=find('form'),period=find('every');
+   function duration(){
+     const d=(minute(find('wake').value)-minute(find('bed').value)+1440)%1440;
+     return d===0&&env.sleepHours===24?1440:d;
+   }
+   function draft(){
+     const n=duration(),valid=Number.isFinite(n);
+     find('length').textContent=valid?'睡眠 '+length(n)+'  ·  清醒 '+length(1440-n):'请填写完整作息';
+     const changed=bed!==find('bed').value||wake!==find('wake').value||+period.value!==every;
+     for(const b of form.querySelectorAll('[data-minutes]'))b.setAttribute('aria-pressed',String(+b.dataset.minutes===+period.value));
+     find('plan').textContent=changed?'更新后会保存作息，并重算队伍产出。':'睡前收取，睡眠期间暂停，次晨结算。';
+   }
+   form.oninput=draft;
+   form.onclick=e=>{if(e.target.dataset.minutes){period.value=e.target.dataset.minutes;draft()}};
+   form.onsubmit=e=>{
+     e.preventDefault();
+     const sleep=duration()/60,wakeTime=minute(find('wake').value)/60,check=+period.value/60;
+     focusTime=null;
+     A.edit(a=>{a.env=A.env({...a.env,wake:wakeTime,sleepHours:sleep,checkHours:check})},'已更新全天活力与队伍产出');
+     find('form')?.querySelector('[type=submit]')?.focus({preventScroll:true});
+   };
+   draft();
+   current={members,v,active,env};
+   draw();
+ }
+ function singleReport(active,v,total){
+   const lost=v.single.reduce((n,x)=>n+x.waste,0);
+   return `<details id="tv-single" open><summary>单奶去向 <span>日均 ${f(total,2)} 次 · 溢出 ${f(lost,1)} 点</span></summary>
+    <div class="tv-targets">${active.map(m=>{
+      const r=v.single[m.index];
+      return `<div style="--member:${color(m.index)}"><div>${img(m.id,29)}<b>${esc(m.name)}</b></div>
+        <i><i style="width:${total?100*r.hits/total:0}%"></i></i>
+        <strong>${f(r.hits,2)} 次</strong><span>实回 ${f(r.received,1)} 点</span><small>没被选中 ${pct(r.missed*100)}</small></div>`;
+    }).join('')}</div>
+    <div class="tv-hint">按 ${v.size} 次模拟的平均值统计，含次晨收取。色条为被选次数占比，不计群疗、自疗和双目标回复。${total?'':'这组配置没有触发单奶。'}</div>
+   </details>`;
+ }
+ function draw(){
+   const {members,v,active,env}=current,pts=v.points;
+   const j=who===-1?members.length:who,focus=members[who],ink=color(who);
+   const value=(pt,k=j)=>pt?(trial<0?pt.values:pt.trials[trial])[k]:null;
+   const x=t=>t*100/1440,y=e=>100-e/1.5;
+   const position=(t,e)=>x(t).toFixed(3)+' '+y(e).toFixed(3);
+   const bed=pts.find(p=>p.kind==='bed')||(v.awake===1440?pts.at(-1):pts[0]);
+   const before=pts.find(p=>p.kind==='preWake');
+   const end=pts.at(-1);
+   const dynamic=env.dynamicEnergy;
+   find('mode').innerHTML=dynamic?`<div class="tm-switch"><button type="button" data-trial="-1" aria-pressed="${trial<0}">平均走势</button><button type="button" data-trial="${trial<0?0:(trial+1)%v.preview}" aria-pressed="${trial>=0}">${trial<0?'模拟一天':'换一天 ↻'}</button></div>`:'<small>固定活力</small>';
+   const options=[{index:-1,name:'全队'},...active];
+   find('roster').innerHTML=options.map(m=>`<button type="button" data-focus="${m.index}" style="--member:${color(m.index)}" aria-pressed="${who===m.index}">${m.index<0?'':img(m.id,25)}<span>${esc(m.name)}</span></button>`).join('');
+   function path(k){
+     let d='',open=false;
+     for(const p of pts){
+       const e=value(p,k);
+       if(e==null){open=false;continue}
+       d+=(open?'L':'M')+position(p.t,e);open=true;
+     }
+     return d;
+   }
+   const line=path(j);
+   const full=pts.every(p=>value(p)!=null);
+   const ticks=[0,6,12,18,24];
+   const markers=v.visits.filter(p=>p.t<1440);
+   const marks=markers;
+   find('plot').innerHTML=`<div class="tv-legend" style="--tone:${ink}"><span><i></i>${trial<0?(dynamic?'均值 · '+v.size+' 次':'固定值'):'单日样本 '+(trial+1)}</span><span class="tv-night">${moon}睡眠</span><span class="tv-visit">收取</span><span class="tv-meal">用餐</span></div>
+   <div class="tv-graph" style="--tone:${ink}">
+     <div class="tv-sleep" style="left:${x(v.awake)}%">${v.awake<1100?moon+' '+length(1440-Math.round(v.awake)):''}</div>
+     ${[0,40,80,100,150].map(n=>`<div class="tv-gridline tv-l${n}" style="top:${y(n)}%"><span>${n}%</span></div>`).join('')}
+     <svg class="tv-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+       <defs><linearGradient id="tv-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity=".25"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient></defs>
+       ${full?`<path d="${line}L100 100L0 100Z" fill="url(#tv-shade)"/>`:''}
+       ${marks.map(p=>`<path d="M${x(p.t)} 0V100" class="tv-dash"/>`).join('')}
+       ${who>=0?`<path class="tv-ref" d="${path(members.length)}"/>`:''}
+       <path d="${line}" class="tv-line" stroke="${ink}"/>
+     </svg>
+     ${marks.map(p=>`<i class="tv-vmark" style="left:${x(p.t)}%"></i>`).join('')}
+     ${pts.filter(p=>p.kind==='meal').map(p=>`<i class="tv-mmark" style="left:${x(p.t)}%"></i>`).join('')}
+     ${ticks.map(h=>`<span class="tv-tick tv-t${h}" style="left:${100*h/24}%">${clock(h)}</span>`).join('')}
+     <i id="tv-cursor"><i></i></i>
+     <div tabindex="0" id="tv-touch" role="slider" aria-label="查看各时刻活力" aria-valuemin="0" aria-valuemax="${pts.length-1}"></div>
+   </div>`;
+   const high=focus?v.single[who].high:v.single.reduce((s,r)=>s+r.high,0)/active.length;
+   const low=focus?v.single[who].low:v.single.reduce((s,r)=>s+r.low,0)/active.length;
+   find('range-note').textContent=(focus?focus.name:'出场伙伴人均')+' · 日均高于 80% 共 '+length(mins(high))+'，不高于 40% 共 '+length(mins(low));
+   const history=find('history');
+   const open=history.querySelector('details')?.open;
+   const rows=trial<0?[]:v.visits.flatMap(q=>q.logs[trial].filter(a=>a.single).map(a=>{
+     const n=pts.findIndex(p=>p.t===q.t&&['collect','morning','bed'].includes(p.kind));
+     const label=q.t===1440?'次晨 ':q.t===v.awake?'睡前 ':'';
+     return `<button type="button" data-probe="${n}"><time>${label}${clock(q.t/60)}</time>
+      <span>${esc(members[a.from].name)} → ${esc(members[a.to].name)}</span>
+      <b>${pct(a.fromEnergy)} → ${pct(a.fromEnergy+a.gain)}${a.waste>0.01?' · 溢出 '+f(a.waste,1):''}</b></button>`;
+   }));
+   history.innerHTML=trial<0||!singlesAvailable(v)?'':`<details ${open?'open':''}><summary>单日样本 ${trial+1} · 单奶记录（${rows.length} 次）</summary>
+     ${rows.join('')||'<p>本次模拟无人触发单奶，试试换一天。</p>'}</details>`;
+   history.onclick=e=>{
+     const b=e.target.closest('[data-probe]');
+     if(b){probe(+b.dataset.probe);target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})}
+   };
+   const detail=find('detail');
+   detail.innerHTML=`<div class="tv-probe">
+    <button id="tv-prev" type="button" aria-label="上个事件">‹</button><div id="tv-read" aria-live="polite"></div>
+    <button id="tv-next" type="button" aria-label="下个事件">›</button>
+    </div><div id="tv-values"></div><div id="tv-log"></div>`;
+   const stats=[['起床',pts[0]],['入睡',bed],['次晨醒前',before],['次晨收取后',end]];
+   find('stats').innerHTML=stats.map(([label,p])=>`<button type="button" data-at="${pts.indexOf(p)}"><span>${label}</span><b>${pct(value(p))}</b></button>`).join('');
+   const target=find('touch'),cursor=find('cursor');
+   let index;
+   const eventIdx=pts.flatMap((p,i)=>p.kind==='tick'||p.kind==='before'?[]:[i]);
+   function probe(n){
+     n=Math.min(pts.length-1,Math.max(0,n));
+     if(n===index)return;
+     index=n;
+     const p=pts[n],e=value(p);
+     focusTime=p.t;focusKind=p.kind;
+     cursor.style.left=x(p.t)+'%';cursor.firstElementChild.hidden=e==null;
+     cursor.firstElementChild.style.top=y(e)+'%';
+     const time=clock(p.t/60),label=labels[p.kind];
+     target.setAttribute('aria-valuenow',n);
+     target.setAttribute('aria-valuetext',time+' '+label+' '+pct(e));
+     find('read').innerHTML=`<b>${time}</b> <span>${label||'活力'}</span> <strong style="color:${ink}">${pct(e)}</strong>`;
+     find('prev').disabled=!n;find('next').disabled=n===pts.length-1;
+     find('values').innerHTML=active.filter(m=>value(p,m.index)!=null).map(m=>`<span title="${esc(m.name)}">${img(m.id,23)}${pct(value(p,m.index))}</span>`).join('');
+     const event=v.visits.find(q=>q.t===p.t&&['bed','collect','morning'].includes(p.kind));
+     let note=focus?'虚线为全队平均活力。':'轻点曲线或用左右箭头查看收取与回复。';
+     if(event&&trial>=0){
+       const list=event.logs[trial].filter(a=>a.single);
+       note=list.length?list.map(a=>`${esc(members[a.from].name)} → ${esc(members[a.to].name)} <b>+${f(a.gain,1)}</b>`).join('　'):'本次收取未触发单奶。';
+     }else if(event&&singlesAvailable(v))note='平均单奶 '+f(event.singles,2)+' 次 · 模拟一天查看去向';
+     else if(p.kind==='wake')note='睡眠回复已结算，尚未收取夜间技能。';
+     else if(p.kind==='preWake')note='还未结算睡眠回复和夜间技能。';
+     find('log').innerHTML=note;
+   }
+   const nearest=time=>{
+     let n=0;
+     for(let i=1;i<pts.length;i++)if(Math.abs(time-pts[i].t)<=Math.abs(time-pts[n].t))n=i;
+     return n;
+   };
+   const selectTime=e=>{
+     const box=target.getBoundingClientRect();
+     probe(nearest(1440*(e.clientX-box.left)/Math.max(box.width,1)));
+   };
+   target.onpointerdown=e=>{target.setPointerCapture?.(e.pointerId);selectTime(e)};
+   target.onpointermove=e=>{if(e.buttons||e.pointerType==='mouse')selectTime(e)};
+   target.onkeydown=e=>{
+     const key={ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,Home:0,End:pts.length-1}[e.key];
+     if(Number.isInteger(key)){e.preventDefault();probe(key)}
+   };
+   find('prev').onclick=()=>probe(eventIdx.filter(i=>i<index).at(-1)??0);
+   find('next').onclick=()=>probe(eventIdx.find(i=>i>index)??pts.length-1);
+   find('stats').onclick=e=>{const b=e.target.closest('[data-at]');if(b)probe(+b.dataset.at)};
+   const same=pts.findIndex(p=>p.t===focusTime&&p.kind===focusKind);
+   probe(focusTime==null?pts.indexOf(bed):same>=0?same:nearest(focusTime));
+ }
+ function singlesAvailable(v){return v.single.some(x=>x.hits>0)}
+ root.addEventListener('click',e=>{
+   const b=e.target.closest('button');
+   if(!b)return;
+   if(b.dataset.focus!==undefined){
+     who=+b.dataset.focus;draw();
+     find('roster').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   }else if(b.dataset.trial!==undefined){
+     trial=+b.dataset.trial;
+     if(trial>=0&&singlesAvailable(current.v)){
+       const visit=current.v.visits.find(q=>q.logs[trial].some(a=>a.single));
+       if(visit){focusTime=visit.t;focusKind=visit.t===1440?'morning':visit.t===current.v.awake?'bed':'collect'}
+     }
+     draw();find('mode').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   }
+ });
+ A.actions.tvDynamic=()=>A.edit(t=>{t.env.dynamicEnergy=true},'已启用动态活力');
+ A.vitality=display;
 })();
 
 ;

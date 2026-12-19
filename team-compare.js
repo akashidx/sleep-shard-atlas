@@ -114,7 +114,7 @@
          const was=s.idx, list=[];
          for(const ids of swaps(was,n)){
            s.idx=ids;
-           const b=sim(t);
+           const b=sim(t,true);
            list.push({ids,b,score:A.periodView.id==='whistle'?power(t,b):b.totals.total});tests++;
            if(performance.now()-last>18){
              if(canceled())return;
@@ -128,7 +128,7 @@
          let winner=was;
          for(const r of list.slice(0,t.cooked?4:1)){
            s.idx=r.ids;
-           const score=power(t,r.b);
+           const score=power(t);
            if(score>candidate+.01){candidate=score;winner=r.ids}
            if(performance.now()-last>18){await rest();last=performance.now();if(canceled())return}
          }
