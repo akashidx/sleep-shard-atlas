@@ -194,13 +194,28 @@
    }));
    article.append(header,desc,detail,row);return article;
  }
+ let boxDirty=true;
+ const refreshBox=new MutationObserver(()=>{
+   if(boxDirty&&!$('box').closest('[hidden]')) render();
+ });
+ for(const panel of [$('box'),$('lab')])refreshBox.observe(panel,{attributes:true,attributeFilter:['hidden']});
  function render(){
-   const grid=el('grid');grid.replaceChildren();
    el('count').textContent=items.length;el('controls').hidden=!items.length;el('export').disabled=!items.length;
    for(const k of picked)if(!items.some(t=>t.uid===k))picked.delete(k);
+   // A saved box can contain hundreds of builds. Other tabs need only its count.
+   if($('box').closest('[hidden]')){boxDirty=true;return}
+   boxDirty=false;
+   const grid=el('grid');grid.replaceChildren();
    const q=el('query').value.trim().toLowerCase(),order=el('order').value;
    const shown=items.filter(t=>(t.name+mons.get(t.id).name+mons.get(t.id).english).toLowerCase().includes(q));
-   if(order!=='recent')shown.sort((a,b)=>(result(b)[order]??-1)-(result(a)[order]??-1));
+   if(order!=='recent'){
+     // Ordinary output metrics don't require enumerating same-species combinations.
+     const values=new Map(shown.map(item=>{
+       const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24});
+       return [item,score[order]??-1];
+     }));
+     shown.sort((a,b)=>values.get(b)-values.get(a));
+   }
    for(const t of shown.slice(0,limit))grid.append(card(t));
    el('more').hidden=shown.length<=limit;
    if(!shown.length){
@@ -244,6 +259,10 @@
      if(save([...extras,...items]))message('已导入 '+extras.length+' 只伙伴，原有记录已保留。',()=>{window.detachRating?.();save(before)});
    }catch{message('无法导入。请选择从眠岛手记导出的盒子 JSON 文件。')}
  };
- document.addEventListener('atlas:rating',compare);
+ document.addEventListener('atlas:rating',()=>{
+   if(!picked.size)return;
+   if($('box').closest('[hidden]'))boxDirty=true;
+   else compare();
+ });
  render();
 })();

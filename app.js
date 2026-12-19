@@ -11,7 +11,7 @@
     '<path d="m2 13 4-5 3 4 4-7 6 8M5 15h13m-15 3h9m4 0h5m-9-7 2 1 2-1"/>',
     '<path d="M3 18V9h3l1 3 4-3v3l5-3v9Zm12-6 1-7h3l1 13h-4M5 15h2m3 0h2m5-12 2-1"/>',
     '<path d="M2 8h6l-2 4 3 3H3m19-8h-6l1 4-4 4h7m-9-4 2 2-3 3 1 2-4 2m-3-9h2m12-3h2"/>'
-    ,'<path d="m3 18 4-8 3 4 3-10 8 14ZM7 20h12m-8-9 2 2 2-2"/>' 
+    ,'<path d="m3 18 4-8 3 4 3-10 8 14ZM7 20h12m-8-9 2 2 2-2"/>'
   ];
   const int = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:0});
   const fixed = int;

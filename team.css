@@ -24,7 +24,7 @@
 #team .tm-switch button{background:none;border:0;padding:6px 12px;min-height:32px;color:var(--tm-sub);border-radius:9px}
 #team .tm-switch button[aria-pressed=true]{color:#294ebc;background:white;box-shadow:0 2px 5px #2947891c}
 #team #tm-select{max-width:245px;color:#25458f}
-.tm-hero{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;align-items:center;background:linear-gradient(112deg,#172f74fa,#25489af2 48%,#234291cd),url("./island-night.webp") center 45%/cover;border-radius:22px;color:white;padding:22px 30px;box-shadow:0 8px 24px #233d8710}
+.tm-hero{display:grid;grid-template-columns:1fr 1.25fr;gap:28px;align-items:center;background:linear-gradient(112deg,#172f74fa,#25489af2 48%,#234291cd),var(--atlas-night) center 45%/cover;border-radius:22px;color:white;padding:22px 30px;box-shadow:0 8px 24px #233d8710}
 #team .tm-hero .tm-switch{background:#ffffff1f}
 #team .tm-hero button{background:transparent;color:#eff5ff;padding:4px 12px;border:0;font-size:14px;min-height:28px}
 #team .tm-hero button[aria-pressed=true]{color:#233e8f;background:#fff}

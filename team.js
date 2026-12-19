@@ -336,5 +336,21 @@ const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tin
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};
-document.addEventListener('DOMContentLoaded',()=>{show();api.handleLink?.()});
+// Team extensions install their actions later in this same bundle.
+const startTeam=()=>{
+  // Loading the dex or opening search should not simulate 512 full days.
+  const watch=new MutationObserver(reveal);
+  function reveal(){
+    if(root.closest('[hidden]'))return;
+    watch.disconnect();
+    if(!report)show();
+  }
+  for(const panel of [root,root.closest('[data-atlas-view]')]){
+    watch.observe(panel,{attributes:true,attributeFilter:['hidden']});
+  }
+  reveal();
+  api.handleLink?.();
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startTeam,{once:true});
+else queueMicrotask(startTeam);
 })();

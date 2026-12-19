@@ -1,6 +1,6 @@
 #lab{--lab-top:132px;--lab-bar:75px;margin-bottom:26px}
 .nb-lab{min-height:clamp(132px,13.3vw,168px);margin-bottom:8px}
-.nb-lab:before{background:url("./island-night.webp") no-repeat 65% 30%/cover;filter:hue-rotate(18deg)}
+.nb-lab:before{background:var(--atlas-night) no-repeat 65% 30%/cover;filter:hue-rotate(18deg)}
 .nb-lab:after{background:linear-gradient(102deg,#0f2159ed,#263c9485 46%,#151e5112 83%)}
 .lb-sky{position:absolute;color:#fff7c0;width:40%;height:100%;top:0;right:2%;filter:drop-shadow(0 0 4px #ffff97);pointer-events:none}
 #lab-nav{display:flex;gap:6px;position:sticky;top:var(--lab-bar);padding:8px 0;z-index:10;background:#f3f6fc;box-shadow:0 5px 8px #f3f6fc66;margin:0 0 6px;align-items:center}

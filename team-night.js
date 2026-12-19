@@ -3,7 +3,7 @@
 const A=TeamUI,{f,esc,opt,dex}=A;
 const get=id=>document.getElementById(id);
 const at=k=>get('tn-'+k),finder=k=>get('finder-'+k);
-const sets={balanced:{shards:DATA,research:RESEARCH,combined:COMBINED},dozing:DOZING,snoozing:SNOOZING,slumbering:SLUMBERING};
+
 const maps=A.E.maps;
 const integer=s=>{
  const v=String(s).normalize('NFKC').trim();
@@ -29,6 +29,7 @@ function field(id,label,value,attrs=''){
 }
 const metric=(label,val)=>'<div><span>'+label+'</span><b>'+val+'</b></div>';
 function open(){
+ const sets={balanced:{shards:DATA,research:RESEARCH,combined:COMBINED},dozing:DOZING,snoozing:SNOOZING,slumbering:SLUMBERING};
  const base=Math.round(A.total()),home=A.team().env.map;
  const selected=maps[home]?home:+finder('island').value===8?10001:+finder('island').value;
  const type=finder('type').value,score=integer(finder('score').value);
@@ -112,5 +113,5 @@ function open(){
  };
  render();
 }
-A.actions.night=open;
+A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相遇曲线…');
 })();

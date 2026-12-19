@@ -19,6 +19,20 @@
     if(!entry)return;
     const pools=byPanel('pools'),hint=byPanel('hint');
     pools.replaceChildren();
+    const key=AtlasBoot.sleep[entry.sleep];
+    if(!AtlasBoot.has(key)){
+      hint.textContent='正在加载相遇概率…';
+      const target=entry;
+      AtlasBoot.need(key).then(()=>{
+        if(entry===target&&!body.hidden)renderMap();
+      },()=>{
+        if(entry!==target)return;
+        hint.textContent='相遇概率加载失败。';
+        const b=document.createElement('button');b.type='button';b.textContent='重试';b.onclick=renderMap;
+        pools.replaceChildren(b);
+      });
+      return;
+    }
     const text=energy.value.replace(/[,， ]/g,'');
     const n=Number(text),first=entry.series[0].rows;
     if(!/^\d+$/.test(text)||n>first.at(-1)[0]){

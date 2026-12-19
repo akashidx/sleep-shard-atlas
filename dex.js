@@ -48,7 +48,8 @@
         '" title="基础帮忙间隔"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>' + interval(p.seconds) + '</span>';
     }
   };
-  const image = (p, size = 88) => '<img loading="lazy" decoding="async" src="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
+  const observeGrid=AtlasBoot.listPhotos();
+  const image = (p, size = 88, lazy=false) => '<img loading="lazy" decoding="async" '+(lazy?'data-photo':'src')+'="' + art.pokemon[p.id] + '" alt="" width="' + size + '" height="' + size + '">';
   const compareIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-4-4m5 14H5l4 4"/></svg>';
   const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
 
@@ -89,10 +90,11 @@
     get('grid').innerHTML = matches.slice((page-1)*pageSize, page*pageSize).map(p =>
       '<article class="dex-card" style="--dex-tint:' + palettes[p.type] + '">' +
       '<button type="button" data-entry="' + p.id + '" aria-haspopup="dialog">' +
-        '<span class="dex-code">' + code(p) + '</span><span class="dex-orbit">' + image(p) + '</span>' +
+        '<span class="dex-code">' + code(p) + '</span><span class="dex-orbit">' + image(p,88,true) + '</span>' +
         '<strong>' + label(p) + '</strong><span class="dex-card-info"><span>' + p.specialty + '</span>' + metric(p) + '</span>' +
       '</button><button type="button" data-pick="' + p.id + '"></button></article>'
     ).join('');
+    observeGrid(get('grid'));
     updateSelection();
   }
 
@@ -342,10 +344,12 @@
     if (encounter) {
       sheet.close();
       navigate('encounter');
-      const select = document.getElementById('enc-species');
-      select.value = encounter;
-      select.dispatchEvent(new Event('change',{bubbles:true}));
-      requestAnimationFrame(() => document.querySelector('#encounter .enc-species')?.scrollIntoView({block:'start',behavior:'instant'}));
+      AtlasBoot.run('matches',()=>{
+        const select = document.getElementById('enc-species');
+        select.value = encounter;
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+        requestAnimationFrame(() => document.querySelector('#encounter .enc-species')?.scrollIntoView({block:'start',behavior:'instant'}));
+      });
     }
   }
   root.addEventListener('click',handleAction);

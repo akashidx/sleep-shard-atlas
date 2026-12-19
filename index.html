@@ -1,69 +1,248 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2"><link rel="preload" as="image" href="./island-night.webp" fetchpriority="high"><script>
-// Keep the first search or release-note request while the data bundles arrive.
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
+<!-- boot -->
+<script>
+window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=9dd0aa2ffe4d","rewards":"./atlas-rewards.js?v=73f266e19baa","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=633513dfee18","matches":"./atlas-matches.js?v=69027b33e1dc","search":"./atlas-search.js?v=0196adc29222","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+// This small bootstrap and navigation are inline so another tool can be opened
+// even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
   'use strict';
-  let pending='', failed=false, ready=false;
-  const banner=()=>document.getElementById('start-status');
-  function show(text, retry=false) {
-    const root=banner();
-    if(!root)return;
+  const urls = window.AtlasModules;
+  const deps = {
+    core:['art'], xp:['art'], rewards:['core'], events:['core'],
+    tools:['core','xp'], search:['tools','events'],
+    dozing:['core'], snoozing:['core'], slumbering:['core'],
+    matches:['core','dozing','snoozing','slumbering'], night:['matches','rewards']
+  };
+  const modules = {lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const main = view => modules[view] || 'rewards';
+  const fetched = new Set(), ready = new Set(), requests = new Map();
+  const get = id => document.getElementById(id);
+  const sleep = {'浅浅入眠':'dozing','安然入眠':'snoozing','深深入眠':'slumbering'};
+  let current=0, action=0, retry, delayed, activePanel;
+  function preload(key, low=false) {
+    if (fetched.has(key)) return;
+    if(!low)for (const dep of deps[key]||[]) preload(dep);
+    fetched.add(key);
+    if(!urls[key])return;
+    const link=document.createElement('link');
+    link.rel='preload';link.as='script';link.href=urls[key];
+    link.fetchPriority=low?'low':'high';
+    if(low){
+      link.onload=()=>setTimeout(warm,360);
+      link.onerror=()=>{fetched.delete(key);link.remove()};
+    }
+    document.head.appendChild(link);
+  }
+  // Warm one script at a time only after first use. Never execute an unopened
+  // calculator or compete for the first result on slow or metered connections.
+  const queue=['xp','tools','events','matches','dozing','snoozing','slumbering','rewards','core'];
+  function warm(){
+    const net=navigator.connection;
+    if(!queue.length||net?.saveData||/2g/.test(net?.effectiveType||''))return;
+    if(document.hidden||!get('atlas-loading').hidden||!get('start-status').hidden){
+      setTimeout(warm,1400);return;
+    }
+    while(queue.length&&fetched.has(queue[0]))queue.shift();
+    if(queue.length)preload(queue.shift(),true);
+  }
+  addEventListener('load',()=>setTimeout(warm,1100),{once:true});
+  // Preload all dependencies at once. Fetch order never determines execution order.
+  const id=location.hash.slice(1).split('/')[0];
+  const direct = /^(team|box|rating|strength|lab|rt-|tm-|lb-|sr-)/.test(id)?'tools':
+    /^xp-/.test(id)?'xp':/^enc-|^hunt$/.test(id)||(!id && new URLSearchParams(location.search).has('pokemon'))?'matches':
+    /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+  preload(direct);
+  if (id==='hunt') preload('rewards');
+  function need(key) {
+    if (requests.has(key)) return requests.get(key);
+    preload(key);
+    const job=Promise.all((deps[key]||[]).map(need)).then(()=>new Promise((ok,fail)=>{
+      if(!urls[key]){ready.add(key);ok();return}
+      const script=document.createElement('script');
+      script.src=urls[key];
+      script.fetchPriority='high';
+      let broken=false;
+      const runtime=e=>{if (e.filename===script.src) broken=true};
+      window.addEventListener('error',runtime);
+      script.onerror=()=>{
+        window.removeEventListener('error',runtime);
+        script.remove();
+        fail(Error('资料下载失败'));
+      };
+      script.onload=()=>{
+        window.removeEventListener('error',runtime);
+        if (broken) return fail(Object.assign(Error('资料初始化失败'),{reload:true}));
+        ready.add(key);
+        ok();
+      };
+      document.head.appendChild(script);
+    })).catch(e=>{
+      if(!e.reload) requests.delete(key);
+      throw e;
+    });
+    requests.set(key,job);
+    return job;
+  }
+  function clear(){
+    clearTimeout(delayed);
+    get('start-status').hidden=true;
+    retry=null;
+  }
+  function show(text,again) {
+    const root=get('start-status');
     root.hidden=false;
     root.querySelector('span').textContent=text;
-    root.querySelector('button').hidden=!retry;
+    retry=again;
+    get('start-retry').hidden=!again;
   }
-  const warn=()=>show('部分资料加载失败，请联网后重试。',true);
-  function broken(e){
-    const t=e.target;
-    if((t?.tagName==='SCRIPT'&&t.src&&!t.src.includes('/visits.js'))||
-       (t?.tagName==='LINK'&&t.rel==='stylesheet')||
-       (t===window&&e.filename&&/\/(?:atlas-core|atlas-tools|calendar|encounter-rows|enc-sim|skill-view)\.js(?:\?|$)/.test(e.filename))){
-      failed=true;
-      warn();
+  function failed(error,again){
+    clear();
+    show(error.message+'，请重试。',error.reload?()=>location.reload():again);
+  }
+  // Queue explicit cross-tool actions; a later navigation always wins.
+  function run(key,then,label='正在加载资料…'){
+    if(ready.has(key)){then();return}
+    const ticket=++action;
+    clear();
+    show(label);
+    delayed=setTimeout(()=>show('加载时间较长，可继续等候或重试。',()=>location.reload()),14000);
+    need(key).then(()=>{
+      if(ticket!==action)return;
+      clear();
+      then();
+    },e=>{if(ticket===action)failed(e,()=>run(key,then,label))});
+  }
+  function route(view,sub,done) {
+    const n=++current;
+    action++;
+    clear();
+    if(activePanel){
+      activePanel.removeAttribute('aria-busy');
+      activePanel.inert=false;
     }
+    const key=main(view);
+    const panel=get(view==='rewards'?sub.slice(1):view==='lab'?get('lab').dataset.panel:view);
+    activePanel=panel;
+    const finish=()=>{
+      if(n!==current)return;
+      panel.removeAttribute('aria-busy');
+      panel.inert=false;
+      get('atlas-loading').hidden=true;
+      if(!retry && get('start-status').hidden)clear();
+      if(sub==='#weekly') loadHunt(n);
+      done();
+    };
+    if(ready.has(key)){finish();return}
+    requestAnimationFrame(()=>{if(current===n&&!ready.has(key))window.scrollTo({top:0,behavior:'instant'})});
+    panel.inert=true;
+    panel.setAttribute('aria-busy','true');
+    const notice=get('atlas-loading');
+    notice.hidden=false;
+    notice.querySelector('span').textContent='正在加载'+document.title.split(' · ')[0]+'…';
+    const start=()=>{
+      clear();
+      const ticket=action;
+      delayed=setTimeout(()=>{if(ticket===action)show('加载时间较长，可切换其他工具。',()=>location.reload())},14000);
+      need(key).then(()=>{
+        if(n!==current)return;
+        if(ticket===action)clear();
+        finish();
+      },e=>{
+        if(n!==current)return;
+        notice.querySelector('span').textContent='暂时无法加载，请重试或切换工具。';
+        failed(e,start);
+      });
+    };
+    start();
   }
-  window.addEventListener('error',broken,true);
-  function waitFor(id){
-    pending=id;
-    if(failed)return warn();
-    show(id==='all-search'?'资料就绪后打开搜索…':'资料就绪后打开更新公告…');
+  function loadHunt(n){
+    const block=get('hunt');
+    if(ready.has('matches')){block.inert=false;block.removeAttribute('aria-busy');return}
+    block.inert=true;
+    block.setAttribute('aria-busy','true');
+    need('matches').then(()=>{
+      block.inert=false;block.removeAttribute('aria-busy');
+    },e=>{if(n===current)failed(e,()=>loadHunt(n))});
   }
-  function press(e){
+  // These entry points are used by the sleep-style book and encounter calculator.
+  window.openAtlasDex=(...args)=>run('tools',()=>window.openAtlasDex(...args));
+  window.visitRating=(...args)=>run('tools',()=>window.visitRating(...args));
+  // Native lazy loading can fetch multiple screens while a user switches tabs.
+  function listPhotos(){
+    const load=img=>{img.src=img.dataset.photo;delete img.dataset.photo};
+    const observer=window.IntersectionObserver && new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries){
+        if(!isIntersecting||!target.dataset.photo)continue;
+        observer.unobserve(target);
+        load(target);
+      }
+    },{rootMargin:'280px 0px'});
+    return list=>{
+      observer?.disconnect();
+      for(const img of list.querySelectorAll('img[data-photo]')){
+        if(observer)observer.observe(img);else load(img);
+      }
+    };
+  }
+  window.AtlasBoot={route,run,need,sleep,listPhotos,has:key=>ready.has(key)};
+  function search(){run('search',()=>{if(!document.querySelector('dialog[open]'))get('all-search').click()},'资料就绪后打开搜索…')}
+  document.addEventListener('click',e=>{
     const t=e.target.closest?.('button,a');
     if(!t)return;
-    if(t.id==='start-retry'){location.reload();return}
-    if(t.id==='start-dismiss'){banner().hidden=true;pending='';return}
-    if(ready)return;
-    if(t.id==='all-search'||t.id==='release-button'){
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      waitFor(t.id);
-    }else if(t.closest('nav'))pending='';
-  }
-  function keys(e){
-    if(!ready&&!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
-      e.preventDefault();e.stopImmediatePropagation();waitFor('all-search');
+    if(t.id==='start-retry'){const go=retry;clear();go?.();return}
+    if(t.id==='start-dismiss'){action++;clear();return}
+    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('tools'))){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(t.id==='all-search')search();else run('tools',()=>t.click());
     }
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(!ready.has('search')&&!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
+      e.preventDefault();e.stopImmediatePropagation();search();
+    }
+  },true);
+  function hint(e){
+    const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search');
+    if(!t)return;
+    if(t.id==='all-search')preload('search');
+    else if(t.matches('#lab-nav a'))preload('tools');
+    else preload(main(t.hash.slice(1)));
   }
-  document.addEventListener('click',press,true);
-  document.addEventListener('keydown',keys,true);
-  const timer=setTimeout(()=>{if(!failed&&!pending)show('正在加载研究资料…')},1400);
-  const timeout=setTimeout(()=>{if(!failed)show('加载时间较长，可以继续等候或重试。',true)},14000);
-  document.addEventListener('DOMContentLoaded',()=>{
-    ready=true;
-    clearTimeout(timer);clearTimeout(timeout);
-    window.removeEventListener('error',broken,true);
-    document.removeEventListener('keydown',keys,true);
-    if(failed){warn();return}
-    document.removeEventListener('click',press,true);
-    banner().hidden=true;
-    if(pending&&!document.querySelector('dialog[open]'))document.getElementById(pending)?.click();
-  },{once:true});
+  document.addEventListener('pointerdown',hint,{passive:true,capture:true});
+  let hovering;
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse')return;
+    clearTimeout(hovering);
+    hovering=setTimeout(()=>hint(e),90);
+  },{passive:true});
+  document.addEventListener('focusin',hint);
+  window.addEventListener('error',e=>{
+    if(e.target?.tagName==='LINK'&&e.target.rel==='stylesheet'){
+      const warn=()=>show('样式加载失败，请重试。',()=>location.reload());
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',warn,{once:true});else warn();
+    }
+  },true);
+  if(location.hostname==='akashidx.github.io' && location.pathname.startsWith('/sleep-shard-atlas/') && 'serviceWorker' in navigator){
+    const sw=navigator.serviceWorker;
+    const firstVisit=!sw.controller;
+    addEventListener('load',async()=>{
+      try{
+        await sw.register('./atlas-cache.js');
+        if(!firstVisit)return;
+        const reg=await sw.ready;
+        // Reuse the first page's HTTP cache. No document or visitor parameters.
+        const urls=performance.getEntriesByType('resource').map(x=>x.name)
+          .filter(url=>url.startsWith(reg.scope) && /^([\w.-]+)\?v=[a-f0-9]{12}$/.test(url.slice(reg.scope.length))
+            && !url.startsWith(reg.scope+'visits.js')).slice(0,30);
+        reg.active?.postMessage({type:'warm',urls});
+      }catch{} // Private browsing and disabled workers still use HTTP caching.
+    },{once:true});
+  }
 })();
+
 </script>
-<link rel="stylesheet" href="./atlas-ui.css?v=91b2346ed0d8">
-<link rel="stylesheet" href="./calendar.css?v=b5478693fe31">
-<link rel="stylesheet" href="./shop.css?v=ff8dc403c8ce">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=c3c694286f36">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -73,8 +252,14 @@
 .atlas-privacy-info input{width:18px;height:18px;accent-color:#465ddb}
 body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spacing:0;font-size:13px;color:inherit}
 </style>
-<script defer referrerpolicy="no-referrer" src="./visits.js?v=14e6fa62b2da"></script>
+<script defer fetchpriority="low" referrerpolicy="no-referrer" src="./visits.js?v=14e6fa62b2da"></script>
 <style>
+#atlas-loading:not([hidden]){display:flex;align-items:center;gap:12px;margin:14px 0;padding:16px 20px;background:#fff;border:1px solid #dfe6f2;border-radius:17px;color:#34528f;font:600 15px/1.5 system-ui}
+#atlas-loading:before{content:"";height:16px;width:16px;border-radius:50%;border:3px solid #dbe6ff;border-top-color:#385dd3;animation:atlas-load .85s linear infinite}
+@keyframes atlas-load{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#atlas-loading:before{animation:none}}
+main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
+#hunt[inert]:before{content:"正在加载多晚相遇概率…";display:block}
 #start-status{position:fixed;z-index:9999;display:flex;align-items:center;gap:9px;top:max(8px,env(safe-area-inset-top));right:12px;max-width:calc(100% - 24px);padding:5px 7px 5px 15px;box-shadow:0 4px 25px #1020513d;background:#142e64;color:#fff;border-radius:15px;font:600 14px/1.5 system-ui}
 #start-status button{font:inherit;color:inherit;cursor:pointer;padding:0 8px;background:#ffffff21;border:0;border-radius:10px;min-height:36px;min-width:36px;white-space:nowrap}
 #start-status[hidden],#start-status [hidden]{display:none}
@@ -148,6 +333,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   <div id="search-results"></div>
 </dialog>
 <main class="wrap" id="top">
+<div id="atlas-loading" role="status" hidden><span></span></div>
 <div id="rewards" data-atlas-view="rewards">
 <div class="night-banner nb-rewards"><div class="night-copy">
         <h1 id="fg-title">睡眠收益</h1><p>估算今晚的研究收获，看看哪座岛更适合你。</p><nav class="night-tabs" id="field-index" aria-label="睡眠收益工具"><a href="#finder"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7h8m-8 5h.5m3.5 0h.5m3.5 0h.5M8 16h.5m3.5 0h.5m3.5 0h.5"/></svg><span>单晚速查</span></a><a href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg><span>八岛对比</span></a><a href="#weekly"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1m3 0h1"/></svg><span>一周规划</span></a><a href="#styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg><span>睡姿解锁</span></a></nav></div></div><section id="finder" aria-labelledby="finder-title">
@@ -727,9 +913,9 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
  <div class="sh-banner">
   <div><h1 id="sh-title">道具与礼包</h1><p>折数 = 实付价格 ÷ 计价道具原价合计 × 10</p><p>折数越低，越划算。</p></div>
   <div class="sh-art" aria-hidden="true">
-   <img src="./assets/shop/item-32.webp" alt="" width="55" height="55">
-   <img src="./assets/shop/bundle.png" alt="" width="120" height="120">
-   <img src="./assets/shop/diamond.png" alt="" width="63" height="63">
+   <img loading="lazy" decoding="async" src="./assets/shop/item-32.webp" alt="" width="55" height="55">
+   <img loading="lazy" decoding="async" src="./assets/shop/bundle.png" alt="" width="120" height="120">
+   <img loading="lazy" decoding="async" src="./assets/shop/diamond.png" alt="" width="63" height="63">
   </div>
   <a class="sh-how" href="#sh-notes">计价规则 ↘</a>
  </div>
@@ -1105,14 +1291,169 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
   </div>
 </details>
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
-<script src="./atlas-art.js?v=0cec7db6f8f3"></script>
-<script src="./atlas-core.js?v=4543a33a50be"></script>
-<script src="./encounter-rows.js?v=a7ad236aa871"></script>
-<script src="./enc-sim.js?v=07ea17139b85"></script>
-<script src="./skill-data.js?v=26a34ae30f66"></script>
-<script src="./skill-view.js?v=4f07caa553ba"></script>
-<script src="./calendar-data.js?v=2ace770d52de"></script>
-<script src="./shop-data.js?v=5317e81864d8"></script>
-<script src="./calendar.js?v=0651b2c7a5f3"></script>
-<script src="./atlas-tools.js?v=b56be0961ee1"></script>
+<!-- navigation -->
+<script>
+(() => {
+  'use strict'
+  const pages = [...document.querySelectorAll('[data-atlas-view]')]
+  const links = [...document.querySelectorAll('#atlas-navigation a')]
+  const names = {shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const tabs = [...document.querySelectorAll('.night-tabs a')]
+  let sub
+  const get = id => document.getElementById(id)
+  let current, activeURL='', activeEntry='', scheduled=0
+  const positions = new Map()
+  // File URLs can reject pushState. Plain fragment links remain fully functional there.
+  const newKey = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+  function remember() {
+    if (!scheduled && activeEntry && activeURL===location.href) positions.set(activeEntry,window.scrollY)
+  }
+  window.addEventListener('scroll',remember,{passive:true})
+  function resolve() {
+    let hash = location.hash.slice(1)
+    try { hash = decodeURIComponent(hash) } catch {}
+    const anchor = /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
+    const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
+      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
+    return {view, anchor}
+  }
+  function route(first = false, fromHistory = false) {
+    const key = history.state?.sleepAtlasEntry || newKey()
+    if (!history.state?.sleepAtlasEntry) {
+      try { history.replaceState({...history.state,sleepAtlasEntry:key},'') } catch {}
+    }
+    activeEntry = key
+    activeURL = location.href
+    if (fromHistory) {
+      for (const id of ['site-search','release-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+        const modal=get(id);
+        if (modal?.open) modal.close();
+      }
+    }
+    if(get('cal-dialog')?.open && !/^#calendar(?:\/|$)/.test(location.hash))get('cal-dialog').close()
+    const previousY = fromHistory ? positions.get(key) : undefined
+    const {view, anchor} = resolve()
+    const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
+    const changed = current !== view || next !== sub
+    sub = next
+    for (const a of tabs) {
+      get(a.hash.slice(1)).hidden = a.hash !== sub
+      if (a.hash === sub) a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
+    if (current === 'rewards' && changed && document.body.classList.contains('chart-open')) {
+      get('expandchart')?.click()
+    }
+    current = view
+    if(view==='experience'){
+      const plan=!!anchor?.closest('#xp-plan-panel') || (anchor?.id==='xp-rules-anchor' && !get('xp-plan-panel').hidden)
+      get('xp-plan-panel').hidden=!plan
+      get('xp-target-panel').hidden=plan
+      get('xp-reset-quick').hidden=plan
+      const active=plan?'xp-plan-tab':'xp-simple-tab'
+      for(const a of document.querySelectorAll('.xp-switch a')){
+        if(a.id===active)a.setAttribute('aria-current','page')
+        else a.removeAttribute('aria-current')
+      }
+    }
+    if(view==='lab'){
+      const target=anchor?.closest('#team,#box,#strength,#rating')?.id || (anchor?.id==='lab-notes'?get('lab').dataset.panel:null)||'rating'
+      get('lab').dataset.panel=target
+      for(const a of document.querySelectorAll('#lab-nav a')){
+        const here=a.hash==='#'+target
+        get(a.hash.slice(1)).hidden=!here
+        if(here)a.setAttribute('aria-current','location')
+        else a.removeAttribute('aria-current')
+      }
+    }
+    for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
+    for (const a of links) {
+      if (a.hash === '#' + view) a.setAttribute('aria-current','page')
+      else a.removeAttribute('aria-current')
+    }
+    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#styles' ? '#sb-notes' : '#' + notes[view]
+    document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
+    if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
+    document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
+    const page = get(view)
+    if (scheduled) cancelAnimationFrame(scheduled)
+    scheduled=0
+    AtlasBoot.route(view,sub,()=>{
+      scheduled = requestAnimationFrame(() => {
+        scheduled = 0
+        if (activeEntry !== key) return
+        if (changed) window.dispatchEvent(new Event('resize'))
+        const focusAnchor=location.hash==='#rt-roadmap'?get('rt-roadmap'):anchor
+        if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
+        if (previousY !== undefined) {
+          window.scrollTo({top:previousY,behavior:'instant'})
+        } else if (focusAnchor?.id==='rt-roadmap'){
+          focusAnchor.scrollIntoView({block:'start',behavior:'instant'})
+        } else if (anchor?.id === 'atlas-navigation') {
+          anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+        } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
+          get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
+        } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
+          anchor.scrollIntoView({block:'start',behavior:'instant'})
+        } else if (!first || location.hash) {
+          window.scrollTo({top:0,behavior:'instant'})
+        }
+        if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+          const title = page.querySelector('h1,h2')
+          if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
+        } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
+        remember()
+      })
+    })
+  }
+  // Re-selecting the open tool returns to its header without losing input.
+  document.addEventListener('click', event => {
+    const a = event.target.closest('a')
+    if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
+    if (a.classList.contains('fg-skip')) {
+      event.preventDefault();get('atlas-navigation').querySelector('[aria-current=page]').focus({preventScroll:true});return
+    }
+    if (!get(a.hash.slice(1))) return
+    remember()
+    if (a.hash!==location.hash) {
+      try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
+    }
+    event.preventDefault()
+    route()
+  })
+  const onHistory = () => { if (activeURL !== location.href) route(false,true) }
+  window.addEventListener('popstate',onHistory)
+  window.addEventListener('hashchange',onHistory)
+  const news=get('release-dialog')
+  get('release-button').addEventListener('click',()=>{
+    news.showModal()
+    news.querySelector('.news-body').scrollTop=0
+  })
+  get('release-close').addEventListener('click',()=>news.close())
+  news.addEventListener('click',e=>{
+    if(e.target.closest('a'))news.close()
+    if(e.target.closest('a')?.hash==='#dex')window.openDexResource?.('pokemon')
+  })
+  news.addEventListener('click',e=>{
+    if(e.target!==news)return
+    const box=news.getBoundingClientRect()
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)news.close()
+  })
+  // Other tools can reuse the last entry without loading the reward tables.
+  try {
+    const saved=JSON.parse(localStorage.getItem('atlas-night-v1'))
+    for(const name of ['strength','score','island','type']){
+      const field=get('finder-'+name),value=saved?.[field.id]
+      if(typeof value==='string' && (!field.options || [...field.options].some(o=>o.value===value)))field.value=value
+    }
+  }catch{}
+  route(true)
+  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('tools',()=>{})
+})()
+
+</script>
+<!-- /navigation -->
 </body></html>

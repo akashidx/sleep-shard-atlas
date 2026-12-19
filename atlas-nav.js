@@ -84,27 +84,33 @@
     document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
-    scheduled = requestAnimationFrame(() => {
-      scheduled = 0
-      if (activeEntry !== key) return
-      if (changed) window.dispatchEvent(new Event('resize'))
-      if (anchor?.tagName === 'DETAILS') anchor.open = true
-      if (previousY !== undefined) {
-        window.scrollTo({top:previousY,behavior:'instant'})
-      } else if (anchor?.id === 'atlas-navigation') {
-        anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
-      } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
-        get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
-      } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
-        anchor.scrollIntoView({block:'start',behavior:'instant'})
-      } else if (!first || location.hash) {
-        window.scrollTo({top:0,behavior:'instant'})
-      }
-      if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
-        const title = page.querySelector('h1,h2')
-        if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
-      } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
-      remember()
+    scheduled=0
+    AtlasBoot.route(view,sub,()=>{
+      scheduled = requestAnimationFrame(() => {
+        scheduled = 0
+        if (activeEntry !== key) return
+        if (changed) window.dispatchEvent(new Event('resize'))
+        const focusAnchor=location.hash==='#rt-roadmap'?get('rt-roadmap'):anchor
+        if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
+        if (previousY !== undefined) {
+          window.scrollTo({top:previousY,behavior:'instant'})
+        } else if (focusAnchor?.id==='rt-roadmap'){
+          focusAnchor.scrollIntoView({block:'start',behavior:'instant'})
+        } else if (anchor?.id === 'atlas-navigation') {
+          anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+        } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
+          get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
+        } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
+          anchor.scrollIntoView({block:'start',behavior:'instant'})
+        } else if (!first || location.hash) {
+          window.scrollTo({top:0,behavior:'instant'})
+        }
+        if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+          const title = page.querySelector('h1,h2')
+          if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
+        } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
+        remember()
+      })
     })
   }
   // Re-selecting the open tool returns to its header without losing input.
@@ -141,11 +147,14 @@
     const box=news.getBoundingClientRect()
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)news.close()
   })
+  // Other tools can reuse the last entry without loading the reward tables.
+  try {
+    const saved=JSON.parse(localStorage.getItem('atlas-night-v1'))
+    for(const name of ['strength','score','island','type']){
+      const field=get('finder-'+name),value=saved?.[field.id]
+      if(typeof value==='string' && (!field.options || [...field.options].some(o=>o.value===value)))field.value=value
+    }
+  }catch{}
   route(true)
-  // The rating verdict is rendered by the tools bundle after the navigation is ready.
-  if (location.hash==='#rt-roadmap') {
-    document.addEventListener('DOMContentLoaded',()=>{
-      if(location.hash==='#rt-roadmap' && get('rt-roadmap')) route(true)
-    },{once:true})
-  }
+  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('tools',()=>{})
 })()

@@ -1,5 +1,9 @@
-@font-face{font-family:Nunito;src:url("./nunito.woff2") format("woff2");font-weight:200 1000;font-display:swap}
+@font-face{font-family:Nunito;src:url("./nunito.woff2?v=ba344451eab2") format("woff2");font-weight:200 1000;font-display:swap}
+@media(max-width:760px){
+  html:root{--atlas-night:url("./night-864.webp?v=e37a1d26e870");--atlas-scenes:url("./scenes-864.webp?v=0e236ce4bbcc")}
+}
 :root{
+  --atlas-night:url("./night-1440.webp?v=6bfef4790763");--atlas-scenes:url("./scenes-1536.webp?v=15187170abbe");
   --ink:#18294b;--muted:#576b89;--line:#dfe6f2;--tint:#eaf0ff;--wash:#f3f6fc;--paper:white;
   --deep:#142856;--forest:#1d3258;--purple:#405ed0;--cream:#f5f8ff;--blue:#3c5ed5;--olive:#385cc9;
   --serif:Nunito,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;--mono:var(--serif);
@@ -34,13 +38,13 @@ body.field-guide :is(.panel,.notes){border:1px solid var(--line);border-radius:2
 body.field-guide :is(#experience,#encounter){margin:0;padding:0;border:0;box-shadow:none;background:none}
 .night-banner{--bg-y:0%;position:relative;display:flex;align-items:center;isolation:isolate;color:white;overflow:hidden;margin:0 0 20px;border-radius:24px;background:#102558;min-height:clamp(156px,15vw,196px);box-shadow:0 7px 18px #1d396514}
 .night-banner:before,.night-banner:after{content:"";position:absolute;inset:0;z-index:-1}
-.night-banner:before{background:url("./field-scenes.webp") no-repeat 72% var(--bg-y)/max(100%,880px) 401%}
+.night-banner:before{background:var(--atlas-scenes) no-repeat 72% var(--bg-y)/max(100%,880px) 401%}
 .night-banner:after{background:linear-gradient(95deg,#0d204bb5 0,#10235165 36%,transparent 68%)}
 .nb-dex{--bg-y:33.333%}
 .nb-kitchen{--bg-y:66.666%}
 .nb-experience{--bg-y:100%}
 .nb-rewards{min-height:clamp(226px,19.4vw,254px)}
-.nb-rewards:before{background:url("./island-night.webp") no-repeat 70% 49%/cover}
+.nb-rewards:before{background:var(--atlas-night) no-repeat 70% 49%/cover}
 .nb-rewards:after{background:linear-gradient(94deg,#08184ece,#091d584a 41%,transparent 68%)}
 .night-copy{padding:28px clamp(24px,3.4vw,46px);width:100%}
 body.field-guide #top .night-copy h1{color:#fff;font:850 clamp(34px,3.3vw,45px)/1.25 var(--serif);margin:0;letter-spacing:.04em;text-shadow:0 2px 9px #081f5b60}

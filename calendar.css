@@ -23,7 +23,7 @@
 #calendar button:disabled{opacity:.38;cursor:default}
 #calendar svg,.sk-main svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 #calendar :is(h1,h2,h3,h4,p,ul){margin:0;letter-spacing:0;font-family:inherit}
-#calendar .cal-sky{border-radius:23px;position:relative;overflow:hidden;isolation:isolate;background:#132253 url("./island-night.webp") 75% 47% /cover;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:156px;padding:27px 36px;color:white}
+#calendar .cal-sky{border-radius:23px;position:relative;overflow:hidden;isolation:isolate;background:#132253 var(--atlas-night) 75% 47% /cover;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:156px;padding:27px 36px;color:white}
 #calendar .cal-sky:before{position:absolute;inset:0;z-index:-1;content:"";background:linear-gradient(95deg,#071a54c7,rgba(14,33,78,.12) 54%,rgba(13,29,77,.26))}
 #calendar h1{color:#fff;font-size:clamp(30px,3vw,41px);font-weight:850;line-height:1.35;letter-spacing:1.2px;text-shadow:0 2px 10px #101d555c}
 #calendar #cal-next{font-size:15px;color:#fff;font-weight:650;margin-top:4px;line-height:1.5}
@@ -103,7 +103,7 @@ body:has(#cal-dialog[open]){overflow:hidden}
 #calendar #cal-dialog{border:0;padding:0;width:min(620px,96vw);max-width:none;overflow:hidden;max-height:min(900px,91vh);max-height:min(900px,91dvh);border-radius:25px;margin:auto;background:white;color:#20395d;box-shadow:0 24px 94px #11245655}
 #calendar #cal-dialog[open]{display:flex;flex-direction:column}
 #cal-dialog::backdrop{background:#0a1b45a3;backdrop-filter:blur(5px)}
-#calendar .cal-dhead{background:linear-gradient(90deg,#172961dd,#20338078),url("./island-night.webp") center 37% /cover;padding:17px 27px 22px;flex:none;color:white;position:relative}
+#calendar .cal-dhead{background:linear-gradient(90deg,#172961dd,#20338078),var(--atlas-night) center 37% /cover;padding:17px 27px 22px;flex:none;color:white;position:relative}
 #calendar .cal-dtop{display:flex;align-items:center;justify-content:space-between;min-height:37px}
 #calendar #cal-category{font-size:15px;letter-spacing:.05em;color:#dfebff;font-weight:720}
 #calendar #cal-detail-title{font-size:clamp(21px,4vw,26px);font-weight:830;color:white;line-height:1.35;text-wrap:pretty;margin:4px 25px 8px 0}

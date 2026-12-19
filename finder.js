@@ -80,6 +80,12 @@
     get('level-track').value=next?(energy-start)/(next[1]-start):1;
     get('level-track').setAttribute('aria-label',get('level-note').textContent);
   }
+  const target=get('night-friends');
+  let nearby=!window.IntersectionObserver, loading='';
+  if(!nearby)new IntersectionObserver(([entry])=>{
+    nearby=entry.isIntersecting;
+    if(nearby&&model)friends();
+  },{rootMargin:'260px'}).observe(target.parentElement);
   function friends() {
     const {island,power,type}=model;
     const list=get('night-friends');
@@ -87,6 +93,23 @@
     const sleep=f('type').selectedOptions[0].text;
     if(type==='balanced'){
       text('night-friends-note','请选择具体的睡眠类型，查看本岛相遇概率。没有特征时暂无对应的概率表。');
+      return;
+    }
+    if(!AtlasBoot.has(type)){
+      text('night-friends-note','正在加载本睡眠类型的相遇概率…');
+      if(!nearby||loading===type)return;
+      loading=type;
+      AtlasBoot.need(type).then(()=>{
+        if(loading===type)loading='';
+        if(model?.type===type)friends();
+      },()=>{
+        if(loading===type)loading='';
+        if(model?.type!==type)return;
+        text('night-friends-note','相遇概率暂未加载，其他计算不受影响。');
+        const retry=document.createElement('button');
+        retry.type='button';retry.textContent='重试';retry.onclick=friends;
+        list.replaceChildren(retry);
+      });
       return;
     }
     const candidates=[];
@@ -106,12 +129,16 @@
       const number=document.createElement('b');
       number.textContent=(simulated?'≈ ':'')+row[1].toFixed(2)+'%';
       a.append(icon,p.name,number);
-      a.addEventListener('click',()=>{
-        for(const [id,v] of [['species',p.id],['island',names[island-1]],['unit','power'],['value',fmt(power)]]) {
-          const field=get('enc-'+id);
-          field.value=v;
-          field.dispatchEvent(new Event(id==='value'?'input':'change',{bubbles:true}));
-        }
+      a.addEventListener('click',e=>{
+        if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+        // Let navigation choose the new route before scheduling the selection.
+        setTimeout(()=>!get('encounter').hidden&&AtlasBoot.run('matches',()=>{
+          for(const [id,v] of [['species',p.id],['island',names[island-1]],['unit','power'],['value',fmt(power)]]) {
+            const field=get('enc-'+id);
+            field.value=v;
+            field.dispatchEvent(new Event(id==='value'?'input':'change',{bubbles:true}));
+          }
+        }));
       });
       list.append(a);
     }

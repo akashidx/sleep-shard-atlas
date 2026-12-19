@@ -35,10 +35,14 @@
     if (text !== undefined) node.textContent = text;
     return node;
   }
-  function icon(id) {
+  const observeRecipes=AtlasBoot.listPhotos();
+  function icon(id, lazy=false) {
     const img = create('img');img.loading='lazy';img.decoding='async';
     img.alt = '';
-    if (window.AtlasArt?.food?.[id]) img.src = window.AtlasArt.food[id];
+    if (window.AtlasArt?.food?.[id]) {
+      if(lazy)img.dataset.photo=window.AtlasArt.food[id];
+      else img.src=window.AtlasArt.food[id];
+    }
     else img.hidden = true;
     return img;
   }
@@ -289,7 +293,7 @@
     card.dataset.recipe = recipe.id;
     card.dataset.type = recipe.type;
     const picture = create('div','meal-picture');
-    picture.append(icon(recipe.id),create('span','',categories[recipe.type]));
+    picture.append(icon(recipe.id,true),create('span','',categories[recipe.type]));
     const body = create('div','meal-card-body');
     const stats = create('div','meal-stats');
     stats.append(create('span','',fmt(recipe.energy)+' 能量'),create('span','',recipe.size+' 食材'));
@@ -298,7 +302,7 @@
       const part = create('li');
       part.title = foods[id]+' × '+n;
       part.setAttribute('aria-label',part.title);
-      part.append(icon(id),create('span','',shortNames[id]),create('b','','×'+n));
+      part.append(icon(id,true),create('span','',shortNames[id]),create('b','','×'+n));
       ingredients.append(part);
     }
     const foot = create('div','meal-card-foot');
@@ -347,7 +351,10 @@
       return card;
     });
     const list=el('list');
-    if (list.children.length!==next.length || next.some((node,i) => list.children[i]!==node)) list.replaceChildren(...next);
+    if (list.children.length!==next.length || next.some((node,i) => list.children[i]!==node)) {
+      list.replaceChildren(...next);
+      observeRecipes(list);
+    }
     el('count').textContent = selected.length+' 道';
     el('empty').hidden = !!selected.length;
     el('empty-notice').textContent = el('ready').checked ? '剩余库存做不了符合筛选条件的料理。' : '没有符合条件的食谱。';
