@@ -61,9 +61,9 @@
   },{once:true});
 })();
 </script>
-<link rel="stylesheet" href="./atlas-ui.css?v=c2bbdc1fe66b">
+<link rel="stylesheet" href="./atlas-ui.css?v=91b2346ed0d8">
 <link rel="stylesheet" href="./calendar.css?v=b5478693fe31">
-<link rel="stylesheet" href="./shop.css?v=703bbac3c280">
+<link rel="stylesheet" href="./shop.css?v=ff8dc403c8ce">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -93,9 +93,9 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v18.2 更新公告</span><h2 id="release-title">道具与礼包</h2>
+  <div class="news-sky"><span>眠岛手记　 /　v18.2.1 更新公告</span><h2 id="release-title">道具与礼包</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
-  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#shop"><h3>礼包值不值得买？ <span aria-hidden="true">›</span></h3><p>筛选在售、预告和往期礼包，按性价比或节省的钻石排序。展开计价明细，逐项核对原价。</p></a></section><section><b aria-hidden="true">02</b><a href="#shop"><h3>查道具价格和兑换上限 <span aria-hidden="true">›</span></h3><p>综合商店、一般兑换处和进阶兑换处集中查询。活动日历也能直接看礼包性价比。</p></a></section><section><b aria-hidden="true">03</b><a href="#team"><h3>拉帝亚斯的治愈波动 <span aria-hidden="true">›</span></h3><p>队伍活力曲线分开发动次数和受疗人次。切换至「模拟一天」，可逐次查看两位受疗者。</p></a></section><p class="news-tip">主技能种子与副技能种子各按 900 钻估价。专属种子默认不计，可在计价规则中调整。</p></div>
+  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#shop"><h3>礼包值不值得买？ <span aria-hidden="true">›</span></h3><p>直接看几折、能省多少钻石。所有道具都列出图标和数量，没计入原价的也看得到。</p></a></section><section><b aria-hidden="true">02</b><a href="#shop"><h3>查道具价格和兑换上限 <span aria-hidden="true">›</span></h3><p>综合商店、一般兑换处和进阶兑换处集中查询。活动日历同步显示道具和折数。</p></a></section><section><b aria-hidden="true">03</b><a href="#team"><h3>拉帝亚斯的治愈波动 <span aria-hidden="true">›</span></h3><p>队伍活力曲线分开发动次数和受疗人次。切换至「模拟一天」，可逐次查看两位受疗者。</p></a></section><p class="news-tip">主技能种子与副技能种子各按 900 钻估价。专属种子默认不计，可在计价规则中调整。</p></div>
   <nav aria-label="前往工具"><a href="#shop">查看道具与礼包</a></nav></dialog>
 <dialog id="supply-dialog" aria-labelledby="supply-heading">
   <header>
@@ -725,34 +725,12 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 
 <section id="shop" data-atlas-view="shop" hidden aria-labelledby="sh-title">
  <div class="sh-banner">
-  <div><h1 id="sh-title">道具与礼包</h1><p>性价比 = 实付价格 ÷ 实用道具原价合计</p><p>比例越低，越划算。</p></div>
-  <svg class="sh-art" viewBox="0 0 310 148" fill="none" aria-hidden="true">
-   <defs>
-    <linearGradient id="sh-lid" x2=".9" y2="1"><stop stop-color="#fffef5"/><stop offset="1" stop-color="#c9dbff"/></linearGradient>
-    <linearGradient id="sh-box" x2=".4" y2="1"><stop stop-color="#8497ff"/><stop offset="1" stop-color="#5060db"/></linearGradient>
-    <linearGradient id="sh-bow" x2=".2" y2="1"><stop stop-color="#fff2a3"/><stop offset=".65" stop-color="#ffc768"/><stop offset="1" stop-color="#ffa855"/></linearGradient>
-    <path id="sh-star" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" fill="#fff8cd"/>
-   </defs>
-   <circle cx="180" cy="131" r="124" fill="#c0e8ff" opacity=".13"/>
-   <ellipse cx="174" cy="85" rx="143" ry="36" stroke="#c0e4ff" opacity=".55" transform="rotate(-14 174 85)"/>
-   <g transform="translate(56 68) rotate(-24)">
-    <path d="M0 5q0-5 5-5h58q6 0 6 6v11q-9 4 0 11v12q0 5-5 5H5q-5 0-5-5V28q9-5 0-11Z" fill="#86f5dc"/>
-    <path d="M51 3v39M12 9h32v27H12Z" stroke="#3da4b7" stroke-width="2" stroke-dasharray="4 2"/>
-    <path d="M26 12l4 7 8 1-6 6 1 7-7-4-7 4 2-7-6-6 8-1Z" fill="white"/>
-   </g>
-   <g transform="translate(121 14) rotate(9 50 60)">
-    <rect x="8" y="50" width="111" height="75" rx="9" fill="url(#sh-box)"/><rect x="9" y="48" width="82" height="76" rx="7" fill="url(#sh-lid)"/>
-    <path d="M8 59h111v13H8z" fill="#273b9c" opacity=".15"/>
-    <path d="M41 61h22v63H41z" fill="url(#sh-bow)"/>
-    <rect y="35" width="126" height="29" rx="7" fill="#90a6ff"/><rect y="35" width="97" height="29" rx="7" fill="url(#sh-lid)"/>
-    <rect x="38" y="35" width="26" height="29" fill="url(#sh-bow)"/>
-    <path d="M53 37C4 44 2 3 18 5Q42 5 53 37M53 37C111 41 107-3 89 3Q66 6 53 37" fill="#ee9155" stroke="url(#sh-bow)" stroke-width="9" stroke-linejoin="round"/>
-    <rect x="39" y="21" width="28" height="21" rx="10" fill="url(#sh-bow)"/>
-    <path d="M17 76h14m-7-7v14" stroke="white" stroke-width="3" stroke-linecap="round"/>
-   </g>
-   <g transform="translate(97 87) rotate(13)"><path d="M0 14 12 0h30l12 14-27 32z" fill="#74dfff"/><path d="M13 0l7 14h-20zm29 0 12 14H35z" fill="#befdff"/><path d="M0 14h54L27 46Z" fill="#3889ea"/><path d="M18 14h18L27 46z" fill="#80f6ff"/><path d="M18 14l9-14 9 14z" fill="white"/></g>
-   <use href="#sh-star" x="71" y="25"/><use href="#sh-star" x="277" y="88"/><use href="#sh-star" x="248" y="26"/><use href="#sh-star" x="65" y="124"/>
-  </svg>
+  <div><h1 id="sh-title">道具与礼包</h1><p>折数 = 实付价格 ÷ 计价道具原价合计 × 10</p><p>折数越低，越划算。</p></div>
+  <div class="sh-art" aria-hidden="true">
+   <img src="./assets/shop/item-32.webp" alt="" width="55" height="55">
+   <img src="./assets/shop/bundle.png" alt="" width="120" height="120">
+   <img src="./assets/shop/diamond.png" alt="" width="63" height="63">
+  </div>
   <a class="sh-how" href="#sh-notes">计价规则 ↘</a>
  </div>
  <div class="sh-nav" role="group" aria-label="商店分类">
@@ -1134,7 +1112,7 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 <script src="./skill-data.js?v=26a34ae30f66"></script>
 <script src="./skill-view.js?v=4f07caa553ba"></script>
 <script src="./calendar-data.js?v=2ace770d52de"></script>
-<script src="./shop-data.js?v=190a9b1ef29b"></script>
-<script src="./calendar.js?v=0d32e35b473f"></script>
-<script src="./atlas-tools.js?v=392965073a00"></script>
+<script src="./shop-data.js?v=5317e81864d8"></script>
+<script src="./calendar.js?v=0651b2c7a5f3"></script>
+<script src="./atlas-tools.js?v=b56be0961ee1"></script>
 </body></html>

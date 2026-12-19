@@ -31,7 +31,11 @@
 #shop .sh-banner h1{font-size:30px;font-weight:900;line-height:1.2;margin-bottom:10px;color:white}
 #shop .sh-banner p{color:#edf3ff;display:inline;font-size:15px;font-weight:650}
 #shop .sh-banner p+p:before{content:'　·　';opacity:.7}
-#shop .sh-art{height:98%;width:auto;position:absolute;bottom:2%;right:11%;z-index:-1;pointer-events:none}
+#shop .sh-art{height:98%;aspect-ratio:2/1;position:absolute;bottom:2%;right:11%;z-index:-1;pointer-events:none}
+#shop .sh-art img{position:absolute;height:auto;filter:drop-shadow(0 5px 6px #18306633)}
+#shop .sh-art img:first-child{width:25%;left:4%;top:24%;transform:rotate(-16deg)}
+#shop .sh-art img:nth-child(2){width:50%;left:24%;top:1%;transform:rotate(7deg)}
+#shop .sh-art img:last-child{width:30%;right:4%;top:39%;transform:rotate(11deg)}
 #shop .sh-how{padding:9px 13px;border-radius:12px;background:#23337466;color:white;font-size:14px}
 #shop .sh-nav{display:flex;gap:7px;margin:18px 0;scroll-margin-top:12px}
 #shop .sh-nav button{min-height:46px;padding:0 22px;color:var(--sh-muted);border-radius:14px;font-size:16px}
@@ -66,12 +70,29 @@
 #shop .sh-ratio b{color:var(--tone);background:var(--pale);padding:4px 9px;border-radius:9px;font-size:14px}
 #shop .sh-values{margin-top:10px;color:var(--sh-muted);font-weight:660;font-size:14px}
 #shop .sh-values span:first-child,#shop .sh-cost b{display:flex;align-items:center;justify-content:flex-end;gap:6px;color:#203a6b;font-weight:820;font-size:16px}
-#shop .sh-gem{width:19px;height:19px;flex:none}
-#shop .sh-items{display:flex;align-items:flex-start;align-content:flex-start;gap:6px;flex-wrap:wrap;margin:15px 0;min-height:66px}
-#shop .sh-items span,#shop .sh-items em{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;font-size:13px;font-style:normal;line-height:22px;background:#f4f7fc;border-radius:8px;font-weight:680;color:#3a5375}
-#shop .sh-icon{width:36px;height:36px;flex:none}
-#shop .sh-items .sh-icon{width:20px;height:20px}
-#shop .sh-items em{color:var(--sh-muted);background:none;padding-inline:3px}
+#shop .sh-gem,.sh-icon{position:relative;display:inline-block;flex:none;width:var(--icon-w,29px);height:var(--icon-w,29px)}
+#shop .sh-gem{--icon-w:25px;margin:-2px -4px -2px -3px}
+#shop .sh-gem img,.sh-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.sh-icon:not(.sh-paired)>img{transform:scale(1.22)}
+#shop .sh-gem img{transform:scale(1.26)}
+.sh-icon.sh-paired img:first-child{position:absolute;bottom:0;right:0;width:86%;height:86%}
+.sh-icon.sh-paired img+img{position:absolute;top:-1px;left:-1px;border-radius:50%;background:#fffdec;border:1px solid #afa06c;width:63%;height:63%}
+#shop .sh-item>.sh-icon{--icon-w:43px}
+#shop .sh-items{margin:14px 0;flex:1}
+#shop .sh-items ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));align-content:start;gap:6px}
+#shop .sh-items li,#calendar .ca-pack li,.sh-line-name{display:flex;align-items:center;gap:6px;min-width:0}
+#shop .sh-items li{padding:5px 6px;border-radius:10px;background:#f4f7fc;color:#354d71;font-size:13px;line-height:1.4;font-weight:670}
+#shop .sh-items .sh-unit{flex:1}
+#shop .sh-unit b,#calendar .sh-unit b{white-space:nowrap;font-weight:820}
+#shop .sh-extra{font-size:12px;font-weight:700;color:#667997;display:flex;align-items:center;margin:11px 0 6px;gap:9px}
+#shop .sh-extra:after{content:"";height:1px;flex:1;background:#ebeff7}
+#shop .sh-extra+ul li{background:#f8f9fc;color:#546888}
+#shop .sh-cards:not(:has(details[open])){align-items:stretch}
+#calendar .ca-pack li{padding:4px 9px 4px 5px;max-width:100%}
+#calendar .ca-pack li .sh-icon{--icon-w:27px}
+.sh-lines .sh-icon{--icon-w:25px}
+.sh-lines .sh-line-name{flex:1 1 145px}
+.sh-lines>div>span:last-child{margin-left:auto;align-self:center;font-weight:760;white-space:nowrap}
 #shop .sh-pack summary,#calendar .sh-inline summary{justify-content:space-between;min-height:51px;color:var(--sh-muted);font-size:14px;border-top:1px solid #e5ebf5;list-style:none}
 #shop .sh-pack summary::-webkit-details-marker,#calendar .sh-inline summary::-webkit-details-marker{display:none}
 #shop .sh-pack summary b{margin-left:auto;color:#345bc8}
@@ -81,7 +102,7 @@
 #shop .sh-breakdown p,#calendar .sh-inline p{margin:7px 0;color:#586986;font-size:13px}
 .sh-lines{margin:9px 0;color:#213d66;font-size:14px}
 .sh-lines>div{display:flex;justify-content:space-between;gap:4px 10px;padding:5px 0;flex-wrap:wrap}
-.sh-lines span:last-child{font-weight:760;white-space:nowrap}
+
 .sh-lines .sh-none{color:#627491}
 #shop .sh-links{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:14px}
 #shop #sh-more{margin:20px auto 0;display:block;background:white;border:1px solid #ccdafa;color:#365bcb;border-radius:12px;padding:4px 24px;min-height:46px}
@@ -130,7 +151,7 @@
  #shop .sh-pack{padding-bottom:0}
  #shop .sh-cards{gap:11px}
  #shop .sh-item{padding:12px;gap:8px}
- #shop .sh-icon{width:28px;height:28px}
+ #shop .sh-item>.sh-icon{--icon-w:36px}
 }
 @media(max-width:700px){
  #shop{margin-top:12px}
@@ -138,7 +159,7 @@
  #shop .sh-banner{padding:18px;display:block;border-radius:18px}
  #shop .sh-banner h1{font-size:24px;margin-bottom:6px}
  #shop .sh-banner p{font-size:13px;max-width:70%}
- #shop .sh-art{right:-20px;top:9px;height:86px}
+ #shop .sh-art{right:-5px;top:8px;height:80px}
  #shop .sh-how{font-size:13px;background:none;padding:13px 0 7px;display:inline-block;margin-bottom:-6px}
  #shop .sh-nav{display:grid;gap:3px;grid-template-columns:1fr 1fr 1.35fr;margin:12px 0}
  #shop .sh-nav button{padding:0 2px;font-size:14px;border-radius:12px}
@@ -146,7 +167,8 @@
  #shop .sh-search{grid-column:span 2}
  #shop #sh-query,#shop .sh-toolbar select{font-size:16px}
  #shop .sh-toolbar select{padding:0 9px;height:44px}
- #shop .sh-items{min-height:0}
+ #shop .sh-items{margin:12px 0}
+ #shop .sh-items li{padding:4px;gap:5px}
  #shop .sh-meta{font-size:13px;min-height:47px}
  #shop .sh-pack h3{margin:10px 0}
  #shop #sh-rules{font-size:14px}
@@ -160,14 +182,15 @@
  #shop #sh-convert button{font-size:14px;padding:0 10px}
 }
 @media(max-width:419px){
- #shop .sh-art{height:61px;right:-12px;top:3px}
- #shop .sh-banner p{max-width:none;font-size:13px}
+ #shop .sh-art{height:61px;right:-1px;top:3px}
+ #shop .sh-banner p{max-width:none;font-size:12px}
  #shop .sh-banner h1{margin-bottom:23px}
  #shop .sh-pack{padding:13px 12px 0}
  #shop .sh-dates,#shop .sh-cost{font-size:12px}
  #shop .sh-ratio strong{font-size:28px}
  #shop .sh-banner{padding:14px}
  #shop .sh-values span:first-child{font-size:14px}
- #shop .sh-group .sh-icon{width:23px;height:23px}
+ #shop .sh-item>.sh-icon{--icon-w:31px}
+ #shop .sh-items ul{grid-template-columns:repeat(2,minmax(0,1fr))}
  #shop .sh-group .sh-item{font-size:14px;padding:10px 8px;gap:6px}
 }

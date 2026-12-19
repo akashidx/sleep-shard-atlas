@@ -201,10 +201,241 @@
    if(now<toMs(pack.startAt,false))return 'later';
    return now>=toMs(pack.endAt,true)+60000?'past':'live';
  }
- const api={key,special,unitPrices,cashRef,equivalent,value,status};
+ // Ratios stay unrounded until display. In Chinese, paying 80% is 8 折.
+ function discount(ratio){
+   if(!Number.isFinite(ratio)||ratio<0)return '待换算';
+   if(ratio===0)return '免费';
+   if(ratio<.0005)return '低于 0.01 折';
+   const units=Math.round((ratio+Number.EPSILON)*1000)/100;
+   return units.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 折';
+ }
+ const api={key,special,unitPrices,cashRef,equivalent,value,status,discount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.AtlasShopMath=api;
 })();
+
+;
+/* shop-art.js */
+// Pokemon Sleep item images. Second layers are species portraits from the dex.
+// See shop-image-sources.md for the asset index.
+window.AtlasShopArt={
+  "EX券":["./assets/shop/item-104.webp"],
+  "万能糖果L":["./assets/shop/item-14.webp"],
+  "万能糖果M":["./assets/shop/item-13.webp"],
+  "万能糖果S":["./assets/shop/item-12.webp"],
+  "专注熏香":["./assets/shop/item-1.webp"],
+  "专用主技能种子":["./assets/shop/item-115.webp"],
+  "主技能种子":["./assets/shop/item-32.webp"],
+  "主技能种子（卡蒂狗）":["./assets/shop/item-115.webp","./assets/e2/e2d7956e7369d4263a4e.webp"],
+  "主技能种子（哎呀球菇）":["./assets/shop/item-115.webp","./assets/f4/f4d05c8acbc4adfbfcdd.webp"],
+  "主技能种子（小锻匠）":["./assets/shop/item-115.webp","./assets/f3/f3d396968464f1347abd.webp"],
+  "主技能种子（摔角鹰人）":["./assets/shop/item-115.webp","./assets/51/51e1c2ed6f782991d806.webp"],
+  "主技能种子（木棉球）":["./assets/shop/item-115.webp","./assets/6e/6ec0b2d8e95d36538fe3.webp"],
+  "主技能种子（梦妖）":["./assets/shop/item-115.webp","./assets/e7/e76d24bea8f4565703ae.webp"],
+  "主技能种子（超梦）":["./assets/shop/item-115.webp","./assets/31/31d08e812226f664a9dc.webp"],
+  "主技能种子（雪吞虫）":["./assets/shop/item-115.webp","./assets/shop/head-872.png"],
+  "乌波的熏香":["./assets/shop/vessel-water.png","./assets/dd/dddd484f7df94680222c.webp"],
+  "乌波（帕底亚的样子）的熏香":["./assets/shop/vessel-poison.png","./assets/15/15adc0e22cfbd8870751.webp"],
+  "付费钻石":["./assets/shop/diamond.png"],
+  "伊布的熏香":["./assets/shop/vessel-normal.png","./assets/eb/eb2fa6d86c5ea0fe2d5d.webp"],
+  "伊布的糖果":["./assets/shop/eeveecandy.png"],
+  "伊布（佳节）的熏香":["./assets/shop/vessel-normal.png","./assets/01/01ca9436bd90c1cf32c1.webp"],
+  "光之石":["./assets/shop/item-28.webp"],
+  "克雷色利亚的糖果":["./assets/shop/cresseliacandy.png"],
+  "克雷色利亚的羽绒":["./assets/shop/item-100.webp","./assets/db/db15f32b9cb30787ba63.webp"],
+  "六尾的熏香":["./assets/shop/vessel-fire.png","./assets/1b/1b1f8ec5c7f54acb848a.webp"],
+  "六尾（阿罗拉的样子）的熏香":["./assets/shop/vessel-ice.png","./assets/72/726b7021f9b8a114c03e.webp"],
+  "冰之石":["./assets/shop/item-26.webp"],
+  "凯罗斯的熏香":["./assets/shop/vessel-bug.png","./assets/bf/bf8bf215858f6eaee2c1.webp"],
+  "利欧路（佳节）的熏香":["./assets/shop/vessel-fighting.png","./assets/shop/head-447-holiday.png"],
+  "副技能种子":["./assets/shop/item-33.webp"],
+  "午睡放松券":["./assets/shop/item-114.webp"],
+  "南瓜精的熏香":["./assets/shop/vessel-ghost.png","./assets/54/5454e1e578c8016ac850.webp"],
+  "南瓜精的糖果":["./assets/shop/pumpkaboocandy.png"],
+  "卡蒂狗的熏香":["./assets/shop/vessel-fire.png","./assets/e2/e2d7956e7369d4263a4e.webp"],
+  "卡蒂狗的糖果":["./assets/shop/growlithecandy.png"],
+  "卡蒂狗（洗翠的样子）的熏香":["./assets/shop/vessel-rock.png","./assets/4b/4bffcc3fb68c7de3dded.webp"],
+  "友好熏香":["./assets/shop/item-34.webp"],
+  "古月鸟的熏香":["./assets/shop/vessel-flying.png","./assets/7a/7ac0962ea35ee3fefbfc.webp"],
+  "可可多拉的熏香":["./assets/shop/vessel-steel.png","./assets/29/29266e680d00d015612f.webp"],
+  "可可多拉的糖果":["./assets/shop/aroncandy.png"],
+  "叶之石":["./assets/shop/item-25.webp"],
+  "吉利蛋的糖果":["./assets/shop/chanseycandy.png"],
+  "呆呆兽的熏香":["./assets/shop/vessel-water.png","./assets/04/0400be48d131cd160ecf.webp"],
+  "呆火鳄的熏香":["./assets/shop/vessel-fire.png","./assets/54/54c5db39ab6a1cd6c308.webp"],
+  "呆火鳄的糖果":["./assets/shop/fuecococandy.png"],
+  "咚咚鼠的熏香":["./assets/shop/vessel-electric.png","./assets/58/58c201142faac47350c4.webp"],
+  "咩利羊的熏香":["./assets/shop/vessel-electric.png","./assets/fb/fb66634d12f113466c8b.webp"],
+  "哎呀球菇的熏香":["./assets/shop/vessel-poison.png","./assets/f4/f4d05c8acbc4adfbfcdd.webp"],
+  "哎呀球菇的糖果":["./assets/shop/foonguscandy.png"],
+  "嗡蝠的熏香":["./assets/shop/vessel-dragon.png","./assets/f5/f51ccc6990c4ce5b4947.webp"],
+  "嗡蝠的糖果":["./assets/shop/noibatcandy.png"],
+  "回复熏香":["./assets/shop/item-4.webp"],
+  "回复薰香":["./assets/shop/item-4.webp"],
+  "壶壶的熏香":["./assets/shop/vessel-bug.png","./assets/60/60b4f70b0d7ce7f5eb23.webp"],
+  "壶壶的糖果":["./assets/shop/shucklecandy.png"],
+  "大嘴娃的熏香":["./assets/shop/vessel-steel.png","./assets/a1/a1165357a3e378010422.webp"],
+  "大嘴娃的糖果":["./assets/shop/mawilecandy.png"],
+  "大师沙布蕾":["./assets/shop/item-11.webp"],
+  "大葱鸭的熏香":["./assets/shop/vessel-flying.png","./assets/84/84a7be1baecc1db80f56.webp"],
+  "大葱鸭的糖果":["./assets/shop/farfetchd-candy.png"],
+  "大颚蚁的熏香":["./assets/shop/vessel-ground.png","./assets/fd/fd0f246beedba1fabde7.webp"],
+  "大颚蚁的糖果":["./assets/shop/trapinchcandy.png"],
+  "天然雀的熏香":["./assets/shop/vessel-psychic.png","./assets/17/17e4427800a570a844a0.webp"],
+  "天然雀的糖果":["./assets/shop/natucandy.png"],
+  "奖励钻石":["./assets/shop/diamond.png"],
+  "好露营券":["./assets/shop/item-8.webp"],
+  "妙蛙种子的熏香":["./assets/shop/vessel-grass.png","./assets/1f/1fb38e5fcc3abff3b02a.webp"],
+  "宝可梦的掉落物":["./assets/shop/item-105.webp"],
+  "宝可梦盒":["./assets/shop/box.png"],
+  "宝可沙布蕾":["./assets/shop/item-9.webp"],
+  "宝宝暴龙的熏香":["./assets/shop/vessel-rock.png","./assets/01/0112445490408120d37d.webp"],
+  "宝宝暴龙的糖果":["./assets/shop/tyruntcandy.png"],
+  "宝贝龙的熏香":["./assets/shop/vessel-dragon.png","./assets/98/98894681874eab62c908.webp"],
+  "宝贝龙的糖果":["./assets/shop/bagoncandy.png"],
+  "小果然的熏香":["./assets/shop/vessel-psychic.png","./assets/ee/eebd6ae8fd7c61e88cb2.webp"],
+  "小火焰猴的熏香":["./assets/shop/vessel-fire.png","./assets/8d/8d8899776f3ff5058612.webp"],
+  "小火焰猴的糖果":["./assets/shop/chimcharcandy.png"],
+  "小火龙的熏香":["./assets/shop/vessel-fire.png","./assets/34/344d556aba237159e3f9.webp"],
+  "小猫怪的熏香":["./assets/shop/vessel-electric.png","./assets/56/569fdc8411bdaa2d965f.webp"],
+  "小猫怪的糖果":["./assets/shop/shinxcandy.png"],
+  "小福蛋的熏香":["./assets/shop/vessel-normal.png","./assets/d0/d096b0e1c9e489e73949.webp"],
+  "小锯鳄的熏香":["./assets/shop/vessel-water.png","./assets/b1/b1880e0deb82c28c7d20.webp"],
+  "小锻匠的熏香":["./assets/shop/vessel-fairy.png","./assets/f3/f3d396968464f1347abd.webp"],
+  "小锻匠的糖果":["./assets/shop/tinkatinkcandy.png"],
+  "布拨的熏香":["./assets/shop/vessel-electric.png","./assets/85/8507e48391576b414360.webp"],
+  "帮手哨":["./assets/shop/item-6.webp"],
+  "帮手哨子":["./assets/shop/item-6.webp"],
+  "幸运熏香":["./assets/shop/item-2.webp"],
+  "幽灵属性的糖果M":["./assets/shop/item-69.webp"],
+  "幽灵属性的糖果S":["./assets/shop/item-51.webp"],
+  "强颚鸡母虫的熏香":["./assets/shop/vessel-bug.png","./assets/13/13f88f3b424877d5d5c4.webp"],
+  "强颚鸡母虫的糖果":["./assets/shop/grubbincandy.png"],
+  "怨影娃娃的熏香":["./assets/shop/vessel-ghost.png","./assets/c4/c47ba857be93c4dc95ee.webp"],
+  "成长熏香":["./assets/shop/item-3.webp"],
+  "托戈德玛尔的熏香":["./assets/shop/vessel-steel.png","./assets/30/304ceb63efc581e62627.webp"],
+  "拉帝亚斯的糖果":["./assets/shop/latiascandy.png"],
+  "拉帝亚斯的羽绒":["./assets/shop/item-111.webp","./assets/38/38c930e2e2f3d598d8d6.webp"],
+  "拉帝欧斯的糖果":["./assets/shop/latioscandy.png"],
+  "拉帝欧斯的羽绒":["./assets/shop/item-113.webp","./assets/b4/b4ff0790ab2fda8bf858.webp"],
+  "拉鲁拉丝的熏香":["./assets/shop/vessel-psychic.png","./assets/a2/a2394471d2f32025c4ae.webp"],
+  "拉鲁拉丝的糖果":["./assets/shop/raltscandy.png"],
+  "摔角鹰人的熏香":["./assets/shop/vessel-flying.png","./assets/51/51e1c2ed6f782991d806.webp"],
+  "摔角鹰人的糖果":["./assets/shop/hawluchacandy.png"],
+  "新叶喵的熏香":["./assets/shop/vessel-grass.png","./assets/47/47885709ce847dbe22e2.webp"],
+  "新叶喵的糖果":["./assets/shop/sprigatitocandy.png"],
+  "日之石":["./assets/shop/sun-stone.png"],
+  "暗之石":["./assets/shop/item-102.webp"],
+  "月之石":["./assets/shop/item-27.webp"],
+  "木守宫的熏香":["./assets/shop/vessel-grass.png","./assets/dd/dd2cd1821b7033af51d8.webp"],
+  "木守宫的糖果":["./assets/shop/treeckocandy.png"],
+  "木棉球的熏香":["./assets/shop/vessel-fairy.png","./assets/6e/6ec0b2d8e95d36538fe3.webp"],
+  "木棉球的糖果":["./assets/shop/cottoneecandy.png"],
+  "杰尼龟的熏香":["./assets/shop/vessel-water.png","./assets/27/27e504015a322a51e0f6.webp"],
+  "梦之块L":["./assets/shop/item-20.webp"],
+  "梦之块M":["./assets/shop/item-19.webp"],
+  "梦之块S":["./assets/shop/item-18.webp"],
+  "梦妖的熏香":["./assets/shop/vessel-ghost.png","./assets/e7/e76d24bea8f4565703ae.webp"],
+  "梦妖的糖果":["./assets/shop/misdreavuscandy.png"],
+  "梦幻的糖果":["./assets/shop/mewcandy.png"],
+  "正电拍拍的熏香":["./assets/shop/vessel-electric.png","./assets/5d/5dc66f218df6faa8be9d.webp"],
+  "正电拍拍的糖果":["./assets/shop/pluslecandy.png"],
+  "毒电婴的熏香":["./assets/shop/vessel-poison.png","./assets/c3/c38d58454a6e1db43038.webp"],
+  "毒电婴的糖果":["./assets/shop/toxelcandy.png"],
+  "毛头小鹰的熏香":["./assets/shop/vessel-flying.png","./assets/62/62c7bdc1b737b29dc0ac.webp"],
+  "水之石":["./assets/shop/item-23.webp"],
+  "水君的糖果":["./assets/shop/suicunecandy.png"],
+  "水君的鬃毛":["./assets/shop/item-96.webp","./assets/c3/c3585d8153e0abce2048.webp"],
+  "水属性的糖果M":["./assets/shop/item-58.webp"],
+  "水属性的糖果S":["./assets/shop/item-40.webp"],
+  "水跃鱼的熏香":["./assets/shop/vessel-water.png","./assets/18/18d183ce6a81934ec015.webp"],
+  "水跃鱼的糖果":["./assets/shop/mudkipcandy.png"],
+  "波加曼的熏香":["./assets/shop/vessel-water.png","./assets/e3/e399dd11d8e98077f6e7.webp"],
+  "波加曼的糖果":["./assets/shop/piplupcandy.png"],
+  "活力枕":["./assets/shop/item-5.webp"],
+  "活力枕头":["./assets/shop/item-5.webp"],
+  "浑圆之石":["./assets/shop/item-30.webp"],
+  "海豹球（佳节）的熏香":["./assets/shop/vessel-ice.png","./assets/73/73916e86b39a0c643315.webp"],
+  "润水鸭的熏香":["./assets/shop/vessel-water.png","./assets/12/12cda656a01d0b6fa7f3.webp"],
+  "润水鸭的糖果":["./assets/shop/quaxlycandy.png"],
+  "火之石":["./assets/shop/item-22.webp"],
+  "火属性的糖果M":["./assets/shop/item-57.webp"],
+  "火属性的糖果S":["./assets/shop/item-39.webp"],
+  "火球鼠的熏香":["./assets/shop/vessel-fire.png","./assets/24/2447cb228b696244204e.webp"],
+  "火稚鸡的熏香":["./assets/shop/vessel-fire.png","./assets/b3/b35b5f3535f07c4809a3.webp"],
+  "火稚鸡的糖果":["./assets/shop/torchiccandy.png"],
+  "炎帝的糖果":["./assets/shop/enteicandy.png"],
+  "炎帝的鬃毛":["./assets/shop/item-93.webp","./assets/c3/c33a5fef16258bea786f.webp"],
+  "狃拉的熏香":["./assets/shop/vessel-dark.png","./assets/97/9708958dc8ef8c310d5c.webp"],
+  "狃拉的糖果":["./assets/shop/sneaselcandy.png"],
+  "王者之证":["./assets/shop/item-31.webp"],
+  "电属性的糖果M":["./assets/shop/item-59.webp"],
+  "百变怪的熏香":["./assets/shop/vessel-normal.png","./assets/1e/1e7dcd55feb9ceac3547.webp"],
+  "皮丘的熏香":["./assets/shop/vessel-electric.png","./assets/e1/e1e2a3c87e8ba0af0b0b.webp"],
+  "皮卡丘（佳节）的熏香":["./assets/shop/vessel-electric.png","./assets/08/083b7cb220d7fa332616.webp"],
+  "皮卡丘（船长）的熏香":["./assets/shop/vessel-electric.png","./assets/75/7512c7b915e80de55bc2.webp"],
+  "睡眠点数":["./assets/shop/sleep-points.png"],
+  "石居蟹的熏香":["./assets/shop/vessel-bug.png","./assets/33/3312c03933cba4e04a81.webp"],
+  "石居蟹的糖果":["./assets/shop/dwebblecandy.png"],
+  "穿山鼠的熏香":["./assets/shop/vessel-ground.png","./assets/6d/6dc524c1581c48edbf32.webp"],
+  "穿山鼠的糖果":["./assets/shop/sandshrewcandy.png"],
+  "童偶熊的熏香":["./assets/shop/vessel-fighting.png","./assets/e0/e05efb2d1035e44267d3.webp"],
+  "童偶熊的糖果":["./assets/shop/stuffulcandy.png"],
+  "老翁龙的熏香":["./assets/shop/vessel-dragon.png","./assets/b8/b8ab62f1ae122396c3aa.webp"],
+  "老翁龙的糖果":["./assets/shop/drampacandy.png"],
+  "联系绳":["./assets/shop/item-21.webp"],
+  "胖丁的熏香":["./assets/shop/vessel-fairy.png","./assets/32/325a5e6653d189db02f0.webp"],
+  "花岩怪的熏香":["./assets/shop/vessel-dark.png","./assets/1f/1f1d4f047eb5e857376c.webp"],
+  "花岩怪的糖果":["./assets/shop/spiritombcandy.png"],
+  "花疗环环的熏香":["./assets/shop/vessel-fairy.png","./assets/f0/f0a6e4a599cb795f8330.webp"],
+  "花疗环环的糖果":["./assets/shop/comfeycandy.png"],
+  "草苗龟的熏香":["./assets/shop/vessel-grass.png","./assets/43/43407397a3174d83967c.webp"],
+  "草苗龟的糖果":["./assets/shop/turtwigcandy.png"],
+  "菊草叶的熏香":["./assets/shop/vessel-grass.png","./assets/07/07d892be3f86716ee77e.webp"],
+  "萌虻的熏香":["./assets/shop/vessel-fairy.png","./assets/15/1543f9bd304785dd32c1.webp"],
+  "萌虻的糖果":["./assets/shop/cutieflycandy.png"],
+  "营地移动券":["./assets/shop/item-7.webp"],
+  "虫属性的糖果M":["./assets/shop/item-67.webp"],
+  "觉醒之石":["./assets/shop/item-35.webp"],
+  "谜拟Q的熏香":["./assets/shop/vessel-ghost.png","./assets/66/66fd6772eabd3705edb5.webp"],
+  "负电拍拍的熏香":["./assets/shop/vessel-electric.png","./assets/2a/2ae462dd159cf72bd599.webp"],
+  "负电拍拍的糖果":["./assets/shop/minuncandy.png"],
+  "赫拉克罗斯的熏香":["./assets/shop/vessel-bug.png","./assets/85/85e2bebcc5d7469995a4.webp"],
+  "走鲸的熏香":["./assets/shop/vessel-ice.png","./assets/db/dbf1a3524f61820ab02e.webp"],
+  "超梦的基因":["./assets/shop/item-118.webp","./assets/31/31d08e812226f664a9dc.webp"],
+  "超梦的糖果":["./assets/shop/mewtwocandy.png"],
+  "超级沙布蕾":["./assets/shop/item-10.webp"],
+  "超能力属性的糖果M":["./assets/shop/item-66.webp"],
+  "超能力属性的糖果S":["./assets/shop/item-48.webp"],
+  "迷你龙的熏香":["./assets/shop/vessel-dragon.png","./assets/f4/f42c2cab7a7d11728599.webp"],
+  "迷你龙的糖果":["./assets/shop/dratinicandy.png"],
+  "道具包包":["./assets/shop/item-bag.png"],
+  "金属膜":["./assets/shop/item-29.webp"],
+  "钻石":["./assets/shop/diamond.png"],
+  "锐利之爪":["./assets/shop/item-97.webp"],
+  "阿勃梭鲁的熏香":["./assets/shop/vessel-dark.png","./assets/fd/fd6f13b5d09bb02693ad.webp"],
+  "雪吞虫的熏香":["./assets/shop/vessel-ice.png","./assets/shop/head-872.png"],
+  "雪吞虫的糖果":["./assets/shop/snomcandy.png"],
+  "雷之石":["./assets/shop/item-24.webp"],
+  "雷公的糖果":["./assets/shop/raikoucandy.png"],
+  "雷公的鬃毛":["./assets/shop/item-36.webp","./assets/14/142a98e0828850caef25.webp"],
+  "飘飘球的熏香":["./assets/shop/vessel-ghost.png","./assets/a6/a6848ab41851a6b0ad18.webp"],
+  "飘飘球的糖果":["./assets/shop/driflooncandy.png"],
+  "飞行属性的糖果M":["./assets/shop/item-65.webp"],
+  "飞行属性的糖果S":["./assets/shop/item-47.webp"],
+  "食材券L":["./assets/shop/item-17.webp"],
+  "食材券M":["./assets/shop/item-16.webp"],
+  "食材券S":["./assets/shop/item-15.webp"],
+  "食材包包":["./assets/shop/food-bag.png"],
+  "食梦梦的熏香":["./assets/shop/vessel-psychic.png","./assets/1d/1d680e094ab218adba93.webp"],
+  "高级沙布蕾":["./assets/shop/item-94.webp"],
+  "鬼斯的熏香":["./assets/shop/vessel-ghost.png","./assets/e3/e36b0027fb50f5054db2.webp"],
+  "魔尼尼的熏香":["./assets/shop/vessel-psychic.png","./assets/ac/acc2fcafdfb157418adb.webp"],
+  "黑暗鸦的熏香":["./assets/shop/vessel-dark.png","./assets/09/0966a04d4df2f1449f72.webp"],
+  "黑暗鸦的糖果":["./assets/shop/murkrowcandy.png"],
+  "龙属性的糖果M":["./assets/shop/item-70.webp"],
+  "龙属性的糖果S":["./assets/shop/item-52.webp"]
+};
 
 ;
 /* shop.js */
@@ -215,45 +446,43 @@
  const root=document.getElementById('shop'), $=id=>document.getElementById('sh-'+id);
  const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
  const n=x=>x==null?'—':x.toLocaleString('zh-CN',{maximumFractionDigits:2});
- const pct=x=>x===null?'待换算':x===0?'0%':x<0.0005?'＜0.1%':n(Math.round(1000*x)/10)+'%';
+ const discount=M.discount;
  const source=(url,title)=>'<a class="sh-source" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>';
  const options={exclusive:false,cash:null},assess=p=>M.value(p,prices,options);
  const itemNames=new Set(bundles.flatMap(p=>p.items.map(i=>M.key(i.name))));
  const state={page:'packs',filter:'all',sort:'default',q:'',limit:12};
  const modeNames={live:'在售',monthly:'每月限购',later:'预告',past:'已结束',permanent:'常驻'};
- const gem='<svg class="sh-gem" aria-hidden="true" viewBox="0 0 26 22"><path fill="#3676e7" d="M0 7 6 0h14l6 7-13 15Z"/><path fill="#86eaff" d="M0 7 6 0h14l6 7Z"/><path fill="#c1faff" d="M8 7 13 0l5 7Z"/><path fill="#59caff" d="M8 7h10l-5 15Z"/></svg>';
- const points='<svg class="sh-gem" aria-hidden="true" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#3b6acc"/><path fill="#f4faff" d="M16 3a10 10 0 1 0 6 14A10 10 0 0 1 16 3"/><path fill="#ffed96" d="m18 4 1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4Z"/></svg>';
- const designs={
-  pillow:'<path fill="#98a4eb" d="M3 10q-1-7 6-4l18 1q7-3 6 4l-1 14q3 7-5 5l-18-1q-9 3-6-5Z"/><path fill="#dadffe" d="M5 11q-1-4 5-3l16 1q6-2 5 3l-2 11q1 5-4 3L9 25q-5 2-4-3Z"/><path fill="#fff" d="M19 11A6 6 0 1 0 24 21Q16 21 19 11"/>',
-  whistle:'<path fill="#538db7" d="M6 15 30 5l3 9-9 4a11 11 0 1 1-18-3"/><path fill="#7edce0" d="M6 13 30 3l3 8-10 4A10.5 10.5 0 1 1 6 13"/><circle cx="13" cy="21" r="6" fill="#4b9bad"/><path d="m18 10 6-3" stroke="#365a7a" stroke-width="3"/>',
-  gift:'<path fill="#fb927a" d="M5 16h26v16H5z"/><rect x="3" y="11" width="30" height="8" rx="2" fill="#f87569"/><path fill="#ffeb97" d="M15 11h6v21h-6z"/><path stroke="#f5ae39" stroke-width="3.4" fill="none" d="M18 11C.5 13 9-5 18 11c17 2 9-16 0 0Z"/>',
-  cookie:'<circle cx="18" cy="19" r="14.5" fill="#bc783e"/><circle cx="18" cy="17" r="14" fill="#f4c574"/><path fill="var(--t)" d="M5 16h26a13 13 0 0 0-26 0"/><path d="M5 17h26" stroke="#844c35" stroke-width="3"/><circle cx="18" cy="17" r="5" fill="#fff6cd" stroke="#95543b" stroke-width="2.2"/>',
-  seed:'<path d="M16 15C3 12 5 4 5 4q14-2 13 10Q19 2 32 3q0 10-12 12v4h-4Z" fill="#46b584"/><path d="M18 11Q2 12 6 25q5 11 17 7Q34 28 28 16Q25 11 18 11" fill="var(--t)"/><path d="M10 21q0-4 5-5" stroke="#fff6dc" stroke-width="3" stroke-linecap="round"/>',
-  ticket:'<g transform="rotate(-18 18 18)"><path d="M2 8h32v7q-5 3 0 6v7H2v-7q5-3 0-6Z" fill="var(--t)"/><path d="m15 10 2 5 6 1-4 4 1 5-5-3-5 3 1-5-4-4 6-1Z" fill="#fff9d7"/><path d="M26 8v20" stroke="white" stroke-width="1.8" stroke-dasharray="3 2"/></g>',
-  incense:'<path d="M14 11Q8 5 15 2M21 11q-4-4 2-7" stroke="#93aed4" stroke-width="2.8" fill="none" stroke-linecap="round"/><rect x="3" y="16" width="30" height="14" rx="7" fill="var(--t)"/><path d="M5 18Q18 5 31 18M10 31h16" stroke="#efb450" stroke-width="3" stroke-linecap="round" fill="#fce0a4"/><circle cx="18" cy="23" r="3" fill="white"/>',
-  shard:'<path d="m3 11 11-9 13 4 6 13-9 14-16-3Z" fill="var(--t)"/><path fill="white" opacity=".5" d="m3 11 11-9 13 4-8 9-9 3Z"/>'
- };
- function icon(name,pack=false){
-  const shape=pack||/包包|宝可梦盒/.test(name)?'gift':/枕/.test(name)?'pillow':/帮手哨/.test(name)?'whistle':/种子/.test(name)?'seed':/沙布蕾/.test(name)?'cookie':/[薰熏]香/.test(name)?'incense':/券/.test(name)?'ticket':'shard';
-  const tone=/副技能|专注|万能|月之|大师/.test(name)?'#9a88e5':/主技能|幸运|雷之/.test(name)?'#ffba35':/高级|成长|叶之|露营/.test(name)?'#38b394':/宝可沙|友好|火之/.test(name)?'#fa7866':'#629bec';
-  return '<svg class="sh-icon" aria-hidden="true" viewBox="0 0 36 36" style="--t:'+tone+'">'+designs[shape]+'</svg>';
+ function icon(name,cls='sh-icon'){
+   const layers=window.AtlasShopArt[name];
+   if(!layers)return '';
+   return '<span class="'+cls+(layers.length===2?' sh-paired':'')+'" aria-hidden="true">'+layers.map(src=>
+     '<img src="'+esc(src)+'" alt="" loading="lazy" decoding="async">').join('')+'</span>';
+ }
+ const gem=icon('钻石','sh-gem'),points=icon('睡眠点数','sh-gem');
+ const itemLabel=l=>icon(l.name)+'<span class="sh-unit">'+esc(l.name)+' <b>× '+n(l.qty)+'</b></span>';
+ function contents(v){
+   const group=priced=>v.lines.filter(l=>(l.subtotal!==null)===priced).map(l=>
+     '<li>'+itemLabel(l)+'</li>').join('');
+   const listed=group(true),extras=group(false);
+   return '<div class="sh-items">'+(listed?'<ul aria-label="计入原价">'+listed+'</ul>':'')+
+     (extras?'<div class="sh-extra">未计入原价</div><ul aria-label="未计入原价">'+extras+'</ul>':'')+'</div>';
  }
  function delta(v){
    return v.saved===null?'暂无可比价':Math.abs(v.saved)<1e-7?'与单买同价':(v.saved>0?'省 ':'多付 ')+n(Math.abs(v.saved))+' 钻';
  }
  const tone=v=>v.saved===null||Math.abs(v.saved)<1e-7?'same':v.saved<0?'over':'good';
  const displayPrice=(p,v)=>v.cash?(v.reference?'日区参考':'自定换算')+' ≈ '+n(v.paid)+' 钻':v.paid===0?'免费':v.paid===null?esc(p.unit):n(v.paid)+' 钻';
- const formula=v=>v.ratio===null?'暂无可比价':n(v.paid)+' ÷ '+n(v.total)+' = '+pct(v.ratio);
+ const formula=v=>v.ratio===null?'暂无可比价':v.paid===0?'免费领取':n(v.paid)+' ÷ '+n(v.total)+' × 10 ≈ '+discount(v.ratio);
  const cashNote=v=>v.reference?'按日区 300 日元折合 150 钻估算。':'按本页输入的当地价格换算。';
  function lines(v){
-   return '<div class="sh-lines">'+v.lines.map(l=>'<div class="'+(l.subtotal===null?'sh-none':'')+'"><span>'+esc(l.name)+' × '+n(l.qty)+'</span><span>'+(l.subtotal===null?'不计价':n(l.unit)+' × '+n(l.qty)+' = '+n(l.subtotal)+' 钻')+'</span></div>').join('')+'</div>'+
+   return '<div class="sh-lines">'+v.lines.map(l=>'<div class="'+(l.subtotal===null?'sh-none':'')+'"><span class="sh-line-name">'+itemLabel(l)+'</span><span>'+(l.subtotal===null?'不计价':n(l.unit)+' × '+n(l.qty)+' = '+n(l.subtotal)+' 钻')+'</span></div>').join('')+'</div>'+
     (v.lines.some(l=>l.exclusive)?'<p>专属种子'+(options.exclusive?'按 900 钻估价。':'没有单独售价，默认不计。')+'</p>':'')+
     (v.cash?'<p>'+cashNote(v)+'赠送和付费钻石均不属于商店道具，不计入原价。</p>':'');
  }
  // Calendar detail and the price comparison use the same rules and item list.
  function calendarValue(p){
    const v=assess(p);
-   return '<details class="sh-inline" data-offer="'+esc(p.id)+'"><summary><b>性价比 '+pct(v.ratio)+'</b><span>'+delta(v)+(v.cash?(v.reference?' · 日区估算':' · 自定'):'')+'　明细</span></summary><div><b>'+formula(v)+'</b>'+lines(v)+'<a href="#shop" data-compare="'+esc(p.id)+'">前往礼包比价 →</a></div></details>';
+   return '<details class="sh-inline" data-offer="'+esc(p.id)+'"><summary><b>性价比 '+discount(v.ratio)+'</b><span>'+delta(v)+(v.cash?(v.reference?' · 日区估算':' · 自定'):'')+'　明细</span></summary><div><b>'+formula(v)+'</b>'+lines(v)+'<a href="#shop" data-compare="'+esc(p.id)+'">前往礼包比价 →</a></div></details>';
  }
  function dates(p,s){
    if(s==='monthly')return '每月 1 日 12:00 重置';
@@ -261,13 +490,12 @@
    return s==='live'?'至 '+p.endAt:s==='later'?p.startAt+' 开售':p.start+' 至 '+p.end.slice(p.end.slice(0,4)===p.start.slice(0,4)?5:0);
  }
  function packCard({p,v,s}){
-  const more=v.lines.filter(x=>x.subtotal===null).length;
   return '<article class="sh-pack '+tone(v)+'" data-row="'+esc(p.id)+'">'+
    '<div class="sh-dates"><span data-status="'+s+'">'+modeNames[s]+'</span>'+esc(dates(p,s))+'</div>'+
    '<h3>'+esc(p.name)+'</h3>'+
-   '<div class="sh-ratio"><div><span>性价比</span><strong>'+pct(v.ratio)+'</strong></div><b>'+delta(v)+'</b></div>'+
+   '<div class="sh-ratio"><div><span>性价比</span><strong>'+discount(v.ratio)+'</strong></div><b>'+delta(v)+'</b></div>'+
    '<div class="sh-values"><span>'+gem+displayPrice(p,v)+'</span><span>原价 '+n(v.total)+' 钻</span></div>'+
-   '<div class="sh-items">'+v.lines.filter(x=>x.subtotal!==null).map(x=>'<span>'+icon(x.name)+esc(x.name)+' × '+n(x.qty)+'</span>').join('')+(more?'<em>另 '+more+' 项未计价</em>':'')+'</div>'+
+   contents(v)+
    '<details><summary><span>'+esc(p.limit)+'</span><b>计价明细</b></summary><div class="sh-breakdown"><strong>'+formula(v)+'</strong>'+lines(v)+
     '<p>'+(p.monthly?'每月限购':esc(p.startAt+' 至 '+p.endAt+' · '+p.zone))+'</p>'+
     '<div class="sh-links">'+source(p.source,p.sourceLabel||'查看来源')+'<a href="#calendar/'+esc(p.eventId)+'">日历详情 →</a>'+(v.cash?'<a href="#sh-notes">换算当地价格</a>':'')+'</div></div></details></article>';
@@ -350,12 +578,12 @@
     {name:'日区搭售包与钻石标价',url:'https://wikiwiki.jp/poke_sleep/%E3%83%80%E3%82%A4%E3%83%A4'},
     {name:'Game8 · 日区搭售包参考价',url:'https://game8.jp/pokemonsleep/595775'}
    ].map(s=>[s.url,s.name]));
-   $('rules').innerHTML='<h3>礼包怎么算？</h3><p>用实际售价除以实用道具的原价之和。80% 表示花原价的八成，超过 100% 表示比单买贵。免费礼包记为 0%。比值按未舍入的数值排序。</p>'+
+   $('rules').innerHTML='<h3>礼包怎么算？</h3><p>折数 = 实际售价 ÷ 计价道具原价合计 × 10。8 折表示按原价的八成购买，10 折与单买同价。免费礼包单独标明。折数最多显示两位小数，排序使用未舍入的数值。</p>'+
     '<p>只采用综合商店「道具」的常规钻石单价。成组商品先除以每组数量，主技能种子与副技能种子都按 900 钻计。其他道具、赠送和付费钻石只展示数量。历史礼包统一按这份价目表重算。</p>'+
     '<label class="sh-toggle"><input type="checkbox" id="sh-exclusive">专属主技能种子也按 900 钻计入</label><p>专属种子只能用于指定宝可梦，商店没有单独标价，默认不计。</p>'+
     '<h3>现金搭售包</h3><p>尝鲜搭售包各期均以日区 300 日元为参考，按 300 日元购入 150 钻折算。可填写相同币种的当地价格，系统会按「礼包售价 × 购钻数量 ÷ 购钻花费」换算成钻石。此处设置同步到活动日历，仅在当前页面生效。</p>'+
     '<form id="sh-convert"><label>礼包售价<input type="number" required inputmode="decimal" min="0.01" max="100000000" step="0.01" name="cost" value="300"></label><label>购钻花费<input type="number" required inputmode="decimal" min="0.01" max="100000000" step="0.01" name="base" value="300"></label><label>购钻数量<input type="number" required min="1" max="100000000" inputmode="numeric" name="diamonds" value="150"></label><button type="submit">应用换算</button><button type="reset">恢复参考价</button></form><p id="sh-result" role="status"></p>'+
-    '<h3>价格与限额</h3><p>商品资料核对至 '+esc(C.asOf)+'，礼包取自站内活动日历，日期按公布的售卖期显示。实际库存、限额与当地售价请以游戏为准。</p><div class="sh-links">'+Array.from(refs,([url,title])=>source(url,title)).join('')+'</div><a class="sh-top" href="#shop">回到商店 ↑</a>';
+    '<h3>价格与限额</h3><p>商品资料核对至 '+esc(C.asOf)+'，礼包取自站内活动日历，日期按公布的售卖期显示。实际库存、限额与当地售价请以游戏为准。</p><div class="sh-links">'+Array.from(refs,([url,title])=>source(url,title)).join('')+'</div><p class="sh-credit">游戏图标来自 Pokémon Sleep，版权归原权利人所有。专属熏香、种子和活动材料搭配对应宝可梦头像显示。<a href="./shop-image-sources.md" target="_blank" rel="noopener noreferrer">查看图源 ↗</a></p><a class="sh-top" href="#shop">回到商店 ↑</a>';
    $('exclusive').onchange=e=>{options.exclusive=e.target.checked;refresh()};
    const convert=$('convert');
    convert.onsubmit=e=>{
@@ -399,7 +627,7 @@
    const pack=byId.get(a.dataset.compare);
    if(pack)show('packs',pack.name);
  });
- window.AtlasShop={show,calendarValue};
+ window.AtlasShop={show,calendarValue,icon};
  rules();show();
  let last=Date.now();
  function updateTime(){

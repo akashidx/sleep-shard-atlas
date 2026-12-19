@@ -40,7 +40,15 @@
    if(now<toMs(pack.startAt,false))return 'later';
    return now>=toMs(pack.endAt,true)+60000?'past':'live';
  }
- const api={key,special,unitPrices,cashRef,equivalent,value,status};
+ // Ratios stay unrounded until display. In Chinese, paying 80% is 8 折.
+ function discount(ratio){
+   if(!Number.isFinite(ratio)||ratio<0)return '待换算';
+   if(ratio===0)return '免费';
+   if(ratio<.0005)return '低于 0.01 折';
+   const units=Math.round((ratio+Number.EPSILON)*1000)/100;
+   return units.toLocaleString('zh-CN',{maximumFractionDigits:2})+' 折';
+ }
+ const api={key,special,unitPrices,cashRef,equivalent,value,status,discount};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else window.AtlasShopMath=api;
 })();

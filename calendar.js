@@ -236,7 +236,11 @@
 
  const links=(arr,r)=>'<div class="ca-sources">'+calendarAction(r)+arr.map(l=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">'+esc(l.label)+' <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>').join('')+'<span class="ca-ics-status" role="status"></span></div>';
  const note=t=>t?'<p class="ca-note">'+esc(t)+'</p>':'';
- const cards=(a,r)=>a.map((p,i)=>'<div class="ca-pack"><div><h4>'+esc(p.name)+'</h4><strong>'+esc(p.price)+'</strong></div><small>'+esc(p.limit)+'</small><ul>'+p.items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>'+window.AtlasShop.calendarValue(window.AtlasShopBundles.parse(p,r,i))+'</div>').join('');
+ const cards=(a,r)=>a.map((p,i)=>{
+   const pack=window.AtlasShopBundles.parse(p,r,i);
+   const items=pack.items.map((item,j)=>'<li>'+window.AtlasShop.icon(item.name)+'<span>'+esc(p.items[j])+'</span></li>').join('');
+   return '<div class="ca-pack"><div><h4>'+esc(p.name)+'</h4><strong>'+esc(p.price)+'</strong></div><small>'+esc(p.limit)+'</small><ul>'+items+'</ul>'+window.AtlasShop.calendarValue(pack)+'</div>';
+ }).join('');
  function packGroup(r,child){
    return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+links(r.links,r)+cards(r.packs,r)+note(r.note)+'</div>';
  }

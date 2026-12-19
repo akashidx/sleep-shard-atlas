@@ -76,9 +76,9 @@ body.field-guide #top .night-copy p{font:600 16px/1.65 var(--serif);color:#f4f8f
 .night-totals div{position:relative;isolation:isolate;padding:19px 16px 19px clamp(84px,7.6vw,108px);border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#e6f2ff,#eff6ff);color:#1e55a8}
 .night-totals div:nth-child(2){background:linear-gradient(120deg,#eee9ff,#f5f1ff);color:#6443b2}
 .night-totals div:nth-child(3){background:linear-gradient(120deg,#fff1d6,#fff7e9);color:#995312}
-.night-totals div:before{content:"";position:absolute;top:50%;transform:translateY(-50%);left:4%;background:url("./rewards.webp") no-repeat 0% center/300% 100%;width:clamp(59px,5.3vw,74px);aspect-ratio:1;z-index:-1}
-.night-totals div:nth-child(2):before{background-position:50% center}
-.night-totals div:nth-child(3):before{background-position:100% center}
+.night-totals div:before{content:"";position:absolute;top:50%;transform:translateY(-50%);left:4%;background:center/contain no-repeat url("./assets/shop/research-shards.png");width:clamp(59px,5.3vw,74px);aspect-ratio:1;z-index:-1}
+.night-totals div:nth-child(2):before{background-image:url("./assets/shop/research-exp.png");background-size:135%}
+.night-totals div:nth-child(3):before{background:url("./assets/shop/research-shards.png") left 86%/68% auto no-repeat,url("./assets/shop/research-exp.png") right -6px top -6px/90% auto no-repeat}
 .night-totals dt{font-weight:700;font-size:15px}
 .night-totals dd{margin:4px 0 0;font:900 clamp(28px,2.55vw,37px)/1.1 var(--serif);letter-spacing:-.015em;overflow-wrap:anywhere}
 #finder p,#notes p.origin-note{font:500 14px/1.65 var(--serif);color:var(--muted);margin:10px 0 0}

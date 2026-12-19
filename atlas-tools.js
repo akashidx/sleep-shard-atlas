@@ -8119,7 +8119,7 @@ A.actions.night=open;
       if(names.has(item.name))continue;
       names.add(item.name);
       const label=page==='store'?'综合商店 · '+(item.override?'估价 ':'')+item.price/item.qty+' 钻/件':'睡眠点数兑换处';
-      entries.push({group:'event',title:item.name,words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>{go('shop');window.AtlasShop.show(page,item.name)}});
+      entries.push({group:'event',title:item.name,image:window.AtlasShopArt[item.name]?.[0],words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>{go('shop');window.AtlasShop.show(page,item.name)}});
     }
   }
   for(const item of [...window.SleepCalendarData.rows].reverse()){
