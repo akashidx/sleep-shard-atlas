@@ -132,3 +132,17 @@
  #team #tv-history button{grid-template-columns:75px 1fr;padding:10px 5px;gap:3px 6px;font-size:13px}
  #tv-history time{grid-row:span 2}
 }
+
+#tv-single .tv-cast-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin:-2px 0 15px;padding:11px 14px;background:#eff5ff;border-radius:12px;color:#485e84;font-size:14px}
+.tv-cast-summary b{color:#244aaf;white-space:nowrap}
+#tv-history .tv-recipients{display:grid;gap:5px;min-width:0}
+#tv-history .tv-recipients>span{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between}
+#tv-log{overflow-wrap:anywhere}
+#team #tv-history button{grid-template-columns:96px minmax(0,1fr) minmax(0,1.35fr)}
+@media(max-width:720px){
+ #team #tv-history button{grid-template-columns:72px minmax(0,1fr);padding:10px 5px;gap:5px;font-size:13px}
+ #tv-history time{grid-row:span 2}
+ #tv-history .tv-recipients>span{display:grid}
+ #team #tv-single summary span{display:block;margin:4px 0 0}
+ #team .tv-targets strong{font-size:15px}
+}

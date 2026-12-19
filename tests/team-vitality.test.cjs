@@ -161,3 +161,63 @@ test('全天候补不改变其余队员的模拟，起床即用餐保留餐前�
   near(point(a,'start').values[0],50);
   near(point(a,'meal').values[0],55);
 });
+
+test('双满包暴飞龙队中，拉帝亚斯每发治愈波动计两名不同受疗者，排除沙奈朵群疗', () => {
+  const team = [373, 282, 373, 381, 380].map(id => ({
+    ...make(id, 100, 'neutral', id === 373 ? 'full' : 'normal'),
+    config: {level: 80, nature: 'neutral', skillLevel: 6}
+  }));
+  const r = day(team, {wake: 7, sleepHours: 8.5, checkHours: 1, camp: true, bonus: 95, meals: [.5, 5.5, 11.5]});
+  const {single, visits} = r.vitality, casts = r.members[4].skills;
+  assert.ok(casts > 0 && r.members[1].healing > 0);
+  near(sum(visits.map(v => v.singles)), 0);
+  near(sum(visits.map(v => v.pulses)), casts);
+  near(sum(visits.map(v => v.pulseHits)), 2 * casts);
+  near(sum(single.map(x => x.hits)), 2 * casts);
+  for (const x of single) near(x.received + x.waste, 22 * x.hits);
+  let checked = 0;
+  for (const {logs} of visits) for (const log of logs) {
+    const pairs = new Map();
+    for (const a of log.filter(a => a.pulse > 0)) {
+      assert.equal(a.from, 4);
+      assert.equal(a.single, false);
+      if (!pairs.has(a.pulse)) pairs.set(a.pulse, []);
+      pairs.get(a.pulse).push(a.to);
+    }
+    for (const pair of pairs.values()) {
+      assert.equal(pair.length, 2);
+      assert.notEqual(pair[0], pair[1]);
+      checked++;
+    }
+  }
+  assert.ok(checked > 0);
+});
+
+test('拉帝亚斯单独上场每发只回复自身一次，溢出单独记账', () => {
+  const r = day([make(380, 150)], {checkHours: 1});
+  const {single: [row], visits} = r.vitality;
+  assert.ok(row.received > 0 && row.waste > 0);
+  near(row.hits, r.members[0].skills);
+  near(sum(visits.map(v => v.pulseHits)), row.hits);
+  near(row.received + row.waste, 22 * row.hits);
+});
+
+test('治愈波动与普通单奶同时上场，发动次数分开，受疗人次合计', () => {
+  const r = day([make(380), make(199)]);
+  const {single, visits} = r.vitality, [latias, slowking] = r.members;
+  assert.ok(latias.skills > 0 && slowking.skills > 0);
+  near(sum(visits.map(v => v.pulses)), latias.skills);
+  near(sum(visits.map(v => v.singles)), slowking.skills);
+  near(sum(single.map(x => x.hits)), 2 * latias.skills + slowking.skills);
+  near(sum(single.map(x => x.received + x.waste)), latias.healing + slowking.healing);
+});
+
+test('拉帝亚斯满包未发动时，群疗和自疗不产生单奶记录', () => {
+  const r = day([full(380), make(282), make(19)]);
+  assert.ok(r.members[1].healing > 0 && r.members[2].healing > 0);
+  for (const v of r.vitality.visits) near(v.singles + v.pulses + v.pulseHits, 0);
+  for (const row of r.vitality.single) {
+    near(row.hits + row.received + row.waste, 0);
+    near(row.missed, 1);
+  }
+});

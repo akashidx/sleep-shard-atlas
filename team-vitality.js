@@ -21,13 +21,20 @@
    if(whistle||data===previous)return;
    previous=data;
    if(lastTeam!==t){who=-1;trial=-1;lastTeam=t;focusTime=null}
-   const {members,vitality:v}=data,active=members.filter(m=>m.activeHours>0);
+   const {vitality:v}=data,order=[...new Set(t.sessions.flatMap(s=>s.idx))];
+   const members=data.members.map(m=>{
+     if(!data.members.some(x=>x!==m&&x.activeHours>0&&x.name===m.name))return m;
+     const slot=order.indexOf(m.index);
+     return slot<0?m:{...m,name:'①②③④⑤⑥⑦⑧⑨⑩'[slot]+' '+m.name};
+   });
+   const active=members.filter(m=>m.activeHours>0);
+   const hasPulse=active.some(m=>m.skillName==='治愈波动（活力疗愈S）')||v.visits.some(e=>e.pulses>0);
    if(!active.length){root.innerHTML='<h3>全天活力曲线</h3><p>先让至少一位伙伴出场，就能查看从起床到次晨的活力。</p>';return}
    if(!active.some(m=>m.index===who))who=-1;
    if(!env.dynamicEnergy)trial=-1;
    const every=mins(env.checkHours),bed=clock(24-env.sleepHours),wake=clock(0);
-   const singles=v.single.reduce((s,r)=>s+r.hits,0);
-   const hasSingle=singles>0||active.some(m=>/活力疗愈S|负电|月光/.test(m.skillName));
+   const recipients=v.single.reduce((s,r)=>s+r.hits,0);
+   const hasSingle=recipients>0||active.some(m=>/活力疗愈S|负电|月光/.test(m.skillName));
    root.innerHTML=`<div class="tv-head"><h3 id="tv-title">${pulse}全天活力曲线</h3>
     <div id="tv-mode"></div></div>
     <div class="tv-grid">
@@ -49,10 +56,10 @@
     </div>
     <div id="tv-stats"></div>
     <div id="tv-range-note"></div><div id="tv-history"></div>
-    ${hasSingle&&env.dynamicEnergy?singleReport(active,v,singles):''}
+    ${hasSingle&&env.dynamicEnergy?singleReport(active,v,recipients,hasPulse):''}
     <details class="tv-help"><summary>单奶怎么选人？查看活力与收取规则</summary>
       <p><b>单奶选人</b>　普通活力疗愈 S 可以选中自己。<a href="https://www.pokemonsleep.net/zh/news/333233323437383534383636393233353231/" target="_blank" rel="noopener noreferrer">官方说明</a>确认偏向活力最低者。按<a href="https://wikiwiki.jp/poke_sleep/検証/げんきエールの対象" target="_blank" rel="noopener noreferrer">社区待验证假说</a>，五人中唯一最低者约有 70% 机会被选，其他各约 7.5%。模型把 62.5% 分给并列最低者，其余 37.5% 全员均分。每次只回一人，双发时按回复后的活力重选。</p>
-      <p><b>特殊技能</b>　蹭蹭脸颊只给受疗者判定额外发动，每名队员在同一批最多获得一次，不继续连锁。月光先自疗，按 45% 估计额外单奶。负电需要另一位正电或负电伙伴。上述额外单奶按均匀随机估算。治愈波动选两位不同伙伴，单人时只回一次。</p>
+      <p><b>特殊技能</b>　蹭蹭脸颊只给受疗者判定额外发动，每名队员在同一批最多获得一次，不继续连锁。月光先自疗，按 45% 估计额外单奶。负电需要另一位正电或负电伙伴。上述额外单奶按均匀随机估算。<a href="https://www.pokemonsleep.net/zh/news/333831353535333734393439343030353833/" target="_blank" rel="noopener noreferrer">拉帝亚斯的治愈波动</a>每次选两位不同伙伴，计 1 次发动、2 人次受疗。具体权重未公开，按不重复的等概率抽取估算。拉帝欧斯的搭档加成影响额外帮忙次数。</p>
       <p><b>活力与效率</b>　动态模式从起床收取后的设定值出发。上场每 10 分钟减 1，睡觉也消耗，实际回复后重新计时。活力超过 80% 时帮忙最快。餐食按当前活力回复 1–9 点，技能受目标性格影响，最高 150%。在伙伴卡片可单独设起始活力。</p>
       <p><b>收取与睡眠</b>　从起床起每隔设定时间收取，睡前、清醒换班时额外收取，重合只算一次。用餐不自动收取。白天换班和三餐沿用起床后偏移，睡着后暂停定时收取。次晨按成人单段睡眠估算 ${v.score} 分，先结算睡眠回复，再发动夜间蓄积。睡眠回复以 100% 为上限，持有活力回复奖励的伙伴本人为 105%，每层按全队回复量 +14% 估算。</p>
       <p><b>蓄积与误差</b>　普通伙伴至多存 1 次，技能与全能专长 2 次。正常背包按平均掉落估算容量，刚满后最多另计 4 次技能判定。始终满包无常规触发。动态模式按技能率和保底设置模拟，初始保底进度抽样，同批收取顺序随机。未公开的日内概率调整无法精确还原。周报沿用同一日程。<a href="https://wikiwiki.jp/poke_sleep/げんき" target="_blank" rel="noopener noreferrer">活力资料</a> · <a href="https://wikiwiki.jp/poke_sleep/メインスキル" target="_blank" rel="noopener noreferrer">主技能资料</a></p>
@@ -79,23 +86,49 @@
      find('form')?.querySelector('[type=submit]')?.focus({preventScroll:true});
    };
    draft();
-   current={members,v,active,env};
+   current={members,v,active,env,hasPulse};
    draw();
  }
- function singleReport(active,v,total){
+ const isTargeted=a=>a.single||a.pulse;
+ // A pulse can be stored twice in the same collection. Group by activation,
+ // never by time, caster, or target name.
+ function casts(events){
+   const groups=[],byId=new Map();
+   for(const a of events){
+     if(!isTargeted(a))continue;
+     let g=a.pulse&&byId.get(a.pulse);
+     if(!g){
+       g={from:a.from,pulse:a.pulse,targets:[]};
+       groups.push(g);
+       if(a.pulse)byId.set(a.pulse,g);
+     }
+     g.targets.push(a);
+   }
+   return groups;
+ }
+ const count=x=>x>0&&x<.005?'&lt;0.01':f(x,2);
+ function singleReport(active,v,total,hasPulse){
    const lost=v.single.reduce((n,x)=>n+x.waste,0);
-   return `<details id="tv-single" open><summary>单奶去向 <span>日均 ${f(total,2)} 次 · 溢出 ${f(lost,1)} 点</span></summary>
+   const singles=v.visits.reduce((n,x)=>n+x.singles,0),pulses=v.visits.reduce((n,x)=>n+x.pulses,0);
+   const title=hasPulse?'单奶与治愈波动':'单奶去向';
+   const split=hasPulse?`<div class="tv-cast-summary">
+     <span>治愈波动 <b>${count(pulses)} 次</b></span>
+     ${singles?`<span>单目标回复 <b>${count(singles)} 次</b></span>`:''}
+     <span>受疗合计 <b>${count(total)} 人次</b></span>
+   </div>`:'';
+   return `<details id="tv-single" open><summary>${title} <span>日均发动 ${count(singles+pulses)} 次 · 溢出 ${f(lost,1)} 点</span></summary>
+    ${split}
     <div class="tv-targets">${active.map(m=>{
       const r=v.single[m.index];
       return `<div style="--member:${color(m.index)}"><div>${img(m.id,29)}<b>${esc(m.name)}</b></div>
         <i><i style="width:${total?100*r.hits/total:0}%"></i></i>
-        <strong>${f(r.hits,2)} 次</strong><span>实回 ${f(r.received,1)} 点</span><small>没被选中 ${pct(r.missed*100)}</small></div>`;
+        <strong>受疗 ${count(r.hits)} 次</strong><span>实回 ${f(r.received,1)} 点</span><small>没被选中 ${pct(r.missed*100)}</small></div>`;
     }).join('')}</div>
-    <div class="tv-hint">按 ${v.size} 次模拟的平均值统计，含次晨收取。色条为被选次数占比，不计群疗、自疗和双目标回复。${total?'':'这组配置没有触发单奶。'}</div>
+    <div class="tv-hint">${hasPulse?'治愈波动每次选两只不同的伙伴，单独出场时只选一只。':''}按 ${v.size} 次模拟取日均值，含次晨收取。色条表示受疗人次占比，不含全队回复和仅对自身生效的回复。${total?'':'当前配置未触发这类回复。'}</div>
    </details>`;
  }
  function draw(){
-   const {members,v,active,env}=current,pts=v.points;
+   const {members,v,active,env,hasPulse}=current,pts=v.points;
    const j=who===-1?members.length:who,focus=members[who],ink=color(who);
    const value=(pt,k=j)=>pt?(trial<0?pt.values:pt.trials[trial])[k]:null;
    const x=t=>t*100/1440,y=e=>100-e/1.5;
@@ -143,15 +176,16 @@
    find('range-note').textContent=(focus?focus.name:'出场伙伴人均')+' · 日均高于 80% 共 '+length(mins(high))+'，不高于 40% 共 '+length(mins(low));
    const history=find('history');
    const open=history.querySelector('details')?.open;
-   const rows=trial<0?[]:v.visits.flatMap(q=>q.logs[trial].filter(a=>a.single).map(a=>{
+   const rows=trial<0?[]:v.visits.flatMap(q=>casts(q.logs[trial]).map(cast=>{
      const n=pts.findIndex(p=>p.t===q.t&&['collect','morning','bed'].includes(p.kind));
      const label=q.t===1440?'次晨 ':q.t===v.awake?'睡前 ':'';
+     const source=esc(members[cast.from].name);
      return `<button type="button" data-probe="${n}"><time>${label}${clock(q.t/60)}</time>
-      <span>${esc(members[a.from].name)} → ${esc(members[a.to].name)}</span>
-      <b>${pct(a.fromEnergy)} → ${pct(a.fromEnergy+a.gain)}${a.waste>0.01?' · 溢出 '+f(a.waste,1):''}</b></button>`;
+      <span>${source} · ${cast.pulse?'治愈波动':'单奶'}</span>
+      <span class="tv-recipients">${cast.targets.map(a=>`<span>→ ${esc(members[a.to].name)} <b>${pct(a.fromEnergy)} → ${pct(a.fromEnergy+a.gain)}${a.waste>0.01?' · 溢出 '+f(a.waste,1):''}</b></span>`).join('')}</span></button>`;
    }));
-   history.innerHTML=trial<0||!singlesAvailable(v)?'':`<details ${open?'open':''}><summary>单日样本 ${trial+1} · 单奶记录（${rows.length} 次）</summary>
-     ${rows.join('')||'<p>本次模拟无人触发单奶，试试换一天。</p>'}</details>`;
+   history.innerHTML=trial<0||!targetedAvailable(v)?'':`<details ${open?'open':''}><summary>单日样本 ${trial+1} · ${hasPulse?'单奶与治愈波动':'单奶记录'}（${rows.length} 次发动）</summary>
+     ${rows.join('')||'<p>本次模拟没有这类回复，试试换一天。</p>'}</details>`;
    history.onclick=e=>{
      const b=e.target.closest('[data-probe]');
      if(b){probe(+b.dataset.probe);target.focus({preventScroll:true});target.scrollIntoView({block:'center',behavior:'instant'})}
@@ -183,9 +217,11 @@
      const event=v.visits.find(q=>q.t===p.t&&['bed','collect','morning'].includes(p.kind));
      let note=focus?'虚线为全队平均活力。':'轻点曲线或用左右箭头查看收取与回复。';
      if(event&&trial>=0){
-       const list=event.logs[trial].filter(a=>a.single);
-       note=list.length?list.map(a=>`${esc(members[a.from].name)} → ${esc(members[a.to].name)} <b>+${f(a.gain,1)}</b>`).join('　'):'本次收取未触发单奶。';
-     }else if(event&&singlesAvailable(v))note='平均单奶 '+f(event.singles,2)+' 次 · 模拟一天查看去向';
+       const list=casts(event.logs[trial]);
+       note=list.length?list.map(c=>`<span>${esc(members[c.from].name)}${c.pulse?' · 治愈波动':''} → ${c.targets.map(a=>`${esc(members[a.to].name)} <b>+${f(a.gain,1)}</b>`).join('、')}</span>`).join('<br>'):'本次收取未触发'+(hasPulse?'单奶或治愈波动':'单奶')+'。';
+     }else if(event&&targetedAvailable(v)){
+       note=hasPulse?'平均发动 '+count(event.singles+event.pulses)+' 次 · 受疗 '+count(event.singles+event.pulseHits)+' 人次':'平均单奶 '+count(event.singles)+' 次 · 模拟一天查看去向';
+     }
      else if(p.kind==='wake')note='睡眠回复已结算，尚未收取夜间技能。';
      else if(p.kind==='preWake')note='还未结算睡眠回复和夜间技能。';
      find('log').innerHTML=note;
@@ -211,7 +247,7 @@
    const same=pts.findIndex(p=>p.t===focusTime&&p.kind===focusKind);
    probe(focusTime==null?pts.indexOf(bed):same>=0?same:nearest(focusTime));
  }
- function singlesAvailable(v){return v.single.some(x=>x.hits>0)}
+ function targetedAvailable(v){return v.single.some(x=>x.hits>0)}
  root.addEventListener('click',e=>{
    const b=e.target.closest('button');
    if(!b)return;
@@ -220,8 +256,8 @@
      find('roster').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
    }else if(b.dataset.trial!==undefined){
      trial=+b.dataset.trial;
-     if(trial>=0&&singlesAvailable(current.v)){
-       const visit=current.v.visits.find(q=>q.logs[trial].some(a=>a.single));
+     if(trial>=0&&targetedAvailable(current.v)){
+       const visit=current.v.visits.find(q=>q.logs[trial].some(isTargeted));
        if(visit){focusTime=visit.t;focusKind=visit.t===1440?'morning':visit.t===current.v.awake?'bed':'collect'}
      }
      draw();find('mode').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});

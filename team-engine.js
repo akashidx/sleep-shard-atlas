@@ -382,7 +382,7 @@
         h.path.until[i]=wait(h,i,true);
       }
     }
-    let active=[],logs=[],singleCount=0;
+    let active=[],logs=[],singleCount=0,pulseCount=0,pulseHits=0;
     function advance(h,dt){
       const a=h.path,mode=h.result.inventory;
       let work=0,area=0,normal=0,average=0;
@@ -425,15 +425,18 @@
       let k=Math.floor(draw(i)*n);
       for(const t of active)if(t.path.e[i]-low<1e-8&&k--===0)return t;
     }
-    function heal(h,i,t,raw,single=false){
+    // Count targeted recipients separately from casts. A single Heal Pulse
+    // may yield two independent recoveries, including two separate caps.
+    function heal(h,i,t,raw,single=false,pulse=0){
       const a=t.path,amount=Math.floor(raw*t.healing*10+1e-8)/10;
       h.out.healing+=amount/size;
       const fromEnergy=a.e[i],gain=Math.min(150-fromEnergy,amount);
       if(gain>0){a.e[i]+=gain;a.clock[i]=600}
-      if(single){
-        a.received+=gain;a.waste+=amount-gain;a.hits++;a.miss[i]=0;singleCount++;
+      if(single||pulse){
+        a.received+=gain;a.waste+=amount-gain;a.hits++;a.miss[i]=0;
+        if(pulse)pulseHits++;else singleCount++;
       }
-      if(i<preview&&logs[i])logs[i].push({from:h.index,to:t.index,gain,single,fromEnergy,waste:amount-gain});
+      if(i<preview&&logs[i])logs[i].push({from:h.index,to:t.index,gain,single,pulse,fromEnergy,waste:amount-gain});
     }
     function apply(h,i,skill,extra=false){
       const level=h.v.skillLevel,pick=arr=>arr[Math.min(level,arr.length)-1];
@@ -469,8 +472,9 @@
         case '帮手照应S':give(target(i,false),pick([1,2,2,3,4,5,6]));break;
         case '治愈波动（活力疗愈S）':{
           const first=Math.floor(draw(i)*active.length),amount=pick([6,8,10,13,17,22]);
-          heal(h,i,active[first],amount);
-          if(active.length>1)heal(h,i,active[(first+1+Math.floor(draw(i)*(active.length-1)))%active.length],amount);
+          const cast=++pulseCount;
+          heal(h,i,active[first],amount,false,cast);
+          if(active.length>1)heal(h,i,active[(first+1+Math.floor(draw(i)*(active.length-1)))%active.length],amount,false,cast);
           break;
         }
         case '梦魇（能量填充M）':
@@ -486,7 +490,7 @@
       }
     }
     function take(t){
-      const before=singleCount;
+      const before=singleCount,priorPulses=pulseCount,priorHits=pulseHits;
       logs=Array.from({length:preview},()=>[]);
       ctx.batchZone=ctx.zone;
       for(const h of active){
@@ -519,7 +523,8 @@
         h.pending=0;h.path.charges.fill(0);
       }
       refresh();
-      trace.visits.push({t:t/60,singles:(singleCount-before)/size,logs});
+      trace.visits.push({t:t/60,singles:(singleCount-before)/size,
+        pulses:(pulseCount-priorPulses)/size,pulseHits:(pulseHits-priorHits)/size,logs});
     }
     function adjust(kind,b){
       if(!dynamic)return;
