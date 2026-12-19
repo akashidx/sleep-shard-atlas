@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(root,file));
 const text = file => read(file).toString('utf8').replace(/\r\n/g,'\n');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex').slice(0,12);
 
-for(const bundle of ['atlas-core.js','atlas-tools.js','atlas-ui.css']) {
+for(const bundle of ['atlas-core.js','atlas-tools.js','shop-data.js','atlas-ui.css']) {
   test(bundle+' 与分模块源文件一致',()=>{
     const source = text(bundle);
     const files = Array.from(source.matchAll(/^\/\* ([\w.-]+\.(?:js|css)) \*\/$/gm),m=>m[1]);

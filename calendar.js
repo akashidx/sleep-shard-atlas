@@ -236,9 +236,9 @@
 
  const links=(arr,r)=>'<div class="ca-sources">'+calendarAction(r)+arr.map(l=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">'+esc(l.label)+' <svg viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>').join('')+'<span class="ca-ics-status" role="status"></span></div>';
  const note=t=>t?'<p class="ca-note">'+esc(t)+'</p>':'';
- const cards=a=>a.map(p=>'<div class="ca-pack"><div><h4>'+esc(p.name)+'</h4><strong>'+esc(p.price)+'</strong></div><small>'+esc(p.limit)+'</small><ul>'+p.items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul></div>').join('');
+ const cards=(a,r)=>a.map((p,i)=>'<div class="ca-pack"><div><h4>'+esc(p.name)+'</h4><strong>'+esc(p.price)+'</strong></div><small>'+esc(p.limit)+'</small><ul>'+p.items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>'+window.AtlasShop.calendarValue(window.AtlasShopBundles.parse(p,r,i))+'</div>').join('');
  function packGroup(r,child){
-   return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+links(r.links,r)+cards(r.packs)+note(r.note)+'</div>';
+   return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+links(r.links,r)+cards(r.packs,r)+note(r.note)+'</div>';
  }
  const dialog=$('dialog');
  let current;
@@ -247,7 +247,7 @@
    $('tabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
    let html='';
    if(r.kind==='monthly'){
-     html=note(monthly[0].notes.join(' '))+cards(monthly)+links([{label:monthly[0].sourceLabel,url:monthly[0].sourceUrl},{label:'日文攻略 Wiki',url:monthly[0].secondaryUrl}]);
+     html=note(monthly[0].notes.join(' '))+cards(monthly,r)+links([{label:monthly[0].sourceLabel,url:monthly[0].sourceUrl},{label:'日文攻略 Wiki',url:monthly[0].secondaryUrl}]);
    }else if(r.kind==='pack'){
      html=(r.parent?button('data-open="'+r.parent+'"',icon('event')+esc(byID.get(r.parent).title)+' · 查看活动','ca-related'):'')+packGroup(r,false);
    }else if(tab==='packs'){
@@ -329,6 +329,7 @@
  const shared=()=>location.hash.match(/^#calendar\/([a-z0-9_-]+)(\/packs)?$/i);
  function readShared(){
    const m=shared();
+   if(m?.[1]==='monthly'){openItem('monthly');return}
    if(!m||!byID.has(m[1]))return;
    if(dialog.open&&current?.id===m[1]){
      detailTab(m[2]&&current.bundles?.length?'packs':'rules');

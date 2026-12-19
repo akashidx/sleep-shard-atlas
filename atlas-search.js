@@ -17,6 +17,7 @@
     ['rating','个体评级','评分 评测 性格 词条 副技能 产能 毕业 评估 培养 潜力'],
     ['strength','宝可梦强度排行','排名 榜单 强度榜 树果 食材 技能 产量 捕捉 推荐'],
     ['box','我的盒子','个体 备份 导入 导出 伙伴 对比'],
+    ['shop','道具与礼包','性价比 比价 兑换处 睡眠点数 商店 礼包 钻石'],
     ['calendar','活动日历','添加到日历 日历文件 下载 ics 历年日程 好眠日 新月日 活动 礼包 赠礼 限定任务'],
     ['dex','宝可梦图鉴','对比帮手 主技能 逐级效果'],
     ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
@@ -50,6 +51,15 @@
         window.openMealRecipe(recipe.id);
       }});
   }
+  for(const [page,list] of [['store',AtlasShopCatalog.items],['exchange',AtlasShopExchange.items]]){
+    const names=new Set();
+    for(const item of list){
+      if(names.has(item.name))continue;
+      names.add(item.name);
+      const label=page==='store'?'综合商店 · '+(item.override?'估价 ':'')+item.price/item.qty+' 钻/件':'睡眠点数兑换处';
+      entries.push({group:'event',title:item.name,words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>{go('shop');window.AtlasShop.show(page,item.name)}});
+    }
+  }
   for(const item of [...window.SleepCalendarData.rows].reverse()){
     const pack=item.kind==='pack';
     const date=item.start.slice(0,10);
@@ -67,7 +77,7 @@
   }
   const clean = value => value.normalize('NFKC').toLowerCase().replace(/[，,。·.！「」：\-（）()、\/\s#]/g,'').replaceAll('薰','熏').replaceAll('機率','概率').replaceAll('机率','概率');
   const scopes=get('search-groups'), count=get('search-count');
-  const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动礼包',tool:'工具'};
+  const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动商店',tool:'工具'};
   for(const it of entries){
     it.group ||= 'tool';
     it.titleKey=clean(it.title);
