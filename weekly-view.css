@@ -305,3 +305,121 @@ body.field-guide #weekly[data-week-metric="combined"] { --week-accent: #8456ca; 
   #weekly .week-row select { font-size: 13px; padding-inline: 6px 20px; background-position: right 4px center; }
   #weekly .week-totals button { padding: 8px 10px; }
 }
+
+/* Week selection and Good Sleep Day. Keep the multiplier visible on compact
+   cards even when the secondary daily controls are folded away. */
+#week-moon, .week-moon-info, .week-moon-actions, .week-date-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#week-moon {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: #f1f4ff;
+  border-radius: 14px;
+}
+#week-moon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#week-moon .week-moon-info { color: #344aa5; line-height: 1.5; font-size: 15px; }
+#week-moon .week-moon-info svg { width: 25px; height: 25px; flex: none; }
+#week-moon-status { display: block; font-size: 14px; color: #4d6086; }
+#week-moon .week-moon-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#week-moon button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  min-width: 42px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  border: 1px solid #d4def4;
+  background: white;
+  color: #3753bf;
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+#week-moon #week-moon-reset { background: none; border-color: transparent; }
+#week-moon .week-date-picker { gap: 0; background: white; border: 1px solid #d4def4; border-radius: 11px; }
+#week-moon .week-date-picker button { padding: 0; border: 0; }
+#week-moon button:hover { background: #e2e9ff; }
+body.field-guide #weekly #week-anchor {
+  width: 148px;
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: 16px;
+  border: none;
+  text-align: center;
+  color: #293e81;
+  background: white;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+#weekly .week-day time {
+  display: block;
+  color: var(--w-mute);
+  font-size: 13px;
+  font-weight: 560;
+}
+#weekly .week-row[data-anchor="true"] .week-day h4,
+#weekly .week-row[data-anchor="true"] .week-day time { color: #3657cd; font-weight: 750; }
+#weekly .week-row[data-moon="boost"] .week-energy small:not(.week-day-bonus) { color: #6049ad; font-weight: 700; }
+body.field-guide #weekly .week-row[data-moon="boost"] .week-moon-picker select {
+  background-color: #f2efff;
+  border-color: #c9bdf4;
+  color: #5943ad;
+}
+@media (min-width: 791px) {
+  body.field-guide #weekly {
+    --w-row: minmax(72px,.75fr) minmax(124px,1.4fr) minmax(115px,1.22fr) minmax(125px,1.32fr) minmax(84px,1fr) repeat(3,minmax(65px,.86fr));
+  }
+  #weekly .week-day h4 { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+}
+@media (min-width: 791px) and (max-width: 1020px) {
+  body.field-guide #weekly {
+    --w-row: minmax(62px,.66fr) minmax(92px,1fr) minmax(101px,1.06fr) minmax(107px,1.15fr) minmax(68px,.74fr) repeat(3,minmax(59px,.81fr));
+  }
+  #weekly .week-day h4 { gap: 0 4px; }
+  #weekly .week-day time { font-size: 12px; }
+}
+@media (max-width: 790px) {
+  #weekly .week-moon-picker { grid-column: 1/-1; }
+  #weekly .week-moon-picker label { flex-direction: row; align-items: center; justify-content: space-between; }
+  #weekly .week-moon-picker .week-col-label { font-size: 14px; }
+  #weekly .week-moon-picker select { width: 52%; max-width: 210px; font-size: 16px; }
+  #weekly .week-day time { display: inline; margin-left: 6px; }
+  #weekly .week-day h4 { white-space: nowrap; }
+  #week-moon { padding: 12px; gap: 8px; }
+  #week-moon .week-moon-actions { flex-grow: 1; }
+}
+@media (max-width: 580px) {
+  #week-moon { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 10px; gap: 7px 0; }
+  #week-moon .week-moon-actions { display: contents; }
+  #week-moon .week-moon-info { grid-column: 1/-1; grid-row: 1; gap: 7px; }
+  #week-moon .week-date-picker { grid-column: 1; grid-row: 2; min-width: 0; justify-content: space-between; }
+  #week-moon #week-current { grid-column: 2; grid-row: 2; margin-left: 7px; padding: 5px 10px; }
+  #week-moon #week-moon-reset { grid-row: 1; grid-column: 2; padding: 0; align-self: start; font-size: 14px; min-height: 27px; }
+  #week-moon .week-moon-info b { display: block; margin-right: 58px; }
+  #week-moon .week-date-picker button { min-width: 36px; }
+}
+@media (max-width: 370px) {
+  #week-moon { padding: 9px 6px; }
+  #week-moon #week-current { padding: 4px 7px; margin-left: 4px; }
+  #week-moon .week-moon-info svg { width: 20px; height: 20px; }
+  #week-moon .week-moon-info { font-size: 14px; gap: 5px; }
+  #week-moon-status { font-size: 13px; }
+  #week-moon .week-date-picker button { min-width: 32px; }
+  body.field-guide #weekly #week-anchor { padding-inline: 0; font-size: 14px; }
+  #weekly .week-day time { margin-left: 3px; font-size: 12px; }
+}

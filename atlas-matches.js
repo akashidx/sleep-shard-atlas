@@ -867,8 +867,8 @@
     get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):gaps===buttons.length?'本周暂无可计算的夜晚':'请选择要计入的夜晚';
     const rounded=(100*(1-miss)).toFixed(2);
     get('value').textContent=!nights?'—':miss>0&&rounded==='100.00'?'>99.99%':rounded+'%';
-    get('explain').textContent='沿用上方每天的能量和分数，按「'+island.value+'」和「'+entry.sleep+'」估算。点击日期可排除或重新计入。';
-    get('note').textContent=(gaps?gaps+' 晚缺少有效采样，未计入。':'')+'按各晚相互独立估算，使用最近采样点。结果为 1 减去各晚都没遇到的概率，未计入活动或熏香。';
+    get('explain').textContent='沿用上方每日睡意之力（含好眠日倍率），按「'+island.value+'」和「'+entry.sleep+'」估算。点击日期可排除或重新计入。';
+    get('note').textContent=(gaps?gaps+' 晚缺少有效采样，未计入。':'')+'按各晚相互独立估算，使用最近采样点。结果为 1 减去各晚都没遇到的概率，未计入活动出场率提升与熏香。';
   }
   function selectIsland(preferred) {
     const entry=catalog.get(species.value);

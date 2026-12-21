@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=9dd0aa2ffe4d","rewards":"./atlas-rewards.js?v=73f266e19baa","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=633513dfee18","matches":"./atlas-matches.js?v=1b3519be5447","search":"./atlas-search.js?v=0196adc29222","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=c8176907452f","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=dc6ba4db53f3","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=c53e563d5bc3","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -248,7 +248,7 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=5b1f6fcf37c8">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=2666dc9c755c">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -284,10 +284,15 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v18.2.1 更新公告</span><h2 id="release-title">道具与礼包</h2>
+  <div class="news-sky"><span>眠岛手记　 /　v18.3 更新公告</span><h2 id="release-title">2027 年历与好眠日规划</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
-  <div class="news-body"><section><b aria-hidden="true">01</b><a href="#shop"><h3>礼包值不值得买？ <span aria-hidden="true">›</span></h3><p>直接看几折、能省多少钻石。所有道具都列出图标和数量，没计入原价的也看得到。</p></a></section><section><b aria-hidden="true">02</b><a href="#shop"><h3>查道具价格和兑换上限 <span aria-hidden="true">›</span></h3><p>综合商店、一般兑换处和进阶兑换处集中查询。活动日历同步显示道具和折数。</p></a></section><section><b aria-hidden="true">03</b><a href="#team"><h3>拉帝亚斯的治愈波动 <span aria-hidden="true">›</span></h3><p>队伍活力曲线分开发动次数和受疗人次。切换至「模拟一天」，可逐次查看两位受疗者。</p></a></section><p class="news-tip">主技能种子与副技能种子各按 900 钻估价。专属种子默认不计，可在计价规则中调整。</p></div>
-  <nav aria-label="前往工具"><a href="#shop">查看道具与礼包</a></nav></dialog>
+  <div class="news-body">
+    <section><b aria-hidden="true">01</b><a href="#calendar/2027"><h3>提前看一整年的活动</h3><p>12 次满月、13 次新月，还有情人节、周年庆和圣诞周。点选月份查看日程，虚线表示预计活动。</p></a></section>
+    <section><b aria-hidden="true">02</b><a href="#calendar"><h3>什么时候追闪、囤糖？</h3><p>金色星光标出闪光机会，粉色糖果代表迷你糖果增强。点选符号可筛选活动。</p></a></section>
+    <section><b aria-hidden="true">03</b><a href="#weekly"><h3>提前算好满月那晚的收益</h3><p>好眠日详情里点一下日期，就能查看该周收益。每日安排会自动带入倍率，也可以按晚调整。</p></a></section>
+    <p class="news-tip">2027 年 3 月 22 日、7 月 19 日都是周一满月，按现行规则预计有 4 倍睡意之力。活动以官方公告为准。</p>
+  </div>
+  <nav aria-label="前往工具"><a href="#calendar/2027">查看 2027 年历</a></nav></dialog>
 <dialog id="supply-dialog" aria-labelledby="supply-heading">
   <header>
     <div><h2 id="supply-heading">补货助手</h2><p id="supply-title"></p></div>
@@ -454,6 +459,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   <p id="week-status" class="week-status" aria-live="polite"></p>
   <p id="week-storage" class="week-status" role="status"></p>
   <div class="week-days-head"><h3>每日安排</h3><span>每晚一次，睡前能量含当日增长</span></div>
+  <div id="week-moon"></div>
   <div id="week-days"></div>
   <section id="hunt" aria-labelledby="hunt-title">
     <div class="hunt-top"><h3 id="hunt-title">一周能遇到它吗？</h3>
@@ -469,7 +475,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <p id="hunt-note"></p>
   </section>
   <details class="week-notes"><summary>计算方法与熏香说明</summary><div>
-    <p><b>睡前能量与取样</b>　周一从初始能量加上当天增长开始，之后逐日累加。睡意之力等于睡前能量乘以当日睡眠分数。按同一睡意之力查询本岛与本睡眠类型的导出数据，采样点之间作线性插值，超出范围当天不估算。</p>
+    <p><b>睡前能量与取样</b>　周一从初始能量加上当天增长开始，之后逐日累加。睡意之力按睡前能量 × 当日睡眠分数 × 好眠日倍率计算，四舍五入至整数。好眠日按游戏当地时间凌晨 4 点换日。满月前后两晚各 ×1.5，满月当晚周一 ×4、周二 ×3、周三 ×2.5，其他日期 ×2。额外睡眠点数和帮手睡眠 EXP 不计入研究 EXP。按同一睡意之力查询本岛与本睡眠类型的导出数据，采样点之间作线性插值，超出范围当天不估算。</p>
     <p><b>熏香与活动</b>　<a href="https://www.pokemonsleep.net/zh/news/323536353035303138393437393933363031/" rel="noopener noreferrer" target="_blank">幸运熏香</a>使梦之碎片翻倍，<a href="https://www.pokemonsleep.net/zh/news/323239303932323131373539373735373435/" rel="noopener noreferrer" target="_blank">专注熏香</a>使研究 EXP 翻倍。只有当天和所选岛屿适用时，才填写活动的碎片倍率。<a href="https://www.pokemonsleep.net/en/news/343734363633303739343036323036393830/" rel="noopener noreferrer" target="_blank">活动碎片倍率可与幸运熏香相乘</a>。</p>
     <p><b>合计与取整</b>　「碎片 ＋ 研究 EXP」保留导出合计值，并按对应项目计入加成。每日三项收益分别四舍五入至整数，周合计加总七天的显示值。两项单独取整后的和与合计值有时会相差 1。合计用于比较两项收益，实际经验和碎片的结算以游戏为准。</p>
   </div></details>
@@ -538,7 +544,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config" target="_blank" rel="noopener noreferrer">查看睡姿与岛屿段位原表 ↗</a>
   </details>
 </section>
-<section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>睡眠收益数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>睡意之力 = 实际卡比兽能量 × 睡眠分数。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage">8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点</span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看 RaenonX 原表 ↗</a></div><p class="origin-note">段位及分段睡眠的只数门槛来自 <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config/gameMap" target="_blank" rel="noopener">宝睡计算器</a> 的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。</p></section></div>
+<section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>睡眠收益数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>平日睡意之力 = 实际卡比兽能量 × 睡眠分数。好眠日可在一周规划中设置额外倍率。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage">8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点</span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看 RaenonX 原表 ↗</a></div><p class="origin-note">段位及分段睡眠的只数门槛来自 <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config/gameMap" target="_blank" rel="noopener">宝睡计算器</a> 的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。</p></section></div>
 <section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
   <div class="night-banner nb-encounter"><div class="night-copy">
         <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><section class="fg-gallery" aria-labelledby="fg-gallery-title">
@@ -949,6 +955,11 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
    <label class="cal-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.3"/><path d="m16 16 6 6"/></svg><input type="search" id="cal-query" placeholder="搜索历年活动、宝可梦、礼包道具" aria-label="搜索全部月份的活动和礼包" autocomplete="off"></label>
  </div>
  <div class="cal-strip"><div id="cal-filters" role="group" aria-label="日程分类"></div><button id="cal-regular" type="button">每月限购礼包</button></div>
+ <div class="cal-highlights">
+   <button type="button" id="cal-year-view" aria-pressed="false" aria-controls="cal-annual">2027 年历</button>
+   <div id="cal-bonus-filters" role="group" aria-label="按活动加成筛选"></div>
+ </div>
+ <section id="cal-annual" hidden aria-label="2027 活动年历"></section>
  <div class="cal-layout">
   <div class="cal-month">
    <div class="cal-tools">
@@ -957,6 +968,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
      <button type="button" data-step="1" aria-label="下个月"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
      <button type="button" id="cal-now">今天</button>
    </div>
+   <p id="cal-prediction" hidden>虚线为预计日程，日期和加成以正式公告为准。</p>
    <div class="cal-labels" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
    <div id="cal-grid" role="group" aria-label="月历"></div>
    <p class="cal-caption">点日期看当天日程，点色条看详情。长期项目见列表。</p>
@@ -965,6 +977,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
  </div>
  <details id="cal-notes"><summary>收录范围与时间说明</summary>
    <p>收录从 2023 年 7 月开服至 2026 年 12 月 16 日已查到的游戏活动、企划、登场、赠礼与限时礼包。合并重复预告，部分线下联动仅限指定地区。后续日程以 <a target="_blank" rel="noopener noreferrer" href="https://www.pokemonsleep.net/zh/news/">官方网站</a> 新公告为准。</p>
+   <p>2027 年的月相日程根据 <a href="https://eco.mtk.nao.ac.jp/koyomi/yoko/2027/rekiyou273.html" target="_blank" rel="noopener noreferrer">日本国立天文台月相表</a> 和往期活动规则推算。节庆周按历年时间预估，纪念日只作提醒。预计日程上的加成以往期记录为参考，正式活动以新公告为准。</p>
+   <p>闪光标记表示活动提及异色相遇机会，部分活动仅限指定宝可梦。糖果标记只用于迷你糖果增强，不含普通糖果增强、糖果掉落翻倍或古月鸟扭糖机。</p>
    <p>睡眠活动按游戏当地时间显示，凌晨 03:59 结束的活动在月历中画到最后一个游戏日。全球统一的商店时段换算为北京时间。仅有发放日、开放日或公告日的记录，详见各条说明。</p>
    <p>活动规则、任务和礼包已按主题整理。较早的公告和部分任务奖励由历史存档补充，每条附有资料链接。价格与限购以游戏商店为准。</p>
    <p>有官方公告和完整起止时间的活动、限时礼包可下载 .ics 文件。打开文件后，在日历中确认添加。每份文件只包含一条日程，后续变更请查看公告。</p>

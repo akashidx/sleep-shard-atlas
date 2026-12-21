@@ -18,7 +18,7 @@
     ['strength','宝可梦强度排行','排名 榜单 强度榜 树果 食材 技能 产量 捕捉 推荐'],
     ['box','我的盒子','个体 备份 导入 导出 伙伴 对比'],
     ['shop','道具与礼包','性价比 比价 兑换处 睡眠点数 商店 礼包 钻石'],
-    ['calendar','活动日历','添加到日历 日历文件 下载 ics 历年日程 好眠日 新月日 活动 礼包 赠礼 限定任务'],
+    ['calendar','活动日历','添加到日历 日历文件 下载 ics 历年日程 2027年历 闪光加成 迷你糖果增强 好眠日 新月日 活动 礼包 赠礼 限定任务'],
     ['dex','宝可梦图鉴','对比帮手 主技能 逐级效果'],
     ['berries','树果图鉴','树果等级 单颗能量 每级 喜好'],
     ['ingredients','食材图鉴','食材能量 获取 来源'],
@@ -60,12 +60,12 @@
       entries.push({group:'event',title:item.name,image:window.AtlasShopArt[item.name]?.[0],words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>{go('shop');window.AtlasShop.show(page,item.name)}});
     }
   }
-  for(const item of [...window.SleepCalendarData.rows].reverse()){
+  for(const item of [...window.AtlasCalendarPlan.rows].reverse()){
     const pack=item.kind==='pack';
     const date=item.start.slice(0,10);
-    const label=pack?'礼包':({event:'活动',gift:'赠礼',debut:'登场'}[item.kind]||'日历');
+    const label=item.forecast|| (pack?'礼包':({event:'活动',gift:'赠礼',debut:'登场'}[item.kind]||'日历'));
     const content=(item.packs||item.details||[]).map(s=>[s.name,s.title,s.price,...s.items].join(' ')).join(' ');
-    entries.push({group:'event',title:item.title,words:[date,item.end.slice(0,10),label,content,item.note].join(' '),hint:date+' · '+label,
+    entries.push({group:'event',title:item.title,words:[date,item.end.slice(0,10),label,item.keywords,content,item.note].join(' '),hint:date+' · '+label,
       action:()=>{go('calendar');window.openSleepEvent(item.id)}});
   }
   function go(id) {

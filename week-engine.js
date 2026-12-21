@@ -7,6 +7,20 @@ const WEEK_ENGINE = (() => {
   const incenseKeys=new Set(['none','luck','focus','both']);
   const whole=x=>Number.isSafeInteger(x)&&x>=0;
   const validScore=x=>Number.isInteger(x)&&x>=1&&x<=100;
+  const moonFactors=Object.freeze([1,1.5,2,2.5,3,4]);
+  // Game days change at local 04:00. Use UTC calendar arithmetic after determining
+  // the local game date so DST cannot shorten or duplicate one of the seven days.
+  function gameDate(now=new Date()){
+    return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()-(now.getHours()<4?1:0))).toISOString().slice(0,10);
+  }
+  function weekDates(iso){
+    if(typeof iso!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
+    const pick=new Date(iso+'T00:00:00Z');
+    if(!Number.isFinite(+pick)||pick.toISOString().slice(0,10)!==iso)return null;
+    const monday=+pick-((pick.getUTCDay()+6)%7)*86400000;
+    const dates=Array.from({length:7},(_,i)=>new Date(monday+i*86400000).toISOString().split('T')[0]);
+    return dates[0]<'0001-01-01'||dates[6].length!==10?null:dates;
+  }
   const dateNames=['周一','周二','周三','周四','周五','周六','周日'];
   const safeWhole=BigInt(Number.MAX_SAFE_INTEGER);
   // In the supplied CSV, every source value has at most two decimal places.
@@ -82,8 +96,13 @@ const WEEK_ENGINE = (() => {
       try {
         if(energyError)throw Error(energyError);
         if(!validScore(score))throw Error('睡眠分数须为 1 至 100 的整数。');
-        const p=energy*score;
-        if(!whole(p))throw Error('睡意之力过大，无法精确表示。');
+        // Good Sleep Day changes the lookup power, never carried energy or the
+        // reward multipliers. Round the occasional half point once, before lookup.
+        const moon=day.moon??1;
+        if(!moonFactors.includes(moon))throw Error('请选择有效的好眠日倍率。');
+        const power=halfUp(BigInt(energy)*BigInt(score)*BigInt(moon*2),2n);
+        if(power>safeWhole)throw Error('睡意之力过大，无法精确表示。');
+        const p=Number(power);
         row.power=p;
         const results=night(datasets,type,cfg.island,p,day);
         for(const key of metricKeys){
@@ -98,6 +117,6 @@ const WEEK_ENGINE = (() => {
       ? Object.fromEntries(metricKeys.map(k=>[k,Number(sum[k])])) : null;
     return {days,totals};
   }
-  return Object.freeze({compute,night});
+  return Object.freeze({compute,night,gameDate,weekDates,moonFactors});
 })();
 

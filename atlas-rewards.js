@@ -375,6 +375,20 @@ const WEEK_ENGINE = (() => {
   const incenseKeys=new Set(['none','luck','focus','both']);
   const whole=x=>Number.isSafeInteger(x)&&x>=0;
   const validScore=x=>Number.isInteger(x)&&x>=1&&x<=100;
+  const moonFactors=Object.freeze([1,1.5,2,2.5,3,4]);
+  // Game days change at local 04:00. Use UTC calendar arithmetic after determining
+  // the local game date so DST cannot shorten or duplicate one of the seven days.
+  function gameDate(now=new Date()){
+    return new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()-(now.getHours()<4?1:0))).toISOString().slice(0,10);
+  }
+  function weekDates(iso){
+    if(typeof iso!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
+    const pick=new Date(iso+'T00:00:00Z');
+    if(!Number.isFinite(+pick)||pick.toISOString().slice(0,10)!==iso)return null;
+    const monday=+pick-((pick.getUTCDay()+6)%7)*86400000;
+    const dates=Array.from({length:7},(_,i)=>new Date(monday+i*86400000).toISOString().split('T')[0]);
+    return dates[0]<'0001-01-01'||dates[6].length!==10?null:dates;
+  }
   const dateNames=['周一','周二','周三','周四','周五','周六','周日'];
   const safeWhole=BigInt(Number.MAX_SAFE_INTEGER);
   // In the supplied CSV, every source value has at most two decimal places.
@@ -450,8 +464,13 @@ const WEEK_ENGINE = (() => {
       try {
         if(energyError)throw Error(energyError);
         if(!validScore(score))throw Error('睡眠分数须为 1 至 100 的整数。');
-        const p=energy*score;
-        if(!whole(p))throw Error('睡意之力过大，无法精确表示。');
+        // Good Sleep Day changes the lookup power, never carried energy or the
+        // reward multipliers. Round the occasional half point once, before lookup.
+        const moon=day.moon??1;
+        if(!moonFactors.includes(moon))throw Error('请选择有效的好眠日倍率。');
+        const power=halfUp(BigInt(energy)*BigInt(score)*BigInt(moon*2),2n);
+        if(power>safeWhole)throw Error('睡意之力过大，无法精确表示。');
+        const p=Number(power);
         row.power=p;
         const results=night(datasets,type,cfg.island,p,day);
         for(const key of metricKeys){
@@ -466,7 +485,7 @@ const WEEK_ENGINE = (() => {
       ? Object.fromEntries(metricKeys.map(k=>[k,Number(sum[k])])) : null;
     return {days,totals};
   }
-  return Object.freeze({compute,night});
+  return Object.freeze({compute,night,gameDate,weekDates,moonFactors});
 })();
 
 
@@ -489,12 +508,25 @@ const WEEK_ENGINE = (() => {
     const measures=[['shards','梦之碎片'],['research','研究 EXP'],['combined','碎片 ＋ EXP']];
     const options=entries=>entries.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
     const factors=options(['1','1.5','2','2.5','3','4'].map(v=>[v,v+' 倍']).concat([['custom','自定义']]));
-    const header='<div class="week-headrow" aria-hidden="true"><span>日期</span><span>睡前能量</span><span>使用熏香</span><span>活动碎片倍率</span>'+measures.map(m=>'<span class="week-headnum">'+m[1]+'</span>').join('')+'</div>';
+    if(typeof WEEK_ENGINE==='undefined'||typeof WEEK_ENGINE.compute!=='function'){
+      el('status').textContent='预测模块未加载，请刷新页面重试。';return;
+    }
+    const {gameDate,weekDates,moonFactors}=WEEK_ENGINE;
+    const moonOptions=options([['auto','自动 ×1'],...moonFactors.map(v=>[v,(v===1?'普通':v===1.5?'前后夜':'满月')+' ×'+v])]);
+    const moonIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13.9A9.15 9.15 0 1 1 10.1 3.2a7.2 7.2 0 0 0 10.7 10.7Z"/><path d="M17.5 2v6M14.5 5h6"/></svg>';
+    el('moon').innerHTML='<div class="week-moon-info">'+moonIcon+'<div><b>好眠日 · 睡意之力</b><span id="week-moon-status" role="status"></span></div></div>'+
+      '<div class="week-moon-actions"><button id="week-moon-reset" hidden type="button">恢复自动</button>'+
+      '<div class="week-date-picker"><button type="button" id="week-previous" aria-label="上一周"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>'+
+      '<input id="week-anchor" type="date" aria-label="选择计划周内任一天" title="选择计划周内任一天">'+
+      '<button type="button" id="week-next" aria-label="下一周"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div>'+
+      '<button id="week-current" type="button">本周</button></div>';
+    const header='<div class="week-headrow" aria-hidden="true"><span>日期</span><span>睡前能量</span><span>好眠日倍率</span><span>使用熏香</span><span>活动碎片倍率</span>'+measures.map(m=>'<span class="week-headnum">'+m[1]+'</span>').join('')+'</div>';
     el('days').innerHTML=header+names.map((day,i)=>{
       const prefix='week-d'+(i+1)+'-';
       return '<article class="week-row" id="'+prefix+'row" aria-labelledby="'+prefix+'name">'+
-        '<div class="week-day"><h4 id="'+prefix+'name">'+day+'</h4><button id="'+prefix+'edit" class="week-edit" type="button" aria-label="'+day+'单日设置" aria-controls="'+prefix+'extra" aria-expanded="false">单日设置</button></div>'+
+        '<div class="week-day"><h4 id="'+prefix+'name">'+day+'<time id="'+prefix+'date"></time></h4><button id="'+prefix+'edit" class="week-edit" type="button" aria-label="'+day+'单日设置" aria-controls="'+prefix+'extra" aria-expanded="false">单日设置</button></div>'+
         '<div class="week-energy"><span class="week-col-label">睡前能量</span><strong id="'+prefix+'energy">—</strong><small>睡意之力 <span id="'+prefix+'power">—</span></small><small class="week-day-bonus" id="'+prefix+'bonus"></small></div>'+
+        '<div class="week-moon-picker"><label><span class="week-col-label">好眠日倍率</span><select id="'+prefix+'moon" aria-label="'+day+'好眠日睡意之力倍率">'+moonOptions+'</select></label></div>'+
         '<label><span class="week-col-label">使用熏香</span><select aria-label="'+day+'使用熏香" id="'+prefix+'incense">'+options(incense)+'</select></label>'+
         '<div class="week-event"><label><span class="week-col-label">活动碎片倍率</span><select aria-label="'+day+'活动碎片倍率" id="'+prefix+'event">'+factors+'</select></label>'+
         '<label id="'+prefix+'custom-wrap" hidden><span class="week-custom-title">自定义倍率</span><span class="week-multi"><input aria-label="'+day+'自定义活动碎片倍率" id="'+prefix+'custom" type="number" min="1" step="any" inputmode="decimal" value="1" disabled required></span></label></div>'+
@@ -523,17 +555,29 @@ const WEEK_ENGINE = (() => {
     }
     function readPlan(){
       return {island:Number(el('island').value),initial:numeric('initial'),dailyGain:numeric('gain'),score:numeric('score'),type:el('type').value,
-        days:names.map((_,i)=>{const p='d'+(i+1)+'-';return {gain:numeric(p+'gain',true),score:numeric(p+'score',true),type:el(p+'type').value||null,incense:el(p+'incense').value,event:eventFactor(p)};})
+        days:names.map((_,i)=>{const p='d'+(i+1)+'-';return {gain:numeric(p+'gain',true),score:numeric(p+'score',true),type:el(p+'type').value||null,incense:el(p+'incense').value,event:eventFactor(p),moon:factorAt(i)};})
       };
-    }
-    if(typeof WEEK_ENGINE==='undefined'||typeof WEEK_ENGINE.compute!=='function'){
-      el('status').textContent='预测模块未加载，请刷新页面重试。';return;
     }
     const storageKey='sleep-atlas.week.v1';
     // The target species has its own island options. It isn't part of a yield comparison.
-    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt'));
-    const capture=()=>Object.fromEntries(fields.map(field=>[field.id,field.value]));
-    function apply(values){
+    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt,#week-moon,.week-moon-picker'));
+    const anchorInput=el('anchor');
+    let followToday=true, anchor=gameDate(), dates=weekDates(anchor), manual=new Map();
+    const shortDate=iso=>Number(iso.slice(5,7))+'/'+Number(iso.slice(8));
+    const automatic=iso=>window.AtlasMoon?.bonus(iso)||1;
+    const factorAt=i=>manual.get(dates[i])??automatic(dates[i]);
+    // Overrides belong to actual dates, never to the same weekday of another week.
+    // Keep them in each plan, including the comparison snapshot, across navigation.
+    function capture(){
+      return {...Object.fromEntries(fields.map(field=>[field.id,field.value])),
+        'week-anchor':anchor,'week-moon-overrides':Object.fromEntries(manual)};
+    }
+    function apply(values,follow=false){
+      followToday=follow||!weekDates(values['week-anchor']);
+      anchor=followToday?gameDate():values['week-anchor'];
+      dates=weekDates(anchor);
+      manual=new Map(Object.entries(values['week-moon-overrides']||{}).filter(([iso,v])=>moonFactors.includes(v)&&weekDates(iso)));
+      drawMoon();
       for(const field of fields){
         const value=values[field.id];
         if(typeof value!=='string')continue;
@@ -542,17 +586,72 @@ const WEEK_ENGINE = (() => {
       }
     }
     let baseline=null, result=null, metric='shards', dayIndex=6;
+    function drawMoon(){
+      anchorInput.value=anchor;
+      const today=gameDate(),peak=Math.max(...dates.map((_,i)=>factorAt(i))), boosted=dates.filter((_,i)=>factorAt(i)>1);
+      const predicted=dates.some(d=>!manual.has(d)&&automatic(d)>1&&window.AtlasMoon?.at(d)?.official===false);
+      const anyManual=dates.some(d=>manual.has(d));
+      el('moon-reset').hidden=!anyManual;
+      el('moon-status').textContent=(predicted?'月相推算':anyManual?'手动调整':'跟随日历')+' · '+
+        (boosted.length?boosted.length+' 晚加成，最高 ×'+peak:'这周无加成');
+      dates.forEach((iso,i)=>{
+        const p='d'+(i+1)+'-',picker=el(p+'moon'),rate=factorAt(i);
+        const date=el(p+'date');
+        date.dateTime=iso;
+        date.textContent=iso===today?'今天':shortDate(iso);
+        date.title=iso;
+        picker.options[0].textContent='自动 ×'+automatic(iso);
+        picker.value=manual.has(iso)?String(rate):'auto';
+        picker.title=iso+' · '+(manual.has(iso)?'手动设置':automatic(iso)>1?'好眠日':'普通日')+' · 睡意之力 ×'+rate;
+        el(p+'row').dataset.moon=rate>1?'boost':'normal';
+        el(p+'row').dataset.anchor=String(iso===anchor);
+      });
+    }
+    function goToDate(iso,follow=false){
+      const next=weekDates(iso);
+      if(!next){anchorInput.value=anchor;return false;}
+      followToday=follow;
+      anchor=iso;
+      dates=next;
+      dayIndex=dates.indexOf(iso);
+      drawMoon();
+      update();
+      return true;
+    }
+    window.AtlasWeek={goToDate:iso=>goToDate(iso)};
+    function offsetWeek(delta){
+      const day=new Date(anchor+'T00:00:00Z');
+      day.setUTCDate(day.getUTCDate()+delta*7);
+      goToDate(day.toISOString().split('T')[0]);
+    }
+    el('previous').onclick=()=>offsetWeek(-1);
+    el('next').onclick=()=>offsetWeek(1);
+    el('current').onclick=()=>goToDate(gameDate(),true);
+    anchorInput.addEventListener('change',()=>goToDate(anchorInput.value));
+    el('moon-reset').onclick=()=>{
+      for(const d of dates)manual.delete(d);
+      drawMoon();update();
+    };
+    names.forEach((_,i)=>{
+      const field=el('d'+(i+1)+'-moon');
+      field.addEventListener('change',()=>{
+        if(field.value==='auto')manual.delete(dates[i]);
+        else manual.set(dates[i],Number(field.value));
+        dayIndex=i;
+        drawMoon();update();
+      });
+    });
     function snapshot(calculation){
       const island=el('island').selectedOptions[0].textContent;
       const type=el('type').selectedOptions[0].textContent;
       return {
         values:capture(), result:calculation,
-        label:island+' · '+type+' · 每日增长 '+fmt(el('gain').valueAsNumber,amount)+' · '+el('score').value+' 分'
+        label:shortDate(dates[0])+'–'+shortDate(dates[6])+' · '+island+' · '+type+' · 每日增长 '+fmt(el('gain').valueAsNumber,amount)+' · '+el('score').value+' 分'
       };
     }
     function save(){
       try{
-        localStorage.setItem(storageKey,JSON.stringify({draft:capture(),baseline:baseline?.values,metric}));
+        localStorage.setItem(storageKey,JSON.stringify({draft:capture(),baseline:baseline?.values,metric,followToday}));
         el('storage').textContent='';
       }catch{
         el('storage').textContent='浏览器无法保存方案，本次修改仅在当前页面有效。';
@@ -567,12 +666,12 @@ const WEEK_ENGINE = (() => {
           apply(saved.baseline);
           const calculation=WEEK_ENGINE.compute(readPlan(),datasets);
           if(calculation.totals)baseline=snapshot(calculation);
-          apply(defaults);
+          apply(defaults,true);
         }
-        if(saved.draft)apply(saved.draft);
+        if(saved.draft)apply(saved.draft,saved.followToday===true);
         if(measures.some(([key])=>key===saved.metric))metric=saved.metric;
       }catch{
-        apply(defaults);
+        apply(defaults,true);
         el('storage').textContent='无法读取保存的方案，已载入默认设置。';
       }
     }
@@ -701,10 +800,24 @@ const WEEK_ENGINE = (() => {
       const panel=document.getElementById(b.getAttribute('aria-controls')),opening=panel.hidden;
       panel.hidden=!opening;b.setAttribute('aria-expanded',String(opening));
     });
-    section.addEventListener('input',e=>{if(!e.target.closest('#hunt'))update();});
-    section.addEventListener('change',e=>{if(!e.target.closest('#hunt'))update();});
+    const editField=e=>{if(!e.target.closest('#hunt,#week-moon,.week-moon-picker'))update();};
+    section.addEventListener('input',editField);
+    section.addEventListener('change',editField);
     load();
+    drawMoon();
     recalc();
+    let lastDay=gameDate();
+    function checkGameDay(){
+      if(document.hidden)return;
+      const today=gameDate();
+      if(today===lastDay)return;
+      lastDay=today;
+      if(followToday)goToDate(today,true);
+      else drawMoon();
+    }
+    document.addEventListener('visibilitychange',checkGameDay);
+    window.addEventListener('pageshow',checkGameDay);
+    setInterval(checkGameDay,60000);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
