@@ -1,0 +1,220 @@
+/* Cooking and training share the rating page's visual hierarchy.
+   Recipe cards keep the full width of the results column on small screens. */
+:is(#kitchen,#experience,#supply-dialog) {
+  --tool-pad:var(--ap-pad,18px);
+  --tool-gap:var(--ap-gap,18px);
+  --tool-round:var(--ap-radius,18px);
+  --tool-edge:1px solid var(--ap-line,#cbd8ef);
+  --tool-shadow:var(--ap-shadow,0 3px 0 #dce5f6,0 7px 18px #1d397709);
+  --tool-bar:var(--ap-blue-bg,#eef3ff);
+  --tool-accent:var(--ap-blue,#355ed5);
+  --tool-rule:#d5dff6;
+}
+#kitchen .meal-results,
+#experience .xq-nap,
+#supply-dialog .su-projection {
+  --tool-bar:var(--ap-teal-bg,#ebf8f5);
+  --tool-accent:var(--ap-teal,#087d72);
+  --tool-rule:#cce8e3;
+}
+#kitchen .meal-plan,
+#experience .xp-recap {
+  --tool-bar:var(--ap-gold-bg,#fff7e5);
+  --tool-accent:var(--ap-gold,#b37612);
+  --tool-rule:#eddcb8;
+}
+
+#kitchen :is(.meal-filters,.meal-plan),
+#experience .xp-box,
+#experience .xp-box.xp-recap,
+#experience .xq-outcome,
+#kitchen #kitchen-notes,
+#experience #xp-rules-anchor {
+  background:white;
+  padding:var(--tool-pad);
+  border:var(--tool-edge);
+  border-radius:var(--tool-round);
+  box-shadow:var(--tool-shadow);
+  min-width:0;
+}
+#experience .xq-outcome {padding:0}
+#kitchen .meal-layout,
+#experience :is(.xq-grid,.xq-inputs,.xp-work) {gap:var(--tool-gap)}
+#kitchen .meal-filters,
+#experience .xp-profile {margin-bottom:var(--tool-gap)}
+
+/* Flush title bands with the matching action on the same line. */
+#kitchen :is(.meal-toolbar,.meal-plan-head),
+#experience .xp-box :is(.xp-profile-title,.xp-box-head,.xp-recap-heading),
+#experience :is(.xq-inputs,.xq-nap) h3.xp-heading {
+  margin:calc(-1 * var(--tool-pad)) calc(-1 * var(--tool-pad)) 14px;
+  padding:11px var(--tool-pad);
+  border-radius:calc(var(--tool-round) - 1px) calc(var(--tool-round) - 1px) 0 0;
+  background:var(--tool-bar);
+  border-bottom:1px solid var(--tool-rule);
+  min-width:0;
+}
+#kitchen .meal-filter-title,
+#kitchen :is(.meal-results-head,.meal-plan-head) h2,
+#experience .xp-box :is(.xp-heading,#xp-recap-title) {
+  font-family:inherit;
+  font-size:18px;
+  line-height:1.4;
+  font-weight:700;
+  letter-spacing:0;
+  color:#18294b;
+}
+#kitchen .meal-filter-title {display:flex;align-items:center;gap:9px;margin:0}
+#kitchen :is(.meal-filter-title,.meal-plan-head,.meal-results-head)>svg,
+#experience .xp-box :is(.xp-heading,#xp-recap-title)>svg {
+  box-sizing:border-box;
+  flex:none;
+  width:34px;height:34px;padding:7px;
+  border-radius:11px;
+  background:var(--tool-accent);
+  box-shadow:0 2px 5px #10285b12;
+  color:white;fill:none;
+  stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
+}
+
+/* Kitchen */
+#kitchen .meal-toolbar {gap:10px 18px;justify-content:flex-start}
+#kitchen .meal-categories {padding:0;background:none}
+#kitchen #meal-stock-open {margin-left:auto;background:white}
+#kitchen #meal-stock-open[aria-expanded=true] {background:#dbe6ff}
+#kitchen .meal-fields {margin-top:0}
+#kitchen #meal-stock {
+  margin:0 0 14px;
+  padding:12px;
+  border:1px solid #d5dff6;border-radius:13px;
+  background:#f6f9ff;
+}
+#kitchen :is(.meal-plan-head,.meal-results-head) {gap:9px;justify-content:flex-start}
+#kitchen .meal-results-head {
+  margin-bottom:14px;
+  padding:10px var(--tool-pad);
+  border:var(--tool-edge);
+  border-radius:var(--tool-round);
+  background:var(--tool-bar);
+  box-shadow:var(--tool-shadow);
+}
+#kitchen :is(#meal-reset,#meal-plan-toggle) {
+  margin-left:auto;
+  padding-inline:10px;
+  background:white;
+  border:1px solid var(--tool-rule);
+}
+#kitchen .meal-plan {padding-bottom:0}
+#kitchen .meal-plan-head {margin-bottom:0}
+#kitchen .meal-plan:has(#meal-plan-body[hidden]) .meal-plan-head {
+  border-radius:calc(var(--tool-round) - 1px);
+  border-bottom:0;
+}
+#kitchen #meal-plan-body {padding-bottom:var(--tool-pad)}
+#kitchen .meal-kpis {background:var(--tool-bar);border:1px solid var(--tool-rule)}
+#kitchen .meal-materials-head {
+  padding:4px 10px;
+  border-radius:10px;
+  background:var(--ap-teal-bg,#ebf8f5);
+}
+#kitchen :is(.meal-card,.meal-focus) {border:var(--tool-edge);box-shadow:0 2px 0 #dce5f6}
+#kitchen .meal-focus-labels {padding:8px 0;border-bottom:var(--tool-edge)}
+#kitchen .meal-focus-row + .meal-focus-row {border-top:1px solid #e5ebf6}
+#kitchen .meal-focus .meal-card-foot {border-top:var(--tool-edge)}
+#kitchen :is(.meal-focus,.meal-plan) .supply-start {
+  background:var(--ap-blue-bg,#eef3ff);color:#254eba;
+  width:100%;padding:9px;min-height:44px;
+}
+#kitchen :is(.meal-focus,.meal-plan) .supply-start:hover {background:#dbe6ff}
+#supply-dialog .su-options,
+#supply-dialog .su-projection,
+#supply-dialog>.su-line {
+  padding:10px;
+  border-radius:14px;
+  border:1px solid var(--tool-rule);
+  background:var(--tool-bar);
+}
+#supply-dialog .su-options {margin-top:6px}
+#supply-dialog .su-projection {padding:14px}
+#supply-dialog #supply-summary {color:var(--tool-accent)}
+#supply-dialog details summary {color:var(--ap-violet,#7752ca)}
+#supply-dialog .su-candidate {border:1px solid #dfe7f5}
+
+/* Quick calculator and planning timeline */
+#experience .xq-inputs {align-content:start;grid-template-columns:minmax(0,1fr);min-width:0}
+#experience .xq-inputs .xp-box {display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#experience .xq-goals .xq-level:first-of-type {border:none;padding-top:0}
+#experience .xq-group {display:contents}
+#experience .xq-inputs h3.xp-heading {margin-bottom:0}
+#experience .xq-rates {border:1px solid #dbe4f7}
+#experience .xq-nap h3.xp-heading {margin-bottom:4px}
+#experience .xp-box-head #xp-sort {background:white;border:var(--tool-edge)}
+#experience .xp-profile-fields {margin-top:0}
+#experience .xp-cont-fields {padding:12px;border-radius:10px;background:#f6f9ff}
+#experience .xp-step {border:var(--tool-edge)}
+#experience .xp-step-result:not(.xp-error) {
+  background:var(--ap-teal-bg,#ebf8f5);
+  border-top:1px solid #cce8e3;
+  margin:0;
+  padding:12px 14px;
+}
+#experience .xp-recap-range {background:var(--tool-bar);border:1px solid var(--tool-rule)}
+#experience .xp-budget {border:1px solid #d5dff6;background:#f6f9ff;padding:12px;border-radius:12px}
+#experience .xp-recap .xp-plan-goal {border-bottom:var(--tool-edge);padding-bottom:12px}
+
+/* Methodology stays collapsed until requested. */
+#kitchen #kitchen-notes,
+#experience #xp-rules-anchor {
+  padding:0;
+  margin-top:var(--tool-gap);
+}
+#kitchen #kitchen-notes summary,
+#experience #xp-rules-anchor summary {
+  padding:14px var(--tool-pad);
+  background:var(--ap-violet-bg,#f3efff);
+  border-radius:calc(var(--tool-round) - 1px);
+  color:#513595;
+  font-size:16px;
+  font-weight:700;
+}
+#kitchen #kitchen-notes[open] summary,
+#experience #xp-rules-anchor[open] summary {
+  border-radius:calc(var(--tool-round) - 1px) calc(var(--tool-round) - 1px) 0 0;
+  border-bottom:1px solid #e1d9f6;
+}
+#kitchen #kitchen-notes[open] p,
+#experience #xp-rules-anchor[open] #xp-rules-copy {margin-inline:var(--tool-pad)}
+#kitchen #kitchen-notes[open],
+#experience #xp-rules-anchor[open] {padding-bottom:var(--tool-pad)}
+
+@media(max-width:900px) {
+  #kitchen .meal-categories {width:100%;order:1}
+}
+@media(min-width:661px) and (max-width:900px) {
+  #kitchen .meal-categories button {flex:1}
+}
+@media(max-width:760px) {
+  :is(#kitchen,#experience) {--tool-pad:var(--ap-pad,13px);--tool-gap:var(--ap-gap,14px)}
+  #kitchen .meal-filter-title,
+  #kitchen :is(.meal-results-head,.meal-plan-head) h2,
+  #experience .xp-box :is(.xp-heading,#xp-recap-title) {font-size:17px}
+  #kitchen :is(.meal-filter-title,.meal-plan-head,.meal-results-head)>svg,
+  #experience .xp-box :is(.xp-heading,#xp-recap-title)>svg {width:30px;height:30px;padding:6px;border-radius:9px}
+  #kitchen :is(.meal-results-head,.meal-plan-head) {gap:6px;padding-block:8px}
+  #kitchen .meal-results-head {margin-bottom:11px}
+  #experience .xp-budget {gap:8px;padding:10px}
+}
+@media(max-width:660px) {
+  #kitchen .meal-toolbar {display:flex;grid-column:1/-1;margin-bottom:0;gap:9px}
+  #kitchen #meal-stock {margin:0}
+  #kitchen .meal-fields .meal-ready {grid-row:auto;grid-column:1/-1;justify-self:start}
+}
+@media(max-width:400px) {
+  :is(#kitchen,#experience) {--tool-pad:11px}
+  #kitchen :is(#meal-plan-toggle,#meal-reset) {padding-inline:6px}
+  #kitchen #meal-count {margin-left:0;font-size:12px}
+  #supply-dialog>:is(.su-options,.su-projection,.su-line) {padding:7px}
+}
+@media(max-width:350px) {
+  #kitchen .meal-results-head #meal-reset::before {display:none}
+}

@@ -53,7 +53,43 @@ test('调整后的评级需说明基础档和最终结论，不能再提示基�
   assert.doesNotMatch(promoted,/个百分点/);
 });
 
-test('合并同名树果档位，能量型明确使用 Lv.50 三槽门槛',()=>{
+test('怕寂寞暴飞龙在树果普通组达到超级毕业，未解锁速度 S 时仍为大毕业',()=>{
+  const build={nature:'Lonely',subskills:['dream','fruitS','speedM','speedS','skillM']};
+  const {guide,g}=render(373,build);
+  assert.equal(g.grade,'超级毕业');
+  assert.equal(g.rank,1);
+  assert.equal(g.total,18);
+  assert.equal(((g.ratio-1)*100).toFixed(2),'110.97');
+  assert.match(guide,/超级毕业<\/th><td>\+100%<\/td><td><span>当前档/);
+  assert.match(guide,/本站四档标准/);
+  const earlier=render(373,{...build,level:60});
+  assert.equal(earlier.g.grade,'大毕业');
+  assert.match(earlier.guide,/距超级毕业（\+100%）还差 6\.2 个百分点/);
+});
+
+test('所有树果型普通和金帮各有四个可达档位，按未四舍五入的效率判断',()=>{
+  const examples=[
+    [['neutral','speedM'],['neutral','speedM','speedS'],['Brave','speedM'],['Brave','speedM','speedS']],
+    [['neutral'],['Modest','speedM'],['neutral','speedM'],['neutral','speedM','speedS']]
+  ];
+  const names=['和解','毕业','大毕业','超级毕业'];
+  for(const p of AtlasDex.filter(p=>G.kind(p)==='fruit')){
+    for(const gold of [false,true]){
+      const prefix=gold?'金帮':'';
+      const levels=gold?[1.55,1.65,1.75,2]:[1.70,1.80,1.90,2];
+      examples[Number(gold)].forEach(([nature,...speed],i)=>{
+        const subskills=['fruitS',...speed,...(gold?['helperBonus']:[])];
+        const g=G.evaluate(p,{level:80,nature,subskills});
+        assert.deepEqual(g.thresholds.map(t=>t.ratio),levels);
+        assert.deepEqual(g.thresholds.map(t=>t.grade),names.map(n=>prefix+n));
+        assert.equal(g.grade,prefix+names[i],p.name+' '+nature);
+        assert.equal(g.graduated,i>0);
+      });
+    }
+  }
+});
+
+test('树果型只显示一次和解，能量型明确使用 Lv.50 三槽门槛',()=>{
   const berry=render(26,{subskills:['fruitS','speedM','invL','skillS','speedS'],nature:'Brave'}).guide;
   assert.equal(berry.match(/和解<\/th>/g).length,1);
   assert.match(berry,/已达到本组最高效率门槛/);
@@ -62,6 +98,65 @@ test('合并同名树果档位，能量型明确使用 Lv.50 三槽门槛',()=>{
   assert.match(guide,/Lv\.50 前 3 槽/);
   assert.match(guide,/前 50 档/);
   assert.notEqual(g.gradeRatio,g.ratio);
+});
+
+const dragonite={level:80,nature:'Brave',skillLevel:3,slots:[0,0,1],bonus:0,energy:80,
+  subskills:['ingM','speedM','fruitS','invL','helperBonus']};
+
+test('勇敢 AAB 快龙总能量前 1%、双项前 5%，究极邪修优先于过渡判定',()=>{
+  const {g,guide}=render(149,{...dragonite,judge:'foodRate'});
+  assert.equal(g.grade,'究极邪修');
+  assert.equal(g.rawGrade,'金帮大毕业');
+  assert.deepEqual(g.energyRanks.map(r=>[r.rank,r.samples,r.hit]),[[132,154700,true],[3583,154700,true],[3983,154700,true]]);
+  for(const percent of ['前 0.09%','前 2.32%','前 2.57%'])assert.ok(guide.includes(percent));
+  assert.doesNotMatch(guide,/打工|百分点|过渡价值/);
+  const view=AtlasGradeView.current;
+  assert.equal(Math.round(view.r.total),55150);
+  assert.equal(AtlasGradeView.shareData(view).g.grade,'究极邪修');
+  assert.equal(render(149,{...dragonite,judge:'total'}).g.grade,g.grade);
+});
+
+test('食材能量单项达标也能获称号，只有自身已解锁的帮手奖励才能加金帮',()=>{
+  const skills=['ingM','speedM','ingS','invL','helperBonus'];
+  const {g,guide}=render(149,{...dragonite,nature:'Quiet',subskills:skills});
+  assert.deepEqual(g.energyRanks.map(r=>r.hit),[false,true,false]);
+  assert.equal(g.grade,'金帮邪修');
+  assert.match(guide,/食材能量进入同种组合前 1%/);
+  const other=render(149,{...dragonite,nature:'Quiet',hb:2,subskills:[...skills.slice(0,4),'speedS']});
+  assert.equal(other.g.grade,'邪修');
+});
+
+test('前 1% 包含临界名次，不接纳百分比舍入、全体并列或非食材型',t=>{
+  let rank=1547,food=null,berry=null;
+  const position=rank=>({rank,samples:154700});
+  t.mock.method(E,'ranks',()=>({total:position(rank),foodEnergy:position(food),berryEnergy:position(berry)}));
+  const p=AtlasDex.find(x=>x.id==='149');
+  assert.equal(G.evaluate(p,dragonite).grade,'金帮邪修');
+  assert.equal(G.evaluate(p,{...dragonite,level:70}).grade,'邪修');
+  for(const id of ['26','282','392','701','430']){
+    const other=AtlasDex.find(x=>x.id===id);
+    assert.doesNotMatch(G.evaluate(other,dragonite).grade,/邪修/);
+  }
+  assert.equal(E.ranks.mock.callCount(),2);
+  for(rank of [1548,null]){
+    const g=G.evaluate(p,dragonite);
+    assert.equal(g.grade,'aax打工');
+    assert.ok(g.energyRanks.every(r=>!r.hit));
+  }
+  rank=1547;
+  food=berry=7735;
+  assert.equal(G.evaluate(p,dragonite).grade,'究极邪修');
+  assert.equal(G.evaluate(p,{...dragonite,hb:4,level:70}).grade,'邪修');
+  food=7736;
+  assert.equal(G.evaluate(p,dragonite).grade,'金帮邪修');
+  food=7735;berry=7736;
+  assert.equal(G.evaluate(p,dragonite).grade,'金帮邪修');
+  rank=1548;food=1;berry=1;
+  assert.equal(G.evaluate(p,dragonite).grade,'金帮邪修');
+  rank=food=1548;
+  assert.equal(G.evaluate(p,dragonite).grade,'aax打工');
+  assert.ok(G.evaluate(p,{...dragonite,slots:[]}).pending);
+  assert.ok(G.evaluate(p,{...dragonite,subskills:[]}).pending);
 });
 
 test('全图鉴展示的两项倍率能复现毕业增幅，能量型取统一基准',()=>{

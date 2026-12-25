@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 // Defer vector construction until a matching grade is displayed.
-const labels=['大毕业','金帮大毕业','超级毕业','金帮超级毕业'];
+const labels=['大毕业','金帮大毕业','超级毕业','金帮超级毕业','邪修','金帮邪修','究极邪修'];
 let paths;
 function outlines(){
  return paths ||= Object.fromEntries(Object.entries(window.AtlasGradeGlyphs).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([c,d])=>[c,new Path2D(d)]))]));
@@ -13,9 +13,9 @@ const palettes=[
  {light:'#fff69b',mid:'#e47714',dark:'#8b330b',ink:'#3c1736',glow:'#ffba23',pale:'#fffbd7',hot:'#ffe275',shade:'#ffb02a'}
 ];
 function metrics(n,i,small){
- const step=small?103:[105,105,105,106][i];
+ const step=i>=4?112:small?103:[105,105,105,106][i];
  const L=(n-1)*step+100;
- const left=(small?[0,0,66,62]:[0,0,92,79])[i];
+ const left=i>=4?15:(small?[0,0,66,62]:[0,0,92,79])[i];
  const right=i<2?(small?64:73):left;
  return {step,L,left,span:L+left+right};
 }
@@ -58,10 +58,60 @@ function paint(g,label,i,x,y,w,h,phase=-1,small=false){
  const ruby=['#ffb088','#ed4967','#921d43'],aqua=['#d8ffff','#47d5ff','#7853e9'];
  const glyphs=outlines();
  const word=new Path2D();
+ const font=i>=4?'script':small?'micro':royal?'serif':'sans';
  [...label].forEach((ch,k)=>{
-   const font=small?'micro':royal?'serif':'sans';
-   word.addPath(glyphs[font][ch],new DOMMatrix([1,0,0,1,k*step,0]));
+   word.addPath(glyphs[font][ch],new DOMMatrix([1,0,i>=4?-.095:0,1,k*step,0]));
  });
+ function contour(c,t,dy=0){g.save();g.translate(0,dy);line(word,c,t);g.restore()}
+ function sweep(){
+  if(glint){
+   const q=(L+250)*phase-125;
+   g.fillStyle=linear(q-74,-32,q+46,32,[[0,'#ffffff00'],[.38,'#ffffff36'],[.54,'#fffffffc'],[.77,'#ffffff44'],[1,'#ffffff00']]);
+   g.fillRect(-20,-55,L+50,110)
+  }
+ }
+ // Only the glyphs carry the colour. Keep the inner facets and the moving
+ // highlight clipped to the ink, including the tapered stroke endings.
+ if(i>=4){
+   const plain=i===4,ultimate=i===6;
+   const ink='#10070a';
+   const metal=!small&&linear(0,-48,L,48,[[0,'#ffb944'],[.18,'#ffec98'],[.37,'#ad5620'],[.55,'#fff5bf'],[.7,'#ffb03b'],[.9,'#ce7431'],[1,'#ffeb88']]);
+   const vermilion=!small&&vertical([[0,'#ff9761'],[.18,'#ff4521'],[.42,'#de040c'],[.66,'#830107'],[1,'#ff4620']]);
+   const gold=!small&&vertical([[0,'#ff9e19'],[.22,'#fffbc6'],[.38,'#ffe989'],[.72,'#f8a321'],[.92,'#fff195'],[1,'#ffa326']]);
+   const face=plain?vermilion:gold;
+   if(small){
+     contour(ink,9,3);
+     contour(ultimate?'#f3280e':'#8b0005',5,3);
+     fill(word,plain?vertical([[0,'#ffb467'],[.48,'#ff5830'],[1,'#ff3725']]):
+       ultimate?vertical([[0,'#fff8ae'],[.53,'#ffc851'],[1,'#ffec92']]):
+         vertical([[0,'#fff69e'],[.36,'#ffca60'],[.75,'#ff6b36'],[1,'#ff4a22']]))
+   }else{
+     g.lineJoin='miter';g.miterLimit=2.2;
+     contour(ink,7,3);contour(ink,6);
+     contour(ultimate?'#ff370a':'#b50009',5,2.6);
+     contour(ink,4,1);contour(metal,1.9);
+     fill(word,face)
+   }
+   g.save();g.clip(word);
+   if(!small){
+     const facet='M-12 21Q'+mid+' -14 '+(L+12)+' -7V62H-12Z';
+     fill(facet,plain?vertical([[.4,'#130b10'],[.58,'#480007'],[.89,'#dc0b0b'],[1,'#ff5c2e']]):
+       ultimate?vertical([[.4,'#2d0c0a'],[.57,'#8b0402'],[.7,'#d9220b'],[.87,'#ff7b0e'],[1,'#ffdc6a']]):vermilion);
+     if(ultimate){
+       const bevel='M-9 37Q'+mid+' 2 '+(L+12)+' 5V62H-9Z';
+       fill(bevel,vertical([[.55,'#d76b10'],[.74,'#ffbd33'],[.95,'#fff6aa'],[1,'#fff9e0']]));
+       line(bevel,'#ffcf5e',1.25);
+     }
+     line(facet,metal,1.5);
+     for(let x=-16;x<L;x+=step){
+       fill('M'+x+' 55l64 -112h15l-63 112Z','#fff6ba2b');
+       fill('M'+(x+38)+' 55l66 -112 -14 41Z','#fffaaf59')
+     }
+   }
+   sweep();
+   g.restore();
+   g.restore();return
+ }
  const base=vertical([
   [[0,'#deeeff'],[.18,'#ffffff'],[.43,'#cdf7ff'],[.535,'#aedfff'],[.55,'#8ea5f0'],[.82,'#bee7ff'],[1,'#effbff']],
   [[0,'#fff4d0'],[.31,'#fff7dc'],[.52,'#ffd2a2'],[.545,'#ff8574'],[.82,'#ffbc8d'],[1,'#fff2c2']],
@@ -69,7 +119,6 @@ function paint(g,label,i,x,y,w,h,phase=-1,small=false){
   [[0,'#fffad0'],[.16,'#fffef1'],[.30,'#fff482'],[.53,'#ffcd39'],[.545,'#ff9c0b'],[.78,'#ffcc37'],[1,'#fff7a0']]
  ][i]);
  const prism=linear(0,0,L,0,[[0,'#fab3ff'],[.18,'#bda3ff'],[.32,'#8aefff'],[.47,'#9affe9'],[.61,'#92c7ff'],[.72,'#d1abff'],[.87,'#ffb4ec'],[1,'#ffdfa9']]);
- function contour(c,t,dy=0){g.save();g.translate(0,dy);line(word,c,t);g.restore()}
  if(small){
   if(superior){
     g.save();g.shadowColor=p.glow+'86';g.shadowBlur=13*g.getTransform().a;contour(p.ink,6,4);g.restore()
@@ -102,11 +151,7 @@ function paint(g,label,i,x,y,w,h,phase=-1,small=false){
     fill('M'+(j+33)+' 55 l60 -108 h5 l-60 108Z','#ffffed5a')
   }
  }
- if(glint){
-  const q=(L+250)*phase-125;
-  g.fillStyle=linear(q-74,-32,q+46,32,[[0,'#ffffff00'],[.38,'#ffffff36'],[.54,'#fffffffc'],[.77,'#ffffff44'],[1,'#ffffff00']]);
-  g.fillRect(-20,-55,L+50,110)
- }
+ sweep();
  g.restore();
 
  // Every ornament is aligned to the same horizontal guide in glyph space.
@@ -228,7 +273,7 @@ function share(g,label,available){
   canvas.width=600*scale;canvas.height=158*scale;
   const ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);
-  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:85);
+  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:i>=4?103:85);
   g.drawImage(canvas,55,210,600,158);
   return true;
  }catch{return false}
@@ -245,8 +290,8 @@ function decorate(host,label){
   wrap.className='rt-lettering';
   text.textContent=label;
   canvas.setAttribute('aria-hidden','true');
-  // Same proportions as the badge in the approved phone preview.
-  const width=17*(label.length+(i>=2?1.80:1.10)),height=31;
+  // Reserve just the stroke width and the overhang for the ingredient script.
+  const width=i>=4?metrics(label.length,i,true).span*.185:17*(label.length+(i>=2?1.80:1.10)),height=31;
   canvas.width=Math.ceil(width*3);canvas.height=height*3;
   wrap.style.width=(width/17)+'em';
   const ctx=canvas.getContext('2d');

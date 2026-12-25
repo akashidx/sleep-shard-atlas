@@ -54,10 +54,28 @@
       projection?['技能发动数',projection.base?delta(100*(projection.count/projection.base-1)):'—']:['技能发动率',gain('skillRate')],
       ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
+  // Show the actual combination ranks even if the reader switches to distinct tiers.
+  function ingredientRanks(g,level){
+    if(!g.energyRanks)return '';
+    const rows=g.energyRanks.map(({key,rank,samples,estimated,hit})=>{
+      const position=rank?(estimated?'约 ':'')+num(rank)+' / '+num(samples):'无可比名次';
+      // Avoid rounding a near miss down to either qualifying boundary.
+      const pct=rank*100/samples;
+      const rounded=Math.round(pct*100)/100;
+      const share=rank?'前 '+num([0,1,5].includes(rounded)&&pct>rounded?rounded+.01:rounded,2)+'%':'—';
+      return `<li${hit?' class="gv-qualified"':''}><span>${labels[key]}</span><b>${position}</b><span>${share}</span></li>`;
+    }).join('');
+    return `<section class="gv-ingredient-rank" aria-label="食材型专属称号">
+      <b>食材型专属判定 · Lv.${level} 同种组合排名</b>
+      <p>自身帮手奖励${g.activeHelper?'已生效':'未生效'}。按当前配置的名次 ÷ 组合总数判断，并列取相同名次。</p>
+      <ul>${rows}</ul>
+      <p><b>究极邪修</b>　自身帮手奖励生效，总能量进入前 1%，食材能量和树果能量各进入前 5%。</p>
+      <p><b>邪修</b>　总能量或食材能量任一项进入前 1%。自身帮手奖励生效时为「金帮邪修」。</p>
+    </section>`;
+  }
   function graduationGuide(p,c,g,kind,criterion,missing,provisional){
     const met=t=>!g.pending&&g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12;
-    // Berry grades can share a display name. Only the lowest such threshold changes the verdict.
-    const rows=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade);
+    const rows=g.thresholds;
     const current=rows.filter(met).at(-1),next=rows.find(t=>!met(t));
     const base=current?.grade||((g.gold?'金帮':'')+'不合格');
     const adjusted=!g.pending&&base!==g.grade;
@@ -66,7 +84,10 @@
     const condition=g.kind==='food'&&g.decisionCoverage;
     const gap=next&&!g.pending?(next.ratio-g.gradeRatio)*100:0;
     const target=next?next.grade+'（'+boost(next.ratio)+'）':'';
-    const progress=adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'
+    const hits=g.energyRanks?.filter(row=>row.hit);
+    const progress=g.grade==='究极邪修'?'自身帮手奖励生效，总能量前 1%，食材和树果能量均在前 5%。'
+      :hits?.length?hits.map(r=>labels[r.key]).join('和')+'进入同种组合前 1%'+(g.activeHelper?'，自身帮手奖励已生效。':'。')
+      :adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'
       :!next?'已达到本组最高效率门槛。'
       :'距'+target+(gap<.005?'还差不到 0.01':'还差 '+num(gap,2))+' 个百分点。';
     const lines=rows.map(t=>{
@@ -76,13 +97,13 @@
         <th scope="row">${t.grade}</th><td>${boost(t.ratio)}${t.rank?'<small>前 '+t.rank+' 档</small>':''}</td><td><span>${state}</span></td>
       </tr>`;
     }).join('');
-    const group=g.gold?'自身「帮手奖励」生效，使用金帮组门槛。':'自身未计入「帮手奖励」，使用普通组门槛。';
+    const group=(c.level<g.level?'推演至 Lv.'+g.level+' 时，':'')+(g.gold?'自身「帮手奖励」生效，使用金帮组门槛。':'自身未计入「帮手奖励」，使用普通组门槛。');
     const quantity={fruit:'树果数量',skill:'技能发动率',food:'食材发现率',energy:'单次帮忙能量'}[g.kind];
     const rule={
-      fruit:'树果数量 S 按每次树果产量增加 50% 计算。相同称号只列最低门槛。',
+      fruit:'树果数量 S 使每次树果产量增加 50%。树果效率达到基准的 2 倍（+100%）即可获得超级毕业，含帮手奖励时为金帮超级毕业。',
       skill:'发动效率取决于技能发动率和帮忙速度，主技能等级不影响这项效率。',
       energy:'各档门槛取同组 Lv.50 前 3 槽的树果和技能总能量增幅。',
-      food:'先按食材效率定基础档，再检查食材组合与食谱覆盖率。'
+      food:hits?.length?'已获得食材型专属称号，下表仅展示基础档。':'未获得专属称号时，按食材效率定基础档，再检查食材组合与食谱覆盖率。'
     }[g.kind];
     const factors=g.factors;
     const explain=(ids,nature)=>{
@@ -114,13 +135,15 @@
       ${g.pending?'':`<div class="gv-next"><strong>${g.grade}${provisional?' · 试算':''}</strong><span>${progress}</span></div>`}
       <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
         <div class="gv-guide">
-          <p>${group}队友的帮手奖励不计入毕业判定。</p>
+          ${ingredientRanks(g,c.level)}
+          ${hits?.length?'<p>'+rule+'</p>':''}
+          <p>${group}队友的帮手奖励不计入${g.kind==='food'?'基础档':'毕业判定'}。</p>
           <table aria-label="毕业基础门槛"><thead><tr><th scope="col">基础档位</th><th scope="col">${g.kind==='energy'?'能量增幅':criterion}门槛</th><th scope="col">进度</th></tr></thead><tbody>${lines}</tbody></table>
-          <p>${rule}</p>
+          ${hits?.length?'':'<p>'+rule+'</p>'}
           ${food}${notes}${source}${math}
           <div class="gv-context">
             ${g.rank?'<p>Lv.'+g.level+' 增幅 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。相同效率只算一档。</p>':''}
-            <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的毕业标准。切换同种排名维度不改变毕业结论。</p>
+            <p>${g.kind==='fruit'?'树果型采用本站四档标准。':(g.kind==='food'?'食材效率基础档参考':'采用 ')+'<a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的毕业标准。'}切换同种排名维度不改变毕业结论。</p>
           </div>
         </div>
       </details>`;

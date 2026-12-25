@@ -1,0 +1,167 @@
+/* Shared spacing and colour roles follow the individual rating panels. */
+:root {
+  --ap-gap:18px; --ap-pad:18px; --ap-radius:18px; --ap-line:#cbd8ef;
+  --ap-shadow:0 3px 0 #dce5f6,0 7px 18px #1d397709;
+  --ap-blue:#355ed5; --ap-blue-bg:#eef3ff;
+  --ap-teal:#087d72; --ap-teal-bg:#ebf8f5;
+  --ap-gold:#b37612; --ap-gold-bg:#fff7e5;
+  --ap-violet:#7752ca; --ap-violet-bg:#f3efff;
+}
+@media(max-width:700px) {
+  :root { --ap-gap:14px; --ap-pad:12px; --ap-radius:16px }
+}
+
+/* Collection tools share a blue filter panel and a separate result bar.
+   Leave the result grids unwrapped so their own cards stay full width. */
+:is(#calendar,#shop,#dex) .ap-panel,
+#dex #dr-panel :is(.dr-index,.dr-detail,.dr-results),
+#calendar :is(.cal-month,.cal-agenda,#cal-annual),
+#shop .sh-group {
+  background:white;border:1px solid var(--ap-line);border-radius:var(--ap-radius);
+  box-shadow:var(--ap-shadow);min-width:0;
+}
+:is(#calendar,#shop,#dex) .ap-panel {
+  padding:var(--ap-pad);margin:0 0 var(--ap-gap);
+}
+:is(#calendar,#shop,#dex) .ap-label {
+  display:flex;align-items:center;gap:10px;margin:0;color:#182e54;
+  font:inherit;font-size:18px;font-weight:800;letter-spacing:0;line-height:1.4;
+}
+:is(#calendar,#shop,#dex) .ap-icon {
+  width:34px;height:34px;padding:7px;box-sizing:border-box;border-radius:10px;background:var(--ap-accent,var(--ap-blue));
+  color:#fff;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  fill:none;box-shadow:0 2px 5px #10285b12;flex:none;
+}
+:is(#calendar,#shop,#dex) .ap-heading,
+#dex #dr-panel .dr-index .ap-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border-radius:calc(var(--ap-radius) - 1px) calc(var(--ap-radius) - 1px) 0 0;
+  background:var(--ap-blue-bg);border-bottom:1px solid #d5dff6;
+  margin:calc(-1 * var(--ap-pad)) calc(-1 * var(--ap-pad)) 14px;
+  padding:10px var(--ap-pad);
+}
+:is(#shop,#dex) .ap-heading :is(#sh-reset,#dex-reset) {
+  background:white;color:#3157c5;border:1px solid #ccdaf7;min-height:38px;
+}
+:is(#shop,#dex) .ap-heading :is(#sh-reset,#dex-reset):hover {background:#f6f9ff;border-color:#8ea8ef}
+:is(#shop,#dex) .ap-results {
+  --ap-accent:var(--ap-teal);
+  background:var(--ap-teal-bg);border:1px solid #c3e3df;
+  border-radius:var(--ap-radius);box-shadow:0 2px 0 #d7e9eb;
+  padding:10px var(--ap-pad);gap:10px;margin:0 0 14px;
+}
+#shop #sh-count {color:#22665f;font-weight:650;text-align:right}
+#shop .sh-group h3 {
+  background:var(--ap-gold-bg);border-bottom:1px solid #efdfbe;padding:13px var(--ap-pad);
+  margin:calc(-1 * var(--ap-pad)) calc(-1 * var(--ap-pad)) 12px;
+  border-radius:calc(var(--ap-radius) - 1px) calc(var(--ap-radius) - 1px) 0 0;
+}
+#shop .sh-group {padding:var(--ap-pad)}
+#shop .sh-group small {background:white;color:#966010}
+#shop .sh-pack {border-color:var(--ap-line);box-shadow:0 2px 0 #dfe7f5;border-radius:var(--ap-radius)}
+#shop .sh-pack details[open] summary {color:#3157c5;background:var(--ap-blue-bg);padding-inline:8px;border-radius:10px}
+#shop #sh-rules h3 {border-left:4px solid var(--ap-violet);padding-left:9px}
+
+/* Calendar. Keep year and month toggles visible while the category strip
+   is hidden in the annual view. The two lists wrap as groups on phones. */
+#calendar .ap-panel {margin-top:var(--ap-gap);padding-bottom:14px}
+#calendar .ap-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+#calendar .ap-controls .cal-strip:not([hidden]) {display:contents}
+#calendar .ap-panel :is(#cal-filters,#cal-regular,.cal-highlights) {margin:0;float:none}
+#calendar .ap-panel #cal-regular {order:1;margin-left:auto}
+#calendar .ap-panel #cal-year-view[aria-pressed=false] {background:white;border-color:#ccdaf7}
+#calendar .cal-tools {background:var(--ap-blue-bg)}
+#calendar .cal-tools button#cal-now {background:#fff;border-color:#cfdbf4}
+#calendar .cal-labels {background:#f8faff;border-color:#d5dff6}
+#calendar .cal-ahead {--ap-accent:var(--ap-gold);background:var(--ap-gold-bg);border-color:#eddcb8;gap:6px}
+#calendar .cal-ahead h2 small {background:white;color:#986207;margin-left:6px}
+#calendar .cal-ahead :is(#cal-monthly,#cal-reset) {flex:none}
+#calendar #cal-list h3 {
+  display:flex;align-items:center;gap:7px;font-weight:750;color:#395378;
+}
+#calendar #cal-list h3::after {content:"";height:1px;flex:1;background:#dce5f2}
+#calendar #cal-annual {padding:var(--ap-pad)}
+#calendar #cal-annual header {
+  position:static;padding:14px var(--ap-pad);
+  margin:calc(-1 * var(--ap-pad)) calc(-1 * var(--ap-pad)) 0;
+  border-radius:calc(var(--ap-radius) - 1px) calc(var(--ap-radius) - 1px) 0 0;
+  border-bottom:1px solid #eddcb8;background:var(--ap-gold-bg);
+}
+#calendar .ca-plan-grid section {background:#fff;padding-top:0;border-color:var(--ap-line)}
+#calendar .ca-plan-month {
+  width:calc(100% + 20px);margin:0 -10px 4px;padding-inline:15px;
+  background:var(--ap-blue-bg);border-radius:15px 15px 0 0;border-bottom:1px solid #d5dff6;
+}
+#calendar .ca-plan-month:hover {background:#e0eafe}
+#calendar #cal-content :is(.ca-section,.ca-bundle)>h3,
+#dex-sheet #dex-content>h3 {
+  padding:9px 12px;border-radius:4px 10px 10px 4px;
+  background:var(--ap-blue-bg);border-left:4px solid var(--ap-blue);
+}
+#calendar #cal-content .ca-bundle>h3 {background:var(--ap-gold-bg);border-color:var(--ap-gold)}
+
+/* Pokédex, ingredient and berry reference. */
+#dex #dex-count {font-size:18px;font-weight:800}
+#dex #dex-sort {background-color:white;border-color:#c1dbd8}
+#dex .dex-card {border-color:var(--ap-line);box-shadow:0 2px 0 #dfe7f5}
+#dex #dr-panel :is(.dr-index,.dr-results) {padding:var(--ap-pad)}
+#dex #dr-panel .dr-index .ap-heading {justify-content:flex-start}
+#dex #dr-panel .dr-results {margin-top:var(--ap-gap)}
+#dex #dr-panel .dr-results>:is(.dr-head,.dr-sections):first-child {
+  margin:calc(-1 * var(--ap-pad)) calc(-1 * var(--ap-pad)) 10px;
+  padding:8px var(--ap-pad);background:var(--ap-teal-bg);border-bottom:1px solid #cce8e3;
+  border-radius:calc(var(--ap-radius) - 1px) calc(var(--ap-radius) - 1px) 0 0;
+}
+#dex #dr-panel .dr-results>.dr-sections:first-child {padding-block:5px;gap:6px}
+#dex #dr-panel .dr-sections button {border:0;border-radius:11px;color:#3b6867}
+#dex #dr-panel .dr-sections button[aria-pressed=true] {
+  color:white;background:var(--ap-teal);box-shadow:0 2px 4px #13655d25;
+}
+
+/* Reference notes remain native disclosures. */
+#shop #sh-notes,#calendar #cal-notes,#dex #dex-notes {
+  margin-top:var(--ap-gap);padding:0 var(--ap-pad);background:white;
+  border-radius:var(--ap-radius);border:1px solid #d9d2ee;box-shadow:var(--ap-shadow);
+}
+#shop #sh-notes summary,#calendar #cal-notes summary,#dex #dex-notes summary {
+  background:var(--ap-violet-bg);margin:0 calc(-1 * var(--ap-pad));
+  padding:15px var(--ap-pad);color:#59449b;font-size:16px;font-weight:750;border-radius:inherit;
+}
+#shop #sh-notes[open] summary,#calendar #cal-notes[open] summary,#dex #dex-notes[open] summary {
+  border-radius:calc(var(--ap-radius) - 1px) calc(var(--ap-radius) - 1px) 0 0;
+  border-bottom:1px solid #ded7f2;margin-bottom:14px;
+}
+#calendar #cal-notes p {padding-inline:0}
+#dex #dex-notes[open] {padding-bottom:var(--ap-pad)}
+@media(min-width:911px) {
+  #dex .dex-fields {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:700px) {
+  :is(#calendar,#shop,#dex) .ap-icon {width:29px;height:29px;padding:6px;border-radius:9px}
+  :is(#calendar,#shop,#dex) .ap-label,#dex #dex-count {font-size:16px;gap:7px}
+  :is(#calendar,#shop,#dex) .ap-heading {padding-block:8px;margin-bottom:11px}
+  :is(#shop,#dex) .ap-results {padding-block:8px;margin-bottom:12px}
+  #calendar .ap-controls {gap:8px 5px}
+  #calendar .ap-controls #cal-filters {width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+  #calendar .ap-controls #cal-filters button {padding:0;gap:3px;min-height:39px;font-size:13px}
+  #calendar .ap-controls #cal-regular {padding-inline:6px;font-size:13px}
+  #calendar .ap-panel #cal-bonus-filters {gap:4px}
+  #calendar .ap-controls .cal-highlights button {padding-inline:6px;font-size:13px;gap:3px}
+  #calendar .cal-ahead {padding-inline:12px}
+  #shop .ap-label {flex-shrink:0}
+  #dex #dex-sort {max-width:43%;font-size:13px}
+}
+@media(max-width:380px) {
+  #calendar .ap-controls #cal-filters button i {display:none}
+  #calendar .ap-controls #cal-regular::before {display:none}
+  #calendar .ap-controls #cal-regular {padding-inline:3px}
+  #calendar .ap-controls .cal-highlights button {padding-inline:3px;gap:2px}
+  #calendar .ap-controls .cal-highlights svg {width:14px;height:14px}
+  @media(max-width:340px) {
+    #calendar #cal-bonus-filters svg {display:none}
+  }
+  #calendar .cal-ahead h2 small {font-size:12px;padding:0 3px;min-width:20px}
+  #calendar .cal-ahead h2 {font-size:16px}
+  #dex .ap-results {gap:4px;padding-inline:8px}
+  #dex #dex-count {font-size:15px}
+}

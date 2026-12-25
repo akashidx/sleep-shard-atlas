@@ -10,6 +10,21 @@
 #rating .gv-guide p{margin:6px 0;color:#455a7a;font-size:14px;line-height:1.65}
 #rating .gv-guide p:first-child{margin-top:0}
 #rating .gv-guide p:last-child{margin-bottom:0}
+#rating .gv-ingredient-rank {
+  padding:12px;margin:0 0 12px;border-radius:12px;
+  border:1px solid #dcd3f4;background:#f7f5ff;color:#594398;font-size:14px;
+}
+#rating .gv-ingredient-rank ul {list-style:none;margin:9px 0;padding:0;display:grid;gap:5px}
+#rating .gv-ingredient-rank li {
+  display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:3px 6px;
+  padding:7px 8px;background:#fff;border-radius:8px;color:#475d80;font-variant-numeric:tabular-nums;
+}
+#rating .gv-ingredient-rank li b {text-align:center}
+#rating .gv-ingredient-rank .gv-qualified {color:#08685d;background:#dcf7ef;font-weight:750}
+@media(max-width:399px){
+  #rating .gv-ingredient-rank {padding:9px}
+  #rating .gv-ingredient-rank li {padding:7px 5px;font-size:13px}
+}
 #rating .gv-guide table{
   width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;
   margin:10px 0;font-size:14px;line-height:1.4;color:#314766;font-variant-numeric:tabular-nums;

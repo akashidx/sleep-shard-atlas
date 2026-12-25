@@ -1,5 +1,5 @@
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 毕业判定只看本职标准和个体配置。没有专属能量参数时沿用本职标准。
+// 本站另设树果型四档门槛与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
@@ -65,7 +65,8 @@
   const berryPromotion = new Set(['243','244','245','488','150']);
   const grades = ['不合格','和解','毕业','大毕业','超级毕业'];
   const cutoffs = {
-    fruit: [[1.70,1.80,null,2],[null,1.55,1.75,2]],
+    // 本站树果型门槛，依次为和解、毕业、大毕业、超级毕业。
+    fruit: [[1.70,1.80,1.90,2],[1.55,1.65,1.75,2]],
     skill: [[1.60,1.75,1.84,2],[1.55,1.60,1.70,1.90]],
     special:[[1.55,1.60,1.84,2],[1.50,1.55,1.70,1.90]],
     food:  [[1.58,1.63,1.75,2],[1.48,1.55,1.70,1.90]]
@@ -169,9 +170,7 @@
     }
     return comparisonCache.get(key);
   }
-  function label(type,gold,score,raw=false){
-    // 通用版的树果型显示名称有独立映射，尤其是非金帮的两个和解区间。
-    if (type==='fruit' && !raw) score=(gold?[0,1,1,3,4]:[0,1,1,2,3])[score];
+  function label(gold,score){
     return (gold?'金帮':'')+grades[score];
   }
   function boundaries(x,standard){
@@ -186,8 +185,10 @@
       const table=type==='skill' && lowered.has(id) ? 'special' : type;
       lines=cutoffs[table][Number(gold)];
     }
-    return lines.map((ratio,i)=>({grade:label(type,gold,i+1),rawGrade:label(type,gold,i+1,true),
-      ratio,score:i+1,rank:ranks[i]})).filter(line=>line.ratio!=null);
+    return lines.map((ratio,i)=>{
+      const grade=label(gold,i+1);
+      return {grade,rawGrade:grade,ratio,score:i+1,rank:ranks[i]};
+    }).filter(line=>line.ratio!=null);
   }
   const skillFood={
     28:[6,'玉米','土豆','南瓜'], 558:[6,'牛油果','土豆','油'], 701:[6,'叶子','肠','姜'],
@@ -219,7 +220,7 @@
     }
     return columnCache[level]=result;
   }
-  function coverage(x,pattern,level,c){
+  function coverage(x,pattern,level){
     const r=production[x.final];
     if (!r) return [];
     const n=level===50 ? 2 : 3, actual={};
@@ -232,43 +233,50 @@
       const quantity=r[letter==='A'?i+6:letter==='B'?i+8:11];
       actual[name]=(actual[name]||0)+perSlot*quantity;
     }
-    const special=skillFood[x.final];
-    if (special && x.type==='skill'){
-      const bonus=value('skill',x.active,x.nature);
-      const speed=value('fruit',x.active.filter(s=>s!=='fruitS'),x.nature);
-      const amount=help*speed*perHelp(r[2]*bonus/speed,r[0],c.pityOn)*special[0];
-      for (const name of special.slice(1)) actual[name]=(actual[name]||0)+amount;
-    }
     return Object.entries(actual).filter(([name])=>demand[name]).map(([name,count])=>({
       name, count, ratio:count/demand[name], yieldRatio:top[name]?count/top[name]:null,
       letter:'ABC'[r.indexOf(name)-3] || ''
     })).sort((a,b)=>b.ratio-a.ratio);
   }
-  function foodDecision(x,c,result,score){
-    const pattern=patternOf(c), food=x.type==='food', rows=coverage(x,pattern,x.level,c);
-    const best=rows[0], third=rows.find(r=>r.letter==='C');
-    const valid=usable[x.id]?.includes(pattern);
+  function foodDecision(p,x,c,result,score){
+    const pattern=patternOf(c);
     result.pattern=pattern;
-    result.coverage=rows;
-    if (food && !pattern) {
+    if (!pattern) {
       result.pending=true;
       result.grade='待填写';
       result.warning='请选完整三个食材槽';
       return;
     }
+    // 用评级页的同种组合名次（含并列），不取舍入后的百分比或去重效率档。
+    // 基础档可以推演到 Lv.50，专属称号只看当前评估等级已生效的副技能。
+    const engine=window.AtlasEval;
+    const metrics=['total','foodEnergy','berryEnergy'];
+    const ranks=engine.ranks(p,c,metrics);
+    const bonus=c.subskills.some((s,i)=>s==='helperBonus' && engine.levels[i]<=c.level);
+    const within=(key,percent)=>{
+      const row=ranks[key];
+      return row?.rank>0 && row.rank*100<=row.samples*percent;
+    };
+    const topTotal=within('total',1),topFood=within('foodEnergy',1);
+    const ultimate=bonus && topTotal && within('foodEnergy',5) && within('berryEnergy',5);
+    result.energyRanks=metrics.map(key=>{
+      const {rank,samples,estimated}=ranks[key]||{};
+      return {key,rank,samples,estimated,hit:ultimate || (key!=='berryEnergy' && within(key,1))};
+    });
+    result.activeHelper=bonus;
+    if(topTotal || topFood){
+      result.grade=ultimate?'究极邪修':bonus?'金帮邪修':'邪修';
+      return;
+    }
+    const rows=coverage(x,pattern,x.level);
+    result.coverage=rows;
+    const best=rows[0], third=rows.find(r=>r.letter==='C');
     const special=grade=>{ result.grade=grade; };
-    if (food && pattern.endsWith('C') && result.ratio>2+1e-12 && third?.ratio>1.2 &&
+    if (pattern.endsWith('C') && result.ratio>2+1e-12 && third?.ratio>1.2 &&
         (third.yieldRatio==null || third.yieldRatio>=.9)){
       result.notes.push('C 位覆盖率超过 120%，产量达到该食材标杆的 90%');
       return special('极致完美闪 G 金帮超级毕业');
     }
-    const eligible=!food || (pattern!=='ABA' && (pattern==='ABC' ||
-      (['AAA','ABB'].includes(pattern) && !valid)));
-    if (eligible && score>=1 && best?.ratio>=1.2 && (best.yieldRatio==null || best.yieldRatio>=.88)){
-      result.notes.push(best.name+'覆盖率 '+(best.ratio*100).toFixed(1)+'%');
-      return special(best.ratio>=1.4 && (best.yieldRatio==null || best.yieldRatio>1) ? '极致邪修' : '邪修');
-    }
-    if (!food) return;
     if (pattern==='ABC' || pattern==='ABA'){
       result.notes.push(pattern+' 食材组合按独立规则判为不合格');
       return special('不合格');
@@ -284,14 +292,14 @@
       return;
     }
     const testLevel=Math.max(60,x.level);
-    const leader=testLevel===x.level?best:coverage(x,pattern,testLevel,c)[0];
+    const leader=testLevel===x.level?best:coverage(x,pattern,testLevel)[0];
     if (!leader) return;
     result.decisionCoverage=leader;
     const factor=leader.ratio;
     const revised=score>0 && factor<1 ? 0 : score===1 && factor>=1.2 ? 2 : score>=2 && factor<1.05 ? 1 : score;
     if (revised!==score){
-      result.grade=label(x.type,x.gold,revised);
-      result.notes.push('Lv.'+testLevel+' '+leader.name+'覆盖率 '+(factor*100).toFixed(1)+'%，由'+label(x.type,x.gold,score)+'调整');
+      result.grade=label(x.gold,revised);
+      result.notes.push('Lv.'+testLevel+' '+leader.name+'覆盖率 '+(factor*100).toFixed(1)+'%，由'+label(x.gold,score)+'调整');
     }
   }
   function evaluate(p,c={}){
@@ -317,16 +325,16 @@
     result.rank=values.filter(v=>v>result.ratio+1e-12).length+1;
     let score=0;
     for (const line of lines) if (result.gradeRatio>=line.ratio-1e-12) score=line.score;
-    result.rawGrade=label(type,gold,score,true);
+    result.rawGrade=label(gold,score);
     if (lowered.has(id)) notes.push('该种使用专属功能型门槛');
     if (berryPromotion.has(id) && active.includes('fruitS') && score<4){
       score++;
       notes.push('树果数量 S 生效，评价上调一档');
     }
     result.pending=false;
-    result.grade=label(type,gold,score);
+    result.grade=label(gold,score);
     if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
-    if (type==='food' || (type==='skill' && skillFood[final])) foodDecision(x,c,result,score);
+    if (type==='food') foodDecision(p,x,c,result,score);
     result.graduated=!result.pending && result.grade.endsWith('毕业');
     return result;
   }

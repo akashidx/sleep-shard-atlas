@@ -62,7 +62,7 @@ function member(){
  <div class="tm-row"><div class="tm-opts">${img(p.id,58)}<div><h3>${p.name}</h3><small>${p.type} · ${p.specialty}专长</small></div></div>
  <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
- <div class="tm-fields">
+ <h4>个体配置</h4><div class="tm-fields">
  <label>昵称<input id="te-name" maxlength="30" value="${esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
@@ -73,9 +73,11 @@ function member(){
  ${p.id==='151'?field('主技能','skillId',E.mew.map(x=>opt(x.id,x.name,c.skillId)).join('')):''}
  ${field('睡眠缎带','ribbon',E.ribbonHours.map(v=>opt(v,v?v+' 小时':'无',c.ribbon)).join(''))}
  ${number('基础持有上限 · 0 自动','carryBase',c.carryBase,0,150)}
- ${[1,30,60].map((v,i)=>field('Lv.'+v+' 食材','food'+i,p.ingredients[v].map(([k,n],j)=>opt(j,KitchenData.foods[k]+' ×'+n,c.slots[i])).join(''))).join('')}</div>
+ </div>
  <p>${settings.dynamicEnergy?'个人起始活力可填 0–150，留空跟随队伍。':'全队固定活力 '+settings.startEnergy+'%，切回动态模式后恢复个人设置。'}</p>
- <h4>副技能</h4><div class="tm-fields">${E.levels.map((v,i)=>field('Lv.'+v,'sub'+i,E.subskills.map(l=>opt(l.id,l.name,c.subskills[i])).join(''))).join('')}</div>
+ <h4 class="te-food-title">食材组合</h4><div class="tm-fields">
+ ${[1,30,60].map((v,i)=>field('Lv.'+v+' 食材','food'+i,p.ingredients[v].map(([k,n],j)=>opt(j,KitchenData.foods[k]+' ×'+n,c.slots[i])).join(''))).join('')}</div>
+ <h4 class="te-skill-title">副技能</h4><div class="tm-fields">${E.levels.map((v,i)=>field('Lv.'+v,'sub'+i,E.subskills.map(l=>opt(l.id,l.name,c.subskills[i])).join(''))).join('')}</div>
  ${available.length?'<div class="tm-opts">切换形态 '+available.filter(id=>dex.has(id)).map(id=>btn('form',dex.get(id).name,id)).join('')+'</div>':''}
  <details><summary>更多操作</summary><div class="tm-opts">${btn('left','前移')}${btn('right','后移')}${btn('double','复制')}${btn('savebox',editing.uid?'另存入盒子':'存入盒子')}${btn('shareone','分享个体')}${btn('remove','移除成员','','tm-red')}</div></details>
  ${footer('保存到队伍')}</form>`);
@@ -90,8 +92,9 @@ function member(){
    if(!energy.disabled && energy.validity.valid)editing.startEnergy=energy.value===''?undefined:energy.valueAsNumber;
    const temp=clone(team());temp.members[active]=editedMember(editing.uid);
    const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
-   by('diff').innerHTML=v.label+'能量 '+small(v.scores[active])+'　全队变化 '+'<b>'+(diff>0?'+':'')+f(diff)+'</b>'+
-     (v.id==='whistle'?'':'　技能触发 '+small(v.data.members[active].skills*v.n)+' 次');
+   by('diff').innerHTML='<span>'+v.label+'能量 '+small(v.scores[active])+'</span>'+
+     '<span>全队变化 <b>'+(diff>0?'+':'')+f(diff)+'</b></span>'+
+     (v.id==='whistle'?'':'<span>技能触发 '+small(v.data.members[active].skills*v.n,' 次')+'</span>');
  }
  by('member').oninput=preview;
  by('member').onsubmit=e=>{e.preventDefault();preview();close();edit(t=>t.members[active]=editedMember(editing.uid),'伙伴配置已更新')};

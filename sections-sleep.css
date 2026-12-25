@@ -1,0 +1,246 @@
+/* Sleep research & encounters. Keep the chart, controls and dynamic
+   result nodes in place, including the one-column and enlarged views. */
+:is(#rewards,#encounter,#spawn) {
+  --sleep-pad:18px;
+  --sleep-gap:var(--ap-gap,18px);
+  --sleep-edge:1px solid var(--ap-line,#cbd8ef);
+  --sleep-shadow:var(--ap-shadow,0 3px 0 #dce5f6,0 7px 18px #1d397709);
+  --sleep-round:var(--ap-radius,18px);
+  --sleep-bar:var(--ap-blue-bg,#eef3ff);
+  --sleep-ink:var(--ap-blue,#355ed5);
+}
+@media(max-width:760px) {
+  :is(#rewards,#encounter,#spawn) {--sleep-pad:13px;--sleep-gap:var(--ap-gap,14px)}
+}
+@media(max-width:380px) {
+  :is(#rewards,#encounter,#spawn) {--sleep-pad:10px}
+}
+#rewards :is(.ranks,.week-overview),
+#encounter .enc-readout {
+  --sleep-bar:var(--ap-gold-bg,#fff7e5);
+  --sleep-ink:var(--ap-gold,#b37612);
+}
+#rewards :is(.night-targets,#hunt,.sb-collection,.dr-sub),
+#encounter :is(.enc-plotwrap,.enc-cross),
+:is(#map-rewards,#spawn) .rs-dashboard {
+  --sleep-bar:var(--ap-teal-bg,#ebf8f5);
+  --sleep-ink:var(--ap-teal,#087d72);
+}
+#rewards :is(.split-sleep,#notes,.week-days-head),
+#encounter #enc-multi,
+:is(#map-rewards,#spawn) .rs-table-card {
+  --sleep-bar:var(--ap-violet-bg,#f3efff);
+  --sleep-ink:var(--ap-violet,#7752ca);
+}
+
+/* Standalone cards and full-width heading strips */
+#rewards :is(#weekly,#styles,#explore:not(.focuschart)),
+#encounter #enc-analysis {
+  padding:0;border:0;background:none;box-shadow:none;
+}
+#rewards :is(#finder .panel,#notes,.week-overview,#hunt),
+#rewards #explore:not(.focuschart)>:is(#chartpane,#tablepane),
+#encounter :is(.fg-gallery,#enc-analysis .enc-controls,.enc-plotwrap,.enc-cross,.enc-readout),
+#draw .dr-workspace .dr-sheet,
+:is(#map-rewards,#spawn) .rs-shell :is(form.rs-settings,article) {
+  padding:var(--sleep-pad);min-width:0;background:#fff;
+  border:var(--sleep-edge);border-radius:var(--sleep-round);box-shadow:var(--sleep-shadow);
+}
+#rewards :is(#finder .tool-heading,.notehead,.hunt-top),
+#encounter :is(.fg-gallery-bar,.enc-plothead,.enc-cross-head),
+#draw #draw-settings .dr-head,
+:is(#map-rewards,#spawn) .rs-shell :is(.rs-title,article>header) {
+  margin:calc(-1 * var(--sleep-pad)) calc(-1 * var(--sleep-pad)) 14px;
+  padding:11px var(--sleep-pad);
+  background:var(--sleep-bar);border:0;border-bottom:var(--sleep-edge);
+  border-radius:17px 17px 0 0;
+}
+#rewards #finder-title .nav-symbol,
+#draw #draw-settings .dr-head .dr-sliders,
+:is(#map-rewards,#spawn) .rs-shell h2 i {
+  color:white;background:var(--sleep-ink);
+}
+:is(#map-rewards,#spawn) .rs-shell h2 i svg {color:white}
+#rewards #finder :is(.night-columns,.night-aside) {gap:var(--sleep-gap)}
+#rewards #finder :is(.night-calculator,.night-columns),
+#encounter .fg-gallery {margin-bottom:var(--sleep-gap)}
+#rewards #finder .night-columns .panel {margin:0}
+#rewards #finder .rank-progress {background:linear-gradient(110deg,#fff,#f5f8ff)}
+@media(min-width:981px) {
+  #rewards #finder #night-friends a {padding-block:15px}
+}
+#rewards #finder .night-yield {margin-top:var(--sleep-gap)}
+#finder #night-extras:not([hidden]) {
+  padding:12px 10px;border:1px solid #e1d9f6;border-radius:13px;
+  background:var(--ap-violet-bg,#f3efff);
+}
+#finder #night-extras p {margin:0;color:#574c79}
+#finder #night-modifiers {color:#ffe294}
+#rewards #finder #split-summary,
+#weekly #hunt-total {
+  background:var(--ap-teal-bg,#ebf8f5);color:#145c56;
+  border:1px solid #cce8e3;padding:11px 13px;border-radius:12px;
+}
+
+/* Settings & results use separate surfaces, without a wrapping element
+   between the existing headers and their live panels. */
+#rewards :is(#weekly .week-heading,.week-days-head,.sb-heading,.sb-collection,#explore:not(.focuschart) .panelhead) {
+  margin:0;padding:11px var(--sleep-pad);background:var(--sleep-bar);
+  border:var(--sleep-edge);border-radius:var(--sleep-round) var(--sleep-round) 0 0;
+}
+#rewards :is(#weekly .week-base,#week-days,.sb-profile,#sb-results,#explore:not(.focuschart) .filterline) {
+  margin:0;padding:var(--sleep-pad);background:white;
+  border:var(--sleep-edge);border-top:0;
+  border-radius:0 0 var(--sleep-round) var(--sleep-round);box-shadow:var(--sleep-shadow);
+}
+#rewards :is(#weekly .week-overview,.week-days-head,#hunt,.sb-collection,#explore:not(.focuschart) #chartpane,#explore:not(.focuschart) #tablepane) {
+  margin-top:var(--sleep-gap);
+}
+
+#rewards #weekly .week-overview {
+  background:linear-gradient(112deg,var(--sleep-bar),white 60%);
+}
+#rewards #weekly .week-overview h3 {color:#805217}
+#rewards #weekly #week-moon {
+  margin:0;padding:12px var(--sleep-pad);
+  border-radius:0;border-inline:var(--sleep-edge);background:#fff;
+}
+#rewards #weekly #week-days {display:flow-root;padding-top:0}
+#rewards #weekly .week-base:has(+ #week-baseline:not([hidden])) {
+  border-radius:0;box-shadow:none;
+}
+#rewards #week-baseline:not([hidden]) {
+  margin:0;padding:10px var(--sleep-pad);color:#4c5881;
+  background:#f7f9ff;border:var(--sleep-edge);border-top:0;
+  border-radius:0 0 var(--sleep-round) var(--sleep-round);box-shadow:var(--sleep-shadow);
+}
+#rewards #weekly #week-moon .week-moon-info {color:var(--ap-violet,#7752ca)}
+#rewards #weekly #hunt {margin-bottom:var(--sleep-gap)}
+#rewards #styles :is(.sb-tools,.sb-status,#sb-save-error) {
+  margin:0;padding:14px var(--sleep-pad) 0;background:#fff;border-inline:var(--sleep-edge);
+}
+#rewards #styles #sb-results {padding-top:14px}
+#rewards #explore:not(.focuschart) .compare,
+#encounter #enc-analysis .enc-readout {
+  background:linear-gradient(135deg,var(--ap-gold-bg,#fff7e5),#fffdf9);
+  border-color:#eeddb9;
+}
+#rewards #explore .readtitle,
+#encounter #enc-chance {color:#99600d}
+#rewards #explore .readtitle i {background:#b37612;box-shadow:0 0 0 4px #f9e9ca}
+
+/* Encounter search, multi-target selection, plot and point-by-point comparison */
+#encounter #enc-analysis :is(.enc-controls,.enc-layout),
+#encounter #enc-analysis #enc-multi {
+  margin:0 0 var(--sleep-gap);
+}
+#encounter #enc-analysis .enc-layout {gap:var(--sleep-gap)}
+#encounter #enc-analysis .enc-cross {margin:0}
+#encounter #enc-analysis #enc-multi {
+  border:var(--sleep-edge);border-radius:var(--sleep-round);background:white;
+  box-shadow:var(--sleep-shadow);padding:0;
+}
+#encounter #enc-multi>summary {
+  border-radius:17px;background:var(--sleep-bar);color:#6143ad;
+  padding:11px var(--sleep-pad);
+}
+#encounter #enc-analysis #enc-multi[open] {padding:0 var(--sleep-pad) var(--sleep-pad)}
+#encounter #enc-multi[open]>summary {
+  margin:0 calc(-1 * var(--sleep-pad)) 8px;border-radius:17px 17px 0 0;
+  border-bottom:var(--sleep-edge);
+}
+#encounter #enc-multi .em-row[data-best=true] {background:var(--ap-teal-bg,#ebf8f5)}
+#encounter #enc-multi #em-note {margin-bottom:0}
+#encounter #enc-analysis .enc-score {border-color:#ecddb9}
+
+/* Dynamic research and draw tools. Keep sticky actions and the sky banner. */
+:is(#map-rewards,#spawn) .rs-shell {--pad:var(--sleep-pad);gap:var(--sleep-gap)}
+:is(#map-rewards,#spawn) .rs-shell .rs-table-card {margin-top:var(--sleep-gap)}
+:is(#map-rewards,#spawn) .rs-settings :is(.rs-ranges,.rs-plan,.rs-season,.rs-perfumes)>.rs-topline,
+#draw #draw-settings .dr-strip {
+  margin:var(--sleep-gap) calc(-1 * var(--sleep-pad)) 12px;
+  padding:9px var(--sleep-pad);
+  background:var(--ap-blue-bg,#eef3ff);border-block:var(--sleep-edge);
+}
+:is(#map-rewards,#spawn) .rs-settings :is(.rs-plan,.rs-season,.rs-perfumes) {
+  padding-top:0;border-top:0;
+}
+:is(#map-rewards,#spawn) .rs-settings :is(.rs-plan,.rs-season,.rs-perfumes)>.rs-topline {margin-top:0}
+:is(#map-rewards,#spawn) .rs-settings :is(.rs-ranges,.rs-season,.rs-toggles) {border-bottom:0}
+:is(#map-rewards,#spawn) .rs-settings :is(.rs-season,.rs-perfumes)>.rs-topline,
+#draw #draw-settings .dr-aroma-label {
+  background:var(--ap-violet-bg,#f3efff);
+}
+#rewards #draw .dr-sheet {--gutter:var(--sleep-pad)}
+#rewards #draw .dr-workspace {gap:var(--sleep-gap)}
+#rewards #draw .dr-settings {margin-top:0}
+#rewards #draw .dr-sky {border-radius:var(--sleep-round) var(--sleep-round) 0 0}
+#draw #draw-settings .dr-aroma {border:0;padding-top:0}
+#draw #draw-settings .dr-aroma-label,
+#draw #draw-body .dr-sub {
+  margin-inline:calc(-1 * var(--sleep-pad));padding:10px var(--sleep-pad);
+  border-block:var(--sleep-edge);
+}
+#draw #draw-body .dr-sub {background:var(--sleep-bar);margin-bottom:14px}
+#draw #draw-settings #draw-advanced {border-top:var(--sleep-edge)}
+
+@media(max-width:360px) {
+  #finder #night-extras {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+  #draw #draw-settings .dr-fields {grid-template-columns:minmax(0,1fr) minmax(0,1.22fr)}
+}
+
+/* Source and method notes are secondary to the interactive results. */
+#rewards :is(#sb-notes,#draw-notes,.week-notes,#map-rewards-notes),
+#spawn #spawn-notes,#encounter #enc-notes {
+  margin-top:var(--sleep-gap);background:#faf9ff;color:#4c5c79;
+  padding:12px var(--sleep-pad);border:1px solid #dbd5f0;border-radius:15px;
+}
+#rewards :is(#sb-notes,#draw-notes,.week-notes,#map-rewards-notes)>summary,
+#spawn #spawn-notes>summary,#encounter #enc-notes>summary {
+  color:#59429e;
+}
+
+#rewards #notes .book,
+:is(#map-rewards,#spawn) .rs-shell .rs-table-card header h3 svg,
+#encounter #enc-multi>summary svg:first-child {
+  display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border-radius:8px;
+  color:#fff;background:var(--sleep-ink);
+}
+:is(#map-rewards,#spawn) .rs-shell .rs-table-card header h3 svg,
+#encounter #enc-multi>summary svg:first-child {padding:5px}
+
+/* Match the note icon colour override in the base theme. */
+#rewards #notes .book {color:#fff!important;background:var(--sleep-ink)!important}
+
+/* Existing text-only headings get compact line icons, identical to the site buttons. */
+#rewards #week-title,#weekly .week-days-head h3 {
+  --sleep-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM8 3v4m8-4v4M3 10h18M8 15h2m4 0h2'/%3E%3C/svg%3E");
+}
+#rewards #charttitle,#encounter .enc-plothead h4 {
+  --sleep-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v17h18M7 14l5-6 4 3 5-7'/%3E%3C/svg%3E");
+}
+#rewards #sb-title,#finder .split-sleep h2 {
+  --sleep-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15ZM17 3v6m-3-3h6'/%3E%3C/svg%3E");
+}
+#finder .ranks h2,#encounter .enc-cross-head h4 {
+  --sleep-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 20h18M5 16v-5h4v5m1 0V4h4v12m1 0V8h4v8'/%3E%3C/svg%3E");
+}
+#rewards #hunt-title,#finder .night-targets h2,#encounter #fg-gallery-title {
+  --sleep-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-12 0h6m6 0h6'/%3E%3C/svg%3E");
+}
+:is(#rewards,#encounter) :is(#week-title,.week-days-head h3,#charttitle,.enc-plothead h4,#sb-title,
+  .split-sleep h2,.ranks h2,.enc-cross-head h4,#hunt-title,.night-targets h2,#fg-gallery-title)::before {
+  content:"";display:inline-block;vertical-align:middle;flex:none;
+  width:30px;height:30px;border-radius:9px;margin-right:8px;
+  background:var(--sleep-ink) var(--sleep-icon) center/19px no-repeat;
+}
+@media(max-width:580px) {
+  :is(#rewards,#encounter) :is(#week-title,.week-days-head h3,#charttitle,.enc-plothead h4,#sb-title,
+    .split-sleep h2,.ranks h2,.enc-cross-head h4,#hunt-title,.night-targets h2,#fg-gallery-title)::before {
+    width:25px;height:25px;margin-right:6px;background-size:16px;border-radius:7px;
+  }
+}
+@media(min-width:701px) and (max-width:925px) {
+  #draw #draw-settings .dr-strip {margin-inline:0;border:0;padding-inline:9px;border-radius:10px}
+}

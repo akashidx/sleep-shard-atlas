@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"scan":"./atlas-scan.js?v=a665b3344e12","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=a649ca622769","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e7b9a60c0bab","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"scan":"./atlas-scan.js?v=a665b3344e12","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=a649ca622769","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=539f1fe49110","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -254,7 +254,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=a665b3344e12","math":"./atlas-mat
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=0414223c818f">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=541382aee779">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -830,6 +830,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 </section>
 
 <section id="strength" class="panel" aria-labelledby="sr-title">
+  <div class="sr-config">
   <div class="sr-titlebar">
     <h2 id="sr-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-5h4v5m1 0V4h4v12m1 0V8h4v8"/></svg>宝可梦强度排行</h2>
     <div class="sr-options">
@@ -863,13 +864,15 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   <div class="sr-reset-line"><button type="button" id="sr-reset">重置筛选</button></div>
   </div>
   <p id="sr-context"></p>
+  </div>
   <div id="sr-status" role="status"></div>
   <div id="sr-vs" hidden>
     <div id="sr-pair"></div>
     <div id="sr-tips"></div>
   </div>
+  <section class="sr-results" aria-labelledby="sr-count">
   <div id="sr-toolbar">
-    <h3 id="sr-count" role="status"></h3>
+    <div class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 1v6m-4 0h8"/></svg><h3 id="sr-count" role="status"></h3></div>
     <div class="sr-tools">
       <button id="sr-side" type="button" aria-pressed="false" aria-controls="sr-board">同屏对比</button>
       <label id="sr-not-owned"><input type="checkbox" id="sr-missing">隐藏已有</label>
@@ -889,6 +892,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <select id="sr-page" aria-label="排名页码" name="atlas-sr-page"></select>
     <button type="button" id="sr-next">下一页</button>
   </nav>
+  </section>
   <details id="sr-notes">
     <summary>排行和捕捉建议怎么算？</summary>
     <p>全图鉴默认包含所有专长和进化阶段，按显示精度同分并列。「当前个体参榜」用正在评级的个体替代图鉴中相同形态，其他形态均为中性性格且没有副技能。中性图鉴的主技能按初始等级加进化次数计算。「能量型」沿用个体评级的分类，仍可按游戏内专长筛选。「套用评级配置」会将性格、副技能和主技能等级应用到全图鉴。所有图鉴模式均沿用评级页的计算环境。</p>
@@ -906,14 +910,17 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   </div>
   <div id="tm-summary"></div>
   <div class="tm-panel tm-lineup">
-    <div class="tm-row"><h3 id="tm-caption">出场伙伴</h3><div class="tm-opts"><button data-tm="sync">同步盒子</button><button data-tm="draft">智能补位</button><button class="tm-primary" data-tm="settings">计算设定</button></div></div>
+    <div class="tm-row"><div class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3 0 0 1 7 0M15 9h3m-3 5h3"/></svg><h3 id="tm-caption">出场伙伴</h3></div><div class="tm-opts"><button data-tm="sync">同步盒子</button><button data-tm="draft">智能补位</button><button class="tm-primary" data-tm="settings">计算设定</button></div></div>
     <div id="tm-sessions" class="tm-opts"></div>
     <div id="tm-cards"></div>
     <div id="tm-environment"></div>
   </div>
   <section id="tm-vitality" class="tm-panel" aria-label="全天活力曲线"></section>
   <div class="tm-panel tm-analysis">
+    <div class="tm-report-head">
+    <h3 class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 16v-4m5 4V6m5 10V9"/></svg>队伍报告</h3>
     <nav id="tm-tabs" aria-label="队伍报告"><button data-pane="report">产出明细</button><button data-pane="chart">趋势预测</button><button data-pane="cook">料理排程</button><button data-pane="shift">分时轮换</button><button data-pane="duel">阵容对照</button></nav>
+    </div>
     <div id="tm-pane"></div>
   </div>
   <details id="tm-notes" class="lb-notes">
@@ -928,7 +935,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <div id="tm-toast" role="status" hidden></div>
 
   <section id="box" aria-labelledby="lb-title">
-    <div class="lb-between"><h2 id="lb-title">我的盒子</h2>
+    <div class="lb-actions">
+    <div class="lb-between"><h2 id="lb-title" class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 10l3.5-6h11l3.5 6m-11 4h4"/></svg>我的盒子</h2>
       <div class="lb-row">
         <button id="lb-save" type="button">＋ 存入当前个体</button>
         <button id="lb-export" type="button">导出</button>
@@ -937,6 +945,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     </div>
     <p>伙伴保存在当前浏览器。<button type="button" class="lib-link" data-open-library aria-haspopup="dialog">一起备份队伍与收藏 →</button></p>
     <div hidden id="lb-rescue" role="status"><span></span><button type="button" id="lb-original">下载原始存档</button></div>
+    </div>
     <div id="lb-feedback" role="status" hidden></div>
     <div id="lb-controls" class="lb-between" hidden>
       <div class="lb-row"><input id="lb-query" type="search" placeholder="搜索昵称或宝可梦" aria-label="搜索我的盒子">
@@ -970,12 +979,21 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
    <button type="button" data-page="store" aria-pressed="false">综合商店</button>
    <button type="button" data-page="exchange" aria-pressed="false">睡眠点数兑换</button>
  </div>
- <div class="sh-toolbar">
+ <section class="ap-panel" aria-labelledby="sh-search-title">
+  <div class="ap-heading">
+   <h2 class="ap-label" id="sh-search-title"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z"/></svg>商品筛选</h2>
+   <button type="button" id="sh-reset">重置筛选</button>
+  </div>
+  <div class="sh-toolbar">
    <label class="sh-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="sh-query" type="search" aria-label="搜索道具或礼包" placeholder="搜礼包、道具或年份" autocomplete="off"></label>
    <select id="sh-filter" aria-label="筛选商品"></select>
    <select id="sh-sort" aria-label="商品排序"></select>
  </div>
- <div class="sh-meta"><span id="sh-count" role="status"></span><button type="button" id="sh-reset">重置筛选</button></div>
+ </section>
+ <div class="sh-meta ap-results">
+  <h2 class="ap-label"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M4 8h16l1 13H3L4 8zm4 2V7a4 4 0 0 1 8 0v3"/></svg>商品列表</h2>
+  <span id="sh-count" role="status"></span>
+ </div>
  <div id="sh-offers"></div>
  <button type="button" id="sh-more" hidden></button>
  <details id="sh-notes">
@@ -988,11 +1006,19 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
    <div><h1 id="cal-title">活动日历</h1><p id="cal-next"></p></div>
    <label class="cal-search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.3"/><path d="m16 16 6 6"/></svg><input type="search" id="cal-query" placeholder="搜索历年活动、宝可梦、礼包道具" aria-label="搜索全部月份的活动和礼包" autocomplete="off"></label>
  </div>
- <div class="cal-strip"><div id="cal-filters" role="group" aria-label="日程分类"></div><button id="cal-regular" type="button">每月限购礼包</button></div>
- <div class="cal-highlights">
-   <button type="button" id="cal-year-view" aria-pressed="false" aria-controls="cal-annual">2027 年历</button>
-   <div id="cal-bonus-filters" role="group" aria-label="按活动加成筛选"></div>
- </div>
+ <section class="ap-panel" aria-labelledby="cal-filter-title">
+  <div class="ap-heading">
+   <h2 class="ap-label" id="cal-filter-title"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z"/></svg>日程筛选</h2>
+   <div class="cal-highlights"><button type="button" id="cal-year-view" aria-pressed="false" aria-controls="cal-annual">2027 年历</button></div>
+  </div>
+  <div class="ap-controls">
+   <div class="cal-strip">
+    <div id="cal-filters" role="group" aria-label="日程分类"></div>
+    <button id="cal-regular" type="button">每月限购礼包</button>
+   </div>
+   <div class="cal-highlights" id="cal-bonus-filters" role="group" aria-label="按活动加成筛选"></div>
+  </div>
+ </section>
  <section id="cal-annual" hidden aria-label="2027 活动年历"></section>
  <div class="cal-layout">
   <div class="cal-month">
@@ -1007,7 +1033,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
    <div id="cal-grid" role="group" aria-label="月历"></div>
    <p class="cal-caption">点日期看当天日程，点色条看详情。长期项目见列表。</p>
   </div>
-  <aside class="cal-agenda" aria-labelledby="cal-view"><div class="cal-ahead"><h2 id="cal-view" aria-live="polite"></h2><button id="cal-reset" type="button" hidden>查看整月</button><button id="cal-monthly" type="button">每月限购礼包</button></div><div id="cal-list"></div></aside>
+  <aside class="cal-agenda" aria-labelledby="cal-view"><div class="cal-ahead"><div class="ap-label"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></svg><h2 id="cal-view" aria-live="polite"></h2></div><button id="cal-reset" type="button" hidden>查看整月</button><button id="cal-monthly" type="button">每月限购礼包</button></div><div id="cal-list"></div></aside>
  </div>
  <details id="cal-notes"><summary>收录范围与时间说明</summary>
    <p>收录从 2023 年 7 月开服至 2026 年 12 月 25 日已查到的游戏活动、企划、登场、赠礼与限时礼包。合并重复预告，部分线下联动仅限指定地区。后续日程以 <a target="_blank" rel="noopener noreferrer" href="https://www.pokemonsleep.net/zh/news/">官方网站</a> 新公告为准。</p>
@@ -1029,7 +1055,11 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <section id="dex" data-atlas-view="dex" hidden>
   <div class="night-banner nb-dex"><div class="night-copy">
         <h1 id="dex-title">宝可梦图鉴</h1><p>查看 260 个物种与形态的主技能逐级效果、食材和睡姿。</p></div></div>
-  <div class="panel dex-filter" id="dex-filters">
+  <section class="panel dex-filter ap-panel" id="dex-filters" aria-labelledby="dex-filter-title">
+    <div class="ap-heading">
+      <h2 class="ap-label" id="dex-filter-title"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z"/></svg>图鉴筛选</h2>
+      <button type="button" id="dex-reset">重置筛选</button>
+    </div>
     <div class="dex-filter-head">
       <div class="dex-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg>
@@ -1048,11 +1078,10 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       <label>睡眠类型<select id="dex-sleep" name="atlas-dex-sleep"><option value="">全部睡眠类型</option><option>浅浅入眠</option><option>安然入眠</option><option>深深入眠</option></select></label>
       <label>属性<select id="dex-type" name="atlas-dex-type"><option value="">全部属性</option></select></label>
       <label>可收集食材<select id="dex-food" name="atlas-dex-food"><option value="">全部食材</option></select></label>
-      <button type="button" id="dex-reset">重置筛选</button>
     </div>
-  </div>
-  <div class="dex-toolbar" id="dex-results">
-    <h2 id="dex-count" role="status" aria-live="polite">宝可梦</h2>
+  </section>
+  <div class="dex-toolbar ap-results" id="dex-results">
+    <div class="ap-label"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><h2 id="dex-count" role="status" aria-live="polite">宝可梦</h2></div>
     <select id="dex-sort" aria-label="排列方式" name="atlas-dex-sort">
       <option value="number">图鉴编号</option><option value="speed">帮忙最快优先</option>
       <option value="carry">携带量最高优先</option><option value="foodRate">食材率最高优先</option>
@@ -1090,6 +1119,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         <h1 id="kitchen-title">料理规划</h1><p>查看 81 道固定食谱，按缺口推荐采集伙伴。</p></div></div>
   <div class="panel meal-filters">
     <div class="meal-toolbar">
+      <h2 class="meal-filter-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>食谱筛选</h2>
       <div class="meal-categories" role="group" aria-label="料理类别">
         <button type="button" data-category="0" aria-pressed="true">全部</button>
         <button type="button" data-category="1" aria-pressed="false">咖喱与浓汤</button>
@@ -1118,6 +1148,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   <div class="meal-layout">
     <div class="meal-results">
       <div class="meal-results-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4Zm-2 3h2m16 0h2M3 7h18m-11 0V5a2 2 0 0 1 4 0v2"/></svg>
         <h2>料理食谱 <span id="meal-count" role="status"></span></h2>
         <button id="meal-reset" type="button">重置筛选</button>
       </div>
@@ -1130,6 +1161,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     </div>
     <aside class="panel meal-plan" id="meal-plan">
       <div class="meal-plan-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4m8-4v4M8 10h8m-8 4h8m-8 4h4"/></svg>
         <h2>备餐清单 <span id="meal-servings">0 份</span></h2>
         <button id="meal-plan-toggle" type="button" aria-expanded="true" aria-controls="meal-plan-body">收起</button>
       </div>
@@ -1171,68 +1203,73 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <button type="button" id="xp-reset-quick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>重置</button>
   </nav>
   <section id="xp-target-panel" aria-labelledby="xp-simple-tab" class="xq-grid">
-    <div class="xp-box xq-inputs">
-      <div class="xq-group">
-        <h3>经验类型</h3>
-        <div class="xq-choices xq-types" role="group" aria-label="经验类型">
-          <button type="button" data-xgroup="normal" aria-pressed="true"><img width="44" height="44" alt="" data-face="26"><span>普通<small>×1</small></span></button>
-          <button type="button" data-xgroup="slow"><img width="44" height="44" alt="" data-face="149"><span>准神<small>×1.5</small></span></button>
-          <button type="button" data-xgroup="legendary"><img width="44" height="44" alt="" data-face="243"><span>传说<small>×1.8</small></span></button>
-          <button type="button" data-xgroup="mythical"><img width="44" height="44" alt="" data-face="491"><span>幻<small>×2.2</small></span></button>
+    <div class="xq-inputs">
+      <section class="xp-box xq-config" aria-labelledby="xq-config-title">
+        <div class="xq-group">
+          <h3 class="xp-heading" id="xq-config-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>经验类型</h3>
+          <div class="xq-choices xq-types" role="group" aria-label="经验类型">
+            <button type="button" data-xgroup="normal" aria-pressed="true"><img width="44" height="44" alt="" data-face="26"><span>普通<small>×1</small></span></button>
+            <button type="button" data-xgroup="slow"><img width="44" height="44" alt="" data-face="149"><span>准神<small>×1.5</small></span></button>
+            <button type="button" data-xgroup="legendary"><img width="44" height="44" alt="" data-face="243"><span>传说<small>×1.8</small></span></button>
+            <button type="button" data-xgroup="mythical"><img width="44" height="44" alt="" data-face="491"><span>幻<small>×2.2</small></span></button>
+          </div>
         </div>
-      </div>
-      <div class="xq-row"><span>EXP 获得量</span>
-        <div class="xq-choices" role="group" aria-label="性格对 EXP 获得量的影响">
-          <button type="button" data-xnature="down"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 6 5 6-5M4 10l6 5 6-5"/></svg>降低</button>
-          <button type="button" data-xnature="normal" aria-pressed="true">无修正</button>
-          <button type="button" data-xnature="up"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 6-5 6 5M4 16l6-5 6 5"/></svg>提升</button>
+        <div class="xq-row"><span>EXP 获得量</span>
+          <div class="xq-choices" role="group" aria-label="性格对 EXP 获得量的影响">
+            <button type="button" data-xnature="down"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 4 6 5 6-5M4 10l6 5 6-5"/></svg>降低</button>
+            <button type="button" data-xnature="normal" aria-pressed="true">无修正</button>
+            <button type="button" data-xnature="up"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 6-5 6 5M4 16l6-5 6 5"/></svg>提升</button>
+          </div>
         </div>
-      </div>
-      <div class="xq-row"><span>糖果增强<small id="xp-q-custom" hidden>自定义倍率</small></span>
-        <div class="xq-choices" role="group" aria-label="糖果增强">
-          <button type="button" data-xmode="normal" aria-pressed="true">无增强</button>
-          <button type="button" data-xmode="boost">糖果增强</button>
-          <button type="button" data-xmode="mini">迷你糖果增强</button>
+        <div class="xq-row"><span>糖果增强<small id="xp-q-custom" hidden>自定义倍率</small></span>
+          <div class="xq-choices" role="group" aria-label="糖果增强">
+            <button type="button" data-xmode="normal" aria-pressed="true">无增强</button>
+            <button type="button" data-xmode="boost">糖果增强</button>
+            <button type="button" data-xmode="mini">迷你糖果增强</button>
+          </div>
         </div>
-      </div>
-      <div class="xq-rates">
-        <div data-xcontrol="rate"><div class="xq-line"><label for="xp-q-rate">经验获取倍率</label><input type="range" id="xp-q-rate-slider" aria-label="经验获取倍率滑块" min="1" max="10" step="0.1" value="1">
-          <div class="xq-stepper">
-            <button type="button" aria-label="减少经验获取倍率" data-delta="-1">−</button>
-            <input type="number" id="xp-q-rate" aria-label="经验获取倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
-            <button type="button" aria-label="增加经验获取倍率" data-delta="1">+</button>
-          </div></div></div>
-        <div data-xcontrol="cost"><div class="xq-line"><label for="xp-q-cost">梦碎消耗倍率</label><input type="range" id="xp-q-cost-slider" aria-label="梦碎消耗倍率滑块" min="1" max="10" step="0.1" value="1">
-          <div class="xq-stepper">
-            <button type="button" aria-label="减少梦碎消耗倍率" data-delta="-1">−</button>
-            <input type="number" id="xp-q-cost" aria-label="梦碎消耗倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
-            <button type="button" aria-label="增加梦碎消耗倍率" data-delta="1">+</button>
-          </div></div></div>
-      </div>
-      <div class="xq-level" data-xcontrol="level">
-        <div class="xq-line"><label for="xp-q-level">当前等级</label><input type="range" id="xp-q-level-slider" aria-label="当前等级滑块" min="1" max="69" step="1" value="1">
-          <div class="xq-stepper">
-            <button type="button" aria-label="减少当前等级" data-delta="-1">−</button>
-            <input type="number" id="xp-q-level" aria-label="当前等级" min="1" max="69" step="1" value="1" inputmode="numeric">
-            <button type="button" aria-label="增加当前等级" data-delta="1">+</button>
-          </div></div>
-        <div class="xq-stops" role="group" aria-label="常用当前等级"><button type="button" data-stop="25" aria-label="当前等级 Lv.25">Lv.25</button><button type="button" data-stop="30" aria-label="当前等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="当前等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="当前等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="当前等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="65" aria-label="当前等级 Lv.65">Lv.65</button></div>
-      </div>
-      <div class="xq-remaining">
-        <label for="xp-q-rem">升级剩余 EXP</label>
-        <input type="number" inputmode="numeric" id="xp-q-rem" aria-label="升级剩余 EXP" min="0" step="1" placeholder="0" value="0" aria-describedby="xp-q-hint">
-        <small id="xp-q-hint"></small>
-      </div>
-      <div class="xq-level" data-xcontrol="goal">
-        <div class="xq-line"><label for="xp-q-goal">目标等级</label><input type="range" id="xp-q-goal-slider" aria-label="目标等级滑块" min="2" max="70" step="1" value="30">
-          <div class="xq-stepper">
-            <button type="button" aria-label="减少目标等级" data-delta="-1">−</button>
-            <input type="number" id="xp-q-goal" aria-label="目标等级" min="2" max="70" step="1" value="30" inputmode="numeric">
-            <button type="button" aria-label="增加目标等级" data-delta="1">+</button>
-          </div></div>
-        <div class="xq-stops" role="group" aria-label="常用目标等级"><button type="button" data-stop="30" aria-label="目标等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="目标等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="目标等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="目标等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="70" aria-label="目标等级 Lv.70">Lv.70</button></div>
-      </div>
-      <p id="xp-q-error" role="alert" hidden></p>
+        <div class="xq-rates">
+          <div data-xcontrol="rate"><div class="xq-line"><label for="xp-q-rate">经验获取倍率</label><input type="range" id="xp-q-rate-slider" aria-label="经验获取倍率滑块" min="1" max="10" step="0.1" value="1">
+            <div class="xq-stepper">
+              <button type="button" aria-label="减少经验获取倍率" data-delta="-1">−</button>
+              <input type="number" id="xp-q-rate" aria-label="经验获取倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
+              <button type="button" aria-label="增加经验获取倍率" data-delta="1">+</button>
+            </div></div></div>
+          <div data-xcontrol="cost"><div class="xq-line"><label for="xp-q-cost">梦碎消耗倍率</label><input type="range" id="xp-q-cost-slider" aria-label="梦碎消耗倍率滑块" min="1" max="10" step="0.1" value="1">
+            <div class="xq-stepper">
+              <button type="button" aria-label="减少梦碎消耗倍率" data-delta="-1">−</button>
+              <input type="number" id="xp-q-cost" aria-label="梦碎消耗倍率" min="1" max="10" step="0.1" value="1" inputmode="decimal">
+              <button type="button" aria-label="增加梦碎消耗倍率" data-delta="1">+</button>
+            </div></div></div>
+        </div>
+      </section>
+      <section class="xp-box xq-goals" aria-labelledby="xq-goals-title">
+        <h3 class="xp-heading" id="xq-goals-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 5-5 4 4 7-8m-6 0h6v6M4 20h16"/></svg>等级设置</h3>
+        <div class="xq-level" data-xcontrol="level">
+          <div class="xq-line"><label for="xp-q-level">当前等级</label><input type="range" id="xp-q-level-slider" aria-label="当前等级滑块" min="1" max="69" step="1" value="1">
+            <div class="xq-stepper">
+              <button type="button" aria-label="减少当前等级" data-delta="-1">−</button>
+              <input type="number" id="xp-q-level" aria-label="当前等级" min="1" max="69" step="1" value="1" inputmode="numeric">
+              <button type="button" aria-label="增加当前等级" data-delta="1">+</button>
+            </div></div>
+          <div class="xq-stops" role="group" aria-label="常用当前等级"><button type="button" data-stop="25" aria-label="当前等级 Lv.25">Lv.25</button><button type="button" data-stop="30" aria-label="当前等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="当前等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="当前等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="当前等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="65" aria-label="当前等级 Lv.65">Lv.65</button></div>
+        </div>
+        <div class="xq-remaining">
+          <label for="xp-q-rem">升级剩余 EXP</label>
+          <input type="number" inputmode="numeric" id="xp-q-rem" aria-label="升级剩余 EXP" min="0" step="1" placeholder="0" value="0" aria-describedby="xp-q-hint">
+          <small id="xp-q-hint"></small>
+        </div>
+        <div class="xq-level" data-xcontrol="goal">
+          <div class="xq-line"><label for="xp-q-goal">目标等级</label><input type="range" id="xp-q-goal-slider" aria-label="目标等级滑块" min="2" max="70" step="1" value="30">
+            <div class="xq-stepper">
+              <button type="button" aria-label="减少目标等级" data-delta="-1">−</button>
+              <input type="number" id="xp-q-goal" aria-label="目标等级" min="2" max="70" step="1" value="30" inputmode="numeric">
+              <button type="button" aria-label="增加目标等级" data-delta="1">+</button>
+            </div></div>
+          <div class="xq-stops" role="group" aria-label="常用目标等级"><button type="button" data-stop="30" aria-label="目标等级 Lv.30 · 二食">Lv.30 · 二食</button><button type="button" data-stop="41" aria-label="目标等级 Lv.41">Lv.41</button><button type="button" data-stop="50" aria-label="目标等级 Lv.50">Lv.50</button><button type="button" data-stop="60" aria-label="目标等级 Lv.60 · 三食">Lv.60 · 三食</button><button type="button" data-stop="70" aria-label="目标等级 Lv.70">Lv.70</button></div>
+        </div>
+        <p id="xp-q-error" role="alert" hidden></p>
+      </section>
     </div>
     <section class="xq-outcome" aria-label="升级所需资源" aria-live="polite" aria-atomic="true">
       <div class="xq-total-head">
@@ -1301,7 +1338,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       <p class="xp-sort-note" id="xp-order-note" aria-live="polite"></p>
     </div>
       <section class="xp-recap xp-box" aria-labelledby="xp-recap-title">
-        <div class="xp-recap-heading"><h3 id="xp-recap-title">培养计划汇总</h3><span id="xp-recap-count">0 个步骤</span></div>
+        <div class="xp-recap-heading"><h3 id="xp-recap-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 17v-5h3v5m2 0V4h4v13m2 0V8h3v9"/></svg>培养计划汇总</h3><span id="xp-recap-count">0 个步骤</span></div>
         <div class="xp-recap-range">
           <div><span>培养前</span><strong id="xp-base-level">—</strong><p id="xp-base-remaining">—</p><small id="xp-base-total">—</small></div>
           <svg viewBox="0 0 32 14" aria-hidden="true"><path d="M2 7h27m-6-6 6 6-6 6"/></svg>

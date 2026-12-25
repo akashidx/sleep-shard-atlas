@@ -45,7 +45,7 @@
   const panel=document.createElement('div');
   panel.id='dr-panel';
   panel.hidden=true;
-  panel.innerHTML='<aside id="dr-index" class="dr-index"><div class="dr-search"><input id="dr-query" type="search" autocomplete="off">'+
+  panel.innerHTML='<aside id="dr-index" class="dr-index"><h2 class="ap-heading ap-label"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M4 3h16v18H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2 0v18m4-12h6m-6 4h4"/></svg>图鉴目录</h2><div class="dr-search"><input id="dr-query" type="search" autocomplete="off">'+
     '<select id="dr-sort" aria-label="图鉴排序"><option value="default">默认顺序</option><option value="power">能量优先</option><option value="sources">来源最多</option></select></div>'+
     '<div class="dr-list"></div></aside><div class="dr-main"><div class="dr-picker">'+
     button('data-move="-1" aria-label="上一项"','‹')+'<select id="dr-pick" aria-label="选择图鉴条目"></select>'+
