@@ -1,10 +1,9 @@
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 产量试算和个体排名有自己的输入，这里的毕业线只随该个体和指定口径变化。
+// 毕业判定只看本职标准和个体配置。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
   const evolutions = {"1":"3","2":"3","4":"6","5":"6","7":"9","8":"9","10":"12","11":"12","19":"20","23":"24","27":"28","35":"36","37":"38","7006":"7007","39":"40","50":"51","52":"53","54":"55","56":"57","58":"59","69":"71","70":"71","74":"76","75":"76","79":"80","81":"462","82":"462","84":"85","92":"94","93":"94","104":"105","133":"134","147":"149","148":"149","152":"154","153":"154","155":"157","156":"157","158":"160","159":"160","172":"26","173":"36","174":"40","175":"468","176":"468","177":"178","179":"181","180":"181","194":"195","7054":"980","198":"430","215":"461","228":"229","246":"248","247":"248","252":"254","253":"254","255":"257","256":"257","258":"260","259":"260","280":"282","281":"282","287":"288","304":"306","305":"306","316":"317","328":"330","329":"330","333":"334","353":"354","360":"202","363":"365","364":"365","371":"373","372":"373","387":"389","388":"389","390":"392","391":"392","393":"395","394":"395","403":"405","404":"405","425":"426","438":"185","439":"122","440":"113","447":"448","453":"454","459":"460","517":"518","546":"547","557":"558","590":"591","627":"628","696":"697","710":"711","710-2":"711-2","710-3":"711-3","710-4":"711-4","714":"715","736":"738","737":"738","742":"743","759":"760","848":"849","906":"908","907":"908","909":"911","910":"911","912":"914","913":"914","921":"923","922":"923","957":"959","958":"959","974":"975"};
-  const discouraged = new Set(["10","11","12","19","20","23","24","9001","9001-2","9002","9007","27","28","35","36","39","40","50","51","52","53","54","55","56","57","58","59","79","80","104","105","115","122","132","9004","9005","9005-2","134","135","173","174","175","176","185","197","198","199","202","228","229","287","288","289","302","303","311","312","333","334","353","354","360","380","430","438","439","468","470","475","517","518","557","558","700","701","764","777","848","8001","849"]);
   const usable = {"1":"AAA","2":"AAA","3":"AAA","4":"AAA","5":"AAA","6":"AAA","7":"AAA+ABB","8":"AAA+ABB","9":"AAA+ABB","50":"","51":"","69":"AAA","70":"AAA","71":"AAA","74":"AAA","75":"AAA","76":"AAA","83":"AAA","92":"ABB","93":"ABB","94":"ABB","113":"AAA","115":"","122":"","127":"AAA","132":"","147":"AAA+ABB","148":"AAA+ABB","149":"AAA+ABB","194":"AAA","7054":"AAA","195":"AAA","225":"AAA","242":"AAA","246":"AAA+ABB","247":"AAA+ABB","248":"AAA+ABB","303":"","304":"AAA","305":"AAA","306":"AAA","328":"AAA","329":"AAA","330":"AAA","359":"AAA","403":"AAA+ABB","404":"AAA+ABB","405":"AAA+ABB","439":"","440":"AAA","442":"AAA","453":"AAA","454":"AAA","459":"AAA","460":"AAA","546":"AAA","547":"AAA","590":"AAA","591":"AAA","710":"AAA","710-2":"AAA","710-3":"AAA","710-4":"AAA","711":"AAA","711-2":"AAA","711-3":"AAA","711-4":"AAA","736":"AAA+ABB","737":"AAA+ABB","738":"AAA+ABB","742":"AAA+ABB","743":"AAA+ABB","759":"AAA+ABB","760":"AAA+ABB","764":"","780":"AAA","845":"AAA","906":"AAA","907":"AAA","908":"AAA","909":"AAA","910":"AAA","911":"AAA","912":"AAA","913":"AAA","914":"AAA","974":"AAA","975":"AAA","980":"AAA"};
   const demand = {"咖啡":84,"肠":84,"油":96,"土豆":90,"蛋":105,"苹果":105,"番茄":99,"奶":123,"叶子":90,"玉米":84,"豆":84,"牛油果":84,"南瓜":60,"蘑菇":93,"姜":117,"葱":81,"蜜":114,"可可":90,"坚果":90};
   // ID → 基础间隔、食材率、技能率、A/B/C 食材、A1/A30/A60/B30/B60/C60 数量
@@ -63,7 +62,7 @@
   const modifiable = {speedS:'speedM',skillS:'skillM',ingS:'ingM'};
   const skillLabels = {speedS:'帮忙速度',skillS:'技能概率',ingS:'食材概率'};
   const lowered = new Set(['702','243','244','245','488','150']);
-  const berryPromotion = new Set(['243','244','245','488','380','150']);
+  const berryPromotion = new Set(['243','244','245','488','150']);
   const grades = ['不合格','和解','毕业','大毕业','超级毕业'];
   const cutoffs = {
     fruit: [[1.70,1.80,null,2],[null,1.55,1.75,2]],
@@ -83,12 +82,11 @@
     181: {time:2500, base:.047, berry:[168,214,274,352]},
     381: {time:2800, base:.030, dragons:[51.6,57.6,65.4,71.5,78]}
   };
-  const noData = new Set(['54','55','185','438']);
   const idOf = p => String(p.id ?? p.number);
   const finalOf = id => evolutions[id] || id;
   function kind(p) {
     const id=idOf(p);
-    if (energy[finalOf(id)] || noData.has(id)) return 'energy';
+    if (energy[finalOf(id)]) return 'energy';
     if (id==='491' || p.specialty==='树果') return 'fruit';
     return p.specialty==='食材' ? 'food' : 'skill';
   }
@@ -250,13 +248,13 @@
       result.warning='请选完整三个食材槽';
       return;
     }
-    const special=grade=>{ result.grade=grade; result.warning=''; };
+    const special=grade=>{ result.grade=grade; };
     if (food && pattern.endsWith('C') && result.ratio>2+1e-12 && third?.ratio>1.2 &&
         (third.yieldRatio==null || third.yieldRatio>=.9)){
       result.notes.push('C 位覆盖率超过 120%，产量达到该食材标杆的 90%');
       return special('极致完美闪 G 金帮超级毕业');
     }
-    const eligible=!food || (pattern!=='ABA' && (discouraged.has(x.id) || pattern==='ABC' ||
+    const eligible=!food || (pattern!=='ABA' && (pattern==='ABC' ||
       (['AAA','ABB'].includes(pattern) && !valid)));
     if (eligible && score>=1 && best?.ratio>=1.2 && (best.yieldRatio==null || best.yieldRatio>=.88)){
       result.notes.push(best.name+'覆盖率 '+(best.ratio*100).toFixed(1)+'%');
@@ -269,11 +267,10 @@
     }
     if (pattern==='AAB' || pattern==='AAC'){
       const early=value('food',x.active.slice(0,2),x.nature);
-      const works=usable[x.id]?.includes('AAA') && (early>=1.63 || rows.some(r=>r.letter==='A' && r.ratio>=1.2));
+      const works=(!usable[x.id] || usable[x.id].includes('AAA')) && (early>=1.63 || rows.some(r=>r.letter==='A' && r.ratio>=1.2));
       result.notes.push(pattern+' 按前两槽效率与 A 食材覆盖率判断过渡价值');
       return special(works?'aax打工':'不合格');
     }
-    if (!valid && !result.warning) result.warning=pattern+' 组合不可用';
     if (x.final==='149' || x.final==='248') {
       result.notes.push('大器晚成型，食谱覆盖率不调整档位');
       return;
@@ -296,18 +293,12 @@
     const result={kind:type,level,slotCount:count,basis:names.get(final)||p.name,gold,notes,grade:'待填写',
       pending:true,graduated:false,rawGrade:'',ratio:null,gradeRatio:null,rank:null,total:0,thresholds:[],warning:''};
     if (['7045','7046','872','873','9009'].includes(id)) notes.push('该形态暂按功能型通用门槛判断。');
-    if (discouraged.has(id)) result.warning=id==='380' ? '如无毕业拉帝欧斯，不推荐使用' : '不推荐使用';
-    if (noData.has(id)){
-      result.grade='不推荐使用';
-      result.warning='参考站未提供该种能量参数';
-      return result;
-    }
     if (x.upgraded.length) notes.push('银色种子模拟升级'+x.upgraded.join('、')+' S → M');
     const standard=type==='energy'?energyProfile(final,50,c):null;
     const lines=boundaries(x,standard);
     result.thresholds=lines;
     if (!c.subskills?.some(Boolean)) {
-      result.warning=result.warning || '请先选择副技能';
+      result.warning='请先选择副技能';
       return result;
     }
     const values=distribution(type,count,gold,profile);
@@ -325,12 +316,9 @@
     }
     result.pending=false;
     result.grade=label(type,gold,score);
-    if (type==='energy'){
-      if (!active.includes('fruitS')) result.warning='建议严选树果数量 S';
-      if (level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
-    }
+    if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
     if (type==='food' || (type==='skill' && skillFood[final])) foodDecision(x,c,result,score);
-    result.graduated=!result.pending && !result.warning && result.grade.endsWith('毕业');
+    result.graduated=!result.pending && result.grade.endsWith('毕业');
     return result;
   }
   window.AtlasGraduation={kind,ratio,evaluate};

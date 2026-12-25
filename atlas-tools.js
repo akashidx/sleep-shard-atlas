@@ -1230,12 +1230,11 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 ;
 /* graduate-rules.js */
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 产量试算和个体排名有自己的输入，这里的毕业线只随该个体和指定口径变化。
+// 毕业判定只看本职标准和个体配置。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
   const evolutions = {"1":"3","2":"3","4":"6","5":"6","7":"9","8":"9","10":"12","11":"12","19":"20","23":"24","27":"28","35":"36","37":"38","7006":"7007","39":"40","50":"51","52":"53","54":"55","56":"57","58":"59","69":"71","70":"71","74":"76","75":"76","79":"80","81":"462","82":"462","84":"85","92":"94","93":"94","104":"105","133":"134","147":"149","148":"149","152":"154","153":"154","155":"157","156":"157","158":"160","159":"160","172":"26","173":"36","174":"40","175":"468","176":"468","177":"178","179":"181","180":"181","194":"195","7054":"980","198":"430","215":"461","228":"229","246":"248","247":"248","252":"254","253":"254","255":"257","256":"257","258":"260","259":"260","280":"282","281":"282","287":"288","304":"306","305":"306","316":"317","328":"330","329":"330","333":"334","353":"354","360":"202","363":"365","364":"365","371":"373","372":"373","387":"389","388":"389","390":"392","391":"392","393":"395","394":"395","403":"405","404":"405","425":"426","438":"185","439":"122","440":"113","447":"448","453":"454","459":"460","517":"518","546":"547","557":"558","590":"591","627":"628","696":"697","710":"711","710-2":"711-2","710-3":"711-3","710-4":"711-4","714":"715","736":"738","737":"738","742":"743","759":"760","848":"849","906":"908","907":"908","909":"911","910":"911","912":"914","913":"914","921":"923","922":"923","957":"959","958":"959","974":"975"};
-  const discouraged = new Set(["10","11","12","19","20","23","24","9001","9001-2","9002","9007","27","28","35","36","39","40","50","51","52","53","54","55","56","57","58","59","79","80","104","105","115","122","132","9004","9005","9005-2","134","135","173","174","175","176","185","197","198","199","202","228","229","287","288","289","302","303","311","312","333","334","353","354","360","380","430","438","439","468","470","475","517","518","557","558","700","701","764","777","848","8001","849"]);
   const usable = {"1":"AAA","2":"AAA","3":"AAA","4":"AAA","5":"AAA","6":"AAA","7":"AAA+ABB","8":"AAA+ABB","9":"AAA+ABB","50":"","51":"","69":"AAA","70":"AAA","71":"AAA","74":"AAA","75":"AAA","76":"AAA","83":"AAA","92":"ABB","93":"ABB","94":"ABB","113":"AAA","115":"","122":"","127":"AAA","132":"","147":"AAA+ABB","148":"AAA+ABB","149":"AAA+ABB","194":"AAA","7054":"AAA","195":"AAA","225":"AAA","242":"AAA","246":"AAA+ABB","247":"AAA+ABB","248":"AAA+ABB","303":"","304":"AAA","305":"AAA","306":"AAA","328":"AAA","329":"AAA","330":"AAA","359":"AAA","403":"AAA+ABB","404":"AAA+ABB","405":"AAA+ABB","439":"","440":"AAA","442":"AAA","453":"AAA","454":"AAA","459":"AAA","460":"AAA","546":"AAA","547":"AAA","590":"AAA","591":"AAA","710":"AAA","710-2":"AAA","710-3":"AAA","710-4":"AAA","711":"AAA","711-2":"AAA","711-3":"AAA","711-4":"AAA","736":"AAA+ABB","737":"AAA+ABB","738":"AAA+ABB","742":"AAA+ABB","743":"AAA+ABB","759":"AAA+ABB","760":"AAA+ABB","764":"","780":"AAA","845":"AAA","906":"AAA","907":"AAA","908":"AAA","909":"AAA","910":"AAA","911":"AAA","912":"AAA","913":"AAA","914":"AAA","974":"AAA","975":"AAA","980":"AAA"};
   const demand = {"咖啡":84,"肠":84,"油":96,"土豆":90,"蛋":105,"苹果":105,"番茄":99,"奶":123,"叶子":90,"玉米":84,"豆":84,"牛油果":84,"南瓜":60,"蘑菇":93,"姜":117,"葱":81,"蜜":114,"可可":90,"坚果":90};
   // ID → 基础间隔、食材率、技能率、A/B/C 食材、A1/A30/A60/B30/B60/C60 数量
@@ -1294,7 +1293,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const modifiable = {speedS:'speedM',skillS:'skillM',ingS:'ingM'};
   const skillLabels = {speedS:'帮忙速度',skillS:'技能概率',ingS:'食材概率'};
   const lowered = new Set(['702','243','244','245','488','150']);
-  const berryPromotion = new Set(['243','244','245','488','380','150']);
+  const berryPromotion = new Set(['243','244','245','488','150']);
   const grades = ['不合格','和解','毕业','大毕业','超级毕业'];
   const cutoffs = {
     fruit: [[1.70,1.80,null,2],[null,1.55,1.75,2]],
@@ -1314,12 +1313,11 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     181: {time:2500, base:.047, berry:[168,214,274,352]},
     381: {time:2800, base:.030, dragons:[51.6,57.6,65.4,71.5,78]}
   };
-  const noData = new Set(['54','55','185','438']);
   const idOf = p => String(p.id ?? p.number);
   const finalOf = id => evolutions[id] || id;
   function kind(p) {
     const id=idOf(p);
-    if (energy[finalOf(id)] || noData.has(id)) return 'energy';
+    if (energy[finalOf(id)]) return 'energy';
     if (id==='491' || p.specialty==='树果') return 'fruit';
     return p.specialty==='食材' ? 'food' : 'skill';
   }
@@ -1481,13 +1479,13 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       result.warning='请选完整三个食材槽';
       return;
     }
-    const special=grade=>{ result.grade=grade; result.warning=''; };
+    const special=grade=>{ result.grade=grade; };
     if (food && pattern.endsWith('C') && result.ratio>2+1e-12 && third?.ratio>1.2 &&
         (third.yieldRatio==null || third.yieldRatio>=.9)){
       result.notes.push('C 位覆盖率超过 120%，产量达到该食材标杆的 90%');
       return special('极致完美闪 G 金帮超级毕业');
     }
-    const eligible=!food || (pattern!=='ABA' && (discouraged.has(x.id) || pattern==='ABC' ||
+    const eligible=!food || (pattern!=='ABA' && (pattern==='ABC' ||
       (['AAA','ABB'].includes(pattern) && !valid)));
     if (eligible && score>=1 && best?.ratio>=1.2 && (best.yieldRatio==null || best.yieldRatio>=.88)){
       result.notes.push(best.name+'覆盖率 '+(best.ratio*100).toFixed(1)+'%');
@@ -1500,11 +1498,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
     if (pattern==='AAB' || pattern==='AAC'){
       const early=value('food',x.active.slice(0,2),x.nature);
-      const works=usable[x.id]?.includes('AAA') && (early>=1.63 || rows.some(r=>r.letter==='A' && r.ratio>=1.2));
+      const works=(!usable[x.id] || usable[x.id].includes('AAA')) && (early>=1.63 || rows.some(r=>r.letter==='A' && r.ratio>=1.2));
       result.notes.push(pattern+' 按前两槽效率与 A 食材覆盖率判断过渡价值');
       return special(works?'aax打工':'不合格');
     }
-    if (!valid && !result.warning) result.warning=pattern+' 组合不可用';
     if (x.final==='149' || x.final==='248') {
       result.notes.push('大器晚成型，食谱覆盖率不调整档位');
       return;
@@ -1527,18 +1524,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const result={kind:type,level,slotCount:count,basis:names.get(final)||p.name,gold,notes,grade:'待填写',
       pending:true,graduated:false,rawGrade:'',ratio:null,gradeRatio:null,rank:null,total:0,thresholds:[],warning:''};
     if (['7045','7046','872','873','9009'].includes(id)) notes.push('该形态暂按功能型通用门槛判断。');
-    if (discouraged.has(id)) result.warning=id==='380' ? '如无毕业拉帝欧斯，不推荐使用' : '不推荐使用';
-    if (noData.has(id)){
-      result.grade='不推荐使用';
-      result.warning='参考站未提供该种能量参数';
-      return result;
-    }
     if (x.upgraded.length) notes.push('银色种子模拟升级'+x.upgraded.join('、')+' S → M');
     const standard=type==='energy'?energyProfile(final,50,c):null;
     const lines=boundaries(x,standard);
     result.thresholds=lines;
     if (!c.subskills?.some(Boolean)) {
-      result.warning=result.warning || '请先选择副技能';
+      result.warning='请先选择副技能';
       return result;
     }
     const values=distribution(type,count,gold,profile);
@@ -1556,12 +1547,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
     result.pending=false;
     result.grade=label(type,gold,score);
-    if (type==='energy'){
-      if (!active.includes('fruitS')) result.warning='建议严选树果数量 S';
-      if (level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
-    }
+    if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
     if (type==='food' || (type==='skill' && skillFood[final])) foodDecision(x,c,result,score);
-    result.graduated=!result.pending && !result.warning && result.grade.endsWith('毕业');
+    result.graduated=!result.pending && result.grade.endsWith('毕业');
     return result;
   }
   window.AtlasGraduation={kind,ratio,evaluate};
@@ -1737,7 +1725,6 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
  function card(h){
    const p=mons.get(h.id),v=result(h),c=h.config,article=make('article',null,'lb-card');
    const header=make('div',null,'lb-head'),body=make('div'),rating=AtlasGraduation.evaluate(p,c),grade=make('b',rating.grade);
-   if(rating.warning&&!rating.pending){grade.className='lb-flag';grade.title=rating.warning}
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
    header.append(photo(h.id),body,grade);
    const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
@@ -2057,7 +2044,18 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const emptySkills=()=>['','','','',''];
   // The export is a separate, reproducible field scenario. Neither the editor
   // nor the team's island or inventory settings are written back here.
-  function shareData(view){
+  // Only offer metrics that are meaningful for this share preview. Trigger
+  // count is a separate unlimited-inventory projection, even in full-bag mode.
+  function shareRanking(kind,c,selection){
+    const options=['total','skills','berryEnergy','foodEnergy','skillEnergy','berryCount',
+      'foodCount','helps','foodRate','carry'].filter(k=>k==='skills'?c.hours!==3:E.metricAvailable(k,c));
+    const defaults=['total',kind==='food'?'foodEnergy':kind==='skill'?'skills':''];
+    const slots=[0,1].map(i=>(selection||defaults)[i]);
+    for(let i=0;i<2;i++)if(!options.includes(slots[i])||slots.indexOf(slots[i])!==i)slots[i]='';
+    if(!slots.some(Boolean))slots[0]='total';
+    return {options,slots};
+  }
+  function shareData(view,selection){
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
     const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
@@ -2069,10 +2067,15 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     // Compare the same scenario for the individual, neutral reference and cohort.
     const projected=r.instant||c.hours===3?r:E.evaluate(p,{...c,instant:true,fullBag:false});
     const reference=projected===r?baseline:E.evaluate(p,{...projected.config,...neutral});
-    const ranks=E.ranks(p,c,view.g.kind==='food'?['total','foodEnergy']:['total']);
-    if(view.g.kind==='skill'&&c.hours!==3)ranks.skills=E.ranks(p,projected.config,['skills']).skills;
+    const ranking=shareRanking(view.g.kind,c,selection);
+    const ranks={};
+    for(const key of ranking.slots){
+      if(!key)continue;
+      const config=key==='skills'?projected.config:c;
+      ranks[key]=E.ranks(p,config,[key])[key];
+    }
     const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
-    return {...view,c,r,ranks,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
+    return {...view,c,r,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
   }
   function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
@@ -2095,7 +2098,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const missing=c.subskills.slice(0,g.slotCount).filter(s=>!s).length;
     const partial=!!missing||c.nature==='neutral';
     const provisional=partial&&!g.pending;
-    const title=(g.warning&&!g.pending?'<s>'+g.grade+'</s>':g.grade)+(provisional?' · 试算':'');
+    const title=g.grade+(provisional?' · 试算':'');
     const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
     api.current={p,c,r,g,tier,kind,criterion,ranks,bonuses,nature,skills,partial,provisional,period};
     const header=star+`<span class="gv-title"><small>${p.name} · Lv.${c.level} · ${kind}</small><b>${title}</b></span>`;
@@ -2103,12 +2106,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const reason=g.kind==='energy'
       ?'按树果和技能的总能量增幅判断。用已选副技能折算为 Lv.50 的效率，与同组能量档比较。'
       :g.kind==='fruit'?'看树果数量与帮忙速度。通用版将部分相邻效率档合并显示。'
-      :g.kind==='skill'?'按技能概率与帮忙速度计算。部分种类另有专属门槛，或因树果数量 S 上调一档。'
+      :g.kind==='skill'?'按技能发动概率与帮忙速度计算发动效率。'
       :'按食材概率与帮忙速度计算，再检查食材组合和食谱覆盖率。';
     const lines=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade).map(t=>`<li class="${g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12?'gv-met':''}"><span>${t.grade.replace(/^金帮/,'')}</span>${t.rank?'<small>第 '+t.rank+' 档</small>':''}<b>${boost(t.ratio)}</b></li>`).join('');
     const info=g.notes.filter(Boolean).map(n=>`<p>${n}</p>`).join('');
     const projection=g.basis!==p.name&&g.thresholds.length?'按'+g.basis+'推演 · ':'';
-    const prompt=g.warning||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
+    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
     const step=g.thresholds.find(t=>t.grade!==g.grade&&t.ratio>g.gradeRatio+1e-12);
     const foodHint=g.decisionCoverage?'<p>食材组合 '+g.pattern+' · '+g.decisionCoverage.name+'覆盖率 '+num(g.decisionCoverage.ratio*100,1)+'%</p>':'';
     const gradeBlock=`<div class="gv-why">
@@ -2352,8 +2355,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       ctx.text(value,left+size+6,midY+1,font,c.ink,800,step-size-16);
     });
   }
+  const rankName=key=>key==='skills'?'技能发动数':labels[key];
   function headline(ctx,c,d){
-    const {rect,center,text,g,gradient}=ctx;
+    const {rect,center,gradient}=ctx;
     const keys=Object.keys(d.ranks),pair=keys.length>1;
     const positions=pair?[208,544,876]:[287,785];
     const divide=pair?[383,708]:[540];
@@ -2367,25 +2371,21 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     center(num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
     keys.forEach((key,index)=>{
       const row=d.ranks[key],x=positions[index+1];
-      const title=(key==='skills'?'技能发动数':labels[key])+(d.tier?' · 同种档位':' · 同种排名');
+      const title=rankName(key)+(d.tier?' · 同种档位':' · 同种排名');
       center(title,x,y,26,c.quiet,680,pair?286:405);
       if(row.rank==null){
         center('全体并列',x,y+58,38,c.ink,800);
         return;
       }
-      const pos=(row.estimated?'≈':'')+num(d.tier?row.denseRank:row.rank);
-      const total='/ '+num(d.tier?row.distinct:row.samples);
-      const max=pair?285:420;
-      let sz=pair?48:57,sub=pair?29:34;
-      const width=(s,w,n)=>{
-        g.font=w+' '+n+'px "Nunito","Segoe UI",sans-serif';
-        return g.measureText(s).width;
-      };
-      const scale=Math.min(1,(max-13)/(width(pos,900,sz)+width(total,680,sub)));
-      sz*=scale;sub*=scale;
-      const a=width(pos,900,sz),b=width(total,680,sub),left=x-(a+13+b)/2;
-      text(pos,left,y+59,sz,c.ink,900);
-      text(total,left+a+13,y+59+(sz-sub)*.29,sub,c.quiet,680);
+      // Match the chosen ranking method. The editor's percentile splits ties.
+      const rank=d.tier?row.denseRank:row.rank;
+      const total=d.tier?row.distinct:row.samples;
+      const color=rank*10<=total?'#b07800':rank*5<=total?'#d33439':c.ink;
+      let pct=Math.round(rank*10000/total)/100;
+      // Keep tiny nonzero ranks and values just past a color boundary unambiguous.
+      if((pct===0||pct===10||pct===20)&&rank*100>pct*total)pct+=.01;
+      const label=(row.estimated?'≈':'')+'前'+num(pct,2)+'%';
+      center(label,x,y+59,pair?48:57,color,900,pair?285:420);
     });
   }
   function profile(ctx,c,d){
@@ -2475,13 +2475,11 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const name=p.name+(cfg.shiny?' ✦':'');
     text(name,67,141,Math.min(64,556/name.length),'#fff',850,556);
     text('Lv.'+cfg.level+'   ·   '+p.type+'系   ·   '+kind,71,204,29,'#edf2ff',660,570);
-    const warn=g.warning&&!g.pending;
-    const message=g.warning||(g.pending?'待补全个体信息':'');
+    const message=g.pending?(g.warning||'待补全个体信息'):'';
     const available=provisional?442:570;
     const font=Math.min(message?66:78,available/Math.max(1,g.grade.length));
     const gradeY=message?267:290;
     text(g.grade,65,gradeY,font,c.accent,900,available);
-    if(warn)rect(66,gradeY-2,Math.min(g.grade.length*font,available),4,'#ffebc1');
     if(message)text(message,70,326,24,'#fff',650,608);
     if(provisional){rect(523,gradeY-23,95,46,'#fff2c031',14);center('试算',570,gradeY+1,25,'#fff8cc',700);}
     faceIn(hero,827,183,134,gradient(850,70,797,350,['#fffce8','#ffe5aa']),true,true);
@@ -2638,10 +2636,27 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
     }
   }
+  const rankPickers=[$('rank-1'),$('rank-2')];
+  function showRankPickers(d){
+    const {options,slots}=d.ranking;
+    $('rank-label').textContent=d.tier?'同种档位':'同种排名';
+    rankPickers.forEach((select,i)=>{
+      const other=slots[1-i];
+      select.replaceChildren(...['',...options].map(key=>{
+        const option=new Option(key?rankName(key):'不显示',key);
+        // Keep at least one metric and prevent duplicate columns.
+        option.disabled=key===other;
+        return option;
+      }));
+      select.value=slots[i];
+    });
+  }
   function present(task){
     active=task;
     $('heading').textContent=task.team?'分享队伍分析':'分享个体评价';
     const d=task.payload;
+    $('ranks').hidden=!!task.team;
+    if(!task.team)showRankPickers(d);
     const showBag=!task.team&&AtlasEval.canFullBag(d.p)&&d.c.hours!==3;
     $('bag').hidden=!showBag;
     $('bag').setAttribute('aria-pressed',String(showBag&&d.r.fullBag));
@@ -2667,12 +2682,15 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       if(e.name!=='AbortError')$('note').textContent='此设备无法直接分享，请先下载图片。';
     }
   };
-  function solo(source,fullBag=source.c.fullBag){
-    const d=V.shareData({...source,c:{...source.c,fullBag}});
+  function solo(source,fullBag=source.c.fullBag,selection){
+    const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
     present({source,title:'眠岛手记-'+d.p.name+'-Lv.'+d.c.level+'-'+d.g.grade+'-'+d.period+(d.r.fullBag?'-全天满包':''),payload:d});
   }
+  $('ranks').onchange=()=>{
+    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value));
+  };
   $('bag').onclick=()=>{
-    if(active?.source)solo(active.source,!active.payload.r.fullBag);
+    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots);
   };
   window.AtlasGradeArt={
     open:solo,

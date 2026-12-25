@@ -5161,6 +5161,21 @@ body:has(#ga-dialog[open]){overflow:hidden}
 #ga-frame{display:grid;place-items:center;border-radius:14px;overflow:hidden;min-height:120px;position:relative;background:#f0f4fc}
 #ga-img{display:block;width:100%;height:auto;max-height:calc(96vh - 211px);max-height:calc(96dvh - 211px);object-fit:contain;touch-action:pinch-zoom;-webkit-touch-callout:default}
 #ga-busy{font-size:14px;position:absolute;background:#fff;color:#1c3763;padding:10px 16px;border-radius:12px;box-shadow:0 2px 12px #1b316b1f}
+#ga-dialog:has(#ga-ranks:not([hidden])) #ga-img{max-height:max(120px,calc(96vh - 268px));max-height:max(120px,calc(96dvh - 268px))}
+#ga-ranks{display:grid;grid-template-columns:auto repeat(2,minmax(0,1fr));gap:9px;align-items:center;flex-shrink:0}
+#ga-rank-label{font-size:14px;font-weight:750;color:#465f86}
+#ga-ranks select{
+  appearance:none;min-width:0;width:100%;min-height:44px;margin:0;padding:6px 28px 6px 12px;
+  font:inherit;font-weight:700;font-size:15px;cursor:pointer;color:#203e78;border:1px solid #c2d2ef;border-radius:11px;
+  background:#f5f8ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' width='14' height='9'%3E%3Cpath d='m2 2 5 5 5-5' fill='none' stroke='%23355396' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center no-repeat;
+}
+#ga-ranks select:has(option[value=""]:checked){color:#64728a;background-color:#fff;border-style:dashed}
+#ga-ranks select:focus-visible{outline:3px solid #91b2ff;outline-offset:1px}
+@media(max-width:400px){
+  #ga-ranks{gap:6px}
+  #ga-rank-label{font-size:13px}
+  #ga-ranks select{font-size:14px;padding-inline:7px 22px;background-position:right 6px center}
+}
 #ga-styles,#ga-actions{display:flex;gap:9px}
 #ga-styles button,#ga-actions>*{flex:1;font-size:15px;font-weight:750}
 #ga-styles button:before{content:"";width:17px;height:17px;background:linear-gradient(155deg,#1e2c64,#5668ba 60%,#ffda94);border-radius:50%}
@@ -5201,8 +5216,6 @@ body:has(#ga-dialog[open]){overflow:hidden}
 #lab #rating .rt-save-row{max-width:none;flex-wrap:nowrap;align-items:center}
 #lab #rating .rt-save-row:has(#rt-copy:not([hidden])){display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #lab #rating .rt-save-row:has(#rt-copy:not([hidden])) #rt-share{grid-column:1/-1}
-#lab #rating .gv-title s{text-decoration-thickness:2px}
-#lab #box .lb-head b.lb-flag{text-decoration:line-through}
 #team .tp-controls .tm-opts button[data-tm=tsPicture]{background:#ffdf92;color:#463410;border-color:#ffefbb}
 @media (max-width:470px){#lab #rating #rt-share,#lab #rating #rt-save,#lab #rating #rt-copy{font-size:12px;padding-inline:7px}
 #lab #rating .rt-save-row:has(#rt-copy:not([hidden])){display:flex;flex-wrap:wrap;max-width:118px}

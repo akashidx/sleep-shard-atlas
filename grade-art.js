@@ -192,8 +192,9 @@
       ctx.text(value,left+size+6,midY+1,font,c.ink,800,step-size-16);
     });
   }
+  const rankName=key=>key==='skills'?'技能发动数':labels[key];
   function headline(ctx,c,d){
-    const {rect,center,text,g,gradient}=ctx;
+    const {rect,center,gradient}=ctx;
     const keys=Object.keys(d.ranks),pair=keys.length>1;
     const positions=pair?[208,544,876]:[287,785];
     const divide=pair?[383,708]:[540];
@@ -207,25 +208,21 @@
     center(num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
     keys.forEach((key,index)=>{
       const row=d.ranks[key],x=positions[index+1];
-      const title=(key==='skills'?'技能发动数':labels[key])+(d.tier?' · 同种档位':' · 同种排名');
+      const title=rankName(key)+(d.tier?' · 同种档位':' · 同种排名');
       center(title,x,y,26,c.quiet,680,pair?286:405);
       if(row.rank==null){
         center('全体并列',x,y+58,38,c.ink,800);
         return;
       }
-      const pos=(row.estimated?'≈':'')+num(d.tier?row.denseRank:row.rank);
-      const total='/ '+num(d.tier?row.distinct:row.samples);
-      const max=pair?285:420;
-      let sz=pair?48:57,sub=pair?29:34;
-      const width=(s,w,n)=>{
-        g.font=w+' '+n+'px "Nunito","Segoe UI",sans-serif';
-        return g.measureText(s).width;
-      };
-      const scale=Math.min(1,(max-13)/(width(pos,900,sz)+width(total,680,sub)));
-      sz*=scale;sub*=scale;
-      const a=width(pos,900,sz),b=width(total,680,sub),left=x-(a+13+b)/2;
-      text(pos,left,y+59,sz,c.ink,900);
-      text(total,left+a+13,y+59+(sz-sub)*.29,sub,c.quiet,680);
+      // Match the chosen ranking method. The editor's percentile splits ties.
+      const rank=d.tier?row.denseRank:row.rank;
+      const total=d.tier?row.distinct:row.samples;
+      const color=rank*10<=total?'#b07800':rank*5<=total?'#d33439':c.ink;
+      let pct=Math.round(rank*10000/total)/100;
+      // Keep tiny nonzero ranks and values just past a color boundary unambiguous.
+      if((pct===0||pct===10||pct===20)&&rank*100>pct*total)pct+=.01;
+      const label=(row.estimated?'≈':'')+'前'+num(pct,2)+'%';
+      center(label,x,y+59,pair?48:57,color,900,pair?285:420);
     });
   }
   function profile(ctx,c,d){
@@ -315,13 +312,11 @@
     const name=p.name+(cfg.shiny?' ✦':'');
     text(name,67,141,Math.min(64,556/name.length),'#fff',850,556);
     text('Lv.'+cfg.level+'   ·   '+p.type+'系   ·   '+kind,71,204,29,'#edf2ff',660,570);
-    const warn=g.warning&&!g.pending;
-    const message=g.warning||(g.pending?'待补全个体信息':'');
+    const message=g.pending?(g.warning||'待补全个体信息'):'';
     const available=provisional?442:570;
     const font=Math.min(message?66:78,available/Math.max(1,g.grade.length));
     const gradeY=message?267:290;
     text(g.grade,65,gradeY,font,c.accent,900,available);
-    if(warn)rect(66,gradeY-2,Math.min(g.grade.length*font,available),4,'#ffebc1');
     if(message)text(message,70,326,24,'#fff',650,608);
     if(provisional){rect(523,gradeY-23,95,46,'#fff2c031',14);center('试算',570,gradeY+1,25,'#fff8cc',700);}
     faceIn(hero,827,183,134,gradient(850,70,797,350,['#fffce8','#ffe5aa']),true,true);
@@ -478,10 +473,27 @@
       $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
     }
   }
+  const rankPickers=[$('rank-1'),$('rank-2')];
+  function showRankPickers(d){
+    const {options,slots}=d.ranking;
+    $('rank-label').textContent=d.tier?'同种档位':'同种排名';
+    rankPickers.forEach((select,i)=>{
+      const other=slots[1-i];
+      select.replaceChildren(...['',...options].map(key=>{
+        const option=new Option(key?rankName(key):'不显示',key);
+        // Keep at least one metric and prevent duplicate columns.
+        option.disabled=key===other;
+        return option;
+      }));
+      select.value=slots[i];
+    });
+  }
   function present(task){
     active=task;
     $('heading').textContent=task.team?'分享队伍分析':'分享个体评价';
     const d=task.payload;
+    $('ranks').hidden=!!task.team;
+    if(!task.team)showRankPickers(d);
     const showBag=!task.team&&AtlasEval.canFullBag(d.p)&&d.c.hours!==3;
     $('bag').hidden=!showBag;
     $('bag').setAttribute('aria-pressed',String(showBag&&d.r.fullBag));
@@ -507,12 +519,15 @@
       if(e.name!=='AbortError')$('note').textContent='此设备无法直接分享，请先下载图片。';
     }
   };
-  function solo(source,fullBag=source.c.fullBag){
-    const d=V.shareData({...source,c:{...source.c,fullBag}});
+  function solo(source,fullBag=source.c.fullBag,selection){
+    const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
     present({source,title:'眠岛手记-'+d.p.name+'-Lv.'+d.c.level+'-'+d.g.grade+'-'+d.period+(d.r.fullBag?'-全天满包':''),payload:d});
   }
+  $('ranks').onchange=()=>{
+    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value));
+  };
   $('bag').onclick=()=>{
-    if(active?.source)solo(active.source,!active.payload.r.fullBag);
+    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots);
   };
   window.AtlasGradeArt={
     open:solo,

@@ -15,7 +15,18 @@
   const emptySkills=()=>['','','','',''];
   // The export is a separate, reproducible field scenario. Neither the editor
   // nor the team's island or inventory settings are written back here.
-  function shareData(view){
+  // Only offer metrics that are meaningful for this share preview. Trigger
+  // count is a separate unlimited-inventory projection, even in full-bag mode.
+  function shareRanking(kind,c,selection){
+    const options=['total','skills','berryEnergy','foodEnergy','skillEnergy','berryCount',
+      'foodCount','helps','foodRate','carry'].filter(k=>k==='skills'?c.hours!==3:E.metricAvailable(k,c));
+    const defaults=['total',kind==='food'?'foodEnergy':kind==='skill'?'skills':''];
+    const slots=[0,1].map(i=>(selection||defaults)[i]);
+    for(let i=0;i<2;i++)if(!options.includes(slots[i])||slots.indexOf(slots[i])!==i)slots[i]='';
+    if(!slots.some(Boolean))slots[0]='total';
+    return {options,slots};
+  }
+  function shareData(view,selection){
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
     const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
@@ -27,10 +38,15 @@
     // Compare the same scenario for the individual, neutral reference and cohort.
     const projected=r.instant||c.hours===3?r:E.evaluate(p,{...c,instant:true,fullBag:false});
     const reference=projected===r?baseline:E.evaluate(p,{...projected.config,...neutral});
-    const ranks=E.ranks(p,c,view.g.kind==='food'?['total','foodEnergy']:['total']);
-    if(view.g.kind==='skill'&&c.hours!==3)ranks.skills=E.ranks(p,projected.config,['skills']).skills;
+    const ranking=shareRanking(view.g.kind,c,selection);
+    const ranks={};
+    for(const key of ranking.slots){
+      if(!key)continue;
+      const config=key==='skills'?projected.config:c;
+      ranks[key]=E.ranks(p,config,[key])[key];
+    }
     const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
-    return {...view,c,r,ranks,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
+    return {...view,c,r,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
   }
   function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
@@ -53,7 +69,7 @@
     const missing=c.subskills.slice(0,g.slotCount).filter(s=>!s).length;
     const partial=!!missing||c.nature==='neutral';
     const provisional=partial&&!g.pending;
-    const title=(g.warning&&!g.pending?'<s>'+g.grade+'</s>':g.grade)+(provisional?' · 试算':'');
+    const title=g.grade+(provisional?' · 试算':'');
     const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
     api.current={p,c,r,g,tier,kind,criterion,ranks,bonuses,nature,skills,partial,provisional,period};
     const header=star+`<span class="gv-title"><small>${p.name} · Lv.${c.level} · ${kind}</small><b>${title}</b></span>`;
@@ -61,12 +77,12 @@
     const reason=g.kind==='energy'
       ?'按树果和技能的总能量增幅判断。用已选副技能折算为 Lv.50 的效率，与同组能量档比较。'
       :g.kind==='fruit'?'看树果数量与帮忙速度。通用版将部分相邻效率档合并显示。'
-      :g.kind==='skill'?'按技能概率与帮忙速度计算。部分种类另有专属门槛，或因树果数量 S 上调一档。'
+      :g.kind==='skill'?'按技能发动概率与帮忙速度计算发动效率。'
       :'按食材概率与帮忙速度计算，再检查食材组合和食谱覆盖率。';
     const lines=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade).map(t=>`<li class="${g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12?'gv-met':''}"><span>${t.grade.replace(/^金帮/,'')}</span>${t.rank?'<small>第 '+t.rank+' 档</small>':''}<b>${boost(t.ratio)}</b></li>`).join('');
     const info=g.notes.filter(Boolean).map(n=>`<p>${n}</p>`).join('');
     const projection=g.basis!==p.name&&g.thresholds.length?'按'+g.basis+'推演 · ':'';
-    const prompt=g.warning||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
+    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
     const step=g.thresholds.find(t=>t.grade!==g.grade&&t.ratio>g.gradeRatio+1e-12);
     const foodHint=g.decisionCoverage?'<p>食材组合 '+g.pattern+' · '+g.decisionCoverage.name+'覆盖率 '+num(g.decisionCoverage.ratio*100,1)+'%</p>':'';
     const gradeBlock=`<div class="gv-why">

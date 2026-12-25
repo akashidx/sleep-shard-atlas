@@ -166,7 +166,6 @@
  function card(h){
    const p=mons.get(h.id),v=result(h),c=h.config,article=make('article',null,'lb-card');
    const header=make('div',null,'lb-head'),body=make('div'),rating=AtlasGraduation.evaluate(p,c),grade=make('b',rating.grade);
-   if(rating.warning&&!rating.pending){grade.className='lb-flag';grade.title=rating.warning}
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
    header.append(photo(h.id),body,grade);
    const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');

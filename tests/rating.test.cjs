@@ -242,3 +242,78 @@ test('树果型全天满包仅展示理论发动数，食材型与能量型沿�
     }
   }
 });
+
+test('所有类型的个体分享可独立选择一至两项同种排名，不改变评级或默认组合',()=>{
+  for(const [id,kind] of [[26,'fruit'],[282,'skill'],[3,'food'],[392,'energy']]){
+    const p=byId(id),c=E.normalize(p,config(id,{instant:false,level:65,checkHours:8}));
+    const view={p,c,g:{kind}},before=JSON.stringify(view);
+    const standard=V.shareData(view);
+    const alone=V.shareData(view,['','skills']);
+    assert.deepEqual(Object.keys(alone.ranks),['skills']);
+    assert.deepEqual(alone.ranks.skills,E.ranks(p,{...alone.c,instant:true,fullBag:false},['skills']).skills);
+    const pair=V.shareData(view,['foodCount','berryEnergy']);
+    assert.deepEqual(Object.keys(pair.ranks),['foodCount','berryEnergy']);
+    assert.deepEqual(pair.ranks,E.ranks(p,pair.c,['foodCount','berryEnergy']));
+    assert.ok(!pair.ranking.options.some(key=>/skillRate/i.test(key)));
+    assert.equal(pair.r.total,standard.r.total);
+    assert.equal(JSON.stringify(view),before);
+    assert.deepEqual(V.shareData(view).ranks,standard.ranks);
+  }
+});
+
+test('分享图去除重复、不可用和空白选项，满包仍可选无限持有发动数',()=>{
+  const p=byId(26);
+  const share=(selection,patch={})=>V.shareData({p,c:config(26,patch),g:{kind:'fruit'}},selection);
+  assert.deepEqual(share(['helps','helps']).ranking.slots,['helps','']);
+  assert.deepEqual(share(['','']).ranking.slots,['total','']);
+  assert.deepEqual(share(['skillRate','effectiveSkillRate']).ranking.slots,['total','']);
+  const full=share(['foodCount','skills'],{fullBag:true});
+  assert.deepEqual(full.ranking.slots,['','skills']);
+  assert.equal(full.ranks.skills.value,full.skillCount);
+  assert.ok(full.skillCount>0&&!full.ranking.options.includes('foodEnergy'));
+  const whistle=share(['skills','skillEnergy'],{hours:3});
+  assert.deepEqual(whistle.ranking.slots,['total','']);
+  assert.ok(!whistle.ranking.options.includes('skills'));
+});
+
+test('拉帝亚斯沿用普通技能型门槛，树果数量和队友状态不干预毕业档位',()=>{
+  const p=byId(380),ref=byId(282);
+  for(const berry of ['fruitS','invL'])for(const latiasActive of [false,true]){
+    const c=config(380,{level:60,nature:'Careful',subskills:['helperBonus','skillM',berry,'ingS','speedS'],
+      latiasActive,dragonCount:latiasActive?5:1});
+    const g=G.evaluate(p,c);
+    assert.equal(g.kind,'skill');
+    assert.deepEqual(g.thresholds,G.evaluate(ref,c).thresholds);
+    assert.equal(g.grade,'金帮大毕业');
+    assert.equal(g.graduated,true);
+    assert.equal(g.warning,'');
+    assert.equal(E.percentile(p,c).graduated,true);
+  }
+  const weak=G.evaluate(p,config(380,{nature:'Serious',subskills:['invL','invM','invS']}));
+  assert.equal(weak.grade,'不合格');
+  assert.equal(weak.graduated,false);
+});
+
+test('无专属能量参数的技能专长按通用标准评估，保留待填写状态',()=>{
+  for(const id of [54,55,185,438]){
+    const p=byId(id);
+    const c=config(id,{nature:'Careful',subskills:['helperBonus','skillM','speedM']});
+    const g=G.evaluate(p,c);
+    assert.equal(g.kind,'skill');
+    assert.equal(g.grade,G.evaluate(byId(282),c).grade);
+    assert.equal(g.graduated,true);
+    assert.ok(G.evaluate(p,config(id)).pending);
+  }
+});
+
+test('完整个体按自身档位判定毕业，不按种类、队友或副技能缺项划掉已有评级',()=>{
+  for(const p of dex){
+    for(const b of [0,1])for(const c of [0,1,2]){
+      const g=G.evaluate(p,config(p.id,{level:70,nature:'Careful',slots:[0,b,c],
+        subskills:['helperBonus','skillM','speedM','ingM','invL']}));
+      assert.ok(!g.pending&&Number.isFinite(g.ratio)&&g.thresholds.length>0,p.name);
+      assert.equal(g.warning,'',p.name);
+      assert.equal(g.graduated,g.grade.endsWith('毕业'),p.name);
+    }
+  }
+});
