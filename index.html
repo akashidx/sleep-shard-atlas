@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=c11a920dbc11","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=58f66ca33bb8","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"scan":"./atlas-scan.js?v=96595a4f113f","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=c11a920dbc11","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=2146d5dbb6ab","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -254,7 +254,7 @@ window.AtlasModules={"math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=ad27407c4d38">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=53e1a371d162">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -699,6 +699,11 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <div class="rt-form rt-card">
       <aside id="rt-teamlink" hidden><span></span><button type="button" id="rt-tosquad">更新队员</button></aside>
       <div class="rt-row rt-top"><h3>个体配置</h3><label id="rs-shine"><input type="checkbox" data-key="shiny">异色</label><button type="button" class="rt-link" id="rt-reset">重置配置</button></div>
+      <input id="rt-image" type="file" hidden accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/avif,image/bmp" aria-label="选择宝可梦详情截图">
+      <button type="button" id="rt-scan" aria-haspopup="dialog" aria-controls="scan-dialog">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M3 12h18"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="white"/></svg>
+        截图识别<small>导入详情页<span> · 支持粘贴或拖入</span></small><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+      </button>
       <button type="button" id="rt-choose" aria-haspopup="dialog" aria-controls="rt-picker">选择宝可梦</button>
       <div id="rt-evolution" role="group" aria-label="切换进化形态"></div>
       <div class="rt-section">
