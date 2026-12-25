@@ -1,0 +1,32 @@
+/* The primary statistic and the two rank pickers share column boundaries. */
+#ga-primary{
+  display:grid;
+  grid-template-columns:auto repeat(2,minmax(0,1fr));
+  gap:9px;
+  align-items:center;
+  flex-shrink:0;
+}
+#ga-primary-label{font-size:14px;font-weight:750;color:#465f86}
+#ga-primary button{
+  padding:0 4px;
+  white-space:nowrap;
+  background:#f5f8ff;
+  color:#395483;
+  border-color:#c2d2ef;
+}
+#ga-primary svg{width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.8}
+#ga-primary button[aria-pressed=true]{background:#305ac7;color:white;border-color:#305ac7}
+#ga-primary button:focus-visible{outline:3px solid #91b2ff;outline-offset:1px}
+#ga-dialog:has(#ga-primary:not([hidden])) #ga-img{
+  max-height:max(120px,calc(96vh - 322px));
+  max-height:max(120px,calc(96dvh - 322px));
+}
+@media(max-width:400px){
+  #ga-primary{gap:6px}
+  #ga-primary-label{font-size:13px}
+  #ga-primary button{font-size:14px;gap:4px}
+  #ga-primary svg{width:16px;height:16px}
+}
+@media(max-width:345px){
+  #ga-primary svg{display:none}
+}

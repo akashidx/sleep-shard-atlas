@@ -130,6 +130,16 @@
   function skillCap(p,id){
     return p.id==='151'?resource['十项全能'][1].length:effectCap(skillChoice(p,id).name);
   }
+  // The in-game detail screen includes unlocked subskills, but excludes
+  // temporary EX boosts. Keep the base value in saved profiles as before.
+  function skillBonus(level,skills){
+    return skills.reduce((n,k,i)=>n+(level>=levels[i]?(k==='lvM'?2:k==='lvS'?1:0):0),0);
+  }
+  function skillBase(level,shown,skills,cap){
+    const extra=skillBonus(level,skills);
+    const base=Math.max(1,shown-extra);
+    return {extra,base,valid:shown===Math.min(cap,base+extra)};
+  }
   const pickTypes=v=>Array.isArray(v)?[...new Set(v.filter(t=>typeof t==='string'&&Object.hasOwn(berryBase,t)))].slice(0,3):[];
   function defaultConfig(p) {
     const evolutions=stages(p);
@@ -656,5 +666,5 @@
     '按时收取时，按每次帮忙前背包剩余空间的概率累积产出。装不下的食材丢弃，满包后只产树果。技能用长期保底率和一至两次蓄积上限估算。随产随收忽略背包及蓄积限制。未模拟官方未公开的每日动态修正与预排队列。',
     '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算。新月祈祷按超能力种数计，画皮按每日一次大成功上限计。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,skillBonus,skillBase,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();

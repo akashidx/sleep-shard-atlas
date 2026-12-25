@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"scan":"./atlas-scan.js?v=96595a4f113f","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=c11a920dbc11","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=4c4bb53b6cfa","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"scan":"./atlas-scan.js?v=a665b3344e12","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=3bc18cb7aa2e","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=a649ca622769","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e7b9a60c0bab","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -254,7 +254,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=96595a4f113f","math":"./atlas-mat
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=5e5f5c17121a">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=0414223c818f">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -696,7 +696,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   </nav>
   <section id="rating" aria-label="宝可梦个体评级">
   <div class="rt-layout">
-    <div class="rt-form rt-card">
+    <div class="rt-form" role="region" aria-label="个体配置" tabindex="-1">
+      <section class="rt-panel rt-profile">
       <aside id="rt-teamlink" hidden><span></span><button type="button" id="rt-tosquad">更新队员</button></aside>
       <div class="rt-row rt-top"><h3>个体配置</h3><label id="rs-shine"><input type="checkbox" data-key="shiny">异色</label><button type="button" class="rt-link" id="rt-reset">重置配置</button></div>
       <input id="rt-image" type="file" hidden accept="image/png,image/jpeg,image/webp,image/heic,image/heif,image/avif,image/bmp" aria-label="选择宝可梦详情截图">
@@ -713,6 +714,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         <div class="rt-row rt-nature"><label for="rt-nature">性格</label><select id="rt-nature" data-key="nature" name="atlas-rt-nature"></select></div>
         <div class="rt-row rt-nature"><label for="rs-judge">排名维度</label><select id="rs-judge" data-key="judge" name="atlas-rs-judge"></select></div>
       </div>
+      </section>
+      <section class="rt-panel rt-conditions">
       <div class="rs-helper-row">
         <div><strong id="rs-helper-title">队友帮手奖励</strong><small id="rs-helper-note">不含自己</small></div>
         <div id="rs-helpers" role="group" aria-labelledby="rs-helper-title" aria-describedby="rs-helper-note"><button type="button" data-helpers="0" aria-label="队友帮手奖励 0 层" aria-pressed="false">0</button><button type="button" data-helpers="1" aria-label="队友帮手奖励 1 层" aria-pressed="false">1</button><button type="button" data-helpers="2" aria-label="队友帮手奖励 2 层" aria-pressed="false">2</button><button type="button" data-helpers="3" aria-label="队友帮手奖励 3 层" aria-pressed="false">3</button><button type="button" data-helpers="4" aria-label="队友帮手奖励 4 层" aria-pressed="false">4</button></div>
@@ -772,12 +775,13 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
           <div class="rt-row rs-end"><button class="rt-link" id="rs-default" type="button">恢复默认设置</button><button type="button" id="rs-done">收起设置</button></div>
         </div>
       </details>
-      <div class="rt-section">
+      </section>
+      <div class="rt-section rt-panel rt-abilities">
         <div class="rt-row"><h4>副技能</h4><span id="rt-active"></span></div>
         <div id="rt-subskills"></div>
         <details id="rs-quick"><summary>快速选取副技能</summary><div id="rs-group"></div><p>点选后依次填入空位，再点可移除。未解锁的技能仅在成长预览中生效。</p></details>
       </div>
-      <div class="rt-section">
+      <div class="rt-section rt-panel rt-ingredients">
         <div class="rt-row"><h4>食材组合</h4><span id="rt-combo"></span></div>
         <div id="rt-food"></div>
       </div>
@@ -788,7 +792,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       <div class="rt-save-row"><button type="button" id="rt-share" aria-haspopup="dialog" aria-controls="ga-dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 10H4v11h16V10h-4M12 15V3m-4 4 4-4 4 4"/></svg>分享图</button><button type="button" id="rt-save">存入盒子</button><button type="button" id="rt-copy" hidden>另存</button></div>
       <span id="rt-status" role="status"></span>
     </div>
-    <div id="rt-results" tabindex="-1"></div>
+    <div id="rt-results" role="region" aria-label="分析结果" tabindex="-1"></div>
   </div>
   <dialog id="ga-dialog" aria-labelledby="ga-heading" aria-describedby="ga-conditions">
   <header>
@@ -797,6 +801,15 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <button type="button" aria-label="关闭分享图" id="ga-close">×</button>
   </header>
   <div id="ga-frame"><img id="ga-img" hidden alt="个体评价分享图预览"><span role="status" id="ga-busy">正在绘制评价图…</span></div>
+  <div id="ga-primary" role="group" aria-labelledby="ga-primary-label" hidden>
+    <span id="ga-primary-label">首栏数据</span>
+    <button type="button" id="ga-primary-total" value="total" aria-pressed="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg>总能量
+    </button>
+    <button type="button" id="ga-primary-skills" value="skills" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3 12.6 10.4 20 13l-7.4 2.6L10 23l-2.6-7.4L0 13l7.4-2.6Z M19 1v6m-3-3h6"/></svg>技能发动次数
+    </button>
+  </div>
   <div id="ga-ranks" role="group" aria-labelledby="ga-rank-label" hidden>
     <span id="ga-rank-label">同种排名</span>
     <select id="ga-rank-1" aria-label="分享图第一项排名"></select>

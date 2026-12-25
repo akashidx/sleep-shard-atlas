@@ -1,0 +1,58 @@
+/* Separate grade verdict, cutoffs and calculation from the output rankings. */
+#lab #rating .gv-verdict .gv-next {
+  display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;line-height:1.6;
+  padding:10px 12px;background:#eef5ff;border-radius:12px;color:#314e79;font-size:14px;
+}
+#rating .gv-next strong{font-size:16px;color:#214ea9}
+#rating .gv-next span{flex:1 1 230px}
+#lab #rating .rt-layout .gv-rules[open]>summary{border-radius:12px 12px 0 0}
+#rating .gv-guide{border:1px solid #c8d7f1;border-top:0;padding:12px 14px;border-radius:0 0 12px 12px}
+#rating .gv-guide p{margin:6px 0;color:#455a7a;font-size:14px;line-height:1.65}
+#rating .gv-guide p:first-child{margin-top:0}
+#rating .gv-guide p:last-child{margin-bottom:0}
+#rating .gv-guide table{
+  width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;
+  margin:10px 0;font-size:14px;line-height:1.4;color:#314766;font-variant-numeric:tabular-nums;
+  border-radius:10px;overflow:hidden;border:1px solid #dce5f3;
+}
+#rating .gv-guide :is(th,td){padding:8px 4px;text-align:center;border:0}
+#rating .gv-guide tr+tr>:is(th,td){border-top:1px solid #e4eaf5}
+#rating .gv-guide thead{background:#edf2fa;color:#475d80}
+#rating .gv-guide th:first-child{width:38%;text-align:left;padding-left:12px}
+#rating .gv-guide th:last-child{width:26%}
+#rating .gv-guide td{font-weight:650}
+#rating .gv-guide td small{font-size:12px;font-weight:500;display:block}
+#rating .gv-guide td span{display:inline-block;font-size:13px;color:#536987;background:#edf2fa;border-radius:8px;padding:2px 8px}
+#rating .gv-guide .gv-met td span{color:#08715d;background:#ddf7ee}
+#rating .gv-guide .gv-current{background:#edf4ff;color:#1b4db5}
+#rating .gv-guide .gv-current th{box-shadow:inset 3px 0 #365fd0}
+#rating .gv-guide .gv-current td span{background:#355bc9;color:white}
+#rating .gv-equation{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));color:#456083;
+  background:#f1f6fd;text-align:center;padding:10px 0;border-radius:10px;margin:12px 0 8px;font-size:14px;
+}
+#rating .gv-equation span+span{border-left:1px solid #d3dff2}
+#rating .gv-equation b{display:block;font-size:16px;color:#193769;margin-top:3px}
+#rating .gv-equation span:last-child b{color:#214eba}
+#rating .gv-formula{display:block;font-variant-numeric:tabular-nums;font-weight:700;color:#174899}
+#rating .gv-context{border-top:1px solid #dce5f3;padding-top:10px;margin-top:10px}
+#rating .gv-context p{font-size:13px;color:#536a8a}
+#rating .gv-context a{color:#2455c2;text-decoration:underline}
+@media(max-width:520px){
+  #rating .gv-guide{padding:10px}
+  #rating .gv-guide table,#rating .gv-equation{font-size:13px}
+  #rating .gv-guide th:first-child{padding-left:7px}
+  #rating .gv-guide td span{font-size:12px;padding:2px 5px}
+  #rating .gv-equation b{font-size:14px}
+}
+@media(max-width:359px){
+  #rating .gv-guide{padding:9px 6px}
+  #rating .gv-guide :is(th,td){padding:7px 1px}
+  #rating .gv-guide th:first-child{padding-left:4px}
+  #rating .gv-equation b{font-size:13px}
+}
+
+#lab #rating .gv-guide .gv-sources{display:grid;gap:5px;margin:10px 0}
+#lab #rating .gv-sources div{display:grid;grid-template-columns:6em 1fr;gap:6px;border:0;background:none;padding:0;font-size:14px;line-height:1.6}
+#lab #rating .gv-sources dt{font-weight:700;color:#253f71}
+#lab #rating .gv-sources dd{margin:0;font-weight:500;text-align:left;color:#445779}

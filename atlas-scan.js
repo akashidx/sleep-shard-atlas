@@ -37,13 +37,7 @@
     }
     return null;
   }
-  // In game the shown level includes the already-unlocked subskills. The
-  // evaluator takes the base level and applies those bonuses itself.
-  function skillBase(level,shown,skills,cap){
-    const extra=skills.reduce((n,k,i)=>n+(level>=AtlasEval.levels[i]?(k==='lvM'?2:k==='lvS'?1:0):0),0);
-    const base=Math.max(1,shown-extra);
-    return {extra,base,valid:shown===Math.min(cap,base+extra)};
-  }
+  const skillBase=(...args)=>AtlasEval.skillBase(...args);
   function config(p,draft,current){
     const c=AtlasEval.ratingDefaults(p);
     for(const key of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map',

@@ -54,6 +54,77 @@
       projection?['技能发动数',projection.base?delta(100*(projection.count/projection.base-1)):'—']:['技能发动率',gain('skillRate')],
       ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
+  function graduationGuide(p,c,g,kind,criterion,missing,provisional){
+    const met=t=>!g.pending&&g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12;
+    // Berry grades can share a display name. Only the lowest such threshold changes the verdict.
+    const rows=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade);
+    const current=rows.filter(met).at(-1),next=rows.find(t=>!met(t));
+    const base=current?.grade||((g.gold?'金帮':'')+'不合格');
+    const adjusted=!g.pending&&base!==g.grade;
+    const projection=g.basis!==p.name&&rows.length?'按'+g.basis+'推演 · ':'';
+    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能，空槽按无加成计算':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('。');
+    const condition=g.kind==='food'&&g.decisionCoverage;
+    const gap=next&&!g.pending?(next.ratio-g.gradeRatio)*100:0;
+    const target=next?next.grade+'（'+boost(next.ratio)+'）':'';
+    const progress=adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'
+      :!next?'已达到本组最高效率门槛。'
+      :'距'+target+(gap<.005?'还差不到 0.01':'还差 '+num(gap,2))+' 个百分点。';
+    const lines=rows.map(t=>{
+      const here=current===t;
+      const state=g.pending?'待评估':here?(adjusted?'基础档':'当前档'):met(t)?'已达标':'未达标';
+      return `<tr class="${here?'gv-current':met(t)?'gv-met':''}">
+        <th scope="row">${t.grade}</th><td>${boost(t.ratio)}${t.rank?'<small>前 '+t.rank+' 档</small>':''}</td><td><span>${state}</span></td>
+      </tr>`;
+    }).join('');
+    const group=g.gold?'自身「帮手奖励」生效，使用金帮组门槛。':'自身未计入「帮手奖励」，使用普通组门槛。';
+    const quantity={fruit:'树果数量',skill:'技能发动率',food:'食材发现率',energy:'单次帮忙能量'}[g.kind];
+    const rule={
+      fruit:'树果数量 S 按每次树果产量增加 50% 计算。相同称号只列最低门槛。',
+      skill:'发动效率取决于技能发动率和帮忙速度，主技能等级不影响这项效率。',
+      energy:'各档门槛取同组 Lv.50 前 3 槽的树果和技能总能量增幅。',
+      food:'先按食材效率定基础档，再检查食材组合与食谱覆盖率。'
+    }[g.kind];
+    const factors=g.factors;
+    const explain=(ids,nature)=>{
+      const parts=ids.filter(id=>factors.active.includes(id)).map(id=>{
+        const skill=E.subskills.find(item=>item.id===id);
+        return skill.name+' '+skill.description.split(' ').at(-1);
+      });
+      if(nature!==1)parts.push('性格 ×'+num(nature,3));
+      return parts.length?parts.join('、'):'无额外修正';
+    };
+    const source=factors&&g.kind!=='energy'?`<dl class="gv-sources">
+      <div><dt>${quantity}</dt><dd>${g.kind==='fruit'?(factors.active.includes('fruitS')?'树果数量S +50%':'无额外修正'):explain(g.kind==='food'?['ingM','ingS']:['skillM','skillS'],factors.outputNature)}</dd></div>
+      <div><dt>帮忙间隔</dt><dd>${explain(['helperBonus','speedM','speedS'],factors.paceNature)}</dd></div>
+    </dl>`:'';
+    const math=!g.pending&&factors?`<div class="gv-equation">
+        <span>${quantity}<b>×${num(factors.output,4)}</b></span>
+        <span>帮忙间隔<b>×${num(factors.interval,5)}</b></span>
+        <span>${criterion}<b>${boost(g.gradeRatio)}</b></span>
+      </div>
+      <p>以无副技能、性格无修正的同种个体为基准。<span class="gv-formula">${num(factors.output,4)} ÷ ${num(factors.interval,5)} − 1 ≈ ${boost(g.gradeRatio)}</span></p>`:'';
+    const food=condition?`<p>${g.pattern} 组合按 Lv.${Math.max(60,g.level)} 的${condition.name}判断，预计日产覆盖食谱需求的 <b>${num(condition.ratio*100,1)}%</b>。覆盖不足 100% 时不合格，达到 100% 但不足 105% 时最高为和解。基础档为和解时，达到 120% 可升为毕业。</p>`:'';
+    const notes=g.notes.filter(Boolean).map(note=>'<p>'+note+'</p>').join('');
+    return `<div class="gv-why">
+        <div><h3>${kind} <small>${p.specialty}专长</small></h3>
+        <span>${projection}Lv.${g.level}${c.level<g.level?' 推演':''} · 前 ${g.slotCount} 个副技能</span></div>
+        <div class="gv-gain"><b>${g.pending?'—':boost(g.gradeRatio)}</b><span>${criterion}${g.kind==='energy'?' · Lv.50':''}</span></div>
+      </div>
+      ${prompt?'<p class="gv-prompt">'+prompt+'</p>':''}
+      ${g.pending?'':`<div class="gv-next"><strong>${g.grade}${provisional?' · 试算':''}</strong><span>${progress}</span></div>`}
+      <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
+        <div class="gv-guide">
+          <p>${group}队友的帮手奖励不计入毕业判定。</p>
+          <table aria-label="毕业基础门槛"><thead><tr><th scope="col">基础档位</th><th scope="col">${g.kind==='energy'?'能量增幅':criterion}门槛</th><th scope="col">进度</th></tr></thead><tbody>${lines}</tbody></table>
+          <p>${rule}</p>
+          ${food}${notes}${source}${math}
+          <div class="gv-context">
+            ${g.rank?'<p>Lv.'+g.level+' 增幅 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。相同效率只算一档。</p>':''}
+            <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的毕业标准。切换同种排名维度不改变毕业结论。</p>
+          </div>
+        </div>
+      </details>`;
+  }
   function render(p,c,r){
     const g=r.graduation||AtlasGraduation.evaluate(p,c);
     const kind=kindNames[g.kind],criterion=basisNames[g.kind];
@@ -73,32 +144,7 @@
     const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
     api.current={p,c,r,g,tier,kind,criterion,ranks,bonuses,nature,skills,partial,provisional,period};
     const header=star+`<span class="gv-title"><small>${p.name} · Lv.${c.level} · ${kind}</small><b>${title}</b></span>`;
-    const byGroup=g.gold?'含帮手奖励':'无帮手奖励';
-    const reason=g.kind==='energy'
-      ?'按树果和技能的总能量增幅判断。用已选副技能折算为 Lv.50 的效率，与同组能量档比较。'
-      :g.kind==='fruit'?'看树果数量与帮忙速度。通用版将部分相邻效率档合并显示。'
-      :g.kind==='skill'?'按技能发动概率与帮忙速度计算发动效率。'
-      :'按食材概率与帮忙速度计算，再检查食材组合和食谱覆盖率。';
-    const lines=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade).map(t=>`<li class="${g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12?'gv-met':''}"><span>${t.grade.replace(/^金帮/,'')}</span>${t.rank?'<small>第 '+t.rank+' 档</small>':''}<b>${boost(t.ratio)}</b></li>`).join('');
-    const info=g.notes.filter(Boolean).map(n=>`<p>${n}</p>`).join('');
-    const projection=g.basis!==p.name&&g.thresholds.length?'按'+g.basis+'推演 · ':'';
-    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
-    const step=g.thresholds.find(t=>t.grade!==g.grade&&t.ratio>g.gradeRatio+1e-12);
-    const foodHint=g.decisionCoverage?'<p>食材组合 '+g.pattern+' · '+g.decisionCoverage.name+'覆盖率 '+num(g.decisionCoverage.ratio*100,1)+'%</p>':'';
-    const gradeBlock=`<div class="gv-why">
-        <div><h3>${kind} <small>${p.specialty}专长</small></h3>
-        <span>${projection}Lv.${g.level} · 前 ${g.slotCount} 槽</span></div>
-        <div class="gv-gain"><b>${g.gradeRatio==null?'—':boost(g.gradeRatio)}</b><span>${criterion}${g.kind==='energy'?' · Lv.50':''}</span></div>
-      </div>
-      ${prompt?'<p class="gv-prompt">'+prompt+'</p>':''}
-      ${!g.pending&&step&&!g.warning&&!g.decisionCoverage&&!g.notes.some(n=>n.includes('上调'))?'<p class="gv-next">'+step.grade+'的基础线为 '+boost(step.ratio)+'，还差 '+num((step.ratio-g.gradeRatio)*100,2)+' 个百分点。</p>':''}
-      <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
-      <p>${g.thresholds.length?byGroup+' · '+reason:g.warning}</p>
-      ${g.thresholds.length?'<ul>'+lines+'</ul>':''}
-      ${g.rank?'<p>Lv.'+g.level+' 效率 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。</p>':''}
-      ${foodHint}${info}
-      <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的通用版规则。切换排名维度不改变毕业结论。</p>
-      </details>`;
+    const gradeBlock=graduationGuide(p,c,g,kind,criterion,missing,provisional);
     const rankText=row.rank==null?'全部并列':(row.estimated?'约':'')+'第 '+num(rankOf(row))+' / '+num(sizeOf(row));
     const f=key=>delta(effect(key));
     const list=Object.keys(labels).map((key,i)=>{

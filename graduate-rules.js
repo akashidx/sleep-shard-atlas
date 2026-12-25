@@ -121,14 +121,22 @@
     const profile=energyProfile(final,level,c);
     return {id,final,type,level,count,active,nature,profile,upgraded,gold:active.includes('helperBonus')};
   }
-  function value(type,skills,n,profile){
+  function value(type,skills,n,profile,factors){
     const has=s=>Number(skills.includes(s));
     const interval=(100-14*has('speedM')-7*has('speedS')-5*has('helperBonus'))*n.speed;
-    if (type==='fruit') return (100+50*has('fruitS'))/interval;
-    if (type==='food') return (100+36*has('ingM')+18*has('ingS'))*n.food/interval;
-    const proc=(100+36*has('skillM')+18*has('skillS'))*n.proc;
-    return type==='skill' ? proc/interval :
-      profile ? profile.scale(proc/100,has('fruitS'))*100/interval : null;
+    let output;
+    if (type==='fruit') output=100+50*has('fruitS');
+    else if (type==='food') output=(100+36*has('ingM')+18*has('ingS'))*n.food;
+    else {
+      const proc=(100+36*has('skillM')+18*has('skillS'))*n.proc;
+      output=type==='skill' ? proc : profile ? profile.scale(proc/100,has('fruitS'))*100 : null;
+    }
+    // Only the displayed verdict needs the two multipliers. Keep cohort generation allocation-free.
+    if (factors) {
+      factors.output=output/100;
+      factors.interval=interval/100;
+    }
+    return output==null ? null : output/interval;
   }
   function ratio(p,c={}){
     const x=setup(p,c);
@@ -302,8 +310,9 @@
       return result;
     }
     const values=distribution(type,count,gold,profile);
-    result.ratio=value(type,active,nature,profile);
-    result.gradeRatio=standard?value(type,active,nature,standard):result.ratio;
+    result.factors={active,paceNature:nature.speed,outputNature:type==='food'?nature.food:type==='fruit'?1:nature.proc};
+    result.ratio=value(type,active,nature,profile,standard?null:result.factors);
+    result.gradeRatio=standard?value(type,active,nature,standard,result.factors):result.ratio;
     result.total=values.length;
     result.rank=values.filter(v=>v>result.ratio+1e-12).length+1;
     let score=0;

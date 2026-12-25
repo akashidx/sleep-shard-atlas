@@ -86,7 +86,7 @@ js('atlas-research','research-panel research-chart');
 js('atlas-worker','research-worker-env style-data research-data research-engine research-series research-worker');
 js('atlas-rewards','reward-tables app screen week-engine week finder');
 js('atlas-xp','xp-core xp-nap xp-ui');
-js('atlas-tools','skill-data skill-view dex dex-resources kitchen graduate-rules lab settings grade-view grade-art rating scan-import strength screening team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality library restock');
+js('atlas-tools','skill-data skill-view dex dex-resources kitchen graduate-rules lab settings grade-view grade-letters grade-effects grade-art rating scan-import strength screening team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality library restock');
 js('atlas-matches','encounter hunt');
 js('atlas-scan','scan-layout scan-text scan-slots scan-species scan-review');
 js('shop-data','shop-catalog shop-exchange shop-bundles shop-value shop-art shop');
@@ -102,7 +102,7 @@ if(process.argv.includes('--backgrounds')){
 }
 write('atlas-nav.css',read('atlas-nav.css').replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));
 const css=[...read('atlas-ui.css').matchAll(/^\/\* ([\w.-]+\.css) \*\/$/gm)].map(m=>m[1]);
-bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css','atlas-design.css','scan.css'])]);
+bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css','atlas-design.css','scan.css','rating-skill.css','grade-guide.css','grade-metric.css','rating-panels.css'])]);
 const scripts={scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',matches:'atlas-matches',search:'atlas-search',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
 const manifest=Object.fromEntries(Object.entries(scripts).map(([k,f])=>[k,version(f+'.js')]));
 function inline(html,name,code){

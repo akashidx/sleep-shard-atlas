@@ -58,18 +58,40 @@
     const group=key=>get(key).closest('.rt-section');
     const helpers=root.querySelector('.rs-helper-row');
     // Group the actual build together before the shared day assumptions.
-    helpers.before(group('subskills'),group('food'));
+    helpers.closest('.rt-conditions').before(group('subskills'),group('food'));
     helpers.insertAdjacentHTML('beforebegin','<h4 class="rt-routine">'+glyph('clock')+'帮忙与收取</h4>');
     mark(form.querySelector('.rt-top h3'),'adjust');
     mark(get('reset'),'undo');
     mark(get('copy'),'copy');
     mark(get('title'),'compass');
     mark(form.querySelector('label[for="rt-level"]'),'level');
+    get('nature').closest('.rt-row').insertAdjacentHTML('afterend',
+      '<div class="rt-row rt-nature rt-current-skill">'+
+      '<div><label for="rt-skill-level">当前主技能等级</label>'+
+      '<small id="rt-skill-note" aria-live="polite"></small></div>'+
+      '<select id="rt-skill-level" name="atlas-rt-skill-level" aria-describedby="rt-skill-note"></select></div>');
     mark(group('subskills').querySelector('h4'),'spark');
     mark(group('food').querySelector('h4'),'leaf');
     mark(form.querySelector('#rs-quick summary'),'grid');
   }
   function presentResults(results){
+    const parts=[['.gv-verdict','判定','badge'],['#sr-matrix','排名','chart'],['.rt-output','产能','bolt']];
+    const bar=document.createElement('div');
+    bar.className='rt-report-nav';
+    bar.innerHTML='<h3>'+glyph('layers')+'分析结果</h3>';
+    for(const [selector,name,icon] of parts){
+      const card=results.querySelector(selector);
+      card.tabIndex=-1;
+      const button=document.createElement('button');
+      button.type='button';
+      button.innerHTML=glyph(icon)+name;
+      button.onclick=()=>{
+        card.focus({preventScroll:true});
+        card.scrollIntoView({block:'start'});
+      };
+      bar.append(button);
+    }
+    results.prepend(bar);
     const identity=results.querySelector('.gv-why h3');
     identity.innerHTML=glyph('badge')+'毕业判定 <small>'+AtlasGradeView.current.kind+'</small>';
     mark(results.querySelector('#sr-matrix h3'),'chart');
@@ -107,8 +129,10 @@
     '</select><span></span></div>').join('');
 
   get('presets').closest('.rt-row').insertAdjacentHTML('afterend',
-    '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">'+
-    '<details id="rt-pace"><summary></summary><div></div></details>');
+    '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">');
+  root.querySelector('.rt-profile').insertAdjacentHTML('beforeend',
+    '<div class="rt-pace-box"><strong>'+glyph('clock')+'帮忙间隔预览</strong>'+
+    '<details id="rt-pace"><summary aria-label="查看面板与实际帮忙间隔详情"></summary><div></div></details></div>');
   const dial=get('level-dial');
   // Keep dragging smooth on mobile: commit a comparison only on release.
   const paintDial=()=>dial.style.setProperty('--rt-step',100*(dial.value-1)/99+'%');
@@ -227,6 +251,41 @@
       const list = choices.map(([id,qty],j)=>btn('food',i+'-'+j,foodImg(id)+'<span>'+(foods[id]||'随机食材')+'</span><b>×'+qty+'</b>',false)).join('');
       return '<div class="rt-food-row"><span>Lv.'+level+'</span><div>'+list+'</div></div>';
     }).join('');
+  }
+  function renderSkillLevel(r) {
+    const field=get('skill-level');
+    const cap=engine.skillCap(p,config.skillId);
+    const extra=engine.skillBonus(config.level,config.subskills);
+    const shown=Math.min(cap,config.skillLevel+extra);
+    const min=Math.min(cap,1+extra);
+    const range=min+'-'+cap;
+    if(field.dataset.range!==range){
+      field.innerHTML=Array.from({length:cap},(_,i)=>{
+        const lv=i+1;
+        return '<option value="'+lv+'"'+(lv<min?' disabled':'')+'>Lv.'+lv+(lv===cap?'（满级）':'')+'</option>';
+      }).join('');
+      field.dataset.range=range;
+    }
+    field.value=shown;
+    const notes=[r.skillName||p.skill];
+    if(extra)notes.push((config.skillLevel+extra>cap?'上限 Lv.'+cap:'基础 Lv.'+config.skillLevel)+'，副技能 +'+extra);
+    if(config.hours===3||r.fullBag)notes.push('当前模式不发动');
+    else if(r.skillLevel>shown)notes.push('EX 发动 Lv.'+r.skillLevel);
+    get('skill-note').textContent=notes.join(' · ');
+  }
+  function setSkillLevel(shown) {
+    const cap=engine.skillCap(p,config.skillId);
+    const {base,extra,valid}=engine.skillBase(config.level,shown,config.subskills,cap);
+    if(!valid||shown===Math.min(cap,config.skillLevel+extra)){
+      get('skill-level').value=Math.min(cap,config.skillLevel+extra);
+      return;
+    }
+    // As for scans, a low level can mean the evolved form was caught directly.
+    const previous=config.evolutions;
+    config.evolutions=Math.min(previous,base-1);
+    config.skillLevel=base;
+    update();
+    if(config.evolutions!==previous)get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
   }
   function renderChoices() {
     let active=0;
@@ -480,6 +539,7 @@
   }
   function renderResult() {
     const r=engine.percentile(p,config);
+    renderSkillLevel(r);
     const results=get('results');
     get('share').disabled=!r.valid;
     if (!r.valid) {
@@ -498,6 +558,7 @@
     const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
     const banner=get('grade');
     banner.innerHTML=view.header;
+    window.AtlasGradeEffects?.decorate(banner.querySelector('.gv-title b'),AtlasGradeView.current.g.grade);
     banner.querySelector('.gv-title b').insertAdjacentHTML('beforeend',
       '<span class="rt-jump">看结果'+glyph('down')+'</span>');
     banner.querySelector('.gv-title').insertAdjacentHTML('beforeend',
@@ -616,6 +677,7 @@
     }
   });
   function edit(el, commit) {
+    if(el===get('skill-level'))return setSkillLevel(Number(el.value));
     const {key,sub}=el.dataset;
     if (sub!==undefined) config.subskills[Number(sub)]=el.value;
     else if (key) {

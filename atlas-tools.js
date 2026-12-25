@@ -1352,14 +1352,22 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const profile=energyProfile(final,level,c);
     return {id,final,type,level,count,active,nature,profile,upgraded,gold:active.includes('helperBonus')};
   }
-  function value(type,skills,n,profile){
+  function value(type,skills,n,profile,factors){
     const has=s=>Number(skills.includes(s));
     const interval=(100-14*has('speedM')-7*has('speedS')-5*has('helperBonus'))*n.speed;
-    if (type==='fruit') return (100+50*has('fruitS'))/interval;
-    if (type==='food') return (100+36*has('ingM')+18*has('ingS'))*n.food/interval;
-    const proc=(100+36*has('skillM')+18*has('skillS'))*n.proc;
-    return type==='skill' ? proc/interval :
-      profile ? profile.scale(proc/100,has('fruitS'))*100/interval : null;
+    let output;
+    if (type==='fruit') output=100+50*has('fruitS');
+    else if (type==='food') output=(100+36*has('ingM')+18*has('ingS'))*n.food;
+    else {
+      const proc=(100+36*has('skillM')+18*has('skillS'))*n.proc;
+      output=type==='skill' ? proc : profile ? profile.scale(proc/100,has('fruitS'))*100 : null;
+    }
+    // Only the displayed verdict needs the two multipliers. Keep cohort generation allocation-free.
+    if (factors) {
+      factors.output=output/100;
+      factors.interval=interval/100;
+    }
+    return output==null ? null : output/interval;
   }
   function ratio(p,c={}){
     const x=setup(p,c);
@@ -1533,8 +1541,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       return result;
     }
     const values=distribution(type,count,gold,profile);
-    result.ratio=value(type,active,nature,profile);
-    result.gradeRatio=standard?value(type,active,nature,standard):result.ratio;
+    result.factors={active,paceNature:nature.speed,outputNature:type==='food'?nature.food:type==='fruit'?1:nature.proc};
+    result.ratio=value(type,active,nature,profile,standard?null:result.factors);
+    result.gradeRatio=standard?value(type,active,nature,standard,result.factors):result.ratio;
     result.total=values.length;
     result.rank=values.filter(v=>v>result.ratio+1e-12).length+1;
     let score=0;
@@ -2083,6 +2092,77 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       projection?['技能发动数',projection.base?delta(100*(projection.count/projection.base-1)):'—']:['技能发动率',gain('skillRate')],
       ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
+  function graduationGuide(p,c,g,kind,criterion,missing,provisional){
+    const met=t=>!g.pending&&g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12;
+    // Berry grades can share a display name. Only the lowest such threshold changes the verdict.
+    const rows=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade);
+    const current=rows.filter(met).at(-1),next=rows.find(t=>!met(t));
+    const base=current?.grade||((g.gold?'金帮':'')+'不合格');
+    const adjusted=!g.pending&&base!==g.grade;
+    const projection=g.basis!==p.name&&rows.length?'按'+g.basis+'推演 · ':'';
+    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能，空槽按无加成计算':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('。');
+    const condition=g.kind==='food'&&g.decisionCoverage;
+    const gap=next&&!g.pending?(next.ratio-g.gradeRatio)*100:0;
+    const target=next?next.grade+'（'+boost(next.ratio)+'）':'';
+    const progress=adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'
+      :!next?'已达到本组最高效率门槛。'
+      :'距'+target+(gap<.005?'还差不到 0.01':'还差 '+num(gap,2))+' 个百分点。';
+    const lines=rows.map(t=>{
+      const here=current===t;
+      const state=g.pending?'待评估':here?(adjusted?'基础档':'当前档'):met(t)?'已达标':'未达标';
+      return `<tr class="${here?'gv-current':met(t)?'gv-met':''}">
+        <th scope="row">${t.grade}</th><td>${boost(t.ratio)}${t.rank?'<small>前 '+t.rank+' 档</small>':''}</td><td><span>${state}</span></td>
+      </tr>`;
+    }).join('');
+    const group=g.gold?'自身「帮手奖励」生效，使用金帮组门槛。':'自身未计入「帮手奖励」，使用普通组门槛。';
+    const quantity={fruit:'树果数量',skill:'技能发动率',food:'食材发现率',energy:'单次帮忙能量'}[g.kind];
+    const rule={
+      fruit:'树果数量 S 按每次树果产量增加 50% 计算。相同称号只列最低门槛。',
+      skill:'发动效率取决于技能发动率和帮忙速度，主技能等级不影响这项效率。',
+      energy:'各档门槛取同组 Lv.50 前 3 槽的树果和技能总能量增幅。',
+      food:'先按食材效率定基础档，再检查食材组合与食谱覆盖率。'
+    }[g.kind];
+    const factors=g.factors;
+    const explain=(ids,nature)=>{
+      const parts=ids.filter(id=>factors.active.includes(id)).map(id=>{
+        const skill=E.subskills.find(item=>item.id===id);
+        return skill.name+' '+skill.description.split(' ').at(-1);
+      });
+      if(nature!==1)parts.push('性格 ×'+num(nature,3));
+      return parts.length?parts.join('、'):'无额外修正';
+    };
+    const source=factors&&g.kind!=='energy'?`<dl class="gv-sources">
+      <div><dt>${quantity}</dt><dd>${g.kind==='fruit'?(factors.active.includes('fruitS')?'树果数量S +50%':'无额外修正'):explain(g.kind==='food'?['ingM','ingS']:['skillM','skillS'],factors.outputNature)}</dd></div>
+      <div><dt>帮忙间隔</dt><dd>${explain(['helperBonus','speedM','speedS'],factors.paceNature)}</dd></div>
+    </dl>`:'';
+    const math=!g.pending&&factors?`<div class="gv-equation">
+        <span>${quantity}<b>×${num(factors.output,4)}</b></span>
+        <span>帮忙间隔<b>×${num(factors.interval,5)}</b></span>
+        <span>${criterion}<b>${boost(g.gradeRatio)}</b></span>
+      </div>
+      <p>以无副技能、性格无修正的同种个体为基准。<span class="gv-formula">${num(factors.output,4)} ÷ ${num(factors.interval,5)} − 1 ≈ ${boost(g.gradeRatio)}</span></p>`:'';
+    const food=condition?`<p>${g.pattern} 组合按 Lv.${Math.max(60,g.level)} 的${condition.name}判断，预计日产覆盖食谱需求的 <b>${num(condition.ratio*100,1)}%</b>。覆盖不足 100% 时不合格，达到 100% 但不足 105% 时最高为和解。基础档为和解时，达到 120% 可升为毕业。</p>`:'';
+    const notes=g.notes.filter(Boolean).map(note=>'<p>'+note+'</p>').join('');
+    return `<div class="gv-why">
+        <div><h3>${kind} <small>${p.specialty}专长</small></h3>
+        <span>${projection}Lv.${g.level}${c.level<g.level?' 推演':''} · 前 ${g.slotCount} 个副技能</span></div>
+        <div class="gv-gain"><b>${g.pending?'—':boost(g.gradeRatio)}</b><span>${criterion}${g.kind==='energy'?' · Lv.50':''}</span></div>
+      </div>
+      ${prompt?'<p class="gv-prompt">'+prompt+'</p>':''}
+      ${g.pending?'':`<div class="gv-next"><strong>${g.grade}${provisional?' · 试算':''}</strong><span>${progress}</span></div>`}
+      <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
+        <div class="gv-guide">
+          <p>${group}队友的帮手奖励不计入毕业判定。</p>
+          <table aria-label="毕业基础门槛"><thead><tr><th scope="col">基础档位</th><th scope="col">${g.kind==='energy'?'能量增幅':criterion}门槛</th><th scope="col">进度</th></tr></thead><tbody>${lines}</tbody></table>
+          <p>${rule}</p>
+          ${food}${notes}${source}${math}
+          <div class="gv-context">
+            ${g.rank?'<p>Lv.'+g.level+' 增幅 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。相同效率只算一档。</p>':''}
+            <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的毕业标准。切换同种排名维度不改变毕业结论。</p>
+          </div>
+        </div>
+      </details>`;
+  }
   function render(p,c,r){
     const g=r.graduation||AtlasGraduation.evaluate(p,c);
     const kind=kindNames[g.kind],criterion=basisNames[g.kind];
@@ -2102,32 +2182,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
     api.current={p,c,r,g,tier,kind,criterion,ranks,bonuses,nature,skills,partial,provisional,period};
     const header=star+`<span class="gv-title"><small>${p.name} · Lv.${c.level} · ${kind}</small><b>${title}</b></span>`;
-    const byGroup=g.gold?'含帮手奖励':'无帮手奖励';
-    const reason=g.kind==='energy'
-      ?'按树果和技能的总能量增幅判断。用已选副技能折算为 Lv.50 的效率，与同组能量档比较。'
-      :g.kind==='fruit'?'看树果数量与帮忙速度。通用版将部分相邻效率档合并显示。'
-      :g.kind==='skill'?'按技能发动概率与帮忙速度计算发动效率。'
-      :'按食材概率与帮忙速度计算，再检查食材组合和食谱覆盖率。';
-    const lines=g.thresholds.filter((t,i,a)=>!i||t.grade!==a[i-1].grade).map(t=>`<li class="${g.gradeRatio!=null&&g.gradeRatio>=t.ratio-1e-12?'gv-met':''}"><span>${t.grade.replace(/^金帮/,'')}</span>${t.rank?'<small>第 '+t.rank+' 档</small>':''}<b>${boost(t.ratio)}</b></li>`).join('');
-    const info=g.notes.filter(Boolean).map(n=>`<p>${n}</p>`).join('');
-    const projection=g.basis!==p.name&&g.thresholds.length?'按'+g.basis+'推演 · ':'';
-    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('，');
-    const step=g.thresholds.find(t=>t.grade!==g.grade&&t.ratio>g.gradeRatio+1e-12);
-    const foodHint=g.decisionCoverage?'<p>食材组合 '+g.pattern+' · '+g.decisionCoverage.name+'覆盖率 '+num(g.decisionCoverage.ratio*100,1)+'%</p>':'';
-    const gradeBlock=`<div class="gv-why">
-        <div><h3>${kind} <small>${p.specialty}专长</small></h3>
-        <span>${projection}Lv.${g.level} · 前 ${g.slotCount} 槽</span></div>
-        <div class="gv-gain"><b>${g.gradeRatio==null?'—':boost(g.gradeRatio)}</b><span>${criterion}${g.kind==='energy'?' · Lv.50':''}</span></div>
-      </div>
-      ${prompt?'<p class="gv-prompt">'+prompt+'</p>':''}
-      ${!g.pending&&step&&!g.warning&&!g.decisionCoverage&&!g.notes.some(n=>n.includes('上调'))?'<p class="gv-next">'+step.grade+'的基础线为 '+boost(step.ratio)+'，还差 '+num((step.ratio-g.gradeRatio)*100,2)+' 个百分点。</p>':''}
-      <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
-      <p>${g.thresholds.length?byGroup+' · '+reason:g.warning}</p>
-      ${g.thresholds.length?'<ul>'+lines+'</ul>':''}
-      ${g.rank?'<p>Lv.'+g.level+' 效率 '+boost(g.ratio)+'，在本组 '+num(g.total)+' 个效率档中排第 '+num(g.rank)+'。</p>':''}
-      ${foodHint}${info}
-      <p>采用 <a href="https://iqdooh.top/" target="_blank" rel="noopener noreferrer">土王智商高</a> 的通用版规则。切换排名维度不改变毕业结论。</p>
-      </details>`;
+    const gradeBlock=graduationGuide(p,c,g,kind,criterion,missing,provisional);
     const rankText=row.rank==null?'全部并列':(row.estimated?'约':'')+'第 '+num(rankOf(row))+' / '+num(sizeOf(row));
     const f=key=>delta(effect(key));
     const list=Object.keys(labels).map((key,i)=>{
@@ -2157,6 +2212,384 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     return {header,html:`<section class="rt-card gv-verdict">${gradeBlock}</section><section id="sr-matrix" class="rt-card rt-verdict">${details}`};
   }
   window.AtlasGradeView=api;
+})();
+
+;
+/* grade-letters.js */
+/* Seven lettering outlines in three cuts for the graduation badge.
+Derived from Noto Sans SC and Noto Serif SC.
+© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+© 2017-2023 Adobe (http://www.adobe.com/).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+*/
+window.AtlasGradeGlyphs={"sans":{"金":"M22.7 -17.2H76.1V-4.2H22.7ZM12 4.2H87V17H12ZM7 33.3H92.6V46.3H7ZM41.9 -11H57.3V39.3H41.9ZM17.4 19.4 28.8 14.6Q30.6 17 32.4 19.7Q34.1 22.5 35.6 25.2Q37.1 27.9 37.8 30.2L25.5 35.6Q24.9 33.4 23.6 30.6Q22.3 27.7 20.6 24.8Q19 21.9 17.4 19.4ZM69.2 14.9 82.8 19.7Q80 24.2 77.1 28.4Q74.3 32.6 72.1 35.6L61.3 31.2Q62.7 28.9 64.2 26.1Q65.7 23.3 67 20.4Q68.3 17.4 69.2 14.9ZM54.9 -39.4Q58.2 -36.1 63 -32.8Q67.8 -29.5 73.5 -26.7Q79.2 -23.8 85.4 -21.5Q91.7 -19.1 97.8 -17.5Q96.3 -16.1 94.3 -13.8Q92.4 -11.6 90.8 -9.3Q89.1 -7 88 -5.1Q81.8 -7.2 75.6 -10.1Q69.4 -13.1 63.5 -16.9Q57.6 -20.6 52.5 -24.8Q47.3 -29 43 -33.6ZM47.6 -46.3 61.2 -40.3Q55.5 -31.4 47.8 -24.6Q40.1 -17.8 30.9 -12.9Q21.8 -7.9 11.7 -4.4Q10.2 -7.5 7.6 -11.2Q4.9 -14.9 2.2 -17.6Q11.5 -20.2 20.2 -24.1Q28.8 -27.9 35.9 -33.5Q43 -39 47.6 -46.3Z","帮":"M5 -40.3H53V-29.4H5ZM4 -13.2H52.7V-2.6H4ZM7.2 -26.5H49.9V-16.2H7.2ZM55.6 -42.6H82.8V-30.8H69.2V7.2H55.6ZM80.7 -42.6H83.4L85.7 -43.1L96 -37.6Q93.8 -34 91.3 -30Q88.7 -26 86.3 -22.6Q91.5 -19 93.4 -15.5Q95.3 -12.1 95.3 -9Q95.3 -5 93.9 -2.4Q92.5 0.3 89.5 2.3Q88 3.1 86.4 3.7Q84.7 4.2 82.9 4.4Q80.8 4.6 78.1 4.7Q75.4 4.7 72.6 4.6Q72.4 1.9 71.3 -1.5Q70.1 -4.9 68.4 -7.3Q70.7 -7.1 72.2 -7Q73.8 -7 75.4 -7Q76.4 -7 77.3 -7.1Q78.2 -7.3 78.9 -7.4Q80.8 -8.1 80.8 -10.4Q80.8 -12.3 78.8 -15.1Q76.9 -17.8 71.7 -20.8Q73.2 -23.7 74.9 -27.2Q76.7 -30.8 78.2 -34.2Q79.7 -37.5 80.7 -39.9ZM23 -46.4H37.6V-10Q37.6 -5.6 36.1 -1.8Q34.7 2 31.9 5.1Q29 8.2 24.6 10.6Q20.2 13 14.1 14.5Q12.6 12.2 9.6 9.2Q6.7 6.2 4.3 4.3Q8.9 3.8 12.4 2.4Q15.9 1 18.2 -1.1Q20.6 -3.1 21.8 -5.5Q23 -7.8 23 -10.1ZM41.7 3.1H56.7V46.4H41.7ZM12.8 10.5H79.3V23.1H27.3V41.2H12.8ZM73.2 10.5H87.8V28.6Q87.8 33.1 86.6 35.8Q85.3 38.5 81.8 39.9Q78.5 41.3 74.2 41.6Q69.9 41.8 64.7 41.8Q64.1 39 62.7 35.6Q61.4 32.1 60 29.7Q62 29.8 64.3 29.8Q66.6 29.9 68.5 29.9Q70.5 29.9 71.2 29.9Q72.2 29.8 72.7 29.5Q73.2 29.2 73.2 28.3Z","大":"M5.9 -21H93.7V-6.2H5.9ZM57.6 -15Q60.4 -4.1 65.4 5.2Q70.4 14.6 78 21.7Q85.6 28.7 96.1 32.8Q94.3 34.4 92.3 36.8Q90.3 39.2 88.5 41.7Q86.7 44.3 85.5 46.4Q74 41 65.9 32.6Q57.8 24.2 52.4 13.1Q47 2 43.2 -11.7ZM41.3 -46.4H57Q56.9 -38.3 56.6 -29.7Q56.2 -21.2 55 -12.6Q53.9 -4 51.3 4.3Q48.7 12.6 44.1 20.3Q39.5 27.9 32.3 34.5Q25.1 41.2 14.7 46.4Q13 43.4 10 40Q7 36.6 3.9 34.2Q13.7 29.7 20.3 24Q26.9 18.3 31 11.7Q35.1 5 37.2 -2.2Q39.4 -9.4 40.2 -16.9Q40.9 -24.4 41.1 -31.9Q41.2 -39.3 41.3 -46.4Z","毕":"M22.1 -35.7H47.3V-23.3H22.1ZM50.2 -45.9H64.7V-15.2Q64.7 -12.4 65.4 -11.7Q66.1 -11 68.9 -11Q69.5 -11 70.7 -11Q72 -11 73.5 -11Q74.9 -11 76.2 -11Q77.5 -11 78.2 -11Q79.7 -11 80.6 -11.8Q81.4 -12.5 81.8 -14.7Q82.3 -17 82.5 -21.3Q84.7 -19.7 88.5 -18.2Q92.3 -16.7 95.1 -16.1Q94.4 -9.4 92.7 -5.5Q91 -1.7 87.9 -0.1Q84.7 1.4 79.5 1.4Q78.7 1.4 77.4 1.4Q76.1 1.4 74.6 1.4Q73.1 1.4 71.6 1.4Q70 1.4 68.8 1.4Q67.5 1.4 66.7 1.4Q60.1 1.4 56.6 -0.1Q53 -1.6 51.6 -5.2Q50.2 -8.9 50.2 -15.1ZM84.5 -41.1 94.1 -29.6Q89 -27.7 83.3 -25.9Q77.7 -24.2 72 -22.7Q66.4 -21.2 61.2 -20Q60.7 -22.3 59.5 -25.4Q58.2 -28.6 57.1 -30.7Q61.9 -32.1 66.9 -33.8Q71.8 -35.5 76.4 -37.4Q80.9 -39.3 84.5 -41.1ZM42.2 1.8H56.6V45.9H42.2ZM4.8 11.3H95.2V24H4.8ZM11.7 4.7 10.8 -6.7 16.7 -10.8 47.4 -16.2Q47.2 -13.4 47.3 -9.6Q47.4 -5.8 47.7 -3.6Q37.3 -1.5 30.8 -0.2Q24.3 1.1 20.5 2Q16.7 2.8 14.8 3.4Q12.9 4.1 11.7 4.7ZM11.7 4.7Q11.2 3 10.1 0.7Q9 -1.5 7.7 -3.7Q6.4 -5.8 5.3 -7.1Q7.2 -8.4 9.3 -10.9Q11.4 -13.5 11.4 -17.1V-45.4H26.1V-8.8Q26.1 -8.8 24.7 -7.8Q23.2 -6.9 21.1 -5.4Q19 -4 16.8 -2.2Q14.7 -0.3 13.2 1.4Q11.7 3.2 11.7 4.7Z","业":"M5.4 29.6H94.6V43.8H5.4ZM29.7 -43.7H44.4V34.8H29.7ZM55.4 -43.8H70.1V35.6H55.4ZM81.5 -25.2 94.4 -19Q92.2 -12.5 89.7 -5.8Q87.1 0.9 84.4 7Q81.8 13 79.3 17.9L67.5 11.9Q70 7.2 72.6 0.9Q75.2 -5.3 77.5 -12.1Q79.9 -18.9 81.5 -25.2ZM6.2 -21.5 19.2 -25.4Q21.4 -19.4 23.7 -12.5Q26 -5.6 28 0.9Q30.1 7.4 31.3 12.3L17.1 17.4Q16.1 12.4 14.3 5.8Q12.5 -0.9 10.4 -8Q8.3 -15.2 6.2 -21.5Z","超":"M50.1 -43.2H87.7V-31.4H50.1ZM59.8 -38.4 73.1 -37.6Q71.8 -26.7 67.7 -19.1Q63.6 -11.5 56.6 -6.7Q55.5 -7.9 53.5 -9.5Q51.4 -11 49.3 -12.5Q47.2 -14.1 45.7 -14.8Q52.6 -18.3 55.9 -24.2Q59.2 -30.1 59.8 -38.4ZM80.2 -43.2H93.8Q93.8 -43.2 93.8 -41.4Q93.8 -39.6 93.7 -38.6Q93.4 -30.7 92.9 -25.5Q92.5 -20.2 91.7 -17.2Q91 -14.1 89.8 -12.6Q88.3 -10.7 86.5 -9.9Q84.7 -9.2 82.7 -8.8Q80.8 -8.5 77.9 -8.4Q75 -8.3 71.7 -8.4Q71.6 -11.1 70.6 -14.5Q69.6 -17.9 68.3 -20.2Q70.5 -20 72.4 -20Q74.3 -19.9 75.3 -19.9Q77.2 -19.9 78.2 -20.9Q78.8 -21.7 79.1 -23.9Q79.4 -26 79.7 -30.3Q80 -34.5 80.2 -41.4ZM7.5 -37.5H47.3V-25.2H7.5ZM5.2 -18H48.9V-5.5H5.2ZM28.5 3.3H47.5V15.5H28.5ZM21.1 -46.4H34.2V-11.5H21.1ZM23.3 -10.7H35.8V32.1H23.3ZM18.1 7.5Q20.1 15.2 23.1 19.8Q26.2 24.5 30.7 26.8Q35.2 29.1 41 29.8Q46.8 30.5 54.2 30.5Q56.4 30.5 59.8 30.6Q63.2 30.6 67.2 30.6Q71.2 30.5 75.5 30.5Q79.7 30.5 83.9 30.5Q88.1 30.4 91.7 30.3Q95.2 30.1 97.9 30Q96.8 31.6 95.7 34.1Q94.6 36.6 93.8 39.3Q93 42 92.5 44.1H85.6H54.1Q44.4 44.1 36.9 42.9Q29.5 41.7 24 38.2Q18.5 34.6 14.6 27.9Q10.7 21.2 8 10.3ZM7.5 -1.7 19.9 -0.9Q19.8 8.4 19.2 17.1Q18.7 25.8 17.3 33.3Q15.9 40.7 13.5 46.4Q12.3 45.5 10.2 44.3Q8.1 43.2 5.9 42.1Q3.7 41 2.1 40.4Q4.5 35.5 5.6 28.9Q6.7 22.2 7.1 14.4Q7.5 6.5 7.5 -1.7ZM65.4 5.7V14.6H77.2V5.7ZM52.2 -5.5H91.4V25.7H52.2Z","级":"M49.6 -34.7 63.6 -34.1Q62.8 -16.7 60.7 -1.4Q58.6 13.8 54.5 26.1Q50.3 38.4 43.2 47.2Q42.2 46.2 39.9 44.5Q37.6 42.8 35.1 41.2Q32.6 39.5 30.8 38.6Q37.8 31.2 41.7 20.1Q45.6 9 47.4 -4.9Q49.1 -18.8 49.6 -34.7ZM40.6 -40.4H79.4V-27.1H40.6ZM75.1 -16.1H85.3V-3.9H71.6ZM81.6 -16.1H84.1L86.6 -16.6L95.3 -13.2Q92.6 1.5 87.5 13.1Q82.4 24.8 75.4 33.3Q68.4 41.7 59.8 46.8Q58.8 45.3 57 43.2Q55.2 41.1 53.3 39.2Q51.4 37.2 49.8 36.2Q58.1 31.8 64.6 24.7Q71 17.6 75.3 8.1Q79.6 -1.5 81.6 -13.3ZM60.8 -7.6Q63.9 1.6 69.2 9.8Q74.4 18 81.7 24.5Q88.9 31 97.8 34.9Q96.4 36.2 94.5 38.2Q92.7 40.3 91.2 42.4Q89.6 44.6 88.6 46.4Q79 41.4 71.5 33.9Q63.9 26.4 58.3 16.7Q52.7 7.1 48.7 -4.2ZM72.7 -40.4H87Q85.7 -34.2 84 -27.5Q82.3 -20.9 80.7 -14.7Q79 -8.6 77.5 -3.9H63.6Q65.2 -8.8 66.9 -15Q68.5 -21.3 70.1 -27.8Q71.7 -34.4 72.7 -40.4ZM7.2 22.8Q6.9 21.6 6.1 19.4Q5.4 17.1 4.5 14.7Q3.6 12.3 2.9 10.7Q5 10.2 6.8 8.6Q8.6 7 11.1 4.2Q12.4 2.8 14.7 -0.2Q17.1 -3.3 19.9 -7.6Q22.8 -12 25.6 -17Q28.5 -22 30.9 -27L42.2 -19.8Q36.9 -10 29.9 -0.5Q22.9 8.9 15.7 16.2V16.5Q15.7 16.5 14.4 17.1Q13.2 17.8 11.4 18.8Q9.7 19.8 8.4 20.9Q7.2 22 7.2 22.8ZM7.2 22.8 5.8 11.4 11.1 7.2 38.7 0.2Q38.6 2.9 38.8 6.4Q38.9 9.9 39.2 12.2Q30 14.8 24.2 16.5Q18.3 18.2 15 19.4Q11.7 20.5 10 21.3Q8.3 22 7.2 22.8ZM6.6 -2.5Q6.3 -3.8 5.5 -6.1Q4.7 -8.4 3.8 -10.9Q3 -13.4 2.2 -15.2Q3.8 -15.7 5.3 -17.1Q6.7 -18.5 8.3 -20.9Q9 -22.1 10.6 -24.6Q12.1 -27.2 13.8 -30.9Q15.6 -34.6 17.3 -38.8Q19 -43 20.3 -47.2L33.2 -41.1Q30.9 -35.5 27.7 -29.7Q24.5 -24 20.9 -18.8Q17.4 -13.5 13.7 -9.3V-9Q13.7 -9 12.7 -8.3Q11.6 -7.6 10.2 -6.6Q8.7 -5.5 7.7 -4.4Q6.6 -3.3 6.6 -2.5ZM6.6 -2.5 6.2 -12.2 11.7 -15.9 27.1 -16.9Q26.6 -14.2 26.1 -10.9Q25.7 -7.6 25.6 -5.5Q20.5 -5.1 17.2 -4.7Q13.8 -4.2 11.8 -3.9Q9.7 -3.5 8.5 -3.2Q7.4 -2.8 6.6 -2.5ZM4.7 29.2Q8.9 27.8 14.4 25.8Q19.8 23.8 25.9 21.4Q32.1 19 38.1 16.6L41 28.6Q32.7 32.5 24 36.4Q15.4 40.2 8.2 43.3Z"},"serif":{"金":"M25.7 -8.8H54.3L60.9 -17.1Q60.9 -17.1 62.9 -15.5Q64.9 -14 67.7 -11.8Q70.5 -9.6 72.7 -7.6Q72.3 -6 70 -6H26.5ZM9.9 8H70.2L77.2 -1.3Q77.2 -1.3 78.6 -0.3Q79.9 0.7 81.9 2.4Q83.9 4 86.2 5.8Q88.4 7.6 90.2 9.2Q89.8 10.7 87.3 10.7H10.7ZM4.9 42.1H72.9L80.8 31.9Q80.8 31.9 82.2 33Q83.6 34.2 85.9 35.9Q88.1 37.6 90.6 39.5Q93 41.5 95 43.3Q94.6 44.8 92 44.8H5.7ZM40.8 -8.3H55.6V43H40.8ZM19.7 14.4Q27 16.8 30.7 20.1Q34.5 23.4 35.6 26.7Q36.8 30 35.8 32.7Q34.9 35.4 32.7 36.9Q30.4 38.5 27.6 38.1Q24.7 37.8 21.9 34.8Q22.2 31.3 21.8 27.8Q21.4 24.4 20.6 21Q19.9 17.7 18.8 14.7ZM65.3 13.7 83.5 20.1Q83.2 21.1 82.2 21.7Q81.2 22.2 79.5 22.1Q75.2 26.8 70.2 31.2Q65.2 35.5 60.6 38.7L59.5 38Q60.4 35 61.4 31Q62.3 26.9 63.4 22.4Q64.4 17.9 65.3 13.7ZM54.5 -35.6Q50.8 -29.7 45.1 -24Q39.3 -18.2 32.4 -13Q25.4 -7.8 17.8 -3.6Q10.2 0.5 2.8 3.4L2.2 2.4Q8.4 -1.9 14.6 -7.8Q20.8 -13.7 26.1 -20.2Q31.4 -26.7 35.1 -33.1Q38.7 -39.4 40.1 -44.8L61.4 -39.2Q61.1 -38.2 59.9 -37.6Q58.7 -37.1 56 -36.8Q59.4 -32.3 64.4 -29Q69.3 -25.6 75.1 -23.3Q80.9 -20.9 86.8 -19.3Q92.6 -17.7 97.8 -16.6L97.7 -15Q94.6 -14.2 92.2 -11.8Q89.8 -9.5 88.3 -6.5Q86.8 -3.5 86.3 -0.5Q79.4 -4.4 73.1 -9.3Q66.9 -14.3 62.1 -20.8Q57.3 -27.3 54.5 -35.6Z","帮":"M17.8 11.9V6.3L32.5 11.9H82.7V14.6H31.5V37.9Q31.5 38.5 29.8 39.5Q28 40.5 25.3 41.3Q22.6 42 19.8 42H17.8ZM69.6 11.9H68.5L74.8 4.5L88.7 14.9Q88.2 15.6 87 16.4Q85.8 17.2 83.9 17.5V29.3Q83.9 33 82.8 35.6Q81.7 38.2 78.3 39.7Q74.8 41.3 67.7 41.8Q67.6 39.1 67.3 37.1Q67 35.2 66.1 34Q65.2 32.9 63.9 31.9Q62.6 31 59.4 30.4V29.3Q59.4 29.3 60.4 29.4Q61.5 29.4 63 29.5Q64.6 29.6 65.9 29.6Q67.3 29.7 68 29.7Q69.1 29.7 69.4 29.3Q69.6 28.8 69.6 28ZM43.3 0.8 60.4 2.3Q60.3 3.1 59.7 3.8Q59.1 4.5 57.2 4.7V43.2Q57.2 43.6 55.4 44.4Q53.7 45.2 51.1 45.8Q48.5 46.5 45.8 46.5H43.3ZM6.5 -35.6H39.3L45.2 -43.9Q45.2 -43.9 47.1 -42.3Q49 -40.8 51.5 -38.6Q54.1 -36.4 56 -34.4Q55.6 -32.8 53.3 -32.8H7.3ZM5 -13.2H38.7L45 -22Q45 -22 46.1 -21.1Q47.2 -20.1 49 -18.6Q50.7 -17.1 52.6 -15.3Q54.6 -13.5 56.1 -12.1Q55.7 -10.5 53.4 -10.5H5.8ZM9.6 -24.6H38.2L43.9 -32.4Q43.9 -32.4 45.6 -30.9Q47.4 -29.4 49.9 -27.3Q52.3 -25.3 54.2 -23.4Q53.8 -21.9 51.4 -21.9H10.4ZM64.9 -40.6H84.8V-37.8H64.9ZM58.7 -40.6V-45.8L72.7 -40.6H71.4V2.1Q71.4 2.7 68.7 4.3Q65.9 5.8 61 5.8H58.7ZM79.9 -40.6H78.8L84.8 -46.3L95 -35.9Q94.1 -34.8 90.7 -34.8Q89.2 -33.2 87.3 -31.2Q85.3 -29.2 83.2 -27.3Q81.1 -25.4 78.9 -23.8Q86.5 -21.4 89.6 -17.2Q92.8 -13.1 92.8 -9Q92.9 -4 89.9 -1.1Q87 1.8 79.4 1.9Q79.4 0 79.1 -2.5Q78.9 -5.1 78.3 -6.1Q77.2 -7.7 74.7 -8.4V-9.5Q75.7 -9.5 77.2 -9.5Q78.7 -9.5 79.4 -9.5Q80 -9.5 80.4 -9.6Q80.7 -9.7 81.1 -10Q81.6 -10.3 81.8 -10.8Q82 -11.4 82 -12.3Q82 -15.7 80.7 -18.3Q79.4 -21 76.5 -23.6Q77.2 -26 77.9 -29.1Q78.6 -32.1 79.2 -35.2Q79.7 -38.3 79.9 -40.6ZM23.1 -46.5 40.1 -44.9Q40 -43.9 39.3 -43.2Q38.6 -42.5 36.8 -42.2V-19.9Q36.7 -13 34.2 -7.3Q31.6 -1.6 25.3 2.8Q18.9 7.2 7.2 9.9L6.6 9Q13.3 5.3 16.8 0.8Q20.4 -3.6 21.7 -8.8Q23.1 -14 23.1 -19.9Z","大":"M4.1 -16.9H73.5L81.6 -27.1Q81.6 -27.1 83.1 -26Q84.5 -24.9 86.8 -23.1Q89.2 -21.4 91.7 -19.4Q94.1 -17.4 96.2 -15.7Q95.8 -14.1 93.3 -14.1H4.9ZM39.7 -46.4 59.2 -44.6Q59 -43.4 58.1 -42.7Q57.3 -42 55.5 -41.7Q55.3 -32.4 55 -23.6Q54.7 -14.8 53.3 -6.6Q51.9 1.7 48.9 9.2Q45.8 16.7 40.2 23.4Q34.7 30.1 25.8 35.8Q16.9 41.6 4 46.4L3.2 45.1Q14.8 37.6 21.9 29.5Q29 21.5 32.7 12.7Q36.4 4 37.8 -5.4Q39.3 -14.9 39.5 -25.1Q39.7 -35.4 39.7 -46.4ZM54.7 -16.2Q55.7 -9.1 58.6 -2.4Q61.5 4.4 66.5 10.5Q71.5 16.7 79 21.8Q86.5 26.9 96.8 30.8L96.7 31.9Q91.3 33 88.1 36.6Q84.9 40.2 84.1 46.4Q75.6 40.9 70 33.4Q64.4 26 60.9 17.4Q57.5 8.9 55.8 0.3Q54.1 -8.3 53.3 -16Z","毕":"M82.6 5.8Q82.6 5.8 84 6.9Q85.4 8 87.5 9.7Q89.6 11.4 91.8 13.4Q94.1 15.3 96 17Q95.6 18.6 93.1 18.6H4.8L4 15.8H75.3ZM61.2 3.4Q61.1 4.4 60.3 5.1Q59.6 5.8 57.5 6.1V43.3Q57.5 43.8 55.7 44.5Q53.8 45.3 51 46Q48.1 46.6 45.2 46.6H42.6V1.8ZM33.6 -43.9Q33.4 -42.7 32.6 -41.9Q31.8 -41.1 29.6 -40.8V-38.1H15.7V-44V-45.6ZM15.2 -5.7Q18.1 -6.1 23.3 -7.1Q28.6 -8 35.3 -9.3Q42.1 -10.5 49 -11.9L49.1 -10.9Q45.1 -7.9 37.4 -2.7Q29.6 2.5 19.6 8.2ZM26.2 -40.7 29.6 -38.7V-5.9L17.3 -0.8L23.3 -5.8Q24.4 -1.7 24 1.3Q23.5 4.4 22.3 6.3Q21.1 8.3 19.6 9.3L10.4 -4.6Q13.8 -6.6 14.8 -7.8Q15.7 -9.1 15.7 -10.7V-40.7ZM92.1 -28.2Q91.6 -27.6 90.4 -27.5Q89.2 -27.4 87.8 -28.2Q85.1 -26.9 80.5 -25.2Q75.9 -23.5 70.6 -21.9Q65.3 -20.2 60.2 -19.3L59.8 -20Q62.4 -22.2 65.3 -24.9Q68.1 -27.6 70.8 -30.5Q73.5 -33.4 75.8 -36Q78 -38.7 79.5 -40.7ZM39.9 -35.7Q39.9 -35.7 40.8 -34.6Q41.8 -33.6 43.2 -31.9Q44.7 -30.1 46.2 -28.2Q47.6 -26.3 48.7 -24.7Q48.4 -23.2 46.2 -23.2H23.9V-25.9H34.7ZM67.6 -45.1Q67.5 -44.1 66.8 -43.5Q66.1 -42.8 64.4 -42.6V-11.3Q64.4 -10.1 65 -9.7Q65.7 -9.2 67.5 -9.2H75.2Q76.9 -9.2 78.4 -9.2Q80 -9.3 81 -9.4Q83 -9.4 84.1 -10.3Q85 -11.3 86.3 -13.6Q87.6 -15.8 88.9 -19H89.9L90.3 -10.1Q93.1 -9 94.1 -7.7Q95.1 -6.5 95.1 -4.7Q95.1 -1.8 93.1 -0.2Q91.1 1.4 86.4 2.1Q81.7 2.8 73.4 2.8H64.1Q58.5 2.8 55.5 1.8Q52.4 0.8 51.3 -1.6Q50.1 -4.1 50.1 -8.5V-46.6Z","业":"M95.6 -19.1Q95.2 -18.1 94.3 -17.4Q93.4 -16.8 91.6 -16.8Q88.8 -10.8 84.5 -3.1Q80.3 4.7 75.2 12.7Q70.2 20.7 64.9 27.7H63.8Q65.7 21.9 67.6 15.2Q69.5 8.6 71.3 1.6Q73 -5.3 74.5 -12Q76 -18.6 77 -24.2ZM9.2 -24.1Q17.3 -17.7 22 -11.1Q26.7 -4.6 28.8 1.4Q30.9 7.4 30.8 12.1Q30.8 16.8 29.1 19.6Q27.5 22.3 24.7 22.5Q22 22.7 18.6 19.6Q18.4 14.4 17.5 8.8Q16.5 3.2 15 -2.4Q13.4 -8 11.6 -13.4Q9.8 -18.8 8 -23.6ZM70.5 -40.6Q70.4 -39.6 69.7 -39Q69.1 -38.3 67.3 -38.1V41.5H53.4V-42.2ZM49.1 -40.8Q49 -39.8 48.4 -39.2Q47.7 -38.5 46 -38.3V41.3H32.1V-42.4ZM82.1 28.3Q82.1 28.3 83.6 29.5Q85 30.7 87.1 32.7Q89.3 34.6 91.7 36.8Q94 39 95.9 40.8Q95.5 42.4 92.9 42.4H4.9L4.1 39.6H74.5Z","超":"M24.6 -2.5Q24.3 -1.4 23.4 -0.8Q22.6 -0.1 20.8 -0Q20.2 7.9 18.6 16.4Q17 24.8 13.5 32.6Q10.1 40.4 3.7 46.5L2.8 45.6Q5.1 40.2 6.5 33.8Q8 27.4 8.6 20.5Q9.3 13.6 9.4 6.9Q9.5 0.2 9.1 -5.5ZM42.6 -1.4Q42.6 -1.4 44.2 0.1Q45.9 1.7 48.1 3.8Q50.3 5.9 52 7.8Q51.6 9.4 49.3 9.4H28.7V6.6H37.2ZM43.6 -22.3Q43.6 -22.3 45.6 -20.7Q47.5 -19.2 50.1 -17Q52.7 -14.7 54.8 -12.8Q54.4 -11.2 52.1 -11.2H5.5L4.7 -14H37.5ZM42.8 -38.3Q42.8 -38.3 44.7 -36.8Q46.5 -35.2 49 -33.1Q51.6 -31 53.5 -29.2Q53.1 -27.6 50.8 -27.6H7.7L6.9 -30.3H36.9ZM38.9 -45.1Q38.8 -44.2 38.2 -43.7Q37.7 -43.1 36 -42.8V-13.5H22.6V-46.5ZM17.4 11.1Q19.9 18.1 23.4 22.2Q26.9 26.4 31.7 28.5Q36.6 30.6 43.1 31.3Q49.6 32 58.2 32Q61.5 32 66.6 32Q71.7 32 77.4 31.9Q83.2 31.9 88.5 31.9Q93.7 31.8 97.1 31.7V32.9Q93.5 33.8 91.8 36.9Q90.1 40.1 90 44.1Q87.3 44.1 83.1 44.1Q78.8 44.1 74 44.1Q69.2 44.1 64.9 44.1Q60.6 44.1 57.9 44.1Q48.6 44.1 41.7 42.7Q34.8 41.3 29.9 37.8Q25 34.3 21.8 27.9Q18.5 21.5 16.6 11.5ZM72.4 -40.3Q72 -35.6 70.7 -30.7Q69.4 -25.8 66.5 -21.1Q63.5 -16.3 58.4 -12Q53.2 -7.7 45.1 -4.2L44.1 -5.3Q49 -9.8 51.8 -14.3Q54.6 -18.8 55.9 -23.3Q57.2 -27.8 57.5 -32.1Q57.9 -36.4 58 -40.3ZM79.5 -40.3 86 -46.3 97.2 -37.2Q96.6 -36.6 95.8 -36.1Q94.9 -35.6 93.4 -35.4Q93.1 -27.6 92.4 -22.6Q91.7 -17.6 90.4 -14.7Q89.1 -11.8 86.8 -10.2Q84.6 -8.9 81.8 -8.1Q79 -7.4 74.8 -7.4Q74.9 -10.1 74.6 -12.3Q74.3 -14.5 73.2 -15.7Q72.1 -17.1 70.4 -18.1Q68.6 -19.1 66 -19.6L66.1 -20.8Q67.4 -20.7 69.3 -20.6Q71.1 -20.4 72.7 -20.4Q74.4 -20.3 75.2 -20.3Q77 -20.3 77.7 -21Q78.9 -22 79.5 -26.7Q80.1 -31.3 80.5 -40.3ZM85.9 -40.3V-37.6H48.1L47.3 -40.3ZM65.1 25.5Q65.1 26.1 63.4 27.1Q61.7 28.1 59.1 28.9Q56.5 29.6 53.6 29.6H51.8V-2.6V-7.9L65.6 -2.6H83.3V0.1H65.1ZM83.2 18.6V21.3H59.1V18.6ZM76.6 -2.6 82.7 -9.2 95.1 0.2Q94.7 0.7 93.8 1.3Q92.8 1.9 91.4 2.2V23.7Q91.4 24.2 89.5 25.2Q87.6 26.3 85 27.1Q82.4 28 80 28H77.5V-2.6ZM40.2 -7.7Q40.1 -6.8 39.5 -6.2Q38.8 -5.5 37.2 -5.3V31.9Q37.2 31.9 34.2 31.9Q31.2 31.9 27.8 31.9H24.5V-9.3Z","级":"M84.4 -35.5Q83.8 -33.3 82.6 -29.9Q81.5 -26.5 80.2 -22.6Q78.9 -18.7 77.6 -15.1Q76.3 -11.6 75.3 -9H75.9L72.3 -4.9L60.9 -11.3Q62 -12.3 63.7 -13.2Q65.3 -14.2 66.8 -14.6L63.2 -11.2Q64.3 -13.7 65.6 -17.5Q67 -21.3 68.3 -25.4Q69.6 -29.5 70.7 -33.2Q71.8 -36.9 72.4 -39.3ZM71.2 -39.3 76.1 -45.2 88.4 -36.3Q87.5 -35.2 85.1 -34.5Q82.7 -33.9 79.6 -33.8Q76.5 -33.6 73.7 -33.7L72.4 -39.3ZM58.9 -38.5Q58.8 -27.4 58.5 -17.4Q58.2 -7.4 56.9 1.7Q55.6 10.8 52.6 18.8Q49.6 26.9 44.1 33.8Q38.6 40.8 29.8 46.6L28.6 45.3Q35.6 36.8 39.2 27.3Q42.8 17.9 44.1 7.5Q45.4 -2.9 45.6 -14.5Q45.7 -26 45.7 -38.5ZM55.8 -24.2Q57.6 -13.1 61.2 -3.9Q64.8 5.4 70.1 12.7Q75.4 20 82.4 25.1Q89.3 30.2 97.9 32.8L97.7 33.9Q94.3 34.9 91.6 38.1Q88.9 41.3 87.7 45.9Q76.7 39.9 69.9 30.7Q63.2 21.5 59.6 8Q56 -5.5 54.5 -23.9ZM78.8 -11.8 85.7 -18.7 97.5 -8.3Q97 -7.5 96.1 -7.2Q95.2 -6.8 93.4 -6.6Q90 5.2 83.9 15.5Q77.7 25.8 67.4 33.7Q57.1 41.6 41.4 46.3L40.7 45.1Q52.2 39 60.2 30.2Q68.2 21.5 73 10.7Q77.9 0 80 -11.8ZM84 -11.8V-9H71L70.1 -11.8ZM76.5 -39.3V-36.6H37.8L36.9 -39.3ZM45.6 -20.3Q45.1 -19.4 43.7 -19Q42.2 -18.5 39.7 -19.5L42.8 -20.2Q40.3 -16.8 36.4 -12.7Q32.5 -8.7 27.8 -4.7Q23.1 -0.6 18.2 2.9Q13.3 6.4 9 8.7L8.9 7.5H15.4Q15 13.1 13.4 16.5Q11.9 19.8 9.7 20.8L3.5 5.8Q3.5 5.8 5.1 5.4Q6.6 5 7.5 4.3Q10.4 2.4 13.6 -1.6Q16.9 -5.6 20.1 -10.5Q23.3 -15.4 25.8 -20.2Q28.4 -25.1 29.6 -28.9ZM36.3 -40.2Q35.9 -39.2 34.5 -38.7Q33.1 -38.1 30.5 -38.8L33.8 -39.6Q31.6 -36.4 28.5 -32.8Q25.4 -29.2 21.7 -25.7Q18 -22.2 14.3 -19.3Q10.6 -16.4 7.3 -14.4L7.2 -15.6H13.9Q13.5 -10.1 12 -6.8Q10.6 -3.4 8.3 -2.5L2.1 -17.2Q2.1 -17.2 3.5 -17.6Q5 -18 5.8 -18.6Q7.5 -20.3 9.5 -23.7Q11.5 -27 13.4 -31.2Q15.3 -35.3 16.7 -39.4Q18.2 -43.5 18.8 -46.6ZM3 26.9Q6.1 26.5 12 25.3Q17.8 24.2 25 22.7Q32.2 21.2 39.5 19.4L39.7 20.3Q35.5 23.8 28.7 28.9Q21.9 34 11.9 40.4Q11.5 41.4 10.8 42.1Q10.1 42.9 9.1 43.1ZM6.3 5.9Q9.6 5.9 15.2 5.6Q20.8 5.3 27.9 4.9Q35 4.4 42.3 3.8V4.9Q37.8 7.3 29.5 11.2Q21.2 15 10.6 19ZM4.1 -17.2Q6.6 -17.2 11.1 -17.4Q15.7 -17.5 21.2 -17.9Q26.8 -18.2 32.5 -18.6L32.6 -17.6Q30.4 -16.2 26.9 -14Q23.3 -11.8 18.7 -9.2Q14.1 -6.7 8.8 -4.1Z"},"micro":{"金":"M23.1 -16.4H75.8V-4.9H23.1ZM12 4.8H87.3V16H12ZM7.1 34.3H92.6V45.7H7.1ZM42.8 -10.9H56.3V39.7H42.8ZM18.1 19 28.2 14.8Q30 17.2 31.8 20.1Q33.6 23 35.1 25.8Q36.6 28.6 37.3 30.9L26.5 35.6Q25.9 33.4 24.5 30.5Q23.2 27.6 21.5 24.6Q19.8 21.5 18.1 19ZM70.1 15 82 19.3Q79.2 23.8 76.3 28.2Q73.4 32.6 71 35.7L61.6 31.8Q63.1 29.5 64.7 26.6Q66.3 23.7 67.7 20.6Q69.1 17.6 70.1 15ZM54.4 -39.3Q57.7 -35.8 62.6 -32.3Q67.4 -28.8 73.2 -25.8Q78.9 -22.8 85.1 -20.3Q91.3 -17.8 97.4 -16.2Q96 -14.9 94.3 -12.9Q92.7 -10.9 91.2 -8.9Q89.7 -6.9 88.8 -5.2Q82.6 -7.3 76.4 -10.4Q70.3 -13.4 64.4 -17.2Q58.5 -21 53.3 -25.3Q48.1 -29.6 43.9 -34.2ZM48.2 -45.7 60 -40.5Q54.4 -31.8 46.8 -25Q39.2 -18.2 30 -13.2Q20.9 -8.2 11 -4.6Q9.7 -7.4 7.3 -10.6Q5 -13.8 2.6 -16.2Q11.9 -18.9 20.6 -23Q29.3 -27.1 36.4 -32.8Q43.6 -38.5 48.2 -45.7Z","帮":"M5.8 -39.5H53.3V-29.9H5.8ZM4.7 -12.6H53.2V-3.2H4.7ZM7.9 -25.9H50.4V-16.7H7.9ZM56.4 -42.2H83.9V-31.7H68.4V7.3H56.4ZM82 -42.2H84.4L86.4 -42.6L95.3 -37.7Q93.1 -34.1 90.3 -30Q87.6 -25.9 85 -22.5Q90.5 -18.8 92.6 -15.3Q94.6 -11.8 94.6 -8.7Q94.6 -4.9 93.3 -2.4Q92 0.1 89.1 1.9Q87.7 2.7 86 3.2Q84.4 3.8 82.7 3.9Q80.5 4.1 77.7 4.2Q74.9 4.2 72.1 4.1Q71.9 1.7 70.9 -1.3Q69.9 -4.3 68.4 -6.3Q70.9 -6.1 72.7 -6.1Q74.6 -6 76.3 -6Q77.3 -6.1 78.2 -6.2Q79.2 -6.4 79.9 -6.6Q81.9 -7.4 81.9 -9.9Q81.9 -12 79.8 -14.9Q77.7 -17.7 72.1 -20.9Q73.9 -23.8 75.7 -27.3Q77.6 -30.8 79.2 -34.1Q80.9 -37.4 82 -39.8ZM24.3 -46H37.1V-11.5Q37.1 -7.4 35.8 -3.7Q34.5 0.1 31.7 3.4Q29 6.7 24.6 9.4Q20.2 12.2 14 13.9Q12.6 11.9 10 9.3Q7.4 6.6 5.4 5Q10.3 4.1 13.9 2.3Q17.5 0.5 19.8 -1.9Q22.1 -4.2 23.2 -6.8Q24.3 -9.3 24.3 -11.6ZM42.9 3.3H56V46H42.9ZM13.7 10.8H80V21.9H26.4V40.8H13.7ZM74.7 10.8H87.5V29.4Q87.5 33.5 86.3 35.9Q85.1 38.3 82 39.6Q78.9 40.8 74.7 41Q70.4 41.3 65 41.3Q64.5 38.8 63.3 35.8Q62 32.8 60.8 30.6Q63.1 30.7 65.5 30.7Q67.9 30.8 69.9 30.8Q71.9 30.8 72.6 30.8Q73.7 30.7 74.2 30.4Q74.7 30.1 74.7 29.2Z","大":"M6.2 -19.9H93.6V-7H6.2ZM56.9 -14.7Q59.8 -3.6 65 6Q70.1 15.6 77.7 22.8Q85.4 30 95.8 34.2Q94.2 35.5 92.5 37.6Q90.7 39.7 89.1 42Q87.5 44.2 86.5 46Q75.2 40.7 67.1 32.3Q59 23.9 53.5 12.8Q48.1 1.7 44.3 -11.8ZM42.5 -46H56.3Q56.2 -38.4 55.8 -30Q55.5 -21.6 54.3 -13.1Q53.1 -4.6 50.5 3.8Q47.9 12.2 43.3 19.9Q38.6 27.6 31.4 34.2Q24.1 40.9 13.7 46Q12.2 43.4 9.6 40.4Q6.9 37.4 4.2 35.4Q14.2 30.9 20.9 25Q27.6 19.2 31.8 12.3Q36 5.5 38.2 -1.9Q40.5 -9.3 41.3 -16.9Q42.1 -24.5 42.3 -31.9Q42.5 -39.2 42.5 -46Z","毕":"M21.7 -34.6H47.3V-23.6H21.7ZM50.7 -45.6H63.4V-14Q63.4 -11.3 64.2 -10.6Q64.9 -9.9 67.9 -9.9Q68.5 -9.9 70 -9.9Q71.5 -9.9 73.3 -9.9Q75.1 -9.9 76.6 -9.9Q78.1 -9.9 78.9 -9.9Q80.6 -9.9 81.5 -10.6Q82.4 -11.4 82.8 -13.8Q83.3 -16.2 83.5 -20.7Q85.5 -19.3 88.8 -18Q92.1 -16.6 94.6 -16.1Q94 -9.4 92.4 -5.7Q90.8 -1.9 87.9 -0.4Q85 1.1 80.1 1.1Q79.2 1.1 77.8 1.1Q76.4 1.1 74.7 1.1Q73 1.1 71.3 1.1Q69.6 1.1 68.2 1.1Q66.8 1.1 66.1 1.1Q60 1.1 56.6 -0.2Q53.3 -1.6 52 -4.9Q50.7 -8.2 50.7 -13.9ZM84.5 -40.4 93 -30.4Q88 -28.3 82.5 -26.4Q76.9 -24.5 71.2 -22.9Q65.6 -21.3 60.3 -20Q59.9 -22 58.7 -24.8Q57.6 -27.5 56.6 -29.4Q61.5 -30.9 66.6 -32.7Q71.7 -34.5 76.3 -36.5Q80.9 -38.5 84.5 -40.4ZM43.2 1.7H55.8V45.6H43.2ZM5.1 12H94.9V23.2H5.1ZM12.4 4.2 11.6 -5.8 17 -9.5 47.6 -15.1Q47.5 -12.6 47.6 -9.3Q47.6 -6 47.9 -4Q37.5 -1.9 31 -0.5Q24.5 0.8 20.8 1.6Q17.1 2.5 15.3 3.1Q13.5 3.7 12.4 4.2ZM12.4 4.2Q12 2.8 11 0.8Q10 -1.2 8.8 -3.1Q7.7 -5 6.7 -6.1Q8.4 -7.3 10.4 -9.7Q12.4 -12 12.4 -15.5V-45.2H25.2V-7.8Q25.2 -7.8 23.9 -7Q22.6 -6.1 20.8 -4.8Q18.9 -3.5 17 -1.9Q15 -0.2 13.7 1.3Q12.4 2.9 12.4 4.2Z","业":"M5.7 30.9H94.3V43.3H5.7ZM30.9 -43.3H43.7V35.5H30.9ZM56.1 -43.3H69V36.2H56.1ZM82.2 -24 93.6 -18.6Q91.4 -12.3 88.8 -5.7Q86.1 0.8 83.4 6.8Q80.6 12.8 78.1 17.7L67.7 12.3Q70.3 7.7 73 1.5Q75.7 -4.6 78.1 -11.3Q80.6 -17.9 82.2 -24ZM6.9 -20.7 18.3 -24.2Q20.6 -18.4 23 -11.6Q25.4 -4.9 27.5 1.5Q29.7 7.8 30.9 12.6L18.4 17.1Q17.4 12.2 15.5 5.8Q13.5 -0.7 11.3 -7.7Q9.1 -14.7 6.9 -20.7Z","超":"M49.9 -42.6H88V-32.2H49.9ZM60.7 -38.5 72.4 -37.8Q71.2 -26.5 66.9 -18.8Q62.7 -11 55.3 -6.2Q54.4 -7.2 52.6 -8.6Q50.8 -10 48.9 -11.4Q47.1 -12.7 45.8 -13.4Q53 -17 56.5 -23.3Q60 -29.5 60.7 -38.5ZM81.5 -42.6H93.4Q93.4 -42.6 93.4 -41Q93.4 -39.4 93.3 -38.4Q93 -30.4 92.5 -25Q92 -19.7 91.3 -16.7Q90.6 -13.6 89.4 -12.2Q88 -10.5 86.3 -9.8Q84.7 -9.1 82.6 -8.7Q80.8 -8.5 77.9 -8.4Q75 -8.3 71.7 -8.4Q71.6 -10.9 70.7 -13.8Q69.9 -16.8 68.7 -18.9Q71.1 -18.7 73.2 -18.6Q75.2 -18.6 76.3 -18.6Q78.3 -18.6 79.2 -19.5Q79.8 -20.3 80.2 -22.6Q80.6 -24.9 80.9 -29.3Q81.3 -33.8 81.5 -41ZM7.7 -36.4H47V-25.6H7.7ZM5.4 -17.2H48.7V-6.2H5.4ZM28.5 3.9H47.4V14.7H28.5ZM21.8 -46.1H33.3V-11.4H21.8ZM23.8 -10.7H34.8V32.6H23.8ZM17.6 8.3Q19.5 16 22.6 20.7Q25.7 25.4 30.3 27.8Q34.8 30.2 40.8 31Q46.8 31.8 54.4 31.8Q56.4 31.8 59.7 31.8Q63 31.8 67 31.8Q71.1 31.8 75.4 31.8Q79.7 31.8 83.9 31.7Q88.1 31.7 91.6 31.6Q95.1 31.4 97.5 31.3Q96.5 32.7 95.5 34.9Q94.6 37.1 93.8 39.5Q93.1 41.8 92.7 43.7H85.7H54.4Q44.6 43.7 37.2 42.5Q29.7 41.3 24.3 37.8Q18.9 34.4 15.1 27.9Q11.2 21.4 8.6 10.9ZM8.3 -1.5 19.2 -0.8Q19.1 8.5 18.5 17.1Q18 25.8 16.5 33.1Q15.1 40.5 12.5 46.1Q11.5 45.3 9.7 44.2Q7.8 43.2 5.9 42.2Q3.9 41.3 2.5 40.7Q5 35.8 6.2 29.2Q7.4 22.5 7.8 14.7Q8.3 6.8 8.3 -1.5ZM63.9 5.1V16.2H78.6V5.1ZM52.3 -4.9H91.1V26.1H52.3Z","级":"M50.1 -35.1 62.4 -34.6Q61.6 -17 59.6 -1.8Q57.6 13.3 53.5 25.6Q49.4 37.8 42.4 46.7Q41.4 45.8 39.4 44.3Q37.4 42.8 35.2 41.4Q33 39.9 31.4 39.1Q38.4 31.5 42.3 20.3Q46.1 9.1 47.9 -4.9Q49.6 -19 50.1 -35.1ZM40.5 -40H79.3V-28.3H40.5ZM74.4 -15.1H85.6V-4.3H71.3ZM82.3 -15.1H84.6L86.7 -15.5L94.4 -12.5Q91.7 2.1 86.4 13.5Q81.1 25 73.9 33.2Q66.7 41.5 57.9 46.4Q57.1 45 55.5 43.2Q53.9 41.3 52.2 39.7Q50.5 38 49.1 37Q57.6 32.7 64.3 25.7Q71 18.7 75.6 9.1Q80.2 -0.5 82.3 -12.6ZM59.8 -9Q63 0.7 68.3 9.5Q73.6 18.2 81 25Q88.3 31.9 97.3 35.9Q96 37 94.4 38.8Q92.8 40.6 91.4 42.5Q90 44.4 89.2 46Q79.6 41 72 33.2Q64.4 25.5 58.8 15.5Q53.1 5.5 49.2 -6ZM73.5 -40H86.1Q84.7 -34 83.1 -27.5Q81.4 -20.9 79.7 -14.9Q78.1 -8.9 76.6 -4.3H64.4Q65.9 -9.1 67.6 -15.2Q69.3 -21.3 70.9 -27.7Q72.4 -34.2 73.5 -40ZM7.2 22.1Q6.9 20.9 6.3 19Q5.6 17 4.8 14.9Q4 12.8 3.4 11.3Q5.4 10.8 7.2 9.2Q9 7.6 11.4 4.8Q12.7 3.4 15.1 0.4Q17.5 -2.7 20.3 -7Q23.2 -11.4 26.2 -16.4Q29.1 -21.3 31.5 -26.4L41.5 -20.1Q36 -10.2 29 -0.7Q22 8.9 14.8 16.1V16.4Q14.8 16.4 13.7 17Q12.5 17.6 11 18.5Q9.4 19.3 8.3 20.3Q7.2 21.3 7.2 22.1ZM7.2 22.1 6 11.9 10.8 8.1 38.6 0.9Q38.5 3.3 38.7 6.4Q38.8 9.4 39.1 11.4Q29.7 14.1 23.9 15.9Q18 17.6 14.7 18.7Q11.5 19.8 9.8 20.6Q8.2 21.3 7.2 22.1ZM6.6 -2.9Q6.3 -4.1 5.6 -6.2Q4.9 -8.2 4.2 -10.4Q3.4 -12.6 2.7 -14.2Q4.3 -14.6 5.7 -16.1Q7.1 -17.6 8.7 -19.9Q9.5 -21.2 11 -23.8Q12.6 -26.5 14.4 -30.2Q16.3 -33.9 18.1 -38.2Q19.9 -42.5 21.2 -46.7L32.6 -41.3Q30.2 -35.6 27 -29.8Q23.8 -23.9 20.2 -18.6Q16.7 -13.3 13.1 -9V-8.8Q13.1 -8.8 12.1 -8.2Q11.1 -7.5 9.8 -6.6Q8.5 -5.6 7.6 -4.7Q6.6 -3.7 6.6 -2.9ZM6.6 -2.9 6.2 -11.6 11.2 -14.9 27.4 -16.1Q26.9 -13.8 26.6 -10.9Q26.2 -8 26.1 -6.1Q20.7 -5.6 17.3 -5.1Q13.8 -4.6 11.7 -4.3Q9.6 -3.9 8.5 -3.6Q7.3 -3.3 6.6 -2.9ZM4.9 29.8Q9.1 28.5 14.5 26.5Q19.9 24.5 26.1 22.1Q32.2 19.8 38.3 17.4L40.8 28Q32.3 31.8 23.7 35.5Q15 39.2 7.9 42.2Z"}};
+
+;
+/* grade-effects.js */
+(()=>{
+'use strict';
+// Defer vector construction until a matching grade is displayed.
+const labels=['大毕业','金帮大毕业','超级毕业','金帮超级毕业'];
+let paths;
+function outlines(){
+ return paths ||= Object.fromEntries(Object.entries(window.AtlasGradeGlyphs).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([c,d])=>[c,new Path2D(d)]))]));
+}
+const palettes=[
+ {light:'#edffff',mid:'#6287c9',dark:'#234675',ink:'#172459',glow:'#97c9ff',pale:'#ebfcff',hot:'#97d8ff',shade:'#aebffd'},
+ {light:'#ffe3b7',mid:'#d86368',dark:'#86324f',ink:'#391d3a',glow:'#ffa585',pale:'#fff7c9',hot:'#ffccaa',shade:'#ff9a97'},
+ {light:'#c1ffff',mid:'#8073fa',dark:'#392398',ink:'#140f4b',glow:'#6ef6ff',pale:'#c2ffff',hot:'#d0deff',shade:'#faaaff'},
+ {light:'#fff69b',mid:'#e47714',dark:'#8b330b',ink:'#3c1736',glow:'#ffba23',pale:'#fffbd7',hot:'#ffe275',shade:'#ffb02a'}
+];
+function metrics(n,i,small){
+ const step=small?103:[105,105,105,106][i];
+ const L=(n-1)*step+100;
+ const left=(small?[0,0,66,62]:[0,0,92,79])[i];
+ const right=i<2?(small?64:73):left;
+ return {step,L,left,span:L+left+right};
+}
+function paint(g,label,i,x,y,w,h,phase=-1,small=false){
+ const silver=i===0,rose=i===1,ice=i===2,royal=i===3,superior=i>=2;
+ const {step,L,left,span}=metrics(label.length,i,small),mid=L*.5;
+ const s=Math.min(h/100,w/span),p=palettes[i],glint=phase>=0&&phase<1;
+ g.save();g.translate(x+left*s,y);g.scale(s,s);g.lineJoin='round';g.lineCap='round';
+ const path=d=>typeof d==='string'?new Path2D(d):d;
+ const line=(d,c,t=1)=>{g.strokeStyle=c;g.lineWidth=t;g.stroke(path(d))};
+ const fill=(d,c)=>{g.fillStyle=c;g.fill(path(d))};
+ const linear=(x0,y0,x1,y1,points)=>{
+   const a=g.createLinearGradient(x0,y0,x1,y1);
+   points.forEach(([v,c])=>a.addColorStop(v,c));return a
+ };
+ const vertical=points=>linear(0,-46,0,46,points);
+ function dot(a,b,r,color){g.beginPath();g.arc(a,b,r,0,7);g.fillStyle=color;g.fill()}
+ function halo(a,b,r,color){
+   const q=g.createRadialGradient(a,b,0,a,b,r);
+   q.addColorStop(0,color+'e9');q.addColorStop(.28,color+'6e');q.addColorStop(1,color+'00');
+   g.fillStyle=q;g.fillRect(a-r,b-r,r*2,r*2)
+ }
+ function shine(a,b,r,c=p.light,ratio=.71){
+   if(glint)r*=1+.42*Math.sin(phase*6.28+a*.08);
+   g.save();g.translate(a,b);g.scale(r*ratio/10,r/10);
+   halo(0,0,18,c);
+   fill('M0 -12 Q1 -1 12 0 Q1 .8 0 12 Q-1 1 -12 0 Q-1 -1 0 -12','#fffff9');
+   g.restore()
+ }
+ function gem(a,b,r,colors=[p.light,p.glow,p.mid],rim=''){
+   g.save();g.translate(a,b);g.scale(r/10,r/10);
+   const d='M0 -12 9 0 0 12 -9 0Z';
+   if(rim)line(d,rim,3);
+   fill(d,colors[1]);fill('M0 -12L-9 0H0Z','#fffffa');fill('M0 -12L9 0H0Z',colors[0]);
+   fill('M-9 0L0 12V0Z',colors[2]);fill('M0 -6L4 0 0 5 -4 0Z',colors[0]);g.restore()
+ }
+ function reflect(f){
+   for(const sign of [1,-1]){g.save();g.translate(sign===1?0:L,0);g.scale(sign,1);f();g.restore()}
+ }
+ const ruby=['#ffb088','#ed4967','#921d43'],aqua=['#d8ffff','#47d5ff','#7853e9'];
+ const glyphs=outlines();
+ const word=new Path2D();
+ [...label].forEach((ch,k)=>{
+   const font=small?'micro':royal?'serif':'sans';
+   word.addPath(glyphs[font][ch],new DOMMatrix([1,0,0,1,k*step,0]));
+ });
+ const base=vertical([
+  [[0,'#deeeff'],[.18,'#ffffff'],[.43,'#cdf7ff'],[.535,'#aedfff'],[.55,'#8ea5f0'],[.82,'#bee7ff'],[1,'#effbff']],
+  [[0,'#fff4d0'],[.31,'#fff7dc'],[.52,'#ffd2a2'],[.545,'#ff8574'],[.82,'#ffbc8d'],[1,'#fff2c2']],
+  [[0,'#ffffff'],[1,'#6cdaff']],
+  [[0,'#fffad0'],[.16,'#fffef1'],[.30,'#fff482'],[.53,'#ffcd39'],[.545,'#ff9c0b'],[.78,'#ffcc37'],[1,'#fff7a0']]
+ ][i]);
+ const prism=linear(0,0,L,0,[[0,'#fab3ff'],[.18,'#bda3ff'],[.32,'#8aefff'],[.47,'#9affe9'],[.61,'#92c7ff'],[.72,'#d1abff'],[.87,'#ffb4ec'],[1,'#ffdfa9']]);
+ function contour(c,t,dy=0){g.save();g.translate(0,dy);line(word,c,t);g.restore()}
+ if(small){
+  if(superior){
+    g.save();g.shadowColor=p.glow+'86';g.shadowBlur=13*g.getTransform().a;contour(p.ink,6,4);g.restore()
+  }
+  contour(p.ink,8,4);
+  fill(word,vertical([[0,p.pale],[.48,p.hot],[.62,superior?p.shade:p.hot],[1,superior?p.hot:p.shade]]))
+ }else{
+  const edge=vertical([[0,'#ffffff'],[.31,p.light],[.84,p.shade],[1,p.light]]);
+  g.save();g.shadowColor=p.glow+(superior?'a8':'59');g.shadowBlur=(superior?20:13)*g.getTransform().a;
+  contour(p.ink,royal?10:11,4);g.restore();
+  contour(p.ink,royal?8:10);
+  contour(edge,royal?7:8,4);
+  contour(p.dark,royal?6:7,4);
+  contour(p.mid,royal?4.5:6,2);
+  contour(p.dark,royal?3.8:5,.7);
+  contour(edge,royal?2.35:2.75);
+  fill(word,ice?prism:base);
+ }
+ g.save();g.clip(word);
+ if(!small){
+  if(ice){
+   g.fillStyle=vertical([[0,'#ffffffed'],[.36,'#ffffff70'],[.515,'#ffffff26'],[.53,'#4158c53d'],[.84,'#6268e826'],[1,'#ffffff6e']]);g.fillRect(-2,-55,L+5,110);
+   for(let j=-38;j<L+100;j+=105){
+    fill('M'+j+' 55 l68 -110 h35 Z','#ffffff6e');
+    fill('M'+(j+7)+' 55 l75 -56 -10 56Z','#4e60e92e');
+    fill('M'+(j+10)+' 55 l66 -81 -9 31Z','#ffffffe0')
+   }
+  }else for(let j=-20;j<L+100;j+=royal?184:162){
+    fill('M'+j+' 55 l60 -108 h26 l-56 108Z','#ffffe544');
+    fill('M'+(j+33)+' 55 l60 -108 h5 l-60 108Z','#ffffed5a')
+  }
+ }
+ if(glint){
+  const q=(L+250)*phase-125;
+  g.fillStyle=linear(q-74,-32,q+46,32,[[0,'#ffffff00'],[.38,'#ffffff36'],[.54,'#fffffffc'],[.77,'#ffffff44'],[1,'#ffffff00']]);
+  g.fillRect(-20,-55,L+50,110)
+ }
+ g.restore();
+
+ // Every ornament is aligned to the same horizontal guide in glyph space.
+ if(!small){
+  const rule=61,space=superior?30:19,end=superior?-8:0;
+  const metal=linear(end,0,L-end,0,[[0,p.glow+'22'],[.21,p.glow],[.46,p.light],[.5,'#fff'],[.54,p.light],[.79,p.glow],[1,p.glow+'22']]);
+  const d='M'+end+' '+rule+'H'+(mid-space)+' M'+(mid+space)+' '+rule+'H'+(L-end);
+  line(d,p.ink+'75',3.4);line(d,metal,superior?2.4:2);
+  if(!superior){
+    gem(mid,rule,5.8);dot(mid-13,rule,1.9,p.light);dot(mid+13,rule,1.9,p.light)
+  }else{
+    for(const j of [-1,1]){
+      gem(mid+j*16,rule,4.4);dot(mid+j*24,rule,1.7,p.light)
+    }
+    halo(mid,rule,18,p.glow);
+    gem(mid,rule,8.2,ice?aqua:ruby,p.light);
+    shine(mid*.57,rule,4.7,p.light,1.8);
+    shine(L-mid*.56,rule,4.7,p.light,1.8)
+  }
+ }
+ function crown(a,b,scale){
+  g.save();g.translate(a,b);g.scale(scale,scale);
+  const shape='M-33 -15L-15 -2 0 -27 15 -2 33 -15 24 14 -24 14Z';
+  line(shape,p.ink,5);
+  fill(shape,linear(0,-23,0,15,[[0,'#ffffe5'],[.47,p.light],[1,p.mid]]));
+  fill('M-33 -15L-10 13H-24ZM33 -15L10 13H24Z',p.mid);
+  fill('M0 -26L11 12H0Z',p.glow);line(shape,p.light,2.8);
+  line('M-22 20H22',p.dark,9);line('M-22 20H22',p.light,5);
+  for(const [u,v,r] of [[0,-27,4.4],[-33,-15,3.7],[33,-15,3.7]])dot(u,v,r,p.light);
+  if(!small)gem(0,3,7.3,ruby,p.light);
+  g.restore()
+ }
+ if(silver){
+   g.save();g.translate(L+34,-10);g.scale(.93,.93);
+   const moon='M6 -29 A30 30 0 1 0 29 9 A24 24 0 0 1 6 -29Z';
+   line(moon,p.ink,5);fill(moon,linear(0,-29,0,29,[[0,'#f2ffff'],[.34,'#ffffff'],[.68,'#90d4fc'],[1,'#8e9bec']]));line(moon,p.light,2.2);
+   shine(17,-12,13,'#baffff');if(!small)dot(31,-26,2,'#f9feff');
+   g.restore()
+ }
+ if(rose)crown(L+36,-10,small?.76:.9);
+ if(ice){
+  if(small)reflect(()=>{
+    fill('M-64 -41L-23 -26 -7 9 -41 -8Z','#b3f6ff');
+    fill('M-64 -41L-7 9 -23 -26Z','#baa5ff');
+    fill('M-52 -4L-21 7 -7 25 -36 16Z','#e4fcff');
+    fill('M-37 24L-17 27 -8 42 -29 37Z','#a0ceff');
+    gem(-15,-11,12,aqua,'#ffffff');shine(-53,-34,10);shine(-22,38,5)
+  });
+  else reflect(()=>{
+    // Three cut-crystal plumes and a central kite.
+    const cut=(d,s1,s2,a,b)=>{
+      line(d,'#25247f',4);
+      fill(d,linear(-74,-31,-15,38,[[0,'#fcf7ff'],[.29,a],[.62,b],[1,'#6854f5']]));
+      fill(s1,'#ffffff9e');fill(s2,'#6555eb73');line(d,'#d9fdff',1.8)
+    };
+    halo(-24,0,58,'#758aff');
+    cut('M-12 13L-56 -10 -83 -43 -43 -34 -22 -23Z','M-83 -43L-12 13 -43 -34Z','M-43 -34L-12 13 -22 -23Z','#bda0ff','#92feff');
+    cut('M-14 28L-53 17 -71 -4 -31 4Z','M-71 -4L-14 28 -31 4Z','M-54 10L-14 28 -53 17Z','#b3ffff','#98aaff');
+    cut('M-12 44L-41 39 -54 24 -23 29Z','M-54 24L-12 44 -23 29Z','M-41 39L-12 44 -36 38Z','#e7b5ff','#94b2ff');
+    gem(-20,-6,17,aqua,'#fbfbff');gem(-25,-40,6.5,['#ffffff','#f7aaff','#a691ff']);
+    gem(-66,34,4.6);shine(-77,-40,10);shine(-18,-23,6.8);
+    dot(-57,-50,2,p.light);dot(-44,51,1.9,p.light)
+  })
+ }
+ if(royal){
+  reflect(()=>{
+    g.save();g.translate(small?-4:-6,0);g.scale(small?.765:1,small?.94:1);
+    const gold=linear(-67,-42,-4,48,[[0,'#fffde4'],[.27,'#ffda52'],[.52,'#ffd32e'],[.77,'#ffc552'],[1,'#fff5b3']]);
+    const stem='M-1 50Q-53 37 -45 -33';
+    line(stem,p.dark,5.2);line(stem,gold,3.2);
+    const leaf=(px,py,ang,sc)=>{
+      g.save();g.translate(px,py);g.rotate(ang);g.scale(sc,sc);
+      const d='M0 0Q-14 -9 0 -29 Q13 -13 0 0Z';
+      line(d,'#9b460e',1.65);fill(d,gold);
+      fill('M0 0Q-14 -9 0 -29Z','#fff8a9');fill('M0 0Q12 -13 0 -29Z','#f99a0d88');
+      line(d,'#ffe88e',1.15);g.restore()
+    };
+    leaf(-45,-25,.02,1.04);
+    for(const [px,py,a] of [[-45,-8,-.21],[-43,9,-.43],[-37,24,-.7],[-27,37,-.97],[-14,46,-1.25]]){
+      leaf(px,py,a-.65,1.04);leaf(px,py,a+.76,.85)
+    }
+    g.restore();
+    if(small)shine(-40,-43,9);else{gem(-20,-38,6.6);shine(-49,-45,9);shine(-55,30,7);dot(-64,-37,2.2,p.light);dot(-28,53,1.8,p.light)}
+  });
+  if(small){crown(mid,-64,.65)}else{
+    halo(mid,-64,40,'#ee961d');
+    crown(mid,-69,.76);
+    reflect(()=>{
+     const a=mid-32;gem(a,-63,4.6);
+     dot(a-11,-63,1.7,p.light);
+     shine(a-19,-61,4.2)
+    })
+  }
+ }
+ if(small){
+   line('M-1 60H'+(mid-16)+' M'+(mid+16)+' 60H'+(L+1),linear(0,0,L,0,[[0,p.light+'15'],[.4,p.light+'ed'],[.6,p.light+'ed'],[1,p.light+'15']]),superior?4:3.3);
+   gem(mid,60,superior?8:6.5);if(superior)shine(19,-42,9)
+ }
+ if(!small){
+  const pts=superior?[[9,-39,11],[L*.25,33,7.4],[L*.65,-39,9],[L-5,25,8.5]]:[[22,-42,10],[L*.48,32,6.7],[L-9,-44,9.6]];
+  for(const pt of pts)shine(...pt);
+  if(royal)shine(mid,-91,8.8)
+ }
+ g.restore()
+}
+
+function supported(){
+ return window.AtlasGradeGlyphs && typeof DOMMatrix==='function' &&
+  typeof Path2D==='function' && typeof Path2D.prototype.addPath==='function';
+}
+// Draw into a separate transparent surface, so an older browser can safely
+// fall back to the ordinary label without disturbing the rest of the report.
+function share(g,label,available){
+ const i=labels.indexOf(label);
+ if(i<0||!supported())return false;
+ try{
+  const canvas=document.createElement('canvas');
+  const scale=g.getTransform().a;
+  canvas.width=600*scale;canvas.height=158*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:85);
+  g.drawImage(canvas,55,210,600,158);
+  return true;
+ }catch{return false}
+}
+let lastGrade='';
+function decorate(host,label){
+ const i=labels.indexOf(label),node=host.firstChild;
+ const changed=lastGrade!==label;
+ lastGrade=label;
+ if(i<0||!supported()||node?.nodeType!==3||!node.data.startsWith(label))return;
+ try{
+  const wrap=document.createElement('span'),text=document.createElement('span');
+  const canvas=document.createElement('canvas');
+  wrap.className='rt-lettering';
+  text.textContent=label;
+  canvas.setAttribute('aria-hidden','true');
+  // Same proportions as the badge in the approved phone preview.
+  const width=17*(label.length+(i>=2?1.80:1.10)),height=31;
+  canvas.width=Math.ceil(width*3);canvas.height=height*3;
+  wrap.style.width=(width/17)+'em';
+  const ctx=canvas.getContext('2d');
+  ctx.scale(3,3);
+  const draw=(phase=-1)=>{
+   ctx.clearRect(0,0,width+1,height);
+   paint(ctx,label,i,0,height/2,width,19,phase,true);
+  };
+  draw();
+  wrap.append(text,canvas);
+  node.replaceWith(wrap,node.data.slice(label.length));
+  if(changed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const start=performance.now();
+   const shine=t=>{
+    if(!canvas.isConnected)return;
+    const phase=(t-start)/1080;
+    if(phase>=1){draw();return}
+    draw(Math.max(0,phase));requestAnimationFrame(shine);
+   };
+   requestAnimationFrame(shine);
+  }
+ }catch{/* Keep the text and the jump control usable without canvas. */}
+}
+window.AtlasGradeEffects={decorate,share};
 })();
 
 ;
@@ -2367,8 +2800,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     rect(33,367,1014,167,shade,42);
     rect(33,466,1014,69,shade);
     for(const x of divide)rect(x,409,2,84,c.rule);
-    center(d.period+'总能量',positions[0],y,27,c.quiet,680);
-    center(num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
+    const triggers=d.primary==='skills';
+    center(d.period+(triggers?'技能发动次数':'总能量'),positions[0],y,27,c.quiet,680,pair?296:397);
+    center(triggers?num(d.skillCount,2)+' 次':num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
     keys.forEach((key,index)=>{
       const row=d.ranks[key],x=positions[index+1];
       const title=rankName(key)+(d.tier?' · 同种档位':' · 同种排名');
@@ -2452,18 +2886,20 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const {center,rect,g}=ctx,r=d.r;
     const y=foods.length?1226:1256;
     rect(66,1180,948,foods.length?166:157,c.tint,27);
-    const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],['技能发动数',num(d.skillCount,2),'次']];
+    // Swap the two values so each is shown once, even when the ranks change.
+    const other=d.primary==='skills'?['总能量',num(r.total),'']:['技能发动数',num(d.skillCount,2),'次'];
+    const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],other];
     cells.forEach(([label,value,unit],i)=>{
       const x=[224,540,856][i];
       if(i)rect(x-159,y-(foods.length?19:38),2,foods.length?38:76,c.rule);
-      const sz=foods.length?36:46,w=foods.length?125:217;
+      const sz=foods.length?36:46,w=foods.length?(unit?125:158):217;
       g.font='850 '+sz+'px "Nunito","Segoe UI",sans-serif';
       const n=Math.min(w,g.measureText(value).width);
-      const left=x-(n+(foods.length?148:37))/2;
+      const left=x-(n+(foods.length?119:0)+(unit?(foods.length?29:37):0))/2;
       center(label,foods.length?left+51:x,foods.length?y:y-28,26,c.quiet,660,109);
       const start=foods.length?left+119:left;
       ctx.text(value,start,foods.length?y:y+27,sz,c.ink,850,w);
-      ctx.text(unit,start+n+7,foods.length?y+2:y+31,23,c.quiet,630);
+      if(unit)ctx.text(unit,start+n+7,foods.length?y+2:y+31,23,c.quiet,630);
     });
     if(foods.length)foodGrid(ctx,c,foods,icons,1297,true);
   }
@@ -2479,7 +2915,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const available=provisional?442:570;
     const font=Math.min(message?66:78,available/Math.max(1,g.grade.length));
     const gradeY=message?267:290;
-    text(g.grade,65,gradeY,font,c.accent,900,available);
+    if(message || !window.AtlasGradeEffects?.share(ctx.g,g.grade,available)){
+      text(g.grade,65,gradeY,font,c.accent,900,available);
+    }
     if(message)text(message,70,326,24,'#fff',650,608);
     if(provisional){rect(523,gradeY-23,95,46,'#fff2c031',14);center('试算',570,gradeY+1,25,'#fff8cc',700);}
     faceIn(hero,827,183,134,gradient(850,70,797,350,['#fffce8','#ffe5aa']),true,true);
@@ -2617,7 +3055,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       }
       if(request!==id)return;
       release();
-      const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+'.png';
+      const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+(task.payload.primary==='skills'?'-技能发动次数':'')+'.png';
       url=URL.createObjectURL(blob);const d=task.payload,counts=task.team?d.v.data.totals:d.r,n=task.team?d.v.n:1;
       img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(task.team?counts.skills*n:d.skillCount,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
       save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
@@ -2636,6 +3074,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
     }
   }
+  const primaryPickers=[$('primary-total'),$('primary-skills')];
   const rankPickers=[$('rank-1'),$('rank-2')];
   function showRankPickers(d){
     const {options,slots}=d.ranking;
@@ -2655,6 +3094,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     active=task;
     $('heading').textContent=task.team?'分享队伍分析':'分享个体评价';
     const d=task.payload;
+    $('primary').hidden=!!task.team||d.c.hours===3;
+    if(!$('primary').hidden)for(const button of primaryPickers){
+      button.setAttribute('aria-pressed',String(button.value===d.primary));
+    }
     $('ranks').hidden=!!task.team;
     if(!task.team)showRankPickers(d);
     const showBag=!task.team&&AtlasEval.canFullBag(d.p)&&d.c.hours!==3;
@@ -2682,15 +3125,20 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       if(e.name!=='AbortError')$('note').textContent='此设备无法直接分享，请先下载图片。';
     }
   };
-  function solo(source,fullBag=source.c.fullBag,selection){
+  function solo(source,fullBag=source.c.fullBag,selection,primary='total'){
     const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
+    d.primary=primary==='skills'&&d.c.hours!==3?'skills':'total';
     present({source,title:'眠岛手记-'+d.p.name+'-Lv.'+d.c.level+'-'+d.g.grade+'-'+d.period+(d.r.fullBag?'-全天满包':''),payload:d});
   }
+  for(const button of primaryPickers)button.onclick=()=>{
+    if(!active?.source||active.payload.c.hours===3||button.value===active.payload.primary)return;
+    present({...active,payload:{...active.payload,primary:button.value}});
+  };
   $('ranks').onchange=()=>{
-    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value));
+    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value),active.payload.primary);
   };
   $('bag').onclick=()=>{
-    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots);
+    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots,active.payload.primary);
   };
   window.AtlasGradeArt={
     open:solo,
@@ -2760,18 +3208,40 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const group=key=>get(key).closest('.rt-section');
     const helpers=root.querySelector('.rs-helper-row');
     // Group the actual build together before the shared day assumptions.
-    helpers.before(group('subskills'),group('food'));
+    helpers.closest('.rt-conditions').before(group('subskills'),group('food'));
     helpers.insertAdjacentHTML('beforebegin','<h4 class="rt-routine">'+glyph('clock')+'帮忙与收取</h4>');
     mark(form.querySelector('.rt-top h3'),'adjust');
     mark(get('reset'),'undo');
     mark(get('copy'),'copy');
     mark(get('title'),'compass');
     mark(form.querySelector('label[for="rt-level"]'),'level');
+    get('nature').closest('.rt-row').insertAdjacentHTML('afterend',
+      '<div class="rt-row rt-nature rt-current-skill">'+
+      '<div><label for="rt-skill-level">当前主技能等级</label>'+
+      '<small id="rt-skill-note" aria-live="polite"></small></div>'+
+      '<select id="rt-skill-level" name="atlas-rt-skill-level" aria-describedby="rt-skill-note"></select></div>');
     mark(group('subskills').querySelector('h4'),'spark');
     mark(group('food').querySelector('h4'),'leaf');
     mark(form.querySelector('#rs-quick summary'),'grid');
   }
   function presentResults(results){
+    const parts=[['.gv-verdict','判定','badge'],['#sr-matrix','排名','chart'],['.rt-output','产能','bolt']];
+    const bar=document.createElement('div');
+    bar.className='rt-report-nav';
+    bar.innerHTML='<h3>'+glyph('layers')+'分析结果</h3>';
+    for(const [selector,name,icon] of parts){
+      const card=results.querySelector(selector);
+      card.tabIndex=-1;
+      const button=document.createElement('button');
+      button.type='button';
+      button.innerHTML=glyph(icon)+name;
+      button.onclick=()=>{
+        card.focus({preventScroll:true});
+        card.scrollIntoView({block:'start'});
+      };
+      bar.append(button);
+    }
+    results.prepend(bar);
     const identity=results.querySelector('.gv-why h3');
     identity.innerHTML=glyph('badge')+'毕业判定 <small>'+AtlasGradeView.current.kind+'</small>';
     mark(results.querySelector('#sr-matrix h3'),'chart');
@@ -2809,8 +3279,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     '</select><span></span></div>').join('');
 
   get('presets').closest('.rt-row').insertAdjacentHTML('afterend',
-    '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">'+
-    '<details id="rt-pace"><summary></summary><div></div></details>');
+    '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">');
+  root.querySelector('.rt-profile').insertAdjacentHTML('beforeend',
+    '<div class="rt-pace-box"><strong>'+glyph('clock')+'帮忙间隔预览</strong>'+
+    '<details id="rt-pace"><summary aria-label="查看面板与实际帮忙间隔详情"></summary><div></div></details></div>');
   const dial=get('level-dial');
   // Keep dragging smooth on mobile: commit a comparison only on release.
   const paintDial=()=>dial.style.setProperty('--rt-step',100*(dial.value-1)/99+'%');
@@ -2929,6 +3401,41 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       const list = choices.map(([id,qty],j)=>btn('food',i+'-'+j,foodImg(id)+'<span>'+(foods[id]||'随机食材')+'</span><b>×'+qty+'</b>',false)).join('');
       return '<div class="rt-food-row"><span>Lv.'+level+'</span><div>'+list+'</div></div>';
     }).join('');
+  }
+  function renderSkillLevel(r) {
+    const field=get('skill-level');
+    const cap=engine.skillCap(p,config.skillId);
+    const extra=engine.skillBonus(config.level,config.subskills);
+    const shown=Math.min(cap,config.skillLevel+extra);
+    const min=Math.min(cap,1+extra);
+    const range=min+'-'+cap;
+    if(field.dataset.range!==range){
+      field.innerHTML=Array.from({length:cap},(_,i)=>{
+        const lv=i+1;
+        return '<option value="'+lv+'"'+(lv<min?' disabled':'')+'>Lv.'+lv+(lv===cap?'（满级）':'')+'</option>';
+      }).join('');
+      field.dataset.range=range;
+    }
+    field.value=shown;
+    const notes=[r.skillName||p.skill];
+    if(extra)notes.push((config.skillLevel+extra>cap?'上限 Lv.'+cap:'基础 Lv.'+config.skillLevel)+'，副技能 +'+extra);
+    if(config.hours===3||r.fullBag)notes.push('当前模式不发动');
+    else if(r.skillLevel>shown)notes.push('EX 发动 Lv.'+r.skillLevel);
+    get('skill-note').textContent=notes.join(' · ');
+  }
+  function setSkillLevel(shown) {
+    const cap=engine.skillCap(p,config.skillId);
+    const {base,extra,valid}=engine.skillBase(config.level,shown,config.subskills,cap);
+    if(!valid||shown===Math.min(cap,config.skillLevel+extra)){
+      get('skill-level').value=Math.min(cap,config.skillLevel+extra);
+      return;
+    }
+    // As for scans, a low level can mean the evolved form was caught directly.
+    const previous=config.evolutions;
+    config.evolutions=Math.min(previous,base-1);
+    config.skillLevel=base;
+    update();
+    if(config.evolutions!==previous)get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
   }
   function renderChoices() {
     let active=0;
@@ -3182,6 +3689,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   }
   function renderResult() {
     const r=engine.percentile(p,config);
+    renderSkillLevel(r);
     const results=get('results');
     get('share').disabled=!r.valid;
     if (!r.valid) {
@@ -3200,6 +3708,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
     const banner=get('grade');
     banner.innerHTML=view.header;
+    window.AtlasGradeEffects?.decorate(banner.querySelector('.gv-title b'),AtlasGradeView.current.g.grade);
     banner.querySelector('.gv-title b').insertAdjacentHTML('beforeend',
       '<span class="rt-jump">看结果'+glyph('down')+'</span>');
     banner.querySelector('.gv-title').insertAdjacentHTML('beforeend',
@@ -3318,6 +3827,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
   });
   function edit(el, commit) {
+    if(el===get('skill-level'))return setSkillLevel(Number(el.value));
     const {key,sub}=el.dataset;
     if (sub!==undefined) config.subskills[Number(sub)]=el.value;
     else if (key) {
