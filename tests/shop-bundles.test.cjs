@@ -75,3 +75,27 @@ test('免费包、各地区定价的搭售包、睡眠点数与未知价格分�
   assert.equal(sample('免费').items[0].qty,1000);
   assert.equal(sample('免费').items[1].qty,null);
 });
+
+test('新年 2027 两期和新月日 vol.21 的上架时间、价格、限购与完整内容',()=>{
+  for(const [parent,start,end,prices,sizes] of [
+    ['n472178653577347077','2026-12-27 12:00','2027-01-13 11:59',[600,2000,5000],[5,6,7]],
+    ['n472178653577347077','2027-01-04 12:00','2027-01-13 11:59',[250,1200,3000],[2,7,8]],
+    ['n472189004586942465','2027-01-06 12:00','2027-01-11 11:59',[1200],[4]]
+  ]){
+    const group=offers.filter(o=>o.parentId===parent&&o.startAt===start).sort((a,b)=>a.price-b.price);
+    assert.equal(group.length,prices.length);
+    group.forEach((o,i)=>{
+      assert.equal(o.zone,'北京时间');
+      assert.equal(o.endAt,end);
+      assert.equal(o.price,prices[i]);
+      assert.equal(o.limit,o.price===600?'限购 3 次':'限购 1 次');
+      assert.equal(o.items.length,sizes[i]);
+      assert.ok(data.rows.find(r=>r.id===parent).bundles.includes(o.eventId));
+    });
+    const last=group[group.length-1];
+    const qty=name=>last.items.find(item=>item.name===name).qty;
+    if(last.price===5000){assert.equal(qty('副技能种子'),1);assert.equal(qty('超级沙布蕾'),25);}
+    if(last.price===3000){assert.equal(qty('幸运熏香'),3);assert.equal(qty('小锻匠的熏香'),1);}
+    if(last.price===1200){assert.equal(qty('宝可沙布蕾'),10);assert.equal(qty('友好熏香'),3);}
+  }
+});

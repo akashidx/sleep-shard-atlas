@@ -2061,15 +2061,24 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
     const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
-    const r=E.evaluate(p,c),ranks=E.ranks(p,c);
-    const baseline=E.evaluate(p,{...c,hb:0,subskills:emptySkills(),nature:'neutral'});
+    const r=E.evaluate(p,c);
+    const neutral={hb:0,subskills:emptySkills(),nature:'neutral'};
+    const baseline=E.evaluate(p,{...c,...neutral});
     const normal=r.fullBag?E.evaluate(p,{...c,fullBag:false}):null;
-    return {...view,c,r,ranks,normal,bonuses:abilityBonuses(r,baseline),island:E.maps[c.map]?.name||'本系喜好岛'};
+    // Only the exported trigger projection ignores inventory and stored-skill caps.
+    // Compare the same scenario for the individual, neutral reference and cohort.
+    const projected=r.instant||c.hours===3?r:E.evaluate(p,{...c,instant:true,fullBag:false});
+    const reference=projected===r?baseline:E.evaluate(p,{...projected.config,...neutral});
+    const ranks=E.ranks(p,c,view.g.kind==='food'?['total','foodEnergy']:['total']);
+    if(view.g.kind==='skill'&&c.hours!==3)ranks.skills=E.ranks(p,projected.config,['skills']).skills;
+    const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
+    return {...view,c,r,ranks,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
   }
-  function abilityBonuses(r,base){
+  function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
     return [['总能量',gain('total')],['帮忙速度',delta((base.interval/r.interval-1)*100)],['树果能量',gain('berryEnergy')],['食材能量',gain('foodEnergy')],
-      ['技能发动率',gain('skillRate')],['食材发现率',gain('foodRate')],['技能次数',gain('skills')],['携带上限',gain('carry')]];
+      projection?['技能发动数',projection.base?delta(100*(projection.count/projection.base-1)):'—']:['技能发动率',gain('skillRate')],
+      ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
   function render(p,c,r){
     const g=r.graduation||AtlasGraduation.evaluate(p,c);
@@ -2343,16 +2352,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       ctx.text(value,left+size+6,midY+1,font,c.ink,800,step-size-16);
     });
   }
-  // A share card follows the training role even when another metric is open
-  // in the editor. Whistles cannot trigger a main skill.
-  function shareRanks(kind,hours){
-    if(kind==='food')return ['total','foodEnergy'];
-    if(kind==='skill'&&hours!==3)return ['total','skillRate'];
-    return ['total'];
-  }
   function headline(ctx,c,d){
     const {rect,center,text,g,gradient}=ctx;
-    const keys=shareRanks(d.g.kind,d.c.hours),pair=keys.length>1;
+    const keys=Object.keys(d.ranks),pair=keys.length>1;
     const positions=pair?[208,544,876]:[287,785];
     const divide=pair?[383,708]:[540];
     const y=420;
@@ -2365,7 +2367,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     center(num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
     keys.forEach((key,index)=>{
       const row=d.ranks[key],x=positions[index+1];
-      const title=labels[key]+(d.tier?' · 同种档位':' · 同种排名');
+      const title=(key==='skills'?'技能发动数':labels[key])+(d.tier?' · 同种档位':' · 同种排名');
       center(title,x,y,26,c.quiet,680,pair?286:405);
       if(row.rank==null){
         center('全体并列',x,y+58,38,c.ink,800);
@@ -2391,7 +2393,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const {nature,skills,c:cfg,r}=d;
     text('性格',80,591,28,c.quiet,650);
     text(nature.id==='neutral'?'未指定':nature.name,168,590,38,c.ink,840,189);
-    const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:'技能发动率',E:'经验获取'};
+    const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:'技能发动数',E:'经验获取'};
     if(nature.up){
       for(const [x,up] of [[403,true],[716,false]]){
         const key=up?nature.up:nature.down;
@@ -2423,6 +2425,8 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const {c:cfg,r,normal}=d;
     const hb=cfg.hb+Number(r.active.includes('helperBonus'));
     text(r.fullBag?'全天满包对比':'能力加成',80,927,33,c.ink,830);
+    const note=cfg.hours===3?'帮手哨不发动技能':r.fullBag?'发动数按无限持有，未计入满包能量':'发动数按无限持有';
+    text(note,r.fullBag?302:240,928,23,c.quiet,630,510);
     if(hb){
       star(849,927,13,'#e7a432');
       right('金帮 '+hb+' 层',998,928,27,c.quiet,700,124);
@@ -2433,7 +2437,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       ['正常收取能量',num(normal.total)],['满包能量变化',fullDelta],
       ['多收树果',num(r.berryCount-normal.berryCount,1)+' 颗'],['少收食材',num(normal.foodCount,1)+' 份'],
       ['每次帮忙',r.berryQty+' 颗'],['每颗能量',num(r.unitBerry,2)],
-      ['帮忙次数',num(r.helps,1)],['少发动技能',num(normal.skills,2)+' 次']
+      ['帮忙次数',num(r.helps,1)],['正常收取树果',num(normal.berryCount,1)+' 颗']
     ]:d.bonuses;
     rect(539,970,2,177,c.rule);
     rows.forEach(([label,value],i)=>{
@@ -2448,7 +2452,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const {center,rect,g}=ctx,r=d.r;
     const y=foods.length?1226:1256;
     rect(66,1180,948,foods.length?166:157,c.tint,27);
-    const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],['技能发动',num(r.skills,2),'次']];
+    const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],['技能发动数',num(d.skillCount,2),'次']];
     cells.forEach(([label,value,unit],i)=>{
       const x=[224,540,856][i];
       if(i)rect(x-159,y-(foods.length?19:38),2,foods.length?38:76,c.rule);
@@ -2617,7 +2621,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       release();
       const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+'.png';
       url=URL.createObjectURL(blob);const d=task.payload,counts=task.team?d.v.data.totals:d.r,n=task.team?d.v.n:1;
-      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(counts.skills*n,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
+      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(task.team?counts.skills*n:d.skillCount,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
       save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
       busy.hidden=true;
       $('note').textContent=1080*scale+' × '+1440*scale+'  ·  手机可长按图片保存';
@@ -2641,7 +2645,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const showBag=!task.team&&AtlasEval.canFullBag(d.p)&&d.c.hours!==3;
     $('bag').hidden=!showBag;
     $('bag').setAttribute('aria-pressed',String(showBag&&d.r.fullBag));
-    const conditions=task.team?d.v.label+' · '+d.t.name:d.p.name+' · '+d.period;
+    const conditions=task.team?d.v.label+' · '+d.t.name:d.period+(d.c.hours===3?' · 不发动技能':' · 发动数按无限持有');
     $('conditions').textContent=conditions;
     if(!dialog.open)dialog.showModal();
     draw();

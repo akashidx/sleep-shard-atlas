@@ -190,3 +190,55 @@ test('individual shares use fixed favorite field bonus and retain the selected t
     }
   }
 });
+
+test('个体分享按无限持有计算发动数、加成和同种排名，保留评级与能量的收取设定',()=>{
+  const p=byId(282);
+  function share(patch){
+    const c=E.normalize(p,config(282,{level:70,checkHours:12,carryBase:1,hb:3,nature:'Careful',
+      subskills:['speedM','skillM','helperBonus','invL','ingM'],...patch}));
+    V.render(p,c,E.percentile(p,c));
+    const before=structuredClone(V.current.c);
+    const d=V.shareData(V.current);
+    assert.deepEqual(V.current.c,before);
+    assert.ok(V.current.bonuses.some(([k])=>k==='技能发动率'));
+    assert.ok(!d.bonuses.some(([k])=>k==='技能发动率'||k==='技能次数'));
+    assert.equal(d.r.instant,c.instant);
+    near(d.r.total,E.evaluate(p,d.c).total);
+    return d;
+  }
+  const day=share({instant:false});
+  const projected={...day.c,instant:true,fullBag:false};
+  const neutral=E.evaluate(p,{...projected,nature:'neutral',subskills:[],hb:0});
+  near(day.skillCount,day.r.helps*day.r.effectiveSkillRate/100);
+  assert.ok(day.skillCount>day.r.skills);
+  assert.equal(Object.fromEntries(day.bonuses)['技能发动数'],V.delta(100*(day.skillCount/neutral.skills-1)));
+  assert.deepEqual(Object.keys(day.ranks),['total','skills']);
+  assert.deepEqual(day.ranks.skills,E.ranks(p,projected,['skills']).skills);
+  assert.notEqual(day.ranks.skills.rank,V.current.ranks.skillRate.rank);
+  assert.deepEqual(day.ranks.total,E.ranks(p,day.c,['total']).total);
+  for(const variant of [share({carryBase:100,checkHours:.25}),share({instant:true})]){
+    near(variant.skillCount,day.skillCount);
+    assert.deepEqual(variant.ranks.skills,day.ranks.skills);
+  }
+  const weekly=share({hours:168});
+  near(weekly.skillCount,day.skillCount*7);
+  assert.equal(weekly.ranks.skills.rank,day.ranks.skills.rank);
+  const whistle=share({hours:3});
+  assert.equal(whistle.skillCount,0);
+  assert.deepEqual(Object.keys(whistle.ranks),['total']);
+});
+
+test('树果型全天满包仅展示理论发动数，食材型与能量型沿用各自同种指标',()=>{
+  for(const [id,keys] of [[26,['total']],[3,['total','foodEnergy']],[392,['total']]]){
+    const p=byId(id),c=E.normalize(p,config(id,{level:60,fullBag:id===26,instant:false}));
+    V.render(p,c,E.percentile(p,c));
+    const d=V.shareData(V.current);
+    assert.deepEqual(Object.keys(d.ranks),keys);
+    near(d.skillCount,E.evaluate(p,{...d.c,instant:true,fullBag:false}).skills);
+    if(id===26){
+      assert.ok(d.skillCount>0);
+      assert.equal(d.r.skills,0);
+      near(d.r.total,d.r.berryEnergy);
+    }
+  }
+});

@@ -19,15 +19,24 @@
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
     const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
-    const r=E.evaluate(p,c),ranks=E.ranks(p,c);
-    const baseline=E.evaluate(p,{...c,hb:0,subskills:emptySkills(),nature:'neutral'});
+    const r=E.evaluate(p,c);
+    const neutral={hb:0,subskills:emptySkills(),nature:'neutral'};
+    const baseline=E.evaluate(p,{...c,...neutral});
     const normal=r.fullBag?E.evaluate(p,{...c,fullBag:false}):null;
-    return {...view,c,r,ranks,normal,bonuses:abilityBonuses(r,baseline),island:E.maps[c.map]?.name||'本系喜好岛'};
+    // Only the exported trigger projection ignores inventory and stored-skill caps.
+    // Compare the same scenario for the individual, neutral reference and cohort.
+    const projected=r.instant||c.hours===3?r:E.evaluate(p,{...c,instant:true,fullBag:false});
+    const reference=projected===r?baseline:E.evaluate(p,{...projected.config,...neutral});
+    const ranks=E.ranks(p,c,view.g.kind==='food'?['total','foodEnergy']:['total']);
+    if(view.g.kind==='skill'&&c.hours!==3)ranks.skills=E.ranks(p,projected.config,['skills']).skills;
+    const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
+    return {...view,c,r,ranks,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
   }
-  function abilityBonuses(r,base){
+  function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
     return [['总能量',gain('total')],['帮忙速度',delta((base.interval/r.interval-1)*100)],['树果能量',gain('berryEnergy')],['食材能量',gain('foodEnergy')],
-      ['技能发动率',gain('skillRate')],['食材发现率',gain('foodRate')],['技能次数',gain('skills')],['携带上限',gain('carry')]];
+      projection?['技能发动数',projection.base?delta(100*(projection.count/projection.base-1)):'—']:['技能发动率',gain('skillRate')],
+      ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
   function render(p,c,r){
     const g=r.graduation||AtlasGraduation.evaluate(p,c);

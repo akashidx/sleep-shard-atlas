@@ -27,7 +27,7 @@ test('2027 年 12 次满月均有三晚倍率，包含跨周的周一和周日',
  }
 });
 test('2027 年新月双月、月底与日本日期没有因浏览器时区错日',()=>{
- const fresh=projected.filter(r=>r.title==='新月日');
+ const fresh=plan.rows.filter(r=>r.center?.startsWith('2027-')&&r.title.includes('新月日'));
  assert.equal(fresh.length,13);
  assert.equal(fresh.map(r=>r.center.slice(5)).join(' '),'01-08 02-07 03-08 04-07 05-06 06-05 07-04 08-02 09-01 09-30 10-29 11-28 12-28');
  for(const r of fresh){
@@ -79,4 +79,15 @@ test('周计划已收录的月相与公告逐次对齐',()=>{
    assert.equal(moon.at(center).center,center);
    if(row.title.includes('好眠日'))assert.equal(moon.bonus(center),moon.peakBonus(center),center);
  }
+});
+
+test('第 21 次新月日用正式公告替换一月预测，保留旧链接、闪光筛选和礼包入口',()=>{
+ const id='n472189004586942465',row=get(id);
+ assert.equal(plan.aliases.get('moon-2027-01-08'),id);
+ assert.equal(get('moon-2027-01-08'),undefined);
+ assert.ok(!row.forecast&&row.flags.shiny&&moon.at(row.center).official);
+ assert.equal(row.start,'2027-01-07 04:00');
+ assert.equal(row.end,'2027-01-10 03:59');
+ assert.equal(row.zone,'当地时间');
+ assert.equal(get(row.bundles[0]).parent,id);
 });

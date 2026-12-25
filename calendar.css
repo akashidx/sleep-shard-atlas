@@ -303,7 +303,7 @@ body:has(#cal-dialog[open]){overflow:hidden}
 #calendar .ca-bar.ca-estimate{border:1px dashed color-mix(in srgb,var(--mark) 75%,#fff);background:var(--back)}
 #calendar .ca-bar .ca-mark{width:19px;height:19px;border-radius:6px}
 #calendar .ca-perks{margin:15px 0 10px}
-#calendar .ca-perks .ca-mark{height:auto;min-height:33px;padding:3px 10px}
+#calendar .ca-perks .ca-mark{width:auto;white-space:nowrap;height:auto;min-height:33px;padding:3px 10px}
 #calendar .ca-nights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 4px}
 #calendar .ca-nights>*{text-align:center;background:#f3f5fe;color:#344e98;display:grid;gap:2px;line-height:1.45;padding:12px 1px;border-radius:13px;font-size:14px;font-weight:650}
 #calendar .ca-nights .ca-center{background:#674abd;color:white}
