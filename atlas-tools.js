@@ -1230,7 +1230,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 ;
 /* graduate-rules.js */
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 本站另设树果型四档门槛、能量和树果型前 0.5% 称号与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
+// 本站另设树果型四档门槛、能量型、树果型和功能型前 0.5% 称号与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
@@ -1473,16 +1473,24 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   // Compare exact combination ranks, independent of the selected display
   // metric. A completely tied column has no rank.
   const within=(row,percent)=>row?.rank>0 && row.rank*100<=row.samples*percent;
-  function strongestDecision(p,c,result){
-    function check(config,key,fullBag){
-      const row=window.AtlasEval.ranks(p,config,[key])[key];
+  function strongestDecision(p,c,result,skillRanks){
+    const {kind}=result;
+    const check=(key,row,fullBag=false)=>{
       const {rank,samples,estimated}=row||{};
       return {key,fullBag,rank,samples,estimated,hit:within(row,.5)};
+    };
+    const engine=window.AtlasEval;
+    if(kind==='fruit'){
+      const full=engine.ranks(p,{...c,hours:24,fullBag:true},['total']);
+      result.strongest=[check('total',full.total,true),check('berryEnergy',engine.ranks(p,c,['berryEnergy']).berryEnergy)];
+    }else{
+      // Shares already compare skill counts under their own unlimited-inventory projection.
+      const keys=kind==='skill'?['total','skills']:['total'];
+      const ranks=(kind==='skill'&&skillRanks)||engine.ranks(p,c,keys);
+      result.strongest=keys.map(key=>check(key,ranks[key]));
     }
-    result.strongest=result.kind==='fruit'?
-      [check({...c,hours:24,fullBag:true},'total',true),check(c,'berryEnergy',false)]:
-      [check(c,'total',false)];
-    if(result.strongest.some(row=>row.hit))result.grade='地上最強';
+    const hit=kind==='skill'?result.strongest.every(row=>row.hit):result.strongest.some(row=>row.hit);
+    if(hit)result.grade='地上最強';
   }
   function foodDecision(p,x,c,result,score){
     const pattern=patternOf(c);
@@ -1544,7 +1552,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       result.notes.push('Lv.'+testLevel+' '+leader.name+'覆盖率 '+(factor*100).toFixed(1)+'%，由'+label(x.gold,score)+'调整');
     }
   }
-  function evaluate(p,c={}){
+  function evaluate(p,c={},{skillRanks}={}){
     const x=setup(p,c);
     const {id,type,level,count,active,nature,gold,profile,final}=x;
     const notes=[];
@@ -1577,7 +1585,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     result.grade=label(gold,score);
     if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
     if (type==='food') foodDecision(p,x,c,result,score);
-    if (type==='energy'||type==='fruit') strongestDecision(p,c,result);
+    else strongestDecision(p,c,result,skillRanks);
     result.graduated=!result.pending && (result.grade.endsWith('毕业')||result.grade==='地上最強');
     return result;
   }
@@ -2097,14 +2105,17 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const projected=r.instant||c.hours===3?r:E.evaluate(p,{...c,instant:true,fullBag:false});
     const reference=projected===r?baseline:E.evaluate(p,{...projected.config,...neutral});
     const ranking=shareRanking(view.g.kind,c,selection);
+    const rankFor=key=>E.ranks(p,key==='skills'?projected.config:c,[key])[key];
     const ranks={};
-    for(const key of ranking.slots){
-      if(!key)continue;
-      const config=key==='skills'?projected.config:c;
-      ranks[key]=E.ranks(p,config,[key])[key];
+    for(const key of ranking.slots)if(key)ranks[key]=rankFor(key);
+    // Hidden columns still count. Keep the editor's result and the exported columns untouched.
+    let g=view.g;
+    if(g.kind==='skill'&&g.strongest){
+      const skillRanks={total:ranks.total??rankFor('total'),skills:ranks.skills??rankFor('skills')};
+      g=AtlasGraduation.evaluate(p,c,{skillRanks});
     }
     const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
-    return {...view,c,r,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
+    return {...view,c,r,g,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
   }
   function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
@@ -2121,9 +2132,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const display=limits.includes(rounded)&&pct>rounded?rounded+.01:rounded;
     return {position,share:'前 '+num(display,2)+'%'};
   }
-  const strongestName=row=>row.key==='berryEnergy'?'当前树果能量':row.fullBag?'全天满包总能量':'总能量';
+  const strongestName=row=>row.fullBag?'全天满包总能量':row.key==='skills'?'技能发动数':row.key==='berryEnergy'?'当前树果能量':'总能量';
   function strongestRanks(g,level){
     if(!g.strongest?.length)return '';
+    const requirement={fruit:'以下任一项',energy:'总能量',skill:'总能量和技能发动数都'}[g.kind];
     const rows=g.strongest.map(row=>{
       const {position,share}=combinationText(row,[0,.5]);
       return `<div${row.hit?' class="gv-qualified"':''}>
@@ -2133,8 +2145,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }).join('');
     return `<section class="gv-strongest" aria-label="地上最強判定">
       <b>地上最強 · Lv.${level} 同种组合排名</b>
-      <p>${g.kind==='fruit'?'以下任一项':'总能量'}进入<b>前 0.5%</b>，优先获得「地上最強」。${g.kind==='fruit'?'自动按 24 小时满包试算总能量，不改变当前设置。':''}</p>
+      <p>${requirement}进入<b>前 0.5%</b>，优先获得「地上最強」。${g.kind==='fruit'?'自动按 24 小时满包试算总能量，不改变当前设置。':''}</p>
       <dl>${rows}</dl>
+      ${g.kind==='skill'?'<p>评级按当前配置判定。分享图按本系喜好计算总能量，按无限持有计算技能发动数，再用这两项排名判定。</p>':''}
       <p>按实际名次 ÷ 组合总数判定，并列取相同名次。下表展示基础档。</p>
     </section>`;
   }
@@ -2165,7 +2178,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const target=next?next.grade+'（'+boost(next.ratio)+'）':'';
     const hits=g.energyRanks?.filter(row=>row.hit);
     const strongest=g.strongest?.filter(row=>row.hit);
-    const progress=strongest?.length?strongest.map(strongestName).join('和')+(strongest.length>1?'均':'')+'进入同种组合前 0.5%。'
+    const remaining=g.kind==='skill'&&strongest?.length===1?g.strongest.find(row=>!row.hit):null;
+    const progress=remaining?strongestName(strongest[0])+'已达标，'+strongestName(remaining)+(remaining.rank?'还需进入同种组合前 0.5%。':'暂无可比名次。')
+      :strongest?.length?strongest.map(strongestName).join('和')+(strongest.length>1?'均':'')+'进入同种组合前 0.5%。'
       :g.grade==='究极邪修'?'自身帮手奖励生效，总能量前 1%，食材和树果能量均在前 5%。'
       :hits?.length?hits.map(r=>labels[r.key]).join('和')+'进入同种组合前 1%'+(g.activeHelper?'，自身帮手奖励已生效。':'。')
       :adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'

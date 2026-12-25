@@ -1,5 +1,5 @@
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 本站另设树果型四档门槛、能量和树果型前 0.5% 称号与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
+// 本站另设树果型四档门槛、能量型、树果型和功能型前 0.5% 称号与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
@@ -242,16 +242,24 @@
   // Compare exact combination ranks, independent of the selected display
   // metric. A completely tied column has no rank.
   const within=(row,percent)=>row?.rank>0 && row.rank*100<=row.samples*percent;
-  function strongestDecision(p,c,result){
-    function check(config,key,fullBag){
-      const row=window.AtlasEval.ranks(p,config,[key])[key];
+  function strongestDecision(p,c,result,skillRanks){
+    const {kind}=result;
+    const check=(key,row,fullBag=false)=>{
       const {rank,samples,estimated}=row||{};
       return {key,fullBag,rank,samples,estimated,hit:within(row,.5)};
+    };
+    const engine=window.AtlasEval;
+    if(kind==='fruit'){
+      const full=engine.ranks(p,{...c,hours:24,fullBag:true},['total']);
+      result.strongest=[check('total',full.total,true),check('berryEnergy',engine.ranks(p,c,['berryEnergy']).berryEnergy)];
+    }else{
+      // Shares already compare skill counts under their own unlimited-inventory projection.
+      const keys=kind==='skill'?['total','skills']:['total'];
+      const ranks=(kind==='skill'&&skillRanks)||engine.ranks(p,c,keys);
+      result.strongest=keys.map(key=>check(key,ranks[key]));
     }
-    result.strongest=result.kind==='fruit'?
-      [check({...c,hours:24,fullBag:true},'total',true),check(c,'berryEnergy',false)]:
-      [check(c,'total',false)];
-    if(result.strongest.some(row=>row.hit))result.grade='地上最強';
+    const hit=kind==='skill'?result.strongest.every(row=>row.hit):result.strongest.some(row=>row.hit);
+    if(hit)result.grade='地上最強';
   }
   function foodDecision(p,x,c,result,score){
     const pattern=patternOf(c);
@@ -313,7 +321,7 @@
       result.notes.push('Lv.'+testLevel+' '+leader.name+'覆盖率 '+(factor*100).toFixed(1)+'%，由'+label(x.gold,score)+'调整');
     }
   }
-  function evaluate(p,c={}){
+  function evaluate(p,c={},{skillRanks}={}){
     const x=setup(p,c);
     const {id,type,level,count,active,nature,gold,profile,final}=x;
     const notes=[];
@@ -346,7 +354,7 @@
     result.grade=label(gold,score);
     if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
     if (type==='food') foodDecision(p,x,c,result,score);
-    if (type==='energy'||type==='fruit') strongestDecision(p,c,result);
+    else strongestDecision(p,c,result,skillRanks);
     result.graduated=!result.pending && (result.grade.endsWith('毕业')||result.grade==='地上最強');
     return result;
   }

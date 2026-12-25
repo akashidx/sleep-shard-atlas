@@ -295,13 +295,17 @@ test('拉帝亚斯沿用普通技能型门槛，树果数量和队友状态不�
   assert.equal(weak.graduated,false);
 });
 
-test('无专属能量参数的技能专长按通用标准评估，保留待填写状态',()=>{
+test('无专属能量参数的技能专长共用基础档，按各自同种双项名次判断地上最強，保留待填写状态',()=>{
   for(const id of [54,55,185,438]){
     const p=byId(id);
     const c=config(id,{nature:'Careful',subskills:['helperBonus','skillM','speedM']});
     const g=G.evaluate(p,c);
     assert.equal(g.kind,'skill');
-    assert.equal(g.grade,G.evaluate(byId(282),c).grade);
+    const ref=G.evaluate(byId(282),c);
+    assert.deepEqual(g.thresholds,ref.thresholds);
+    assert.equal(g.rawGrade,ref.rawGrade);
+    assert.equal(g.rawGrade,'金帮超级毕业');
+    assert.equal(g.grade,[54,185].includes(id)?'地上最強':g.rawGrade,p.name);
     assert.equal(g.graduated,true);
     assert.ok(G.evaluate(p,config(id)).pending);
   }

@@ -74,13 +74,83 @@ test('树果型的满包分支固定为每日，另一项保留用户选择的�
   assert.deepEqual(calls,[[24,true,['total']],[168,false,['berryEnergy']]]);
 });
 
-test('食材型、功能型不触发地上最強',t=>{
+test('食材型双项达标仍只触发邪修系列',t=>{
   const row={rank:1,samples:154700};
-  t.mock.method(E,'ranks',()=>({total:row,berryEnergy:row,foodEnergy:row}));
-  for(const id of [149,282,151]){
-    const p=byId(id),g=G.evaluate(p,config(p));
-    assert.equal(Object.hasOwn(g,'strongest'),false);
-    assert.notEqual(g.grade,'地上最強');
-    if(id===149)assert.equal(g.grade,'邪修');
+  t.mock.method(E,'ranks',()=>({total:row,skills:row,berryEnergy:row,foodEnergy:row}));
+  const p=byId(149),g=G.evaluate(p,config(p));
+  assert.equal(Object.hasOwn(g,'strongest'),false);
+  assert.equal(g.grade,'邪修');
+});
+
+const mismagius=byId(429);
+const build=config(mismagius,{level:70,nature:'Adamant',hb:4,camp:true,favorite:true,slots:[0,1,1],
+  skillLevel:7,subskills:['skillS','fruitS','speedM','skillM','ingM']});
+
+test('Lv.70 梦妖魔总能量和技能发动数同时进入前 0.5% 才能获得地上最強',()=>{
+  for(const [slot,total,skills,grade] of [
+    [-1,95,54,'地上最強'],[0,95,752,'毕业'],[1,15656,54,'大毕业'],[2,3363,2083,'和解']
+  ]){
+    const c=structuredClone(build);
+    if(slot>=0)c.subskills[slot]='invL';
+    const r=E.percentile(mismagius,c),g=r.graduation;
+    assert.equal(g.kind,'skill');
+    assert.equal(g.grade,grade);
+    assert.equal(r.graduated,slot!==2);
+    assert.deepEqual(g.strongest.map(x=>[x.key,x.rank,x.samples,x.hit]),[
+      ['total',total,59500,total===95],['skills',skills,59500,skills===54]
+    ]);
+    const html=V.render(mismagius,c,r).html;
+    assert.match(html,/总能量和技能发动数都进入/);
+    if(slot===-1){
+      assert.equal(g.rawGrade,'大毕业');
+      assert.match(html,/总能量和技能发动数均进入同种组合前 0\.5%/);
+      assert.match(html,/前 0\.16%/);
+      assert.match(html,/前 0\.09%/);
+      assert.equal(G.evaluate(mismagius,{...c,judge:'carry'}).grade,grade);
+    }
+    if(slot===0)assert.match(html,/总能量已达标，技能发动数还需进入/);
+    if(slot===1)assert.match(html,/技能发动数已达标，总能量还需进入/);
+    const share=V.shareData(V.current);
+    assert.equal(share.g.grade,grade);
+    if(slot===-1){
+      assert.equal(Math.round(share.r.total),197916);
+      assert.equal(share.skillCount.toFixed(2),'10.75');
+    }
   }
+});
+
+test('功能型两项均按原始组合名次判定，临界值算入，单项差一名、缺失或全体并列均不算',t=>{
+  let rows;
+  t.mock.method(E,'ranks',(_p,_c,keys)=>{
+    assert.deepEqual(keys,['total','skills']);
+    return rows;
+  });
+  const exact={rank:85,samples:17000};
+  for(const p of [byId(282),byId(151)]){
+    for(const key of ['total','skills']){
+      for(const rank of [85,86,null,0,undefined]){
+        rows={total:exact,skills:exact,[key]:rank===undefined?undefined:{...exact,rank}};
+        const g=G.evaluate(p,config(p));
+        assert.equal(g.grade==='地上最強',rank===85);
+      }
+    }
+  }
+});
+
+test('功能型分享按图中两项排名判定，隐藏指标、切换档位不改变称号，编辑器不被改写',()=>{
+  const c={...build,favorite:false,instant:false};
+  const r=E.percentile(mismagius,c);
+  V.render(mismagius,c,r);
+  const view=V.current,before=structuredClone(view.g);
+  assert.equal(view.g.grade,'大毕业');
+  for(const selection of [undefined,['total'],['skills'],['carry','helps']]){
+    const d=V.shareData({...view,tier:true},selection);
+    assert.equal(d.g.grade,'地上最強');
+    assert.deepEqual(d.g.strongest.map(x=>x.rank),[89,54]);
+    assert.deepEqual(Object.keys(d.ranks),selection||['total','skills']);
+  }
+  assert.deepEqual(view.g,before);
+  const whistle={...build,hours:3};
+  V.render(mismagius,whistle,E.percentile(mismagius,whistle));
+  assert.notEqual(V.shareData(V.current).g.grade,'地上最強');
 });
