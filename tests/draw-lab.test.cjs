@@ -74,7 +74,7 @@ test('活动附加池仅在萌绿及 EX 启用，支持覆盖个别物种和继�
   assert.equal(preset.boosts[9009],3);
   assert.ok(R.pool(preset).rows.every(r=>r.id!==19 || !r.enabled));
 });
-test('单次有露营券和熏香，4000 晚期望排除额外名额，物种和睡姿可复核',()=>{
+test('设置熏香后单次和 4,000 晚期望均含熏香与首觉露营券，物种和睡姿可复核',()=>{
   const single=draw.appearanceOptions({...base,camp:true,incense:245,holiday:2},holiday);
   const sample=R.draw({...single,seed:105});
   assert.equal(sample.rows.length,sample.slots+2);
@@ -85,15 +85,81 @@ test('单次有露营券和熏香，4000 晚期望排除额外名额，物种和
   for(const key of ['exp','shards','candy'])eq(sum(sample.rows,key),sample[key]);
   const mc=draw.expectationOptions(single);
   assert.equal(mc.samples,4000);
-  assert.equal(mc.incense,undefined);
-  assert.equal(mc.camp,false);
+  assert.equal(mc.incense,245);
+  assert.equal(mc.camp,true);
   assert.equal(single.camp,true);
   const expected=R.evaluate({...mc,seed:105});
-  assert.equal(expected.count,sample.slots);
+  assert.equal(expected.count,sample.slots+2);
+  assert.equal(expected.byPokemon.find(r=>r.id===245).chance,1);
   for(const group of [expected.byStyle,expected.byPokemon]){
     for(const key of ['exp','shards','candy','count'])eq(sum(group,key),expected[key]);
     for(const r of group)assert.ok(r.chance<=1 && r.chance<=r.count);
   }
+});
+test('无熏香期望沿用基础名额，首觉单抽仍含券。奖励熏香不额外增加宝可梦',()=>{
+  for(const luck of [false,true])for(const focus of [false,true]){
+    const opts=draw.appearanceOptions({...base,luck,focus,camp:true},holiday);
+    assert.equal(draw.incenseCount(opts),Number(luck)+Number(focus));
+    const expected=draw.expectationOptions(opts);
+    assert.equal(expected.camp,luck||focus);
+    const pool=R.pool(expected);
+    assert.equal(pool.count,pool.slots+Number(luck||focus));
+    const single=R.draw(opts);
+    assert.equal(single.count,pool.slots+1);
+    assert.equal(single.rows.at(-1).kind,'camp');
+    assert.equal(single.power,12750000);
+    const train=draw.sampleSession(single.rows,byId,{hunger:0,shiny:0,stock:[]});
+    assert.deepEqual(train.members.map(m=>m.hungry),single.rows.map(r=>r.kind==='camp'));
+  }
+});
+test('3.8.0 三槽可同时设置一种宝可梦、幸运和专注，活动和跨页倍率只叠加一次',async()=>{
+  const raw={...base,camp:true,incense:245,luck:true,focus:true,itemId:107,expMultiplier:1.5,candyMultiplier:1.5};
+  for(const source of [{...raw,holiday:3},{...raw,shardMultiplier:3,profile:'atlas'},{...raw,shardMultiplier:0,expMultiplier:0}]){
+    const o=draw.appearanceOptions(source,holiday);
+    assert.equal(draw.incenseCount(o),3);
+    const original=R.draw({...o,seed:55}),single=draw.settleDraw(original,o);
+    assert.equal(original.count,original.slots+2);
+    assert.equal(original.power,12750000);
+    const shard=source.shardMultiplier===0?0:6,exp=source.expMultiplier===0?0:3;
+    eq(single.shards,original.shards*shard);
+    eq(single.exp,original.exp*exp);
+    eq(single.candy,original.candy*1.5);
+    eq(single.items,original.items);
+    const simulated=await draw.expectations(o,R);
+    assert.equal(simulated.byPokemon.find(r=>r.id===245).chance,1);
+    eq(sum(simulated.byStyle,'count'),original.count);
+    for(const r of simulated.byStyle){
+      const base=AtlasStyles.styles[r.index];
+      eq(r.shards/r.count,base[3]*shard);
+      eq(r.exp/r.count,base[4]*exp);
+      eq(r.candy/r.count,base[5]*1.5);
+    }
+  }
+});
+test('二睡 3 个基础名额后，宝可梦熏香恰为全天第 11 只，模拟也折减',async()=>{
+  const o=draw.appearanceOptions({...base,strength:0,previousCount:7,incense:245,luck:true,focus:true,camp:true,itemId:107},holiday);
+  const result=R.draw(o),single=draw.settleDraw(result,o);
+  assert.equal(result.count,4);
+  assert.ok(single.rows.slice(0,3).every(r=>!r.reduced));
+  const raw=result.rows.at(-1),last=single.rows.at(-1);
+  assert.equal(last.id,245);
+  assert.equal(last.reduced,true);
+  eq(last.shards,raw.shards);
+  eq(last.exp,raw.exp);
+  assert.equal(last.candy,1);
+  assert.equal(last.items,0);
+  const mc=await draw.expectations(o,R);
+  const target=mc.byPokemon.find(r=>r.id===245);
+  assert.equal(target.chance,1);
+  assert.equal(target.candy,1);
+  eq(mc.items,0);
+  eq(mc.shards,single.shards);
+  eq(mc.exp,single.exp);
+});
+test('特殊物种遵循图鉴闪光限制，普通物种仍可闪光',()=>{
+  const s=draw.sampleSession([{id:9007,kind:'incense'},{id:1}],byId,{canShine:E.canShine,hunger:0,shiny:100,stock:[]},fixed);
+  assert.equal(s.members[0].shiny,false);
+  assert.equal(s.members[1].shiny,true);
 });
 test('每只可抽物种都能生成个体，前三格锁金，技能不重复，可带入评级',()=>{
   const skills=new Map(E.subskills.map(s=>[s.id,s]));

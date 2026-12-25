@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- window.installRatingSettings = (root,onEdit) => {
+ window.installRatingSettings = (root,onEdit,glyph) => {
   const get=k=>document.getElementById('rs-'+k);
   const engine=AtlasEval, maps=engine.maps;
   const option=(v,n)=>'<option value="'+v+'">'+n+'</option>';
@@ -39,6 +39,13 @@
     '<div><strong id="rs-cadence-title">收取方式</strong><small id="rs-cadence-note"></small></div>'+
     '<div role="group" aria-labelledby="rs-cadence-title" aria-describedby="rs-cadence-note" class="rs-options">'+
     '<button type="button" data-instant="0">按时收取</button><button type="button" data-instant="1">随产随收</button></div></div>');
+  for(const [selector,icon] of [
+    ['#rs-shine','spark'],['#rs-settings>summary','adjust'],['#rs-default','undo'],['#rs-done','up'],
+    ['#rs-cadence [data-instant="0"]','clock'],['#rs-cadence [data-instant="1"]','bolt'],
+    ['#rs-period [data-hours="3"]','time'],['#rs-period [data-hours="24"]','sun'],['#rs-period [data-hours="168"]','week'],
+    ['#rs-fullbag b','bag'],['#rs-helper-title','team']
+  ])root.querySelector(selector)?.insertAdjacentHTML('afterbegin',glyph(icon));
+
   function renderBerries() {
     const island=maps[c.map];
     get('favorite').hidden=!!island;

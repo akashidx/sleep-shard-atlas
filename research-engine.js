@@ -10,10 +10,11 @@
   const boosts = Object.freeze({ small: 3, medium: 6, large: 12 });
   const riceBoosts = Object.freeze({ small: 4, medium: 6, large: 9 });
   const cache = new Map();
-  let styles, data;
+  let styles, data, incenseIndex;
   function init() {
     if (styles && styles === host.AtlasStyles && data === host.AtlasResearchData) return;
     cache.clear();
+    incenseIndex = null;
     styles = host.AtlasStyles;
     data = host.AtlasResearchData;
     if (!styles?.islands || !data?.islands || !styles.styles?.length ||
@@ -56,6 +57,128 @@
   function sortRows(a, b) {
     return a.cost - b.cost || a.unlock - b.unlock || a.serial - b.serial || a.index - b.index;
   }
+
+  // Previously issued incense only. Having sleep styles on an island does not
+  // by itself establish that an incense item exists. See research-model.md.
+  const issued = new Set([
+    1, 4, 7, 11, 19, 20, 25, 27, 35, 37, 39, 54, 58, 75, 79, 83, 92, 95, 127, 132,
+    133, 147, 150, 152, 155, 158, 172, 177, 179, 194, 198, 200, 213, 214, 215, 225,
+    243, 244, 245, 246, 252, 255, 258, 280, 287, 303, 304, 311, 312, 328, 333, 353,
+    359, 360, 371, 380, 381, 387, 390, 393, 403, 425, 438, 439, 440, 442, 447, 453,
+    459, 488, 517, 546, 557, 590, 627, 696, 700, 701, 702, 710, 714, 736, 742, 759,
+    764, 777, 778, 780, 845, 848, 872, 906, 909, 912, 921, 957, 974, 7006, 7045,
+    7054, 9001, 9002, 9004, 9005, 9006, 9007, 9009
+  ]);
+  // In-game local time. Store end times exclusive: 03:59 is still eligible.
+  // Enabling a seasonal pool or species boost must not extend an incense window.
+  const windows = [
+    { ids: [243, 244, 245], maps: [1, 2, 3, 6, 10001], label: '雷公、炎帝与水君研究',
+      from: '2025-09-08T04:00', until: '2025-09-22T04:00' },
+    { ids: [92], maps: [10001], label: '万圣节',
+      from: '2025-10-27T04:00', until: '2025-11-10T04:00' },
+    { ids: [7006], maps: [1], label: '佳节',
+      from: '2025-12-22T04:00', until: '2026-01-05T04:00' },
+    { ids: [147, 371], maps: [1, 10001], label: '龙属性周与拉帝欧斯研究',
+      from: '2026-05-25T04:00', until: '2026-06-29T04:00' },
+    { ids: [9007], maps: [2, 3, 4, 5, 6, 7, 10001, 10002], label: '动画合作周',
+      from: '2026-08-17T15:00', until: '2026-08-31T04:00' },
+    { ids: [92], maps: [10001], label: '万圣节',
+      from: '2026-10-26T04:00', until: '2026-11-09T04:00' },
+    { ids: [328, 403, 439, 459, 557, 759], maps: [1, 10001], label: '备料周',
+      from: '2026-11-09T04:00', until: '2026-11-23T04:00' },
+    { ids: [7006, 459], maps: [1], label: '佳节',
+      from: '2026-12-21T04:00', until: '2027-01-04T04:00' },
+    { ids: [9002, 9004, 9006], maps: [1, 10001], label: '佳节',
+      from: '2026-12-21T04:00', until: '2027-01-04T04:00' },
+    { ids: [9009], maps: [1, 10001], label: '佳节',
+      from: '2026-12-21T15:00', until: '2027-01-04T04:00' }
+  ].map(w => ({ ...w, start: Date.parse(w.from + 'Z'), end: Date.parse(w.until + 'Z') }));
+  function incenseCatalog() {
+    if (incenseIndex) return incenseIndex;
+    const index = new Map();
+    for (const [id] of styles.styles) {
+      if (!index.has(id)) index.set(id, { id, name: styles.pokemon[id][0], maps: [] });
+    }
+    for (const [key, area] of Object.entries(styles.islands)) {
+      const map = Number(key);
+      for (const [, , indices] of area.levels) for (const i of indices) {
+        const id = styles.styles[i][0], row = index.get(id);
+        if (issued.has(id) && !row.maps.includes(map)) row.maps.push(map);
+      }
+    }
+    // Halloween costumes are absent from the regular sleep-style pool but the
+    // Pokédex lists both Greengrass sites for their dedicated incense.
+    for (const id of [9001, 9005]) if (index.has(id)) index.get(id).maps = [1, 10001];
+    for (const entry of index.values()) {
+      entry.events = windows.filter(w => w.ids.includes(entry.id));
+    }
+    return incenseIndex = [...index.values()].sort((a, b) => a.id - b.id);
+  }
+  function localTime(asOf) {
+    // A date without a time represents the afternoon, after new arrivals.
+    const time = asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? asOf + 'T15:00' : asOf;
+    const d = time ? new Date(time) : new Date();
+    if (!Number.isFinite(d.getTime())) throw new RangeError('研究日期无效');
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes());
+  }
+  function incenses(o = {}) {
+    init();
+    const map = Number(o.map ?? 1), now = localTime(o.asOf);
+    if (!styles.islands[map]) throw new RangeError('没有这个岛屿的研究数据');
+    return incenseCatalog().map(({ id, name, maps: base, events }) => {
+      const maps = base.slice();
+      const release = data.released?.[id];
+      const early = release && now < Date.parse(release + 'T15:00Z');
+      let event;
+      for (const w of events) {
+        if (now >= w.start && now < w.end) {
+          for (const k of w.maps) if (!maps.includes(k)) maps.push(k);
+        }
+        if (!base.includes(map) && w.maps.includes(map) && (!event || now >= w.start)) event = w;
+      }
+      maps.sort((a, b) => a - b);
+      if (early) maps.length = 0;
+      const available = maps.includes(map);
+      let status, note;
+      if (!issued.has(id)) {
+        status = 'unknown';
+        note = '未核实此物种有专属熏香，仅供试算';
+      } else if (early) {
+        status = 'event';
+        note = release + ' 15:00 起开放，当前仅供试算';
+      } else if (event) {
+        status = 'event';
+        note = event.label + '限定，' + event.from.replace('T', ' ') + ' 至 ' +
+          event.until.slice(0, 10) + ' 03:59' + (available ? '' : '，当前仅供试算');
+      } else if (!available) {
+        status = 'other';
+        note = '本岛未列为适用营地，仅供试算';
+      } else if (id >= 9000) {
+        status = 'event';
+        note = '活动曾发放，需持有对应造型的熏香';
+      } else {
+        status = 'regular';
+        note = '本岛可用，须已持有熏香';
+      }
+      return { id, name, maps, available, status, note };
+    });
+  }
+  // Ditto incense can draw transformations missing from the site's regular
+  // island pool. Prefer direct rewards above these estimates. Equal-tier
+  // transformations share their payout with Ditto's belly/Mew style.
+  function dittoReward(map, serial) {
+    if (map === 10001) {
+      if (serial === 327) return [11175, 6237, 16];
+      if (serial === 623) return [19849, 12496, 18];
+    }
+    if (map === 10002) {
+      if ([322, 324, 325, 326].includes(serial)) return [11310, 6312, 16];
+      if (serial === 623) return [20150, 12685, 18];
+      // Pikachu sleep: published Cyan EX multipliers, Greengrass EX candy.
+      if (serial === 213) return [9120, 5092, 14];
+    }
+    return null;
+  }
   function prepare(o) {
     init();
     const map = Number(o.map ?? 1), area = styles.islands[map], meta = data.islands[map];
@@ -81,7 +204,8 @@
     const date = dateKey(o.asOf);
     const newDays = rice ? 100 : reference ? 270 : 196;
     const target = Number(o.target || 0), targetStar = Number(o.targetStar || 0);
-    const incense = Number(o.incense || 0);
+    if (Array.isArray(o.incense)) throw new RangeError('一次睡眠最多选择一种宝可梦熏香');
+    const incense = number(o.incense ?? 0, 0, 1e6, '宝可梦熏香', true);
     const key = JSON.stringify([map, level, sleep, mixed, target, targetStar, profile, date, !!o.asOf,
       o.boosts, o.include, o.exclude, incense, o.itemId, o.itemRates, o.itemOverrides]);
     let compiled = cache.get(key);
@@ -91,10 +215,11 @@
       const rows = [], perfume = [];
       function add(index, rankIndex, extra, isIncense = false) {
         const [id, style, star, baseShards, baseExp, baseCandy] = styles.styles[index];
-        const rewards = profile === 'atlas' && data.rewards?.[map]?.[index];
+        const [normal, ex, serial, mask, rare, recent, tier, recent100] = data.styles[index];
+        const rewards = profile === 'atlas' && (data.rewards?.[map]?.[index] ||
+          (isIncense && id === 132 && dittoReward(map, serial)));
         const [shards, exp, candy] = rewards || [baseShards, baseExp, baseCandy];
         const [name, type] = styles.pokemon[id];
-        const [normal, ex, serial, mask, rare, recent, tier, recent100] = data.styles[index];
         const field = map === 10001 ? data.green : map === 10002 ? data.cyan : data.regular;
         // Lowest published Cyan EX cost is 112 SPO. High-tier costs there
         // are much closer to regular fields than to Greengrass EX costs.
@@ -241,7 +366,9 @@
       out.targetCount += r[3];
       out.targetCandy += r[4];
     }
-    out.chance = Math.max(0, Math.min(1, out.chance / divisor));
+    // A targeted species incense guarantees the species, not a particular star.
+    out.chance = out.incense && out.incense === out.target && !out.targetStar ? 1 :
+      Math.max(0, Math.min(1, out.chance / divisor));
     out.items /= divisor;
     out.used /= divisor;
     out.usage = out.power ? Math.min(1, out.used / out.power) : 0;
@@ -509,7 +636,7 @@
     };
     return finish(out);
   }
-  const api = Object.freeze({ pool, draw, evaluate, combine, boosts, riceBoosts });
+  const api = Object.freeze({ pool, draw, evaluate, combine, incenses, boosts, riceBoosts });
   host.AtlasResearch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

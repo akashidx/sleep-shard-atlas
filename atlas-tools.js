@@ -1842,7 +1842,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 /* settings.js */
 (() => {
  'use strict';
- window.installRatingSettings = (root,onEdit) => {
+ window.installRatingSettings = (root,onEdit,glyph) => {
   const get=k=>document.getElementById('rs-'+k);
   const engine=AtlasEval, maps=engine.maps;
   const option=(v,n)=>'<option value="'+v+'">'+n+'</option>';
@@ -1881,6 +1881,13 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     '<div><strong id="rs-cadence-title">收取方式</strong><small id="rs-cadence-note"></small></div>'+
     '<div role="group" aria-labelledby="rs-cadence-title" aria-describedby="rs-cadence-note" class="rs-options">'+
     '<button type="button" data-instant="0">按时收取</button><button type="button" data-instant="1">随产随收</button></div></div>');
+  for(const [selector,icon] of [
+    ['#rs-shine','spark'],['#rs-settings>summary','adjust'],['#rs-default','undo'],['#rs-done','up'],
+    ['#rs-cadence [data-instant="0"]','clock'],['#rs-cadence [data-instant="1"]','bolt'],
+    ['#rs-period [data-hours="3"]','time'],['#rs-period [data-hours="24"]','sun'],['#rs-period [data-hours="168"]','week'],
+    ['#rs-fullbag b','bag'],['#rs-helper-title','team']
+  ])root.querySelector(selector)?.insertAdjacentHTML('afterbegin',glyph(icon));
+
   function renderBerries() {
     const island=maps[c.map];
     get('favorite').hidden=!!island;
@@ -2696,12 +2703,76 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const berry = p => img(art.berry[types.indexOf(p.type)]);
   const pressed = yes => ' aria-pressed="' + !!yes + '"';
   const btn = (kind,id,label,on) => '<button type="button" data-'+kind+'="'+id+'"'+(on===undefined?'':pressed(on))+'>'+label+'</button>';
+  // Small line icons share the app's stroke weight. All meaning stays in
+  // the visible labels and native controls, independent of the artwork.
+  const paths={
+    adjust:'M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2M8 4h4v4H8zM12 16h4v4h-4zM15 10h4v4h-4z',
+    undo:'M4 4v6h6M4 10a8 8 0 1 1 1.4 7',
+    spark:'M10 3c-.8 5.8-2.2 7.2-8 8 5.8.8 7.2 2.2 8 8 .8-5.8 2.2-7.2 8-8-5.8-.8-7.2-2.2-8-8ZM19 2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5',
+    box:'M3 9l3-5h12l3 5v10H3ZM3 9h18M9 13h6',
+    copy:'M8 8h12v13H8zM4 16V3h11',
+    badge:'M18 9a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM8 14 6 21l6-2.8L18 21l-2-7M10 9l1.5 1.5L14 8',
+    bolt:'M14 2 4 14h7l-1 8 10-13h-7Z',
+    chart:'M4 19V9h4v10m2 0V4h4v15m2 0v-6h4v6M3 20h18',
+    layers:'m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+    level:'m4 12 8-7 8 7M4 19l8-7 8 7',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-9-5v5l3 2',
+    fruit:'M13 8c-3-2-9-1-9 4 0 4 2 9 6 9l2-1 2 1c4 0 6-5 6-9 0-4-4-6-8-4M12 8c0-4 2-6 6-6-1 4-3 5-6 6ZM9 3l3 5',
+    leaf:'M4 18C-1 6 13 5 20 3c1 11-1 19-13 16m-4 2 12-11',
+    time:'M4 5h16M4 19h16M6 5c0 4 2 5 6 7-4 3-6 3-6 7m12-14c0 4-2 5-6 7 4 3 6 3 6 7',
+    bag:'M9 6V4c0-2 6-2 6 0v2M4 19v-7a8 6 0 0 1 16 0v7q0 2-2 2H6q-2 0-2-2ZM8 21v-6h8v6M10 10h4',
+    info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-9-1v5m0-9v.5',
+    rhythm:'M3 13h4l3-9 4 16 3-9 2 2h2',
+    grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    team:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM3 20v-1q0-5 7-5t7 5v1M17 5q6 3 0 6m1.5 3q3 1 3 5',
+    sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+    week:'M4 5h16v15H4zM8 3v4m8-4v4M4 10h16m-12 5h3',
+    compass:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-5-4-2.5 5.5L8 16l2.5-5.5Z',
+    up:'m5 15 7-7 7 7',
+    down:'m5 9 7 7 7-7'
+  };
+  const glyph=name=>'<svg class="rt-icon rt-i-'+name+'" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85"><path d="'+paths[name]+'"/></svg>';
+  const mark=(el,name)=>el?.insertAdjacentHTML('afterbegin',glyph(name));
+  function presentEditor(){
+    const form=root.querySelector('.rt-form');
+    const group=key=>get(key).closest('.rt-section');
+    const helpers=root.querySelector('.rs-helper-row');
+    // Group the actual build together before the shared day assumptions.
+    helpers.before(group('subskills'),group('food'));
+    helpers.insertAdjacentHTML('beforebegin','<h4 class="rt-routine">'+glyph('clock')+'帮忙与收取</h4>');
+    mark(form.querySelector('.rt-top h3'),'adjust');
+    mark(get('reset'),'undo');
+    mark(get('copy'),'copy');
+    mark(get('title'),'compass');
+    mark(form.querySelector('label[for="rt-level"]'),'level');
+    mark(group('subskills').querySelector('h4'),'spark');
+    mark(group('food').querySelector('h4'),'leaf');
+    mark(form.querySelector('#rs-quick summary'),'grid');
+  }
+  function presentResults(results){
+    const identity=results.querySelector('.gv-why h3');
+    identity.innerHTML=glyph('badge')+'毕业判定 <small>'+AtlasGradeView.current.kind+'</small>';
+    mark(results.querySelector('#sr-matrix h3'),'chart');
+    mark(results.querySelector('.rt-output h3'),'bolt');
+    const icons={total:'bolt',berryEnergy:'fruit',foodEnergy:'leaf',skills:'spark',skillEnergy:'bolt',
+      skillRate:'rhythm',foodRate:'leaf',foodCount:'leaf',berryCount:'fruit',helps:'clock',effectiveSkillRate:'rhythm',carry:'bag'};
+    for(const row of results.querySelectorAll('.gv-row[data-sort]')){
+      mark(row.firstElementChild,icons[row.dataset.sort]||'chart');
+    }
+    for(const detail of results.querySelectorAll('.rt-how')){
+      const name=detail.matches('.gv-rules')?'badge':detail.matches('.rt-growth')?'level':detail.matches('.rt-visits')?'clock':'info';
+      mark(detail.querySelector('summary'),name);
+    }
+    const more=results.querySelector('#sr-open-matrix');
+    more.innerHTML=glyph('grid')+(AtlasGradeView.expanded?'收起部分指标':'展开全部 12 项')+glyph(AtlasGradeView.expanded?'up':'down');
+  }
   const copy = obj => JSON.parse(JSON.stringify(obj));
   const picName = p => portrait(p) + '<span>'+p.name+'</span>';
   const picker = get('picker');
   const inputFields = [...root.querySelectorAll('[data-key]')];
   let p, config, uid, boundId, specialty = '', saveTimer;
-  const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();});
+  const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();},glyph);
+  presentEditor();
   const snapshot = () => ({id:String(p.id),config:copy(config)});
   const sameEntry = () => !!uid && p.id===boundId;
   const source = () => engine.ratingDefaults(p);
@@ -2720,7 +2791,8 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     '<details id="rt-pace"><summary></summary><div></div></details>');
   const dial=get('level-dial');
   // Keep dragging smooth on mobile: commit a comparison only on release.
-  dial.oninput=()=>{get('level').value=dial.value;};
+  const paintDial=()=>dial.style.setProperty('--rt-step',100*(dial.value-1)/99+'%');
+  dial.oninput=()=>{get('level').value=dial.value;paintDial();};
   dial.onchange=()=>targetLevel(Number(dial.value));
   get('food').insertAdjacentHTML('afterend',
     '<details id="rt-recipes" class="rt-how"><summary>食材组合对比</summary><div></div></details>');
@@ -2728,6 +2800,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   function speedPreview(r){
     const pace=get('pace');
     dial.value=config.level;
+    paintDial();
     const tiles=[['个体面板',r.displayInterval],['金帮 '+(config.hb+Number(r.active.includes('helperBonus')))+' 层',r.partyInterval],['实际帮忙',r.interval]];
     pace.querySelector('summary').innerHTML=tiles.map(([label,value])=>
       '<span>'+label+'<b>'+timer(value)+'</b></span>').join('');
@@ -2760,7 +2833,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const total=choices.slice(fixedFirst?1:0).reduce((n,opts)=>n*opts.length,1);
     wrap.hidden=total<2;
     if(wrap.hidden)return;
-    wrap.querySelector('summary').textContent='食材组合对比 · '+(fixedFirst?'固定首槽 · ':'')+total+' 组';
+    wrap.querySelector('summary').innerHTML=glyph('layers')+'食材组合对比 · '+(fixedFirst?'固定首槽 · ':'')+total+' 组';
     const target=wrap.querySelector('div');
     target.replaceChildren();
     const letters=[...new Set(choices.flatMap(opts=>opts.map(x=>x[0])))];
@@ -2845,6 +2918,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       for (const opt of el.options) opt.disabled=opt.value!==''&&opt.value!==value&&config.subskills.includes(opt.value);
       el.parentElement.classList.toggle('rt-locked',!enabled);
       el.parentElement.classList.toggle('rt-filled',!!value);
+      el.parentElement.dataset.rarity=sub.get(value)?.rarity||'';
       const desc=value&&sub.get(value)?.description || '';
       el.nextElementSibling.textContent=enabled?desc:('未解锁'+(desc?' · '+desc:''));
       el.title=desc;
@@ -2865,7 +2939,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 
   function renderSave() {
     clearTimeout(saveTimer);
-    get('save').textContent=sameEntry()?'更新盒子':'存入盒子';
+    get('save').innerHTML=glyph('box')+(sameEntry()?'更新盒子':'存入盒子');
     get('copy').hidden=!sameEntry();
     get('status').textContent='';
   }
@@ -3096,13 +3170,18 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     speedPreview(r);
     recipePreview(r);
     const view=AtlasGradeView.render(p,config,r);
-    get('grade').innerHTML=view.header;
     const foodList=Object.entries(r.ingredients||{}).filter(([,q])=>q>0)
       .map(([id,q])=>'<span>'+foodImg(id)+(foods[id]||'随机食材')+' × '+num(q)+'</span>').join('');
     const numeric=(name,value,detail)=>'<div><small>'+name+'</small><b>'+value+'</b><small>'+detail+'</small></div>';
     const total=Math.max(r.total,1);
     const parts=[[r.berryEnergy,'树果'],[r.foodEnergy,'食材'],[r.skillEnergy,'技能']];
     const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
+    const banner=get('grade');
+    banner.innerHTML=view.header;
+    banner.querySelector('.gv-title b').insertAdjacentHTML('beforeend',
+      '<span class="rt-jump">看结果'+glyph('down')+'</span>');
+    banner.querySelector('.gv-title').insertAdjacentHTML('beforeend',
+      '<span class="rt-score">'+glyph('bolt')+period+'总能量 <strong>'+num(r.total,0)+'</strong></span>');
     const speedRef=()=>{
       const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','','']});
       const step=n=>engine.evaluate(p,{...config,level:n});
@@ -3118,7 +3197,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       '未模拟游戏的每日动态修正和预排帮忙队列。</p>';
     const expanded=[...results.querySelectorAll('details')].map(d=>d.open);
     results.innerHTML=view.html+
-      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></div>'+
+      '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></section>'+
       '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+(r.fullBag?'全天满包 · ':r.instant?'随产随收 · ':config.hours===3?'':'每 '+config.checkHours+' 小时收取 · ')+config.hours+' 小时估算</span></div>'+
       '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,1))+
       numeric('食材 · 份',num(r.foodCount),r.fullBag?'不采集':'食材率 '+num(r.foodRate,2)+'%')+
@@ -3136,6 +3215,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       '</dl>'+rateNote+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
     mountRoadmap(results,r);
+    presentResults(results);
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
     const growth=results.querySelector('.rt-growth');
     function renderGrowth() {

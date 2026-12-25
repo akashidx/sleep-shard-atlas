@@ -41,18 +41,29 @@
     };
     const itemName=()=>window.AtlasResearchData.itemNames[q.opts.itemId]||'自定义研究物品';
     const title=()=>metric==='stars'?stars[star]+'预计只数':metric==='items'?itemName():titles[metric];
+    const days=()=>q.weekly?[1,2,3,4,5,6,7]:[1];
+    const applicable=()=>!q.holiday||[1,10001].includes(q.maps[0]);
+    const schedule=(key,second=false)=>days().map(d=>window.AtlasSeries.sessionRates(q,q.maps[0],d,second)[key]);
+    const powers=()=>new Set(schedule('dp'));
+    const incenseLabel=s=>{
+      const list=[s.incense?byId.get(s.incense)?.name:'',s.luck?'幸运':'',s.focus?'专注':''].filter(Boolean);
+      return list.length?list.join(' + ')+(q.weekly?'（'+(s.days.length===7?'全周':'周'+s.days.map(n=>'一二三四五六日'[n-1]).join('、'))+'）':''):'';
+    };
+    const scents=()=>q.incenses.map((s,i)=>incenseLabel(s)?(q.incenses.length>1?(i?'二睡 ':'一睡 '):'')+incenseLabel(s):'').filter(Boolean).join('  ·  ');
+    const metricIcon=k=>svg(({chance:'target',targetCount:'people',targetCandy:'candy',shards:'diamond',total:'energy',exp:'sheet',candy:'candy',items:'bag',stars:'star',count:'people'})[k]);
     const summary=()=>names[types.indexOf(q.opts.sleep)]+(q.sleep2&&q.sleep2!==q.opts.sleep?' / '+names[types.indexOf(q.sleep2)]:'')+
-      (q.opts.targetStar?' · '+q.opts.targetStar+' 星':'')+(q.weekly&&q.newYear&&q.newYear!==14?' · 睡意按日变化':' · 睡意 ×'+f(q.opts.multiplier,2))+(q.weekly?' · 全周':'')+(q.opts.camp?' · 露营券':'')+(q.opts.mixed?' · 混池':'')+(q.holiday?' · 佳节':q.newYear?' · 新年':'');
+      (q.opts.targetStar?' · '+q.opts.targetStar+' 星':'')+(powers().size>1?' · 睡意按日变化':' · 睡意 ×'+f(schedule('dp')[0],2))+(q.weekly?' · 全周':'')+(q.opts.camp?' · 露营券':'')+(q.opts.mixed&&applicable()?' · 混池':'')+(q.holiday&&applicable()?' · 佳节':q.newYear?' · 新年':'');
     const card=(r,k,label)=>'<span><small>'+label+'</small><b>'+display(r,k)+'</b></span>';
     const xKey=r=>axis==='score'?r.first:r.energy;
     const zKey=r=>axis==='score'?r.energy:r.first;
     const formatEnergy=n=>n>=1e8?f(n/1e8,2)+'亿':n>=10000?f(n/10000,2)+'万':f(n);
     const formatX=x=>axis==='score'?x+' 分':formatEnergy(x);
     const mainLabel=r=>mapName(r.map)+' · '+f(r.energy)+' 能量 · '+pair(r)+' 分';
-    const drawButton=(r,n=1)=>'<a data-draw="'+n+'" href="#draw">'+(r.second?(n===1?'试抽一睡':'试抽二睡'):'试抽一次')+' '+svg('arrow')+'</a>';
-    let listener;
+    const drawButton=(r,n=1)=>'<a data-draw="'+n+'" href="#draw">'+svg('dice')+(r.second?(n===1?'试抽一睡':'试抽二睡'):'试抽一次')+' '+svg('arrow')+'</a>';
+    let listener,resizeFrame=0,drawnWidth=0;
     function empty(message){
       listener?.disconnect();
+      cancelAnimationFrame(resizeFrame);
       root.innerHTML=message?'<p class="rs-placeholder"></p>':'';
       if(message)root.firstChild.textContent=message;
     }
@@ -61,19 +72,20 @@
       rows=result;q=settings;partial=incomplete;point=null;axis='energy';slice='best';hidden.clear();limit=50;allRows=false;sort='';desc=true;
       const energies=spread(rows,r=>r.energy),scores=spread(rows,r=>r.first);
       if(scores.size>1&&energies.size===1)axis='score';
-      root.innerHTML='<article class="rs-dashboard"><header><div><h2>'+svg('chart')+(spawn?byId.get(q.opts.target).name+' · 出现率':q.weekly?'每周研究收益':'单晚研究收益')+'</h2><small>'+summary()+'</small></div><div class="rs-export">'+tab('save',svg('save')+'曲线图')+tab('sheet','长图')+tab('csv','CSV')+'</div></header>'+
+      root.innerHTML='<article class="rs-dashboard"><header><div><h2><i>'+svg('chart')+'</i>'+(spawn?'相遇结果':q.weekly?'全周研究收益':'单晚研究收益')+'</h2></div><div class="rs-export">'+tab('edit',svg('sliders')+'修改条件')+tab('save',svg('save')+(rows.length===1?'存图':'曲线图'))+tab('sheet',svg('sheet')+'长图')+tab('csv',svg('table')+'CSV')+'</div></header>'+
+        '<div class="rs-hilight"></div>'+
         (partial?'<p class="rs-warn">计算已中断，仅展示已完成的 '+f(rows.length)+' 组。峰值仅供参考。</p>':'')+
-        '<div class="rs-metrics">'+metrics.map(k=>tab('metric:'+k,titles[k])).join('')+'</div>'+
+        '<div class="rs-metrics">'+metrics.map(k=>tab('metric:'+k,metricIcon(k)+'<span>'+({chance:'相遇率',targetCount:'预计只数',targetCandy:'目标糖果',shards:'梦之碎片',total:'碎片 + EXP',exp:'研究 EXP',candy:'全部糖果',items:'活动物品',stars:'星级分布',count:'研究只数'})[k]+'</span>')).join('')+'</div>'+
         '<div class="rs-stars" hidden>'+stars.map((s,i)=>tab('star:'+i,s)).join('')+'</div>'+
-        '<div class="rs-hilight"></div><div class="rs-key"></div>'+
+        '<div class="rs-key"></div>'+
         '<div class="rs-controls"><div class="rs-axis" '+(scores.size<=1||energies.size===1?'hidden':'')+'>'+tab('axis:energy','按能量')+tab('axis:score','按一睡分数')+'</div><select class="rs-slice" aria-label="切换图表分组"></select>'+
         '<label class="rs-check"><input type="checkbox" class="rs-usage" '+(usage?'checked':'')+'><span>显示使用率</span></label></div>'+
-        '<div class="rs-legend"></div><div class="rs-graph" role="slider" aria-label="当前采样点" tabindex="0" aria-valuemin="1"></div>'+
+        '<div class="rs-graph" role="slider" aria-label="当前采样点" tabindex="0" aria-valuemin="1"></div>'+
         '<div class="rs-cursor">'+tab('prev','‹<i>上一档</i>')+'<span></span>'+tab('next','›<i>下一档</i>')+'</div>'+
         '<div class="rs-read"></div>'+
         '<div class="rs-caption">'+models[q.opts.model]+' · '+({atlas:'公开数据',rice:'宝睡计算器规则',reference:'旧图对照'}[q.opts.profile])+' · '+f(rows.length)+' 组'+(q.opts.model==='mc'?' · 每组 '+f(q.opts.samples)+' 次':'')+
         '<a href="#'+(spawn?'map-rewards':'spawn')+'" data-carry>'+(spawn?'同条件算地图奖励':'同条件查出现率')+' '+svg('arrow')+'</a></div></article>'+
-        '<article class="rs-table-card"><header><h3>数据明细</h3><label class="rs-check"><input class="rs-showall" type="checkbox"><span>全部分组</span></label></header>'+
+        '<article class="rs-table-card"><header><h3>'+svg('table')+'数据明细</h3><label class="rs-check"><input class="rs-showall" type="checkbox"><span>全部分组</span></label></header>'+
         '<div class="rs-table-wrap" tabindex="0"></div><div class="rs-foot">'+tab('more','加载更多')+'</div></article>';
       $('.rs-usage').onchange=e=>{usage=e.target.checked;refresh(false)};
       $('.rs-showall').onchange=e=>{allRows=e.target.checked;limit=50;table()};
@@ -91,7 +103,15 @@
       }
       graph.onpointerdown=e=>{if(e.button===0){graph.setPointerCapture?.(e.pointerId);seek(e)}};
       graph.onpointermove=e=>{if(e.buttons===1)seek(e)};
-      if(window.ResizeObserver){listener=new ResizeObserver(()=>{if(graph.clientWidth>80&&axes.length)plot()});listener.observe(graph)}
+      if(window.ResizeObserver){
+        listener=new ResizeObserver(()=>{
+          cancelAnimationFrame(resizeFrame);
+          resizeFrame=requestAnimationFrame(()=>{
+            if(graph.isConnected&&graph.clientWidth>80&&graph.clientWidth!==drawnWidth&&axes.length)plot();
+          });
+        });
+        listener.observe(graph);
+      }
       refresh();
     }
     function refresh(pick=true){
@@ -115,15 +135,19 @@
       }
       axes=[...new Set(visible.map(xKey))].sort((a,b)=>a-b);
       const best=top(visible,value);
-      $('.rs-hilight').innerHTML='<div><small>'+(visible.length===1?'当前估计':'所选范围最高')+' · '+title()+'</small><strong>'+display(best)+'</strong><b>'+mainLabel(best)+'</b></div>'+
-        '<aside>'+(spawn?icon(q.opts.target,84):'<span class="rs-reward-icon ri-'+metric+'">'+svg(metric==='stars'||metric==='items'?'event':metric==='exp'?'chart':'score')+'</span>')+tab('peak','定位此档')+'</aside>';
+      $('.rs-dashboard').classList.toggle('rs-single',rows.length===1);
+      const art=spawn?icon(q.opts.target,84):metric==='shards'||metric==='exp'?'<img width="78" height="78" src="./assets/shop/research-'+metric+'.png" alt="">':
+        '<span class="rs-reward-icon ri-'+metric+'">'+metricIcon(metric)+'</span>';
+      $('.rs-hilight').innerHTML='<div><small>'+(spawn?byId.get(q.opts.target).name+' · ':'')+title()+(visible.length===1?'':' · 最高')+'</small><strong>'+display(best)+'</strong><b>'+mainLabel(best)+'</b>'+
+        '<span>'+summary()+'</span>'+(scents()?'<span>熏香 · '+scents()+'</span>':'')+'</div>'+
+        '<aside><div class="rs-orbit">'+art+'</div>'+(visible.length===1?'':tab('peak',svg('target')+'定位峰值'))+'</aside>';
       const isMissing=metric==='items'&&!q.opts.itemId&&!Object.keys(q.opts.itemOverrides).length&&!q.opts.itemRates.some(Boolean);
       $('.rs-key').textContent=isMissing?'未选择活动研究物品。可展开「奖励加成与研究物品」设置。':
         spawn&&best.chance===0&&metric==='chance'?'没有算出相遇机会。请检查解锁段位、睡眠类型、活动覆写和模拟次数。':
-        (metric==='items'?'仅计每天首次研究，缺少掉落记录时按 0 计。':'')+(slice==='best'&&groups.size>1?'每个点取该岛在当前指标下的最高值。':'')+(metric==='usage'||usage?'虚线表示平均睡意之力使用率。':'')+
+        (metric==='items'?'仅计每天首次研究，缺少掉落记录时按 0 计。':'')+(slice==='best'&&groups.size>1?'每个点取该岛在当前指标下的最高值。':'')+(rows.length>1&&(metric==='usage'||usage)?'虚线表示平均睡意之力使用率。':'')+
         (q.weekly?'试抽使用周日的能量。':'')+(metric==='total'?'假设研究等级已满，研究 EXP 等额转换。':'');
       $('.rs-key').hidden=!$('.rs-key').textContent;
-      $('.rs-legend').innerHTML=[...new Set(rows.map(r=>r.map))].map(m=>'<button type="button" data-cmd="mapline:'+m+'" aria-pressed="'+!hidden.has(m)+'">'+dot(m)+mapName(m)+'</button>').join('');
+
       if(pick||!axes.includes(point)){point=xKey(best);selected=best.map}
       index=axes.indexOf(point);
       limit=50;plot();readout();table();
@@ -140,6 +164,7 @@
     }
     function plot(){
       const graph=$('.rs-graph'),W=Math.max(225,Math.round(graph.clientWidth)),H=W<450?220:265;
+      drawnWidth=graph.clientWidth;
       const x0=53,x1=W-(usage?49:15),y0=18,y1=H-34;
       const x=i=>axes.length===1?(x0+x1)/2:x0+(x1-x0)*i/(axes.length-1);
       const peak=Math.max(0.001,value(top(visible,value)));
@@ -184,11 +209,11 @@
       $('[data-cmd="next"]').disabled=index===axes.length-1;
       const sum=r.stars.reduce((a,b)=>a+b,0);
       const starBar='<div class="rs-stack">'+r.stars.map((x,i)=>'<i style="width:'+(x/sum*100)+'%;background:'+starColors[i]+'"></i>').join('')+'</div>';
-      $('.rs-read').innerHTML='<div class="rs-choose">'+items.map(a=>'<button type="button" data-cmd="select:'+a.map+'" aria-pressed="'+(a.map===r.map)+'">'+dot(a.map)+mapName(a.map)+'<b>'+display(a)+'</b></button>').join('')+'</div>'+
+      $('.rs-read').innerHTML='<div class="rs-selected"><span>'+metricIcon(metric)+title()+'</span><strong>'+display(r)+'</strong></div>'+
         '<div class="rs-detail"><div class="rs-detail-head"><b>'+dot(r.map)+mapName(r.map)+'</b><span>'+f(r.power)+' 睡意之力</span></div>'+
         '<div class="rs-data">'+(spawn?card(r,'chance','相遇率')+card(r,'targetCount','预计只数')+card(r,'targetCandy','目标糖果'):card(r,'shards','梦之碎片')+card(r,'exp','研究 EXP')+card(r,'candy','糖果'))+
         card(r,'usage','平均使用率')+'</div>'+
-        (spawn?'':'<div class="rs-data rs-secondary">'+card(r,'total','碎片 + EXP')+card(r,'count','研究只数')+card(r,'items','活动物品')+card(r,'used','消耗睡意之力')+'</div>')+
+        (spawn?'<div class="rs-data rs-secondary">'+card(r,'shards','梦之碎片')+card(r,'exp','研究 EXP')+card(r,'candy','全体糖果')+card(r,'count','研究只数')+'</div>':'<div class="rs-data rs-secondary">'+card(r,'total','碎片 + EXP')+card(r,'count','研究只数')+card(r,'items','活动物品')+card(r,'used','消耗睡意之力')+'</div>')+
         (metric==='stars'||!spawn?starBar+'<div class="rs-star-line">'+stars.map((s,i)=>'<span><i class="rs-dot" style="--dot:'+starColors[i]+'"></i>'+s+' '+f(r.stars[i],2)+'</span>').join('')+'</div>':'')+
         '<div class="rs-drill"><span>'+((q.weekly?'周日试抽':'单次随机模拟')+(r.reduced?' · 第 11 只起折减，共 '+r.reduced+' 只':''))+'</span>'+drawButton(r)+(r.second?drawButton(r,2):'')+'</div></div>';
     }
@@ -208,13 +233,15 @@
     }
     function csv(){
       const keys=csvKeys.filter(k=>spawn||!['targetCount','chance','targetCandy'].includes(k));
+      const pack=(k,second=false)=>schedule(k,second).join(' / ');
+      const plans=q.incenses.map(incenseLabel);
       const data=rows.map(r=>[...keys.map(k=>k==='map'?mapName(r.map):isPercent(k)?(r[k]*100).toFixed(6)+'%':Number(r[k].toFixed(6))),...r.stars.map(v=>Number(v.toFixed(6))),
-        spawn?byId.get(q.opts.target).name:'全体',q.opts.targetStar||'全部',q.opts.sleep,r.second?(q.sleep2||q.opts.sleep):'',q.weekly&&q.newYear&&q.newYear!==14?'1/1/1/1/3/1.5/1.5':q.opts.multiplier,
-        q.weekly?'每周':'单日',q.opts.profile,q.opts.model,q.opts.camp?'是':'否',q.opts.mixed?'是':'否',
-        itemName(),q.opts.asOf||'',q.newYear?(q.newYear===14?'新年第二周':'新年第一周'):q.holiday?'佳节':'自定义',
-        q.holiday?([1,10001].includes(r.map)?q.weekly?'2/2/2/2/3/2/3':q.holiday:1):q.shardBonus,q.expBonus,q.candyBonus*(q.newYear&&q.newYear!==14?1.5:1),r.second?q.candyBonus:'',
+        spawn?byId.get(q.opts.target).name:'全体',q.opts.targetStar||'全部',q.opts.sleep,r.second?(q.sleep2||q.opts.sleep):'',pack('dp'),
+        q.weekly?'每周':'单日',q.opts.profile,q.opts.model,q.opts.camp?'是':'否',q.opts.mixed&&applicable()?'是':'否',
+        itemName(),q.opts.asOf||'',q.newYear?(q.newYear===14?'新年第二周':'新年第一周'):q.holiday&&applicable()?'佳节':'自定义',
+        plans[0],plans[1]||'',pack('shards'),pack('exp'),r.second?pack('shards',true):'',r.second?pack('exp',true):'',q.candyBonus*(q.newYear&&q.newYear!==14?1.5:1),r.second?q.candyBonus:'',
         q.opts.model==='mc'?q.opts.samples:'',q.opts.model==='mc'?q.seed:''].join(','));
-      data.unshift([...keys.map(k=>labels[k]),...stars,'对象','星级','一睡类型','二睡类型','睡意倍率','范围','规则','模型','露营券','混池','物品','对照日期','活动','碎片倍率','经验倍率','一睡糖果倍率','二睡糖果倍率','模拟次数','随机种子'].join(','));
+      data.unshift([...keys.map(k=>labels[k]),...stars,'对象','星级','一睡类型','二睡类型','睡意倍率','范围','规则','模型','露营券','混池','物品','对照日期','活动','一睡熏香','二睡熏香','一睡碎片倍率','一睡研究经验倍率','二睡碎片倍率','二睡研究经验倍率','一睡糖果倍率','二睡糖果倍率','模拟次数','随机种子'].join(','));
       download('眠岛手记-'+(spawn?byId.get(q.opts.target).name:'地图奖励')+(partial?'-部分':'')+'.csv',new Blob(['\ufeff'+data.join('\r\n')],{type:'text/csv;charset=utf-8'}));
     }
     async function png(detailed=false){
@@ -236,7 +263,8 @@
       paint(0,0,w,h,'#eff4ff',0);paint(0,0,w,250,sky,0);
       text('眠岛手记     /     睡眠研究',48,54,23,'#c5d9ff');
       text((spawn?byId.get(q.opts.target).name+'   ':'')+title()+(partial?'（部分）':''),48,118,42,'white',900,'left',800);
-      text(summary()+' · '+models[q.opts.model],48,172,22,'#e3edff');
+      text(summary()+' · '+models[q.opts.model],48,scents()?155:172,22,'#e3edff');
+      if(scents())text('熏香   '+scents(),48,186,20,'#ffeaab');
       const label=axis==='score'?'一睡分数':'卡比兽能量';
       paint(30,206,900,h-282,'white');
       text(mapName(r.map)+'   ·   '+f(r.energy)+' 能量   ·   '+pair(r)+' 分',63,260,24,'#23345c',800,'left',570);
@@ -309,11 +337,7 @@
         case 'metric':metric=k;refresh();break;
         case 'star':star=+k;refresh();break;
         case 'axis':axis=k;slice='best';refresh();break;
-        case 'mapline':
-          if(hidden.has(+k))hidden.delete(+k);
-          else if(grouped.size>1)hidden.add(+k);else return;
-          refresh();break;
-        case 'select':move(index,+k);break;
+
         case 'peak':{const r=top(visible,value);move(axes.indexOf(xKey(r)),r.map);break}
         case 'next':move(index+1);break;
         case 'prev':move(index-1);break;

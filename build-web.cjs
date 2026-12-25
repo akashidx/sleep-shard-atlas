@@ -101,7 +101,7 @@ if(process.argv.includes('--backgrounds')){
 }
 write('atlas-nav.css',read('atlas-nav.css').replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));
 const css=[...read('atlas-ui.css').matchAll(/^\/\* ([\w.-]+\.css) \*\/$/gm)].map(m=>m[1]);
-bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css'])]);
+bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css','atlas-design.css'])]);
 const scripts={math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',matches:'atlas-matches',search:'atlas-search',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
 const manifest=Object.fromEntries(Object.entries(scripts).map(([k,f])=>[k,version(f+'.js')]));
 function inline(html,name,code){

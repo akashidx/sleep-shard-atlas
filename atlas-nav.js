@@ -124,6 +124,10 @@
     }
     if (!get(a.hash.slice(1))) return
     remember()
+    if(a.hasAttribute('data-from-finder')){
+      const read=k=>get('finder-'+k).value
+      window.atlasFinderPreset={island:+read('island'),energy:Number(read('strength').replace(/[,，\s]/g,'')),score:+read('score'),type:read('type'),bonus:+read('event'),incense:read('incense')}
+    }
     if(a.hasAttribute('data-from-encounter')) window.atlasResearchTarget=get('enc-species').value
     if (a.hash!==location.hash) {
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }

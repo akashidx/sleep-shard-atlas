@@ -40,20 +40,40 @@
   const keys=['shards','exp','candy','items','used','power','count','targetCandy','targetCount'];
   const holidayMap=id=>[1,10001].includes(Number(id));
   function dayMultiplier(q,d){
-    return q.weekly&&q.newYear&&q.newYear!==14?(d===5?3:d>=6?1.5:1):q.opts.multiplier;
+    // Bonuses of the same kind use the larger factor. A shard event never
+    // clears an independent Drowsy Power setting. Use the actual calendar
+    // for the two weekly presets, including Good Sleep Day #42.
+    const requested=q.opts.multiplier??1;
+    // Zero means no event multiplier that day. In particular, do not round a
+    // custom setting below 100% up to 100% on an ordinary weekday.
+    const event=q.weekly?
+      q.holiday?[0,0,1.5,2,1.5,0,0][d-1]:
+      q.newYear&&q.newYear!==14?(d===5?3:d>=6?1.5:0):0:
+      q.newYear===12?3:q.newYear===13?1.5:0;
+    return Math.max(requested,event||0);
   }
   function shardRate(q,map,d){
     if(!q.holiday)return q.shardBonus??1;
     if(!holidayMap(map))return 1;
     return q.weekly?([5,7].includes(d)?3:2):q.holiday;
   }
+  function incenseAt(q,d,second){
+    const plan=q.incenses?.[Number(second)];
+    const active=plan&&(!q.weekly||!plan.days||plan.days.includes(d));
+    return {incense:active?plan.incense||0:0,luck:!!(active&&plan.luck),focus:!!(active&&plan.focus)};
+  }
+  function sessionRates(q,map,d,second){
+    const slots=incenseAt(q,d,second);
+    return {...slots,dp:dayMultiplier(q,d),shards:shardRate(q,map,d)*(slots.luck?2:1),
+      exp:(q.expBonus??1)*(slots.focus?2:1)};
+  }
   function drawOptions(q,row,second){
     const {map,energy,first}=row;
     const active=!q.holiday||holidayMap(map);
-    const opts={...q.opts,map,strength:energy,multiplier:dayMultiplier(q,7),score:first};
+    const opts={...q.opts,...incenseAt(q,7,false),map,strength:energy,multiplier:dayMultiplier(q,7),score:first};
     if(!active)Object.assign(opts,{include:[],boosts:{},mixed:false});
     const previousCount=second?host.AtlasResearch.pool(opts).count:0;
-    if(second)Object.assign(opts,{score:row.second,sleep:q.sleep2||opts.sleep,camp:false,
+    if(second)Object.assign(opts,incenseAt(q,7,true),{score:row.second,sleep:q.sleep2||opts.sleep,camp:false,
       itemId:0,itemRates:[0,0,0,0],itemOverrides:{}});
     return {...opts,previousCount,shardMultiplier:shardRate(q,map,7),expMultiplier:q.expBonus??1,
       candyMultiplier:(q.candyBonus??1)*(!second&&q.newYear&&q.newYear!==14?1.5:1)};
@@ -68,10 +88,11 @@
     for(let d=1;d<=(weekly?7:1);d++){
       const strength=weekly?Math.round(energy*d/7):energy;
       opts.multiplier=dayMultiplier(q,d);
+      const rates=[sessionRates(q,map,d,false),sessionRates(q,map,d,true)];
       const run=(score,second)=>{
         // Use the same seed for the same session even when the grid is reordered.
         const seed=((q.seed??0x7350a)+Math.imul(strength,7919)+map*27691+score*131+(second?42043:0)+d*13)>>>0;
-        const r=session({...opts,strength,score,camp:!second&&opts.camp,
+        const r=session({...opts,strength,score,incense:rates[Number(second)].incense,camp:!second&&opts.camp,
           sleep:second&&q.sleep2?q.sleep2:opts.sleep,seed,progress});
         progress?.(1,true);
         return r;
@@ -82,8 +103,9 @@
       out.chance=1-(1-out.chance)*(1-r.chance);
       for(const k of keys){
         let v=r[k];
-        if(k==='shards')v*=shardRate(q,map,d);
-        if(k==='exp')v*=q.expBonus??1;
+        // First-session rewards never cross the daily cap. Take the second
+        // share after the position-specific reduction, then apply its incense.
+        if(k==='shards'||k==='exp')v=a[k]*rates[0][k]+Math.max(0,v-a[k])*rates[1][k];
         if(k==='candy'||k==='targetCandy'){
           if(q.newYear&&q.newYear!==14)v+=0.5*a[k];
           v*=q.candyBonus??1;
@@ -109,5 +131,5 @@
       }
     }
   }
-  host.AtlasSeries={grid,plans,strengths,run,makeCell,drawOptions};
+  host.AtlasSeries={grid,plans,strengths,run,makeCell,drawOptions,dayMultiplier,sessionRates,incenseAt};
 })(typeof window==='undefined'?self:window);

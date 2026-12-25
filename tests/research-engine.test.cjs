@@ -321,3 +321,148 @@ test('研究引擎 · 极大预算、主动取消、错误后的再次计算', (
     assert.throws(() => R.evaluate(invalid));
   }
 });
+
+test('研究引擎 · 熏香目录按发放记录和营地筛选，试算项不会被活动开关误解锁', () => {
+  const expected = new Set(live.AtlasStyles.styles.map(s => s[0]));
+  const asOf = '2026-12-25';
+  const first = R.incenses({ map: 1, asOf });
+  assert.deepEqual(new Set(first.map(r => r.id)), expected);
+  assert.equal(first.length, expected.size);
+  assert.equal(first.filter(r => r.status !== 'unknown').length, 107);
+  assert.equal(first.find(r => r.id === 25).available, true);
+  assert.equal(first.find(r => r.id === 26).status, 'unknown');
+  assert.equal(first.find(r => r.id === 26).available, false);
+  assert.equal(first.find(r => r.id === 371).status, 'event');
+  assert.equal(first.find(r => r.id === 371).available, false);
+  assert.equal(first.find(r => r.id === 872).available, true);
+  assert.equal(first.find(r => r.id === 873).available, false);
+  assert.equal(first.find(r => r.id === 245).status, 'regular');
+  const su = first.find(r => r.id === 245);
+  assert.deepEqual(su.maps, [1, 2, 5, 10001, 10002]);
+  su.maps.length = 0;
+  su.name = '修改外部副本';
+  const another = R.incenses({ map: 4, include: [245], asOf }).find(r => r.id === 245);
+  assert.deepEqual(another.maps, [1, 2, 5, 10001, 10002]);
+  assert.equal(another.name, '水君');
+  assert.equal(another.status, 'other');
+  assert.equal(another.available, false);
+  assert.throws(() => R.incenses({ map: 987 }));
+  assert.throws(() => R.incenses({ asOf: 'invalid' }));
+  assert.throws(() => R.draw({ incense: [1, 2] }));
+  assert.throws(() => R.evaluate({ incense: '无效编号' }));
+  assert.throws(() => R.evaluate({ incense: 0.1 }));
+});
+
+test('研究引擎 · 熏香按本地时钟处理活动岛屿开放、结束和常驻地区', () => {
+  const allowed = (id, map, asOf) => R.incenses({ map, asOf, include: [id] }).find(r => r.id === id).available;
+  for (const map of [1, 10001]) {
+    assert.equal(allowed(9009, map, '2026-12-21T14:59'), false);
+    assert.equal(allowed(9009, map, '2026-12-21T15:00'), true);
+    assert.equal(allowed(9009, map, '2027-01-04T03:59'), true);
+    assert.equal(allowed(9009, map, '2027-01-04T04:00'), false);
+    assert.equal(allowed(9009, map, '2027-01-05'), false);
+    assert.equal(allowed(371, map, '2026-06-28'), true);
+    assert.equal(allowed(371, map, '2026-06-29'), false);
+    assert.equal(allowed(759, map, '2026-11-22'), true);
+    assert.equal(allowed(759, map, '2026-11-23'), false);
+  }
+  assert.equal(allowed(7006, 1, '2026-12-21T03:59'), false);
+  assert.equal(allowed(7006, 1, '2026-12-21T04:00'), true);
+  assert.equal(allowed(7006, 1, '2027-01-04T04:00'), false);
+  assert.equal(allowed(7006, 4, '2027-01-04T04:00'), true);
+  assert.equal(allowed(7006, 10001, '2027-01-04T04:00'), true);
+  assert.equal(allowed(9007, 2, '2026-08-23'), true);
+  assert.equal(allowed(9007, 2, '2026-09-01'), false);
+  assert.equal(allowed(9007, 1, '2026-09-01'), true);
+  assert.equal(allowed(92, 10001, '2026-11-08'), true);
+  assert.equal(allowed(92, 10001, '2026-11-09'), false);
+  assert.equal(allowed(243, 3, '2025-09-15'), true);
+  assert.equal(allowed(243, 3, '2025-09-23'), false);
+});
+
+test('研究引擎 · 九岛每种已知可用熏香在零睡意之力都保底一星，露营先于熏香', () => {
+  const asOf = '2026-12-25';
+  for (const map of Object.keys(live.AtlasStyles.islands).map(Number)) {
+    const options = R.incenses({ map, asOf });
+    for (const { id, available, maps } of options) {
+      assert.equal(available, maps.includes(map));
+      if (!available) continue;
+      const o = { map, asOf, incense: id, target: id, strength: 0, camp: true, seed: id };
+      const r = R.draw(o), incense = r.rows.at(-1);
+      assert.equal(r.count, 5);
+      assert.equal(r.rows.at(-2).kind, 'camp');
+      assert.equal(incense.kind, 'incense');
+      assert.equal(incense.id, id);
+      assert.equal(incense.star, 1);
+      assert.equal(incense.after, 0);
+      assert.equal(incense.fallback, true);
+      assert.equal(r.chance, 1);
+      for (const model of ['set', 'exact']) {
+        const theory = R.evaluate({ ...o, model });
+        assert.equal(theory.chance, 1);
+        near(theory.slotRewards.at(-1)[3], 1);
+        near(theory.slotRewards.at(-1)[4], incense.candy);
+      }
+    }
+  }
+});
+
+test('研究引擎 · 熏香仅按起始睡意之力判定星级，营地自然池、睡眠类型与加权不影响它', () => {
+  const o = { map: 1, score: 100, camp: true, sleep: '深深入眠', target: 1, incense: 1,
+    targetStar: 3, boosts: { 1: 100 }, exclude: [1], strength: 99180 };
+  assert.ok(!R.pool({ ...o, sleep: '无特征' }).rows.some(r => r.id === 1 && r.star === 3));
+  for (const model of ['set', 'exact', 'mc']) {
+    const opts = { ...o, model, seed: 77, samples: 30000 };
+    const v = R.evaluate(opts);
+    near(v.chance, 1 / 3, model === 'mc' ? 0.01 : 1e-9);
+    near(v.chance, v.targetCount);
+    near(v.targetCandy, 9 * v.chance);
+    near(v.used, R.evaluate({ ...opts, incense: 0 }).used, model === 'mc' ? 20000 : 1e-6);
+    near(R.evaluate({ ...opts, strength: 99179 }).chance, 0);
+    const raikou = { ...opts, target: 243, targetStar: 2, incense: 243, strength: 1159760 };
+    near(R.evaluate(raikou).chance, 0.5, model === 'mc' ? 0.01 : 1e-9);
+    near(R.evaluate({ ...raikou, strength: 1159759 }).chance, 0);
+  }
+});
+
+test('研究引擎 · 二睡熏香使用对应 EX 奖励并纳入第 11 只起扣减，不再掉落活动道具', () => {
+  for (const [map, shards, exp, candy] of [[1, 4844, 1054, 11], [10001, 12242, 2664, 13],
+      [10002, 12393, 2697, 13]]) {
+    const o = { map, score: 50, strength: 0, target: 245, sleep: '安然入眠', itemRates: [1, 2, 3, 4] };
+    const first = R.evaluate({ ...o, strength: 100000000, camp: true });
+    const second = R.evaluate({ ...o, incense: 245 });
+    assert.equal(first.count, 9);
+    const slot = second.slotRewards.at(-1);
+    for (const [i, v] of [shards, exp, candy, 1, candy].entries()) near(slot[i], v);
+    const total = R.combine(first, second);
+    assert.equal(total.reduced, 3);
+    near(total.items, first.items);
+    near(total.chance, 1);
+    near(total.targetCandy, 1);
+    near(total.slotRewards.at(-1)[0], shards / 2);
+    near(total.slotRewards.at(-1)[1], exp / 2);
+    near(total.slotRewards.at(-1)[2], 1);
+  }
+});
+
+test('研究引擎 · 百变怪在 EX 熏香位可以跨岛变形，四星变形与大肚上睡分开处理', () => {
+  for (const map of [10001, 10002]) {
+    const options = { map, incense: 132, target: 132, strength: 100000000, camp: true };
+    const found = new Map();
+    let bellyAndTransform = false;
+    for (let seed = 0; seed < 300; seed++) {
+      const v = R.draw({ ...options, seed });
+      const extra = v.rows.at(-1);
+      assert.equal(extra.kind, 'incense');
+      found.set(extra.serial, [extra.shards, extra.exp, extra.candy]);
+      const belly = v.rows.filter(r => r.mask & 1);
+      assert.ok(belly.length <= 1);
+      if (belly.length && extra.star === 4 && !extra.mask) bellyAndTransform = true;
+    }
+    assert.equal(found.size, 12);
+    assert.ok(bellyAndTransform);
+    assert.deepEqual(found.get(623), found.get(858));
+    for (const serial of [322, 324, 325, 326, 327]) assert.deepEqual(found.get(serial), found.get(371));
+    if (map === 10002) assert.deepEqual(found.get(213), [9120, 5092, 14]);
+  }
+});
