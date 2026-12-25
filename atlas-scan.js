@@ -713,7 +713,6 @@ window.AtlasScanReview=function(session){
   const label=(id,title,html,cls='')=>'<label class="sc-field '+cls+'" data-field="'+id+'"><span>'+title+'</span>'+html+'</label>';
   const select=(id,title,options)=>'<select id="scan-'+id+'" aria-label="'+title+'">'+options+'</select>';
   const options=E.subskills.map(s=>opt(s.id,s.name||'未识别')).join('');
-  const natureOptions=E.natures.map(n=>opt(n.id,n.id==='neutral'?'未指定':n.name)).join('');
   const levelInput='<input id="scan-level" aria-label="宝可梦等级" type="number" min="1" max="100" step="1" inputmode="numeric" required>';
   dialog.dataset.mode='review';
   get('title').textContent='确认识别结果';
@@ -729,7 +728,7 @@ window.AtlasScanReview=function(session){
         </div>
         <div class="sc-basics">
           ${label('level','等级',levelInput)}
-          ${label('nature','性格',select('nature','性格',natureOptions))}
+          ${label('nature','性格',select('nature','性格',''))}
           ${label('skill','主技能等级',select('skill','主技能等级',''))}
         </div>
         <div id="scan-effects"></div>
@@ -751,7 +750,7 @@ window.AtlasScanReview=function(session){
   const draftInput=id=>get(id).value;
   function update(){
     const bad=new Set();
-    if(draft.nature==='neutral')bad.add('nature');
+    if(!E.neutralOnly(p)&&draft.nature==='neutral')bad.add('nature');
     let repeated=false;
     if(!Number.isInteger(draft.level)||draft.level>100||draft.level<1)bad.add('level');
     draft.subskills.forEach((id,i)=>{
@@ -808,6 +807,11 @@ window.AtlasScanReview=function(session){
   }
   function applySpecies(mon,v,first){
     p=mon;
+    const fixed=E.neutralOnly(p);
+    get('nature').innerHTML=E.naturesFor(p).map(n=>opt(n.id,!fixed&&n.id==='neutral'?'未指定':n.name)).join('');
+    draft.nature=E.natureFor(p,draft.nature).id;
+    get('nature').value=draft.nature;
+    if(fixed)weak.delete('nature');
     draft.skillId=E.ratingDefaults(p).skillId;
     draft.shiny=E.canShine(p)&&!!(first?matches[0]:matches.find(item=>String(item.id)===p.id))?.shiny;
     get('shiny').checked=draft.shiny;
@@ -898,7 +902,6 @@ window.AtlasScanReview=function(session){
     update();
   };
   get('level').value=draft.level;
-  get('nature').value=draft.nature;
   draft.subskills.forEach((id,i)=>get('sub'+i).value=id);
   applySpecies(p,values,true);
   scroll();

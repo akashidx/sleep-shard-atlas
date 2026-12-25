@@ -120,8 +120,6 @@
   const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
   const timer = s => Number.isFinite(s) ? Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒' : '—';
-  const selected = item => '<option value="'+item.id+'">'+(item.id==='neutral'?'未指定（无修正）':item.name+(item.description?'　'+item.description:''))+'</option>';
-  get('nature').innerHTML = engine.natures.map(selected).join('');
   get('presets').innerHTML = steps.map(n => btn('level',n,n,false)).join('');
   get('subskills').innerHTML = engine.levels.map((lv,i) =>
     '<div class="rt-sub"><label for="rt-s'+i+'">Lv.'+lv+'</label><select id="rt-s'+i+'" data-sub="'+i+'">'+
@@ -161,7 +159,8 @@
       '<p><b>队伍面板</b>　自身 '+own+' 层 + 队友 '+config.hb+' 层金帮，与帮速副技能合计缩短 '+r.reduction+'%'+
       (r.totalBonus>35?'（已达上限，超出 '+(r.totalBonus-35)+'%）':'')+'。</p>'+
       '<table><caption>Lv.'+config.level+' 队伍面板对照 · 含 '+(own+config.hb)+' 层金帮</caption>'+
-      '<thead><tr><th scope="col">帮速</th><th scope="col">性格 ↓</th><th scope="col">无修正</th><th scope="col">性格 ↑</th></tr></thead>'+
+      '<thead><tr><th scope="col">帮速</th>'+(engine.neutralOnly(p)?'<th scope="col">性格无修正</th>':
+        '<th scope="col">性格 ↓</th><th scope="col">无修正</th><th scope="col">性格 ↑</th>')+'</tr></thead>'+
       '<tbody>'+rows+'</tbody></table><p><b>实际间隔</b>　'+factors+' ≈ '+num(r.interval,2)+' 秒，本时段预计帮忙 '+num(r.helps)+' 次。</p>';
   }
 
@@ -237,6 +236,9 @@
     return [...line];
   }
   function renderPokemon() {
+    const neutral=engine.neutralOnly(p)?'无修正（性格无加减）':'未指定（无修正）';
+    get('nature').innerHTML=engine.naturesFor(p).map(n=>'<option value="'+n.id+'">'+
+      (n.id==='neutral'?neutral:n.name+'　'+n.description)+'</option>').join('');
     get('choose').innerHTML = '<span class="rt-face">'+portrait(p)+'</span><span class="rt-who"><small>'+code(p)+'　'+p.type+'系</small><strong>'+p.name+'</strong><span>'+p.specialty+'专长 · '+p.sleep+'</span></span>'+
       '<span class="rt-change"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>更换</span>';
     const line = family(p);

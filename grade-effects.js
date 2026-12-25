@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 // Defer vector construction until a matching grade is displayed.
-const labels=['大毕业','金帮大毕业','超级毕业','金帮超级毕业','邪修','金帮邪修','究极邪修'];
+const labels=['大毕业','金帮大毕业','超级毕业','金帮超级毕业','邪修','金帮邪修','究极邪修','地上最強'];
 let paths;
 function outlines(){
  return paths ||= Object.fromEntries(Object.entries(window.AtlasGradeGlyphs).map(([k,v])=>[k,Object.fromEntries(Object.entries(v).map(([c,d])=>[c,new Path2D(d)]))]));
@@ -13,9 +13,9 @@ const palettes=[
  {light:'#fff69b',mid:'#e47714',dark:'#8b330b',ink:'#3c1736',glow:'#ffba23',pale:'#fffbd7',hot:'#ffe275',shade:'#ffb02a'}
 ];
 function metrics(n,i,small){
- const step=i>=4?112:small?103:[105,105,105,106][i];
+ const step=i===7?123:i>=4?112:small?103:[105,105,105,106][i];
  const L=(n-1)*step+100;
- const left=i>=4?15:(small?[0,0,66,62]:[0,0,92,79])[i];
+ const left=i===7?19:i>=4?15:(small?[0,0,66,62]:[0,0,92,79])[i];
  const right=i<2?(small?64:73):left;
  return {step,L,left,span:L+left+right};
 }
@@ -69,6 +69,48 @@ function paint(g,label,i,x,y,w,h,phase=-1,small=false){
    g.fillStyle=linear(q-74,-32,q+46,32,[[0,'#ffffff00'],[.38,'#ffffff36'],[.54,'#fffffffc'],[.77,'#ffffff44'],[1,'#ffffff00']]);
    g.fillRect(-20,-55,L+50,110)
   }
+ }
+ // 地上最強: platinum faces, gold bevels and a hot reflection in the
+ // downstrokes. All facets, glints and the moving sheen stay inside the text.
+ if(i===7){
+   const ink='#0d0820',gilt=vertical([[0,'#ffebe1'],[.18,'#fffbc7'],[.37,'#fbab3d'],[.53,'#fff6be'],[.76,'#af4415'],[1,'#ffe784']]);
+   g.lineJoin='miter';g.miterLimit=2.35;
+   contour(ink,small?10:10,4.5);
+   contour(ink,small?7:6);
+   contour(small?'#ca5508':gilt,small?5:7.1,3);
+   contour('#411432',small?3:5,1.7);
+   if(!small)contour('#ffe393',2.25);
+   fill(word,vertical(small?
+     [[0,'#fffdb6'],[.34,'#ffffff'],[.5,'#fff5c1'],[.65,'#ffaf3d'],[1,'#ffec66']]:
+     [[0,'#ffda76'],[.17,'#ffffff'],[.31,'#fff9d9'],[.5,'#ffda78'],[.65,'#ff9d17'],[.87,'#fff076'],[1,'#fff8d1']]));
+   g.save();g.clip(word);
+   if(!small){
+     const plane='M-18 26Q195 -21 483 -10V-1Q200 -10 -18 39Z';
+     fill(plane,linear(0,0,L,0,[[0,'#d76204'],[.14,'#86275b'],[.25,'#693695'],[.38,'#fa502b'],[.51,'#ff9f32'],[.6,'#c5231a'],[.73,'#662279'],[.85,'#ec2903'],[1,'#ba2332']]));
+     line(plane,'#fffccb',1.5);
+     // Polished cuts follow the main verticals and the raised ends of the strokes.
+     const cuts=[
+       ['M10 -49L20 -33L14 18L4 33L-12 15L11 15ZM55 -52L62 -28L54 32ZM31 -11L44 30L61 37L32 44Z',
+        'M-5 17L14 15L35 6L13 22ZM46 -10L90 -36L53 -9ZM50 35L91 26L104 9L92 32Z'],
+       ['M22 -52L43 -29L34 32L28 36ZM35 32L85 16L62 34L2 48L-10 29Z',
+        'M37 -44L59 -42L49 -38L39 31ZM50 -14L84 -32L77 -17ZM-12 35L73 26L85 15L83 30L5 39Z'],
+       ['M10 -51L20 -38L12 -6ZM41 -6L49 10L39 56ZM-6 31L47 23L17 36ZM57 10L78 19L111 32L92 38Z',
+        'M27 -44L81 -49L72 -40ZM-8 -6L99 -14L79 -6ZM55 46L91 -5L82 18Z'],
+       ['M-5 0L8 0L33 -7L27 5L20 36L11 49ZM41 -16L53 -4L43 27ZM64 -22L72 -12L63 37ZM35 32L95 27L60 40Z',
+        'M-4 -44L32 -50L22 -39ZM45 -26L75 -48L56 -26ZM74 31L99 29L101 43ZM28 1L37 -4L26 36Z']
+     ];
+     cuts.forEach(([shadow,light],k)=>{
+       g.save();g.translate(k*step,0);g.transform(1,0,-.095,1,0,0);
+       fill(shadow,'#88333d8a');fill(light,'#fffdf6cb');g.restore()
+     });
+     for(let x=-35;x<L;x+=132){
+       fill('M'+x+' 54l76 -111h18l-84 111Z','#ffffff42');
+       fill('M'+(x+24)+' 54l82 -112 -32 51Z','#fffaff77')
+     }
+     shine(19,-20,14,'#fff7a1');shine(160,31,18,'#ffef6b');
+     shine(305,-39,15,'#ffffc5');shine(414,13,14,'#ffc178')
+   }
+   sweep();g.restore();g.restore();return
  }
  // Only the glyphs carry the colour. Keep the inner facets and the moving
  // highlight clipped to the ink, including the tapered stroke endings.
@@ -273,7 +315,7 @@ function share(g,label,available){
   canvas.width=600*scale;canvas.height=158*scale;
   const ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);
-  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:i>=4?103:85);
+  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:i===7?109:i>=4?103:85);
   g.drawImage(canvas,55,210,600,158);
   return true;
  }catch{return false}

@@ -40,9 +40,9 @@ test('六种宝可梦的无修正面板、基础概率与技能概率副技能',
     near(raw.foodRate,food);
     near(raw.skillRate,skill);
     near(now(p,{subskills:['skillM','skillS']}).skillRate,skill*1.54);
-    near(now(p,{nature:'Adamant'}).foodRate,food*.8);
-    near(now(p,{nature:'Modest'}).foodRate,food*1.2);
-    near(now(p,{nature:'Sassy',skillBoost:1.5,subskills:['skillM']}).skillRate,skill*1.2*1.5*1.36);
+    near(now(p,{nature:'Adamant'}).foodRate,food*(id===151?1:.8));
+    near(now(p,{nature:'Modest'}).foodRate,food*(id===151?1:1.2));
+    near(now(p,{nature:'Sassy',skillBoost:1.5,subskills:['skillM']}).skillRate,skill*(id===151?1:1.2)*1.5*1.36);
   }
 });
 
@@ -276,7 +276,8 @@ test('烈焰猴 Lv.70 四层队友金帮的 ABC 分享样本，毕业规则与�
     subskills:['fruitS','ingM','speedM','skillM','invM']});
   AtlasGradeView.render(p,c,E.percentile(p,c));
   const share=AtlasGradeView.shareData(AtlasGradeView.current);
-  assert.equal(share.g.grade,'超级毕业');
+  assert.equal(share.g.rawGrade,'超级毕业');
+  assert.equal(share.g.grade,'地上最強');
   assert.equal(share.ranks.total.samples,59500);
   assert.equal(share.ranks.total.rank,245);
   assert.equal(Math.round(share.r.total),290387);
@@ -289,7 +290,8 @@ test('烈焰猴 Lv.70 四层队友金帮的 ABC 分享样本，毕业规则与�
 // interval before energy, ingredient %, skill %, then expected activations.
 // The reference truncates percentages to .001 and uses a different day length
 // in helps (rounded down and a 2.2 multiplier instead of dividing by .45).
-test('SDRice 的 25 组叠加样本，帮速、食材率、技能率与随产随收发动数',()=>{
+// 参考读数中的两组达克莱伊使用了有加减的性格，单独校验去掉性格后的面板。
+test('SDRice 叠加样本与达克莱伊无性格修正面板，帮速、食材率、技能率与随产随收发动数',()=>{
   const cases=[
     ['Adamant',['fruitS','speedM','speedS','skillM'],4,1.5,[
       [172,1806,16.8,4.691,4.9],[778,1050,12.24,7.14,12.9],[392,1008,8.48,6.731,12.6],
@@ -315,6 +317,14 @@ test('SDRice 的 25 组叠加样本，帮速、食材率、技能率与随产随
       const p=byId(id),cfg={level:70,nature,subskills,hb,skillBoost,camp:true,
         favorite:true,instant:true,pityMode:false,skillLevel:skillBoost===1.5?1:E.skillCap(p)};
       const r=now(p,cfg);
+      if(id===491){
+        near(r.interval/.45,Math.floor(p.seconds*(1-.002*69)*(skillBoost===1.5?.65:.66))/1.2);
+        near(r.foodRate,19.2);
+        near(r.skillRate,2.3*skillBoost*(skillBoost===1.5?1.36:1.54));
+        near(r.skills,r.skillRate/100*86400/r.interval);
+        near(r.foodCount,.192*r.helps*(p.ingredients[1][0][1]+p.ingredients[30][0][1]+p.ingredients[60][0][1])/3);
+        continue;
+      }
       assert.ok(Math.abs(r.interval/.45-seconds)<1,p.name);
       assert.ok(Math.abs(r.foodRate-food)<=.001001,p.name);
       assert.ok(Math.abs(r.skillRate-skill)<=.001001,p.name);

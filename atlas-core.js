@@ -420,6 +420,15 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     proc:up==='S'?1.2:down==='S'?.8:1
   }));
   const byNature = new Map(natures.flatMap(n=>[[n.id.toLowerCase(),n],[n.name,n]]));
+  // These species can keep a named neutral nature for display. Their ranking
+  // compares each subskill set once, independent of that name.
+  const neutralOnly=p=>['151','491'].includes(String(p.id??p.number));
+  const neutralNames=natures.filter(n=>!n.up);
+  const naturesFor=p=>neutralOnly(p)?neutralNames:natures;
+  function natureFor(p,id){
+    const n=byNature.get(String(id).toLowerCase())||natures[0];
+    return n.up&&neutralOnly(p)?natures[0]:n;
+  }
   // Ordinary befriending model, relative weights per skill 2 : 6 : 12.5.
   const subskills = [
     ['','未选择','不计入加成',0],
@@ -566,7 +575,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     const judge=typeof c.judge==='string'&&Object.hasOwn(judgeOptions,c.judge)?c.judge:'auto';
     const seen=new Set();
     return {
-      level:int(c.level,1,100,60),nature:byNature.get(String(c.nature).toLowerCase())?.id||'neutral',
+      level:int(c.level,1,100,60),nature:natureFor(p,c.nature).id,
       subskills:levels.map((_,i)=>{
         const id=c.subskills?.[i];
         if(typeof id!=='string'||!Object.hasOwn(bits,id)||seen.has(id)) return '';
@@ -686,9 +695,10 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
     const own=active.includes('helperBonus')?1:0;
     const current=byNature.get(c.nature.toLowerCase()).speed;
     const speedBonus=(active.includes('speedM')?14:0)+(active.includes('speedS')?7:0);
+    const factors=neutralOnly(p)?[1]:[1.075,1,.9];
     return [0,7,14,21].map(bonus=>{
       const reduction=Math.min(35,bonus+5*(c.hb+own));
-      return [1.075,1,.9].map(speed=>({
+      return factors.map(speed=>({
         seconds:panel(ctx.rawSeconds,speed,reduction),
         current:bonus===speedBonus&&speed===current,reduction
       }));
@@ -880,8 +890,9 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
   const passive=bits.expR|bits.expSleep|bits.energy|bits.dream;
   const choices=subskills.slice(1),goldChoices=choices.filter(s=>s.weight===4);
   const sumWeight=skills=>skills.reduce((sum,s)=>sum+s.weight,0);
-  function cohort(slots,locks){
-    const key=slots*10+locks;
+  const normalVariants=[...natureGroups.values()],neutralVariant=[{nature:natures[0],count:1}];
+  function cohort(slots,locks,fixed){
+    const key=[slots,locks,fixed].join('/');
     if(cohorts.has(key))return cohorts.get(key);
     // Dynamic programming sums all valid orders without enumerating up to
     // 17P5 * 25 draws. Once the same set is drawn, the next odds are identical.
@@ -905,7 +916,7 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       masks=next;
     }
     // Passive skills and natures with identical modifiers share a calculation.
-    // Retain their full multiplicity, including all five neutral natures.
+    // Ordinary species retain all 25 names, including the five neutral ones.
     const compressed=new Map();
     for(const [mask,{mass}] of masks){
       const b=mask&~passive;
@@ -915,15 +926,17 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       compressed.set(b,group);
     }
     const groups=[...compressed.values()];
-    const size=groups.length*natureGroups.size;
+    const variants=fixed?neutralVariant:normalVariants;
+    const multiplicity=fixed?1:natures.length-1;
+    const size=groups.length*variants.length;
     const counts=new Uint16Array(size),odds=new Float64Array(size),bonus=new Uint8Array(size);
     let i=0;
-    for(const g of groups)for(const n of natureGroups.values()){
+    for(const g of groups)for(const n of variants){
       counts[i]=g.count*n.count;
-      odds[i]=g.mass*n.count/(natures.length-1);
+      odds[i]=g.mass*n.count/multiplicity;
       bonus[i++]=g.mask&bits.helperBonus?1:0;
     }
-    const pool={groups,counts,odds,bonus,size,samples:masks.size*(natures.length-1)};
+    const pool={groups,variants,counts,odds,bonus,size,samples:masks.size*multiplicity};
     cohorts.set(key,pool);
     return pool;
   }
@@ -952,10 +965,10 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       cache.set(key,row);
       return row;
     }
-    const pool=cohort(slots,locks);
+    const pool=cohort(slots,locks,neutralOnly(p));
     const columns=Object.fromEntries(rankKeys.map(k=>[k,new Float64Array(pool.size)]));
     let i=0;
-    for(const g of pool.groups)for(const n of natureGroups.values()){
+    for(const g of pool.groups)for(const n of pool.variants){
       const v=produce(ctx,n.nature,g.mask);
       for(const k of rankKeys)columns[k][i]=v[k];
       i++;
@@ -1060,14 +1073,14 @@ window.AtlasStyles = {"islands":{"1":{"name":"萌绿之岛","levels":[["普通1"
       advantage:stats.reference>0?(out.metric/stats.reference-1)*100:0};
   }
   const methodology=[
-    '只比较同种、同等级、同食材与相同环境的个体。穷举 25 种性格与 17 个副技能的所有已解锁组合，副技能不重复、不计顺序，锁金时只保留符合条件的组合。',
+    '只比较同种、同等级、同食材与相同环境的个体。从 17 个副技能中选出所有已解锁的组合，不重复、不计顺序，锁金时只保留符合条件的组合。梦幻和达克莱伊没有性格加减，每组只算一次。其他宝可梦每组分别计算 25 种性格。',
     '相同产出并列一个档位。百分位按低于本次产出的组合数加上一半同分组合数计算。再捕获概率另按金、蓝、白每项 2、6、12.5 的相对权重逐项不放回计算。',
     '个体评级默认岛屿加成 95%、全天活力 100%、主技能满级。队友帮手奖励只填写其余四位，自己的帮手奖励解锁后自动计入。帮忙速度类副技能合计最多缩短 35% 的间隔。',
     '个体面板不含帮手奖励，队伍面板含已解锁的自身奖励和队友奖励，均向下取整到秒。实际间隔再计活力、露营和 EX 修正。',
     '按时收取时，按每次帮忙前背包剩余空间的概率累积产出。装不下的食材丢弃，满包后只产树果。技能用长期保底率和一至两次蓄积上限估算。随产随收忽略背包及蓄积限制。未模拟官方未公开的每日动态修正与预排队列。',
     '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算。新月祈祷按超能力种数计，画皮按每日一次大成功上限计。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,skillBonus,skillBase,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,skillBonus,skillBase,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,neutralOnly,naturesFor,natureFor,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();
 
 ;

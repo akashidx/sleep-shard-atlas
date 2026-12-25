@@ -10,6 +10,26 @@
 #rating .gv-guide p{margin:6px 0;color:#455a7a;font-size:14px;line-height:1.65}
 #rating .gv-guide p:first-child{margin-top:0}
 #rating .gv-guide p:last-child{margin-bottom:0}
+#rating .gv-strongest{
+  margin-bottom:12px;padding:12px;border:1px solid #efd8aa;border-radius:12px;
+  background:#fffaee;color:#814c09;font-size:14px;line-height:1.55;
+}
+#rating .gv-strongest dl{
+  display:grid;gap:6px;margin:9px 0;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,202px),1fr));
+}
+#rating .gv-strongest dl div{
+  display:grid;gap:5px;padding:9px 10px;background:white;color:#475d80;
+  border:1px solid #f0e5d1;border-radius:9px;
+}
+#rating .gv-strongest :is(dt,dd){
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 6px;
+  text-align:left;margin:0;font-weight:700;font-variant-numeric:tabular-nums;
+}
+#rating .gv-strongest dt span{border-radius:6px;padding:1px 6px;background:#edf2fa;font-size:12px}
+#rating .gv-strongest dd span{white-space:nowrap}
+#rating .gv-strongest dl .gv-qualified{background:#edfcf7;border-color:#b5e8d8;color:#076959}
+#rating .gv-strongest .gv-qualified dt span{background:#087664;color:white}
 #rating .gv-ingredient-rank {
   padding:12px;margin:0 0 12px;border-radius:12px;
   border:1px solid #dcd3f4;background:#f7f5ff;color:#594398;font-size:14px;
@@ -22,7 +42,7 @@
 #rating .gv-ingredient-rank li b {text-align:center}
 #rating .gv-ingredient-rank .gv-qualified {color:#08685d;background:#dcf7ef;font-weight:750}
 @media(max-width:399px){
-  #rating .gv-ingredient-rank {padding:9px}
+  #rating :is(.gv-ingredient-rank,.gv-strongest) {padding:9px}
   #rating .gv-ingredient-rank li {padding:7px 5px;font-size:13px}
 }
 #rating .gv-guide table{

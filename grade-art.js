@@ -220,8 +220,9 @@
       const total=d.tier?row.distinct:row.samples;
       const color=rank*10<=total?'#b07800':rank*5<=total?'#d33439':c.ink;
       let pct=Math.round(rank*10000/total)/100;
-      // Keep tiny nonzero ranks and values just past a color boundary unambiguous.
-      if((pct===0||pct===10||pct===20)&&rank*100>pct*total)pct+=.01;
+      // Keep tiny ranks and near misses at the title and colour boundaries unambiguous.
+      const threshold=pct===.5&&!d.tier&&d.g?.strongest?.some(r=>r.key===key);
+      if((pct===0||threshold||pct===10||pct===20)&&rank*100>pct*total)pct+=.01;
       const label=(row.estimated?'≈':'')+'前'+num(pct,2)+'%';
       center(label,x,y+59,pair?48:57,color,900,pair?285:420);
     });
@@ -230,7 +231,7 @@
     const {center,right,text,rect,g}=ctx;
     const {nature,skills,c:cfg,r}=d;
     text('性格',80,591,28,c.quiet,650);
-    text(nature.id==='neutral'?'未指定':nature.name,168,590,38,c.ink,840,189);
+    text(nature.id==='neutral'&&!AtlasEval.neutralOnly(d.p)?'未指定':nature.name,168,590,38,c.ink,840,189);
     const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:'技能发动数',E:'经验获取'};
     if(nature.up){
       for(const [x,up] of [[403,true],[716,false]]){

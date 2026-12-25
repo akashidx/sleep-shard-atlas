@@ -1,5 +1,5 @@
 // 同种个体毕业判定。参数依据 iqdooh.top 的公开毕业标准及物种表。
-// 本站另设树果型四档门槛与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
+// 本站另设树果型四档门槛、能量和树果型前 0.5% 称号与食材型前 1% 称号。没有专属能量参数时沿用本职标准。
 (() => {
   'use strict';
   // [tables]
@@ -58,7 +58,8 @@
   };
   // [/tables]
   const names = new Map(window.AtlasDex.map(p=>[String(p.id),p.name]));
-  const natures = window.AtlasEval.natures;
+  const {natures,neutralOnly,natureFor}=window.AtlasEval;
+  const neutralPool=[natures[0]];
   const modifiable = {speedS:'speedM',skillS:'skillM',ingS:'ingM'};
   const skillLabels = {speedS:'帮忙速度',skillS:'技能概率',ingS:'食材概率'};
   const lowered = new Set(['702','243','244','245','488','150']);
@@ -118,7 +119,7 @@
       upgraded.push(skillLabels[x]);
       return modifiable[x];
     });
-    const nature=natures.find(n=>n.id===c.nature || n.name===c.nature) || natures[0];
+    const nature=natureFor(p,c.nature);
     const profile=energyProfile(final,level,c);
     return {id,final,type,level,count,active,nature,profile,upgraded,gold:active.includes('helperBonus')};
   }
@@ -152,8 +153,8 @@
     energy:['speedM','speedS','skillM','skillS','fruitS']
   };
   const comparisonCache=new Map();
-  function distribution(type,count,gold,profile){
-    const key=[type,count,gold,profile?.key].join(':');
+  function distribution(type,count,gold,profile,fixed=false){
+    const key=[type,count,gold,profile?.key,fixed].join(':');
     if (!comparisonCache.has(key)){
       const keys=panels[type], distinct=new Map();
       for (let m=0;m<(1<<keys.length);m++){
@@ -161,7 +162,7 @@
         if (gold) panel.push('helperBonus');
         const need=panel.filter(s=>modifiable[s] && !panel.includes(modifiable[s])).length;
         if (panel.length>count || need>5-count) continue;
-        for (const n of natures) {
+        for (const n of fixed?neutralPool:natures) {
           const v=value(type,panel,n,profile);
           distinct.set(v.toPrecision(12),v);
         }
@@ -238,6 +239,20 @@
       letter:'ABC'[r.indexOf(name)-3] || ''
     })).sort((a,b)=>b.ratio-a.ratio);
   }
+  // Compare exact combination ranks, independent of the selected display
+  // metric. A completely tied column has no rank.
+  const within=(row,percent)=>row?.rank>0 && row.rank*100<=row.samples*percent;
+  function strongestDecision(p,c,result){
+    function check(config,key,fullBag){
+      const row=window.AtlasEval.ranks(p,config,[key])[key];
+      const {rank,samples,estimated}=row||{};
+      return {key,fullBag,rank,samples,estimated,hit:within(row,.5)};
+    }
+    result.strongest=result.kind==='fruit'?
+      [check({...c,hours:24,fullBag:true},'total',true),check(c,'berryEnergy',false)]:
+      [check(c,'total',false)];
+    if(result.strongest.some(row=>row.hit))result.grade='地上最強';
+  }
   function foodDecision(p,x,c,result,score){
     const pattern=patternOf(c);
     result.pattern=pattern;
@@ -253,15 +268,11 @@
     const metrics=['total','foodEnergy','berryEnergy'];
     const ranks=engine.ranks(p,c,metrics);
     const bonus=c.subskills.some((s,i)=>s==='helperBonus' && engine.levels[i]<=c.level);
-    const within=(key,percent)=>{
-      const row=ranks[key];
-      return row?.rank>0 && row.rank*100<=row.samples*percent;
-    };
-    const topTotal=within('total',1),topFood=within('foodEnergy',1);
-    const ultimate=bonus && topTotal && within('foodEnergy',5) && within('berryEnergy',5);
+    const topTotal=within(ranks.total,1),topFood=within(ranks.foodEnergy,1);
+    const ultimate=bonus && topTotal && within(ranks.foodEnergy,5) && within(ranks.berryEnergy,5);
     result.energyRanks=metrics.map(key=>{
       const {rank,samples,estimated}=ranks[key]||{};
-      return {key,rank,samples,estimated,hit:ultimate || (key!=='berryEnergy' && within(key,1))};
+      return {key,rank,samples,estimated,hit:ultimate || (key!=='berryEnergy' && within(ranks[key],1))};
     });
     result.activeHelper=bonus;
     if(topTotal || topFood){
@@ -317,7 +328,7 @@
       result.warning='请先选择副技能';
       return result;
     }
-    const values=distribution(type,count,gold,profile);
+    const values=distribution(type,count,gold,profile,neutralOnly(p));
     result.factors={active,paceNature:nature.speed,outputNature:type==='food'?nature.food:type==='fruit'?1:nature.proc};
     result.ratio=value(type,active,nature,profile,standard?null:result.factors);
     result.gradeRatio=standard?value(type,active,nature,standard,result.factors):result.ratio;
@@ -335,7 +346,8 @@
     result.grade=label(gold,score);
     if (type==='energy' && level>50) notes.push('用当前副技能按 Lv.50 基准判断能量档位');
     if (type==='food') foodDecision(p,x,c,result,score);
-    result.graduated=!result.pending && result.grade.endsWith('毕业');
+    if (type==='energy'||type==='fruit') strongestDecision(p,c,result);
+    result.graduated=!result.pending && (result.grade.endsWith('毕业')||result.grade==='地上最強');
     return result;
   }
   window.AtlasGraduation={kind,ratio,evaluate};

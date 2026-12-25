@@ -67,7 +67,7 @@ function member(){
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
  <label>个人起始活力 %<input id="te-member-energy" type="number" inputmode="decimal" min="0" max="150" step="any" placeholder="跟随队伍 · ${settings.startEnergy}%" value="${editing.startEnergy??''}" ${settings.dynamicEnergy?'':'disabled'}></label>
- ${field('性格','nature',E.natures.map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
+ ${field('性格','nature',E.naturesFor(p).map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
  ${number('主技能等级','skillLevel',c.skillLevel,1,8)}
  ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i+' 次',c.evolutions)).join(''))}
  ${p.id==='151'?field('主技能','skillId',E.mew.map(x=>opt(x.id,x.name,c.skillId)).join('')):''}

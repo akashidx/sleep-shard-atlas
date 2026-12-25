@@ -24,7 +24,7 @@
       pool.splice(pool.indexOf(s),1);
       return s.id;
     });
-    const nature = pick(engine.natures.filter(n=>n.id!=='neutral'),rng).id;
+    const nature = pick(engine.naturesFor(p).filter(n=>n.id!=='neutral'),rng).id;
     const slots = engine.foodLevels.map(lv=>Math.floor(rng()*(p.ingredients[lv]?.length || 1)));
     return {nature,subskills,slots,goldLocks};
   }
@@ -279,7 +279,7 @@
       <p>按<a href="https://www.pokemonsleep.net/zh/news/343431343030363832353337323837363832/" target="_blank" rel="noopener">官方 3.8.0 规则</a>，每次研究最多放三种熏香，同类不可重复，宝可梦熏香限一种。幸运熏香将梦之碎片翻倍，专注熏香将研究 EXP 翻倍。两者可与活动倍率相乘，均不改变睡意之力和糖果。好眠日倍率请在睡意之力倍率中选择。</p>
       <p>只要设置了任一种熏香，期望就会计入本觉熏香及勾选的首觉露营券。未设置熏香时，期望沿用宝睡计算器的基础名额，不计露营券。单次抽取始终按所选条件结算。</p>
       <p>期望按 4,000 晚随机模拟，未抽中不等于不可能出现。平均只数包含同晚重复遇到的宝可梦，出现率表示一晚至少遇到一次的比例。未发现睡姿加成及未公开的特殊权重可能带来误差。</p>
-      <p>个体按 25 种性格等概率、各档食材等概率、本站副技能权重不重复抽取。锁金仅限定前几个副技能。演示不模拟传说宝可梦首次结交的固定个体。</p>
+      <p>个体在可选性格中等概率抽取。梦幻和达克莱伊只取无修正性格。各档食材等概率，副技能按本站权重不重复抽取。锁金仅限定前几个副技能。演示不模拟传说宝可梦首次结交的固定个体。</p>
       <p>地图模式可测算沙布雷消耗，贪吃的第一块按三倍计，闪光或大师沙布雷直接补满。每只从第二块起判定吃饱，不模拟随机暴击。同种共享未满的好友点，已结交后从零开始。</p>
     </details>`;
 

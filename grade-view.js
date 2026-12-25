@@ -55,14 +55,35 @@
       ['食材发现率',gain('foodRate')],projection?['单次树果数',gain('berryQty')]:['技能次数',gain('skills')],['携带上限',gain('carry')]];
   }
   // Show the actual combination ranks even if the reader switches to distinct tiers.
+  function combinationText({rank,samples,estimated},limits){
+    if(!rank||!samples)return {position:'无可比名次',share:'—'};
+    const position=(estimated?'约 ':'')+num(rank)+' / '+num(samples);
+    // Avoid rounding a near miss down to a qualifying boundary.
+    const pct=rank*100/samples,rounded=Math.round(pct*100)/100;
+    const display=limits.includes(rounded)&&pct>rounded?rounded+.01:rounded;
+    return {position,share:'前 '+num(display,2)+'%'};
+  }
+  const strongestName=row=>row.key==='berryEnergy'?'当前树果能量':row.fullBag?'全天满包总能量':'总能量';
+  function strongestRanks(g,level){
+    if(!g.strongest?.length)return '';
+    const rows=g.strongest.map(row=>{
+      const {position,share}=combinationText(row,[0,.5]);
+      return `<div${row.hit?' class="gv-qualified"':''}>
+        <dt>${strongestName(row)}<span>${row.hit?'已达标':row.rank?'未达标':'无法比较'}</span></dt>
+        <dd><b>${position}</b><span>${share}</span></dd>
+      </div>`;
+    }).join('');
+    return `<section class="gv-strongest" aria-label="地上最強判定">
+      <b>地上最強 · Lv.${level} 同种组合排名</b>
+      <p>${g.kind==='fruit'?'以下任一项':'总能量'}进入<b>前 0.5%</b>，优先获得「地上最強」。${g.kind==='fruit'?'自动按 24 小时满包试算总能量，不改变当前设置。':''}</p>
+      <dl>${rows}</dl>
+      <p>按实际名次 ÷ 组合总数判定，并列取相同名次。下表展示基础档。</p>
+    </section>`;
+  }
   function ingredientRanks(g,level){
     if(!g.energyRanks)return '';
-    const rows=g.energyRanks.map(({key,rank,samples,estimated,hit})=>{
-      const position=rank?(estimated?'约 ':'')+num(rank)+' / '+num(samples):'无可比名次';
-      // Avoid rounding a near miss down to either qualifying boundary.
-      const pct=rank*100/samples;
-      const rounded=Math.round(pct*100)/100;
-      const share=rank?'前 '+num([0,1,5].includes(rounded)&&pct>rounded?rounded+.01:rounded,2)+'%':'—';
+    const rows=g.energyRanks.map(row=>{
+      const {key,hit}=row,{position,share}=combinationText(row,[0,1,5]);
       return `<li${hit?' class="gv-qualified"':''}><span>${labels[key]}</span><b>${position}</b><span>${share}</span></li>`;
     }).join('');
     return `<section class="gv-ingredient-rank" aria-label="食材型专属称号">
@@ -80,12 +101,14 @@
     const base=current?.grade||((g.gold?'金帮':'')+'不合格');
     const adjusted=!g.pending&&base!==g.grade;
     const projection=g.basis!==p.name&&rows.length?'按'+g.basis+'推演 · ':'';
-    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能，空槽按无加成计算':'',c.nature==='neutral'?'性格按无修正计算':''].filter(Boolean).join('。');
+    const prompt=(g.pending&&g.warning)||[missing?'还差 '+missing+' 个副技能，空槽按无加成计算':'',c.nature==='neutral'&&!E.neutralOnly(p)?'性格按无修正计算':''].filter(Boolean).join('。');
     const condition=g.kind==='food'&&g.decisionCoverage;
     const gap=next&&!g.pending?(next.ratio-g.gradeRatio)*100:0;
     const target=next?next.grade+'（'+boost(next.ratio)+'）':'';
     const hits=g.energyRanks?.filter(row=>row.hit);
-    const progress=g.grade==='究极邪修'?'自身帮手奖励生效，总能量前 1%，食材和树果能量均在前 5%。'
+    const strongest=g.strongest?.filter(row=>row.hit);
+    const progress=strongest?.length?strongest.map(strongestName).join('和')+(strongest.length>1?'均':'')+'进入同种组合前 0.5%。'
+      :g.grade==='究极邪修'?'自身帮手奖励生效，总能量前 1%，食材和树果能量均在前 5%。'
       :hits?.length?hits.map(r=>labels[r.key]).join('和')+'进入同种组合前 1%'+(g.activeHelper?'，自身帮手奖励已生效。':'。')
       :adjusted?'基础档为'+base+'，'+(condition?'食谱覆盖率':'特殊规则')+'调整了结论。'
       :!next?'已达到本组最高效率门槛。'
@@ -100,7 +123,7 @@
     const group=(c.level<g.level?'推演至 Lv.'+g.level+' 时，':'')+(g.gold?'自身「帮手奖励」生效，使用金帮组门槛。':'自身未计入「帮手奖励」，使用普通组门槛。');
     const quantity={fruit:'树果数量',skill:'技能发动率',food:'食材发现率',energy:'单次帮忙能量'}[g.kind];
     const rule={
-      fruit:'树果数量 S 使每次树果产量增加 50%。树果效率达到基准的 2 倍（+100%）即可获得超级毕业，含帮手奖励时为金帮超级毕业。',
+      fruit:'树果数量 S 使每次树果产量增加 50%。树果效率达到基准的 2 倍（+100%）时基础档为超级毕业，含帮手奖励时为金帮超级毕业。',
       skill:'发动效率取决于技能发动率和帮忙速度，主技能等级不影响这项效率。',
       energy:'各档门槛取同组 Lv.50 前 3 槽的树果和技能总能量增幅。',
       food:hits?.length?'已获得食材型专属称号，下表仅展示基础档。':'未获得专属称号时，按食材效率定基础档，再检查食材组合与食谱覆盖率。'
@@ -135,9 +158,10 @@
       ${g.pending?'':`<div class="gv-next"><strong>${g.grade}${provisional?' · 试算':''}</strong><span>${progress}</span></div>`}
       <details class="rt-how gv-rules"><summary>毕业标准与判定依据</summary>
         <div class="gv-guide">
+          ${strongestRanks(g,c.level)}
           ${ingredientRanks(g,c.level)}
           ${hits?.length?'<p>'+rule+'</p>':''}
-          <p>${group}队友的帮手奖励不计入${g.kind==='food'?'基础档':'毕业判定'}。</p>
+          <p>${group}队友的帮手奖励不计入${g.kind==='food'||g.strongest?'基础档':'毕业判定'}。</p>
           <table aria-label="毕业基础门槛"><thead><tr><th scope="col">基础档位</th><th scope="col">${g.kind==='energy'?'能量增幅':criterion}门槛</th><th scope="col">进度</th></tr></thead><tbody>${lines}</tbody></table>
           ${hits?.length?'':'<p>'+rule+'</p>'}
           ${food}${notes}${source}${math}
@@ -158,10 +182,10 @@
     const sizeOf=x=>tier?x.distinct:x.samples;
     const effect=key=>ref[key]?100*(r[key]/ref[key]-1):null;
     const bonuses=abilityBonuses(r,ref);
-    const nature=E.natures.find(n=>n.id===c.nature)||E.natures[0];
+    const fixed=E.neutralOnly(p),nature=E.natureFor(p,c.nature);
     const skills=c.subskills.map(id=>E.subskills.find(s=>s.id===id)||E.subskills[0]);
     const missing=c.subskills.slice(0,g.slotCount).filter(s=>!s).length;
-    const partial=!!missing||c.nature==='neutral';
+    const partial=!!missing||(!fixed&&nature.id==='neutral');
     const provisional=partial&&!g.pending;
     const title=g.grade+(provisional?' · 试算':'');
     const period=c.hours===3?'帮手哨':c.hours===168?'每周':'每日';
@@ -191,7 +215,7 @@
       <button id="sr-open-matrix" type="button" aria-expanded="${api.expanded}">${api.expanded?'收起部分指标 ︿':'展开全部 12 项  ˅'}</button>
       <details class="rt-how"><summary>排名和加成怎么算</summary>
       <p>当前排名使用${c.hours===3?'帮手哨的 3 小时产出':r.fullBag?'全天满包的树果产出':r.instant?'随产随收的理论产出':'每 '+c.checkHours+' 小时收取、睡眠 '+c.sleepHours+' 小时的估算产出'}。</p>
-      <p>只比较 Lv.${c.level} 的${p.name}，固定食材和计算环境。25 种性格 × ${num(row.samples/25)} 组不重复的已解锁副技能${c.goldLocks?'（前 '+c.goldLocks+' 槽锁金）':''}。副技能顺序不影响当前产出。</p>
+      <p>只比较 Lv.${c.level} 的${p.name}，固定食材和计算环境。${fixed?'性格无加减，每组副技能只计一次。共 '+num(row.samples):'25 种性格 × '+num(row.samples/25)} 组不重复的已解锁副技能${c.goldLocks?'（前 '+c.goldLocks+' 槽锁金）':''}。副技能顺序不影响当前产出。</p>
       <p>${num(row.better)} 组更高，${num(row.ties)} 组同分，${num(row.lower)} 组更低。组合名次按更高的组数加一计算，效率档位模式每种数值只占一个档位。百分位计入一半同分组合。</p>
       <p>加成与同环境下无性格修正、无副技能的同种个体比较。≈ 表示当前数值在可选组合中没有精确匹配。排名使用实际技能，不含种子推演。</p></details>`;
     return {header,html:`<section class="rt-card gv-verdict">${gradeBlock}</section><section id="sr-matrix" class="rt-card rt-verdict">${details}`};

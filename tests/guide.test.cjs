@@ -53,21 +53,23 @@ test('调整后的评级需说明基础档和最终结论，不能再提示基�
   assert.doesNotMatch(promoted,/个百分点/);
 });
 
-test('怕寂寞暴飞龙在树果普通组达到超级毕业，未解锁速度 S 时仍为大毕业',()=>{
+test('暴飞龙的地上最強优先于基础档，保留树果四档的进度',()=>{
   const build={nature:'Lonely',subskills:['dream','fruitS','speedM','speedS','skillM']};
   const {guide,g}=render(373,build);
-  assert.equal(g.grade,'超级毕业');
+  assert.equal(g.grade,'地上最強');
+  assert.equal(g.rawGrade,'超级毕业');
   assert.equal(g.rank,1);
   assert.equal(g.total,18);
   assert.equal(((g.ratio-1)*100).toFixed(2),'110.97');
-  assert.match(guide,/超级毕业<\/th><td>\+100%<\/td><td><span>当前档/);
+  assert.match(guide,/超级毕业<\/th><td>\+100%<\/td><td><span>基础档/);
   assert.match(guide,/本站四档标准/);
   const earlier=render(373,{...build,level:60});
-  assert.equal(earlier.g.grade,'大毕业');
-  assert.match(earlier.guide,/距超级毕业（\+100%）还差 6\.2 个百分点/);
+  assert.equal(earlier.g.rawGrade,'大毕业');
+  assert.equal(earlier.g.grade,'地上最強');
+  assert.match(earlier.guide,/全天满包总能量和当前树果能量均进入同种组合前 0\.5%/);
 });
 
-test('所有树果型普通和金帮各有四个可达档位，按未四舍五入的效率判断',()=>{
+test('树果型普通和金帮各有四个基础档，达克莱伊只使用无修正效率',()=>{
   const examples=[
     [['neutral','speedM'],['neutral','speedM','speedS'],['Brave','speedM'],['Brave','speedM','speedS']],
     [['neutral'],['Modest','speedM'],['neutral','speedM'],['neutral','speedM','speedS']]
@@ -82,8 +84,11 @@ test('所有树果型普通和金帮各有四个可达档位，按未四舍五�
         const g=G.evaluate(p,{level:80,nature,subskills});
         assert.deepEqual(g.thresholds.map(t=>t.ratio),levels);
         assert.deepEqual(g.thresholds.map(t=>t.grade),names.map(n=>prefix+n));
-        assert.equal(g.grade,prefix+names[i],p.name+' '+nature);
-        assert.equal(g.graduated,i>0);
+        const tier=p.id==='491'?[[0,1,0,1],[0,2,2,3]][Number(gold)][i]:i;
+        assert.equal(g.rawGrade,prefix+names[tier],p.name+' '+nature);
+        const top=g.strongest.some(row=>row.hit);
+        assert.equal(g.grade,top?'地上最強':g.rawGrade);
+        assert.equal(g.graduated,top||tier>0);
       });
     }
   }
@@ -92,7 +97,7 @@ test('所有树果型普通和金帮各有四个可达档位，按未四舍五�
 test('树果型只显示一次和解，能量型明确使用 Lv.50 三槽门槛',()=>{
   const berry=render(26,{subskills:['fruitS','speedM','invL','skillS','speedS'],nature:'Brave'}).guide;
   assert.equal(berry.match(/和解<\/th>/g).length,1);
-  assert.match(berry,/已达到本组最高效率门槛/);
+  assert.match(berry,/地上最強判定/);
   assert.doesNotMatch(berry,/个百分点/);
   const {guide,g}=render(181);
   assert.match(guide,/Lv\.50 前 3 槽/);
@@ -137,7 +142,7 @@ test('前 1% 包含临界名次，不接纳百分比舍入、全体并列或非�
     const other=AtlasDex.find(x=>x.id===id);
     assert.doesNotMatch(G.evaluate(other,dragonite).grade,/邪修/);
   }
-  assert.equal(E.ranks.mock.callCount(),2);
+  assert.equal(E.ranks.mock.calls.filter(({arguments:[,,keys]})=>keys.includes('foodEnergy')).length,2);
   for(rank of [1548,null]){
     const g=G.evaluate(p,dragonite);
     assert.equal(g.grade,'aax打工');

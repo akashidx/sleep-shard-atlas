@@ -13,12 +13,12 @@ context.AtlasGradeView=window.AtlasGradeView;
 // Capture the real canvas layout without adding a browser API for tests.
 vm.runInNewContext(read('grade-art').replace('window.AtlasGradeArt={','window.AtlasGradeArt={headline,palette,'),context);
 const {headline,palette}=window.AtlasGradeArt;
-function paint(ranks,tier=false,theme='dusk'){
+function paint(ranks,tier=false,theme='dusk',g){
   const labels=[];
   const ctx={rect(){},gradient(){},center(label,x,y,size,color){
     if(x>400&&y>460)labels.push([label,color]);
   }};
-  headline(ctx,palette[theme],{tier,ranks,r:{total:7531},period:'每日'});
+  headline(ctx,palette[theme],{g,tier,ranks,r:{total:7531},period:'每日'});
   return labels;
 }
 const gold='#b07800',red='#d33439';
@@ -27,6 +27,13 @@ test('分享图的两项同种名次分别换算，保留原始排名数据',()=
   const total=Object.freeze({rank:48808,samples:154700,percentile:75});
   const skills=Object.freeze({rank:3101,samples:154700,percentile:95});
   assert.deepEqual(paint({total,skills}),[['前31.55%',palette.dusk.ink],['前2%',gold]]);
+});
+
+test('地上最強的指标不会把刚好落选的名次显示成前 0.5%',()=>{
+  const g={strongest:[{key:'total'}]};
+  for(const [rank,label] of [[773,'前0.5%'],[774,'前0.51%']]){
+    assert.deepEqual(paint({total:{rank,samples:154700}},false,'dusk',g),[[label,gold]]);
+  }
 });
 
 test('两个主题的 10% 和 20% 临界值按实际比例分色',()=>{

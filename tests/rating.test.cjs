@@ -160,7 +160,8 @@ test('energy families default to total, while changing the ranking axis never ch
   for(const judge of axes){
     const result=E.percentile(p,{...c,judge});
     assert.equal(result.samples,59500);
-    assert.equal(result.graduation.grade,'超级毕业');
+    assert.equal(result.graduation.rawGrade,'超级毕业');
+    assert.equal(result.graduation.grade,'地上最強');
     assert.equal(result.metricKey,judge);
   }
 });
@@ -313,7 +314,7 @@ test('完整个体按自身档位判定毕业，不按种类、队友或副技�
         subskills:['helperBonus','skillM','speedM','ingM','invL']}));
       assert.ok(!g.pending&&Number.isFinite(g.ratio)&&g.thresholds.length>0,p.name);
       assert.equal(g.warning,'',p.name);
-      assert.equal(g.graduated,g.grade.endsWith('毕业'),p.name);
+      assert.equal(g.graduated,g.grade.endsWith('毕业')||g.grade==='地上最強',p.name);
     }
   }
 });
