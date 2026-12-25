@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
 <!-- boot -->
 <script>
-window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.js?v=c8176907452f","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=e9a277bb3914","events":"./atlas-events.js?v=dc6ba4db53f3","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=c53e563d5bc3","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasModules={"math":"./atlas-math.js?v=212acf71ae80","research":"./atlas-research.js?v=862f3d18a531","draw":"./draw-lab.js?v=0387994f8e93","worker":"./atlas-worker.js?v=eb406d1d856d","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=e92e5db302a5","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=1ae5e6a8d927","events":"./atlas-events.js?v=dc6ba4db53f3","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=56bc8fd39132","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
@@ -12,9 +12,9 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
     core:['art'], xp:['art'], rewards:['core'], events:['core'],
     tools:['core','xp'], search:['tools','events'],
     dozing:['core'], snoozing:['core'], slumbering:['core'],
-    matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
+    math:['core'], research:['math'], draw:['math'], matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const fetched = new Set(), ready = new Set(), requests = new Map();
   const get = id => document.getElementById(id);
@@ -121,7 +121,7 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
       activePanel.removeAttribute('aria-busy');
       activePanel.inert=false;
     }
-    const key=main(view);
+    const key=main(view==='rewards' ? sub?.slice(1) : view);
     const panel=get(view==='rewards'?sub.slice(1):view==='lab'?get('lab').dataset.panel:view);
     activePanel=panel;
     const finish=()=>{
@@ -131,6 +131,12 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
       get('atlas-loading').hidden=true;
       if(!retry && get('start-status').hidden)clear();
       if(sub==='#weekly') loadHunt(n);
+      if(key==='draw'&&window.atlasDrawOptions){
+        const opts=window.atlasDrawOptions;
+        window.atlasDrawOptions=null;
+        window.AtlasDrawPreset?.(opts);
+      }
+      if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
     if(ready.has(key)){finish();return}
@@ -248,7 +254,7 @@ window.AtlasModules={"art":"./atlas-art.js?v=0cec7db6f8f3","core":"./atlas-core.
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=2666dc9c755c">
+<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=faecb4ba5cdb">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -284,15 +290,16 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
 </div></header>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v18.3 更新公告</span><h2 id="release-title">2027 年历与好眠日规划</h2>
+  <div class="news-sky"><span>眠岛手记　 /　v19.0 更新公告</span><h2 id="release-title">今晚能遇见谁？</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
   <div class="news-body">
-    <section><b aria-hidden="true">01</b><a href="#calendar/2027"><h3>提前看一整年的活动</h3><p>12 次满月、13 次新月，还有情人节、周年庆和圣诞周。点选月份查看日程，虚线表示预计活动。</p></a></section>
-    <section><b aria-hidden="true">02</b><a href="#calendar"><h3>什么时候追闪、囤糖？</h3><p>金色星光标出闪光机会，粉色糖果代表迷你糖果增强。点选符号可筛选活动。</p></a></section>
-    <section><b aria-hidden="true">03</b><a href="#weekly"><h3>提前算好满月那晚的收益</h3><p>好眠日详情里点一下日期，就能查看该周收益。每日安排会自动带入倍率，也可以按晚调整。</p></a></section>
-    <p class="news-tip">2027 年 3 月 22 日、7 月 19 日都是周一满月，按现行规则预计有 4 倍睡意之力。活动以官方公告为准。</p>
+    <section><b aria-hidden="true">01</b><a href="#spawn"><h3>按你的睡眠分数算相遇率</h3><p>选一只宝可梦，比较各岛至少遇见一次的概率、预计只数和糖果。试试分睡，看哪种安排更合适。</p></a></section>
+    <section><b aria-hidden="true">02</b><a href="#map-rewards"><h3>九张地图，单晚与全周收益</h3><p>一张图比较梦之碎片、研究 EXP、糖果和睡姿星级。露营券、活动混池和倍率都能单独设置。</p></a></section>
+    <section><b aria-hidden="true">03</b><a href="#draw"><h3>先抽一次今晚的睡姿</h3><p>试试不同的能量、睡眠类型和熏香，看看会遇到哪些睡姿。模拟结果与实际存档分开。</p></a></section>
+    <section><b aria-hidden="true">04</b><a href="#rating"><h3>核对每只宝可梦的实际帮忙速度</h3><p>个体评级分开展示面板与实际间隔，方便核对露营券、EX 营地、活力与收取方式的影响。</p></a></section>
+    <p class="news-tip">实时计算采用公开资料与社区模型。未公开的抽选权重仍有不确定性，原有速查表保留，方便对照。</p>
   </div>
-  <nav aria-label="前往工具"><a href="#calendar/2027">查看 2027 年历</a></nav></dialog>
+  <nav aria-label="前往工具"><a href="#map-rewards">查看地图奖励</a></nav></dialog>
 <dialog id="supply-dialog" aria-labelledby="supply-heading">
   <header>
     <div><h2 id="supply-heading">补货助手</h2><p id="supply-title"></p></div>
@@ -347,7 +354,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <div id="atlas-loading" role="status" hidden><span></span></div>
 <div id="rewards" data-atlas-view="rewards">
 <div class="night-banner nb-rewards"><div class="night-copy">
-        <h1 id="fg-title">睡眠收益</h1><p>估算今晚的研究收获，看看哪座岛更适合你。</p><nav class="night-tabs" id="field-index" aria-label="睡眠收益工具"><a href="#finder"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7h8m-8 5h.5m3.5 0h.5m3.5 0h.5M8 16h.5m3.5 0h.5m3.5 0h.5"/></svg><span>单晚速查</span></a><a href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg><span>八岛对比</span></a><a href="#weekly"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1m3 0h1"/></svg><span>一周规划</span></a><a href="#styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg><span>睡姿解锁</span></a></nav></div></div><section id="finder" aria-labelledby="finder-title">
+        <h1 id="fg-title">睡眠收益</h1><p>估算今晚的研究收获，看看哪座岛更适合你。</p><nav class="night-tabs" id="field-index" aria-label="睡眠收益工具"><a href="#finder"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7h8m-8 5h.5m3.5 0h.5m3.5 0h.5M8 16h.5m3.5 0h.5m3.5 0h.5"/></svg><span>单晚速查</span></a><a href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg><span>八岛对比</span></a><a href="#weekly"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1m3 0h1"/></svg><span>一周规划</span></a><a href="#styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg><span>睡姿解锁</span></a><a href="#map-rewards"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg><span>地图奖励</span></a><a href="#draw"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a9 9 0 1 0 7 9 7 7 0 0 1-7-9Zm5-2v6m-3-3h6"/></svg><span>抽取睡姿</span></a></nav></div></div><section id="finder" aria-labelledby="finder-title">
   <div class="panel night-calculator">
     <div class="tool-heading">
       <h2 id="finder-title">今晚的研究</h2>
@@ -544,10 +551,13 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config" target="_blank" rel="noopener noreferrer">查看睡姿与岛屿段位原表 ↗</a>
   </details>
 </section>
+<section id="map-rewards" class="rs-lab" hidden aria-label="睡眠研究地图奖励"></section>
+<section id="draw" hidden aria-label="抽取睡姿"></section>
 <section id="notes" class="notes"><div class="notehead"><span class="book"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Zm9 1v13"/></svg></span><h2>睡眠收益数据说明</h2></div><div class="notegrid"><div><h3>适用的睡眠类型</h3><p>收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。</p></div><div><h3>如何读懂横坐标</h3><p>平日睡意之力 = 实际卡比兽能量 × 睡眠分数。好眠日可在一周规划中设置额外倍率。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。</p></div><div><h3>三种收益指标</h3><p id="sourcecopy">碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。</p></div></div><div class="sourceline"><span id="coverage">8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点</span><a href="https://pks.raenonx.cc/zh/sleep/map-rewards" target="_blank" rel="noopener noreferrer">查看 RaenonX 原表 ↗</a></div><p class="origin-note">段位及分段睡眠的只数门槛来自 <a href="https://github.com/bennyhe/pokeSleepCalc/tree/main/src/config/gameMap" target="_blank" rel="noopener">宝睡计算器</a> 的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。</p></section></div>
+<section id="spawn" data-atlas-view="spawn" class="rs-lab" hidden aria-label="宝可梦出现率"></section>
 <section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
   <div class="night-banner nb-encounter"><div class="night-copy">
-        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><section class="fg-gallery" aria-labelledby="fg-gallery-title">
+        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><nav class="rs-switch" aria-label="相遇概率工具"><a href="#encounter" aria-current="page">快速查表</a><a href="#spawn" data-from-encounter>实时计算</a><a href="#map-rewards">地图奖励</a><a href="#draw">抽取睡姿</a></nav><section class="fg-gallery" aria-labelledby="fg-gallery-title">
     <div class="fg-gallery-bar">
       <div class="fg-gallery-title"><h3 id="fg-gallery-title">选择宝可梦</h3><span id="fg-gallery-count" role="status"></span></div>
       <div class="fg-gallery-tools">
@@ -656,7 +666,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
           <tbody id="enc-rows"></tbody>
         </table>
         <p class="enc-help">点击岛名即可切换。只数和糖果均按 100 晚计算。</p>
-        <a id="enc-to-week" href="#hunt">结合一周计划，估算多晚相遇概率 →</a>
+        <a class="rs-jump" data-from-encounter href="#spawn">按你的分数重算相遇率 →</a> <a id="enc-to-week" href="#hunt">结合一周计划，估算多晚相遇概率 →</a>
       </div>
       <p id="enc-range" class="enc-range"></p><p id="enc-unknown" class="enc-range"></p>
     </div>
@@ -1317,8 +1327,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -1367,6 +1377,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       get('expandchart')?.click()
     }
     current = view
+    if(view==='rewards')get('notes').hidden=['#draw','#map-rewards'].includes(sub)
     if(view==='experience'){
       const plan=!!anchor?.closest('#xp-plan-panel') || (anchor?.id==='xp-rules-anchor' && !get('xp-plan-panel').hidden)
       get('xp-plan-panel').hidden=!plan
@@ -1390,13 +1401,13 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     }
     for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
     for (const a of links) {
-      if (a.hash === '#' + view) a.setAttribute('aria-current','page')
+      if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#styles' ? '#sb-notes' : '#' + notes[view]
+    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
-    document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
+    document.title = (sub==='#map-rewards'?'睡眠研究地图奖励':sub==='#draw'?'抽取睡姿':view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
     scheduled=0
@@ -1438,6 +1449,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     }
     if (!get(a.hash.slice(1))) return
     remember()
+    if(a.hasAttribute('data-from-encounter')) window.atlasResearchTarget=get('enc-species').value
     if (a.hash!==location.hash) {
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
     }

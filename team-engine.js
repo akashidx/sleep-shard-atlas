@@ -77,7 +77,7 @@
   function prepare(row,index,opts,env){
     const p=dex.get(String(row?.id));
     if(!p)throw new RangeError('未知宝可梦编号 '+row?.id);
-    const c={...row.config,...env,fullBag:false,hours:24,energy:0,hb:0};
+    const c={...row.config,...env,fullBag:false,instant:false,exChance:false,hours:24,energy:0,hb:0};
     const v=E.evaluate(p,c);
     if(!v.valid)throw new RangeError('缺少基础数据 '+p.name);
     const nature=E.natures.find(n=>n.id===v.config.nature);
@@ -590,8 +590,8 @@
     for(const {from,to,party,bonuses:b} of spans){
       for(const k in b)bonuses[k]=Math.max(bonuses[k],b[k]);
       for(const h of party){
-        const external=b.hb-(h.v.active.includes('helperBonus')?1:0),initial=h.v.reduction;
-        h.interval=h.v.interval*(100-Math.min(35,initial+5*external))/(100-initial);
+        const external=b.hb-(h.v.active.includes('helperBonus')?1:0);
+        h.interval=E.withTeammates(h.v,external);
         h.result.config.hb=Math.max(h.result.config.hb,external);
         h.ready=0;
       }

@@ -84,8 +84,8 @@ function boot(){
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
-   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','skillBoost','pityMode',
-     'direction','dragonCount','latiasActive',
+   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','exChance','instant','skillBoost','pityMode',
+     'direction','dragonCount','latiasActive','psychicCount',
      ...(clone?['subskills','nature','skillLevel','skillId','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
    return env;
  }

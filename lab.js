@@ -136,7 +136,7 @@
    head.append(make('strong','个体对比 · '+sel.length+'/4'),label);dest.replaceChildren(head);
    const rows=sel.map(h=>{
      const cfg={...h.config};
-     if(align&&current)for(const k of ['level','favorite','bonus','camp','sleepHours','checkHours','energy','hb','goldLocks','map','exFood','exBerry','favTypes','skillBoost','pityMode','judge'])cfg[k]=current.config[k];
+     if(align&&current)for(const k of ['level','favorite','bonus','camp','sleepHours','checkHours','energy','hb','goldLocks','map','exFood','exBerry','exChance','instant','favTypes','skillBoost','pityMode','judge'])cfg[k]=current.config[k];
      return {h,cfg,v:result(h,cfg)};
    });
    const wrap=make('div',null,'lb-scroll'),tbl=make('table'),tr=tbl.insertRow();

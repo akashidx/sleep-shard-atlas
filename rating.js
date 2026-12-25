@@ -12,7 +12,7 @@
   const foods = window.KitchenData?.foods || {};
   const types = ['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const sub = new Map(engine.subskills.map(s => [s.id, s]));
-  const foodLevels = [1,30,60], steps = [30,50,60,70,80];
+  const foodLevels = [1,30,60], steps = [25,30,50,60,70,80];
   const key = 'atlas-rating-v1';
   const code = p => '#' + String(p.number).padStart(3, '0');
   const num = (n, digits=1) => Number.isFinite(n) ? n.toLocaleString('zh-CN',{maximumFractionDigits:digits}) : '—';
@@ -33,7 +33,7 @@
   const sameEntry = () => !!uid && p.id===boundId;
   const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
-  const timer = s => Number.isFinite(s) ? Math.floor(Math.round(s)/60)+'分'+Math.round(s)%60+'秒' : '—';
+  const timer = s => Number.isFinite(s) ? Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒' : '—';
   const selected = item => '<option value="'+item.id+'">'+(item.id==='neutral'?'未指定（无修正）':item.name+(item.description?'　'+item.description:''))+'</option>';
   get('nature').innerHTML = engine.natures.map(selected).join('');
   get('presets').innerHTML = steps.map(n => btn('level',n,n,false)).join('');
@@ -41,6 +41,103 @@
     '<div class="rt-sub"><label for="rt-s'+i+'">Lv.'+lv+'</label><select id="rt-s'+i+'" data-sub="'+i+'">'+
       '<option value="">未选择</option>'+engine.subskills.filter(s=>s.id).map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('')+
     '</select><span></span></div>').join('');
+
+  get('presets').closest('.rt-row').insertAdjacentHTML('afterend',
+    '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">'+
+    '<details id="rt-pace"><summary></summary><div></div></details>');
+  const dial=get('level-dial');
+  // Keep dragging smooth on mobile: commit a comparison only on release.
+  dial.oninput=()=>{get('level').value=dial.value;};
+  dial.onchange=()=>targetLevel(Number(dial.value));
+  get('food').insertAdjacentHTML('afterend',
+    '<details id="rt-recipes" class="rt-how"><summary>食材组合对比</summary><div></div></details>');
+
+  function speedPreview(r){
+    const pace=get('pace');
+    dial.value=config.level;
+    const tiles=[['个体面板',r.displayInterval],['金帮 '+(config.hb+Number(r.active.includes('helperBonus')))+' 层',r.partyInterval],['实际帮忙',r.interval]];
+    pace.querySelector('summary').innerHTML=tiles.map(([label,value])=>
+      '<span>'+label+'<b>'+timer(value)+'</b></span>').join('');
+    const all=engine.speedTable(p,config);
+    const variants=['无','S','M','S + M'];
+    const rows=all.map((a,i)=>'<tr><th scope="row">'+variants[i]+'</th>'+a.map(({seconds,current})=>
+      '<td'+(current?' aria-current="true"':'')+'>'+seconds+' 秒</td>').join('')+'</tr>').join('');
+    const own=Number(r.active.includes('helperBonus'));
+    const base='基础 '+p.seconds+' 秒 × 等级 '+num(1-.002*(config.level-1),3)+' × 性格 '+r.speedNature+
+      ' × 帮速 '+num(1-r.speedReduction/100,2)+(r.ribbon.speed?' × 缎带 '+num(1-r.ribbon.speed/100,2):'');
+    const factors='队伍 '+r.partyInterval+' 秒 × 活力 '+r.energyFactor+
+      (config.camp&&config.hours!==3?' ÷ 露营 1.2':'')+(r.exInterval===1?'':' × EX '+r.exInterval);
+    pace.querySelector('div').innerHTML='<p><b>个体面板</b>　'+base+'，向下取整为 '+r.displayInterval+' 秒。</p>'+
+      '<p><b>队伍面板</b>　自身 '+own+' 层 + 队友 '+config.hb+' 层金帮，与帮速副技能合计缩短 '+r.reduction+'%'+
+      (r.totalBonus>35?'（已达上限，超出 '+(r.totalBonus-35)+'%）':'')+'。</p>'+
+      '<table><caption>Lv.'+config.level+' 队伍面板对照 · 含 '+(own+config.hb)+' 层金帮</caption>'+
+      '<thead><tr><th scope="col">帮速</th><th scope="col">性格 ↓</th><th scope="col">无修正</th><th scope="col">性格 ↑</th></tr></thead>'+
+      '<tbody>'+rows+'</tbody></table><p><b>实际间隔</b>　'+factors+' ≈ '+num(r.interval,2)+' 秒，本时段预计帮忙 '+num(r.helps)+' 次。</p>';
+  }
+
+  function recipePreview(r){
+    const wrap=get('recipes');
+    wrap.hidden=r.fullBag||config.level<30;
+    if(wrap.hidden)return;
+    const count=config.level<60?2:3;
+    const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
+    const choices=foodLevels.slice(0,count).map(lv=>p.ingredients[lv]);
+    const fixedFirst=choices[0].length>1;
+    const variants=[];
+    const total=choices.slice(fixedFirst?1:0).reduce((n,opts)=>n*opts.length,1);
+    wrap.hidden=total<2;
+    if(wrap.hidden)return;
+    wrap.querySelector('summary').textContent='食材组合对比 · '+(fixedFirst?'固定首槽 · ':'')+total+' 组';
+    const target=wrap.querySelector('div');
+    target.replaceChildren();
+    const letters=[...new Set(choices.flatMap(opts=>opts.map(x=>x[0])))];
+    function add(slots){
+      if(slots.length<count){
+        p.ingredients[foodLevels[slots.length]].forEach((_,i)=>add([...slots,i]));
+        return;
+      }
+      const result=engine.evaluate(p,{...config,slots});
+      const label=slots.map((v,i)=>String.fromCharCode(65+letters.indexOf(choices[i][v][0]))).join('');
+      const selected=slots.every((v,i)=>config.slots[i]===v);
+      const icons=slots.map((v,i)=>{
+        const [id,n]=p.ingredients[foodLevels[i]][v];
+        return '<img loading="lazy" src="'+art.food[id]+'" alt="'+foods[id]+' × '+n+'">';
+      }).join('');
+      variants.push({slots,label,selected,icons,result});
+    }
+    function show(){
+      if(!wrap.open||target.childElementCount)return;
+      // Mew and Darkrai have hundreds of combinations. Pin the chosen first
+      // slot and compute the rest only when the player opens the comparison.
+      add(fixedFirst?[config.slots[0]]:[]);
+      variants.sort((a,b)=>b.result.foodEnergy-a.result.foodEnergy||b.result.total-a.result.total);
+      target.innerHTML='<p>同一只 '+p.name+'，'+(fixedFirst?'固定首槽，调整后两槽。':'仅更换已解锁的食材。')+'按'+period+'食材能量排序，点选即可应用。</p>'+
+      '<div class="rt-plan-row"><span>组合</span><span>份数</span><span>食材能量</span><span>总能量</span></div>'+
+      variants.map(({slots,label,selected,icons,result})=>
+        '<button type="button" class="rt-plan-row" data-rt-slots="'+slots.join('-')+'"'+pressed(selected)+'>'+
+        '<span>'+label+icons+'</span><span>'+num(result.foodCount)+'</span><span>'+num(result.foodEnergy,0)+'</span><span>'+num(result.total,0)+'</span></button>').join('');
+    }
+    wrap.ontoggle=show;
+    show();
+  }
+
+  function harvestPreview(r){
+    if(config.hours===3||r.fullBag)return '';
+    const variants=[...new Set([1,3,6,config.checkHours])].sort((a,b)=>a-b).concat(0);
+    const rows=variants.map(hours=>{
+      const choice=hours?{checkHours:hours,instant:false}:{instant:true};
+      const selected=r.instant?!hours:hours===config.checkHours;
+      const value=selected?r:engine.evaluate(p,{...config,...choice});
+      return '<button type="button" class="rt-plan-row" data-visit="'+hours+'"'+pressed(selected)+'>'+
+        '<span>'+(hours?'每 '+hours+' 小时':'随产随收')+'</span><span>'+num(value.foodCount)+'</span><span>'+num(value.skills,2)+'</span>'+
+        '<span>'+num(value.total,0)+'</span></button>';
+    }).join('');
+    const losses='满包后约 '+num(r.overflowHelps)+' 次只产树果。背包在最后一轮装不下的食材约 '+num(r.discarded,2)+' 份。';
+    return '<details class="rt-how rt-visits"><summary>比较收取间隔</summary>'+
+      '<p>按时收取会在睡前清包，睡眠 '+config.sleepHours+' 小时后再收。随产随收假设每次帮忙都立即收取。点选可应用。</p>'+
+      '<div class="rt-plan-row"><span>白天收取</span><span>食材</span><span>技能次数</span><span>总能量</span></div>'+rows+
+      (r.instant?'':'<p>'+losses+'</p>')+'</details>';
+  }
 
   function family(p) {
     const seen = new Set();
@@ -182,7 +279,7 @@
       const unlock=skill?'解锁「'+skill+'」':foodLevels.includes(nextLevel)?'解锁下一档食材':'开放新副技能槽';
       if (future.valid && Math.abs(future.metric-r.metric)>.001) messages.push('Lv.'+nextLevel+' '+unlock+'，预计'+r.metricLabel+'为 '+num(future.metric,2)+(r.metricKey.endsWith('Rate')?'%':'')+'，较当前 '+pct(future.metric,r.metric)+'。');
     }
-    if (!r.fullBag&&r.overflowHelps>0.5&&config.checkHours>0.25) {
+    if (!r.instant&&!r.fullBag&&r.overflowHelps>0.5&&config.checkHours>0.25) {
       const interval=Math.max(0.25,Math.round(config.checkHours*2)/4);
       const more=engine.evaluate(p,{...config,checkHours:interval});
       if (more.metric>r.metric*1.005) messages.push('白天每 '+num(interval,2)+' 小时收取一次，预计'+r.metricLabel+'变化 '+pct(more.metric,r.metric)+'。');
@@ -253,7 +350,7 @@
           }
           if(j>=0) {
             const [id,count]=mon.ingredients[n][c.slots[j]];
-            unlocked.push([n,foodImg(id)+foods[id]+' × '+count+(b.foodExtra?'（EX 另加 '+b.foodExtra+'）':'')]);
+            unlocked.push([n,foodImg(id)+foods[id]+' × '+count+(b.foodExtra?'（EX 平均另加 '+b.foodExtra+'）':'')]);
           }
         }
         const lines=unlocked.length?'<div class="rp-list"><b>新解锁</b><div>'+unlocked.map(([n,text])=>
@@ -323,6 +420,8 @@
       results.innerHTML='<div class="rt-card"><h4>'+p.name+'</h4><p>'+(r.reason||'暂缺计算所需的基础数据。')+'</p></div>';
       return;
     }
+    speedPreview(r);
+    recipePreview(r);
     const view=AtlasGradeView.render(p,config,r);
     get('grade').innerHTML=view.header;
     const foodList=Object.entries(r.ingredients||{}).filter(([,q])=>q>0)
@@ -335,25 +434,33 @@
       const base=engine.evaluate(p,{...config,nature:'neutral',subskills:['','','','','']});
       const step=n=>engine.evaluate(p,{...config,level:n});
       const later=[25,30,50,60,70,80,100].filter(n=>n>config.level);
-      return '<dl>'+[['图鉴基础间隔',timer(p.seconds)],['当前面板间隔',timer(r.displayInterval)],['活力修正后',timer(r.interval)],['同等级无性格与副技能',timer(base.interval)],['间隔变化',pct(r.interval,base.interval)],...later.map(lv=>['Lv.'+lv+(lv>70?' 推演':''),timer(step(lv).interval)])].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>';
+      return '<dl>'+[['图鉴基础间隔',timer(p.seconds)],['个体面板间隔',timer(r.displayInterval)],['队伍面板间隔',timer(r.partyInterval)],['实际间隔',timer(r.interval)],['同等级无性格与副技能',timer(base.interval)],['间隔变化',pct(r.interval,base.interval)],...later.map(lv=>['Lv.'+lv+(lv>70?' 推演':''),timer(step(lv).interval)])].map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl>';
     };
     const notes=[...new Set(r.warnings||[])].filter(note=>note&&!note.includes('副技能留空'));
+    const rateNote=r.fullBag||config.hours===3?'':'<p>技能率 '+num(r.skillRate,3)+'% = 基础 '+num(r.skillName===p.skill?p.skillRate:engine.mew.find(m=>m.id===r.skillId)?.rate,3)+
+      '% × 性格 '+engine.natures.find(n=>n.id===config.nature).proc+' × 副技能 '+
+      num(1+(r.active.includes('skillM')?.36:0)+(r.active.includes('skillS')?.18:0),2)+' × 活动 '+config.skillBoost+(r.exRate>1?' × EX '+r.exRate:'')+'。</p>'+
+      '<p>'+(config.pityMode?'保底按约 '+r.pity+' 次有效帮忙推算，长期均值 '+num(r.effectiveSkillRate,3)+'%。':'未计保底。')+
+      (r.instant?'随产随收不受技能蓄积限制。':'每次收取最多发动 '+r.stock+' 次。')+
+      '未模拟游戏的每日动态修正和预排帮忙队列。</p>';
     const expanded=[...results.querySelectorAll('details')].map(d=>d.open);
     results.innerHTML=view.html+
       '<details class="rt-how rt-growth"><summary>各等级表现与成长预览</summary><div></div></details></div>'+
-      '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+(r.fullBag?'全天满包 · ':'')+config.hours+' 小时估算</span></div>'+
-      '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,0))+
+      '<div class="rt-card rt-output"><div class="rt-row"><h3>'+period+'产能</h3><span>'+(r.fullBag?'全天满包 · ':r.instant?'随产随收 · ':config.hours===3?'':'每 '+config.checkHours+' 小时收取 · ')+config.hours+' 小时估算</span></div>'+
+      '<div class="rt-nums">'+numeric('树果 · 颗',num(r.berryCount),'每颗 '+num(r.unitBerry,1))+
       numeric('食材 · 份',num(r.foodCount),r.fullBag?'不采集':'食材率 '+num(r.foodRate,2)+'%')+
       numeric('技能 · 次',num(r.skills,2),r.fullBag?'不发动':'触发率 '+num(r.skillRate,2)+'%')+'</div>'+
       '<div class="rt-harvest"><span>'+berry(p)+p.fruit+' × '+num(r.berryCount)+'</span>'+foodList+'</div>'+
       '<div class="rt-row rt-total">预估能量 <b>'+num(r.total,0)+'</b></div>'+
       '<div class="rt-stacked">'+parts.map(([n])=>'<i style="width:'+Math.max(0,100*(n||0)/total)+'%"></i>').join('')+'</div>'+
       '<div class="rt-legend">'+parts.map(([n,label])=>'<span>'+label+' '+num(n,0)+'</span>').join('')+'</div>'+
+      (r.skillBerries>0?'<p>技能树果折合 '+num(r.skillBerries)+' 颗，已计入技能能量。'+(r.triples?'画皮每日大成功概率约 '+num(r.triples*24/config.hours*100)+'%。':'')+'</p>':'')+
       (r.skillOutput&&config.hours!==3?'<p>'+r.skillName+' · '+period+r.skillOutput.label+'约 '+num(r.skillOutput.count)+'。</p>':'')+
       (r.fullBag?'<p>每次帮忙获得 '+r.berryQty+' 颗树果。背包容量、收取间隔与睡眠时长不影响满包产能。</p>':'<p>食材按基础能量计，技能含可折算的树果，不重复计入采集。</p>')+
+      harvestPreview(r)+
       '<details class="rt-how"><summary>帮忙与技能明细</summary><dl>'+
       [['主技能',r.skillSummary],['帮忙间隔',timer(r.interval)],['预计帮忙',num(r.helps)+' 次'],['携带上限',num(r.carry)+' 个'],['满包后帮忙',num(r.overflowHelps)+' 次'],[config.pityMode?'含保底触发率':'基础触发率',num(r.effectiveSkillRate,2)+'%']].map(([t,v])=>'<div><dt>'+t+'</dt><dd>'+v+'</dd></div>').join('')+
-      '</dl>'+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
+      '</dl>'+rateNote+notes.map(note=>'<p>'+note+'</p>').join('')+'</details>'+
       '<details class="rt-how"><summary>帮忙速度与等级对照</summary>'+speedRef()+'</details></div>';
     mountRoadmap(results,r);
     results.querySelectorAll('details').forEach((d,i)=>{d.open=!!expanded[i];});
@@ -394,7 +501,7 @@
       picker.close();
       if (d.pick===p.id) return;
       const fresh=engine.ratingDefaults(byId.get(d.pick));
-      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','hours','skillBoost','judge','pityMode','pityOn','seed']) fresh[k]=config[k];
+      for (const k of ['level','camp','favorite','bonus','energy','sleepHours','checkHours','hb','goldLocks','map','favTypes','exFood','exBerry','exChance','instant','hours','skillBoost','judge','pityMode','pityOn','seed']) fresh[k]=config[k];
       changeForm(d.pick,fresh);
     }
     if (d.sort || d.rankMode || btn.id==='sr-open-matrix') {
@@ -417,6 +524,18 @@
         row.focus({preventScroll:true});
         window.scrollBy({top:row.getBoundingClientRect().top-before,behavior:'instant'});
       }
+    }
+    if(d.rtSlots||d.visit){
+      const offset=btn.getBoundingClientRect().top;
+      if(d.rtSlots)d.rtSlots.split('-').forEach((slot,i)=>config.slots[i]=Number(slot));
+      if(d.visit){
+        config.instant=d.visit==='0';
+        if(!config.instant)config.checkHours=Number(d.visit);
+      }
+      update();
+      const selector=d.rtSlots?'[data-rt-slots="'+d.rtSlots+'"]':'[data-visit="'+d.visit+'"]';
+      const next=root.querySelector(selector);
+      if(next){next.focus({preventScroll:true});window.scrollBy({top:next.getBoundingClientRect().top-offset,behavior:'instant'});}
     }
     if (d.food) {
       const [i,j]=d.food.split('-').map(Number);

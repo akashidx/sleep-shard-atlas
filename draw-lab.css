@@ -1,0 +1,305 @@
+/* Sleep research draw. Scope every rule to keep the existing tools independent. */
+#draw {
+  --dr-ink:#18294b;
+  --dr-sub:#536989;
+  --dr-accent:#3559d2;
+  --dr-line:#dbe4f2;
+  --dr-bg:#f1f5fd;
+  color:var(--dr-ink);
+  font-size:15px;
+  font-weight:500;
+  line-height:1.5;
+  font-variant-numeric:tabular-nums;
+}
+#draw [hidden]{display:none!important}
+#draw .dr-sheet {
+  margin:0 0 16px;
+  padding:clamp(16px,2vw,25px);
+  border:1px solid var(--dr-line);
+  border-radius:21px;
+  background:white;
+  box-shadow:0 4px 18px #17397306;
+}
+#draw :is(p,h2,summary,button,select,label){font-family:inherit;letter-spacing:normal;text-transform:none}
+#draw :is(p,h2){margin:0}
+#draw p,#draw small{font-size:13px;color:var(--dr-sub);line-height:1.65;font-weight:550}
+#draw p:empty{display:none}
+#draw h2,#draw button,#draw .dr-actions,#draw .dr-head,#draw .dr-strip,#draw .dr-sub,
+#draw .dr-fields,#draw .dr-score,#draw .dr-more,#draw .dr-chips,#draw .dr-nature,
+#draw .dr-traits,#draw .dr-face,#draw .dr-filter,#draw .dr-toolbar,#draw .dr-toggle {
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+#draw :is(.dr-head,.dr-strip,.dr-sub,.dr-nature){justify-content:space-between;flex-wrap:wrap}
+#draw :is(h2,.dr-sheet>summary){font-size:19px;font-weight:850;line-height:1.4;color:var(--dr-ink)}
+#draw h2:after,#draw h2:before{display:none}
+#draw svg{width:19px;height:19px;flex:none}
+#draw .dr-moon{width:34px;height:34px;padding:6px;background:#ebf0ff;color:var(--dr-accent);border-radius:11px}
+#draw :is(button,select,input:not([type=checkbox],[type=range])) {
+  min-width:0;
+  min-height:42px;
+  box-sizing:border-box;
+  padding:0 12px;
+  border:1px solid var(--dr-line);
+  border-radius:11px;
+  color:var(--dr-ink);
+  background-color:white;
+  box-shadow:none;
+  font:inherit;
+  text-align:left;
+  font-size:15px;
+  font-weight:650;
+  line-height:1.3;
+}
+#draw :is(input,select){max-width:100%;width:100%;accent-color:var(--dr-accent)}
+#draw select{cursor:pointer;padding-right:6px}
+#draw button{justify-content:center;gap:6px;font-size:14px;cursor:pointer;touch-action:manipulation}
+#draw button[aria-pressed="true"],#draw button[aria-expanded="true"]{
+  background:#e9efff;
+  color:#264dc2;
+  border-color:#b2c5fa;
+}
+#draw button.dr-primary{color:white;background:var(--dr-accent);border-color:var(--dr-accent)}
+#draw :is(button,input,select):disabled{opacity:.52;cursor:default}
+#draw button[data-draw="reset"]{min-height:36px;font-size:13px;padding:0 6px;color:var(--dr-sub);border:0}
+#draw label,#draw .dr-strip b,#draw .dr-score>label {
+  font-size:14px;
+  font-weight:700;
+  color:var(--dr-sub);
+  line-height:1.35;
+}
+#draw .dr-settings {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(325px,33%,390px);
+  gap:clamp(18px,2.4vw,32px);
+  margin-top:18px;
+}
+#draw :is(.dr-main,.dr-preview,.dr-options>div,.dr-pose,.dr-cost){min-width:0}
+#draw label:not(.dr-toggle){display:grid;gap:7px;min-width:0}
+#draw .dr-fields{display:grid;grid-template-columns:1.25fr 1.1fr 1fr 1.2fr}
+#draw .dr-strip{margin:13px 0 5px}
+#draw .dr-toggle{gap:7px;cursor:pointer;padding:5px 0;color:#405777;min-height:34px}
+#draw .dr-toggle input{width:18px;height:18px;margin:0;cursor:pointer;border-radius:5px}
+#draw #draw-sleep {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#draw #draw-sleep button{background:#f7f9fe;border-color:transparent;font-weight:750;padding:5px 2px;color:var(--dr-sub)}
+#draw #draw-sleep small{font-size:12px;color:inherit}
+#draw #draw-sleep button[aria-pressed="true"]{background:#e9efff;color:#274ec0;border-color:#c4d2ff}
+#draw #draw-sleep button:first-child[aria-pressed="true"]{background:#fff5d5;color:#845800;border-color:#f4d995}
+#draw #draw-sleep button:nth-child(2)[aria-pressed="true"]{background:#e0f8f3;color:#06665f;border-color:#a9e0dc}
+#draw .dr-score{margin-top:15px;gap:0}
+#draw .dr-score>label{flex:none}
+#draw .dr-score input[type=range]{flex:1;min-width:50px;height:34px;margin:0 15px;padding:0;background:none;cursor:pointer}
+#draw .dr-score input[type=number]{text-align:center;appearance:textfield;-moz-appearance:textfield;width:54px;min-height:38px;padding:0;border-radius:0;border-inline:0}
+#draw .dr-score input::-webkit-inner-spin-button,#draw .dr-score input::-webkit-outer-spin-button{-webkit-appearance:none}
+#draw .dr-score button{min-width:38px;min-height:38px;border-radius:10px 0 0 10px;font-size:18px;padding:0}
+#draw .dr-score button:last-child{border-radius:0 10px 10px 0}
+#draw .dr-chips{margin-top:7px;flex-wrap:wrap;gap:5px}
+#draw .dr-chips button{min-height:32px;border-radius:8px;padding:0 9px;font-size:12px;color:#425f8f}
+#draw .dr-preview{display:flex;flex-direction:column;gap:10px}
+#draw .dr-banner {
+  flex:1;
+  padding:18px 20px;
+  border-radius:17px;
+  color:white;
+  background:
+    linear-gradient(95deg,#142a60e8,#1f4188ba 60%,#345eae44),
+    var(--atlas-night) no-repeat 76% 65%/cover,
+    #1b407d;
+  display:flex;flex-direction:column;justify-content:center;
+  font-size:14px;
+  font-weight:650;
+}
+#draw .dr-banner>span,#draw .dr-banner p {color:#e9f5ff;font-size:13px;line-height:1.5}
+#draw .dr-banner strong{font-size:clamp(25px,2.5vw,33px);font-weight:900;letter-spacing:-.015em;line-height:1.65;margin-right:3px}
+#draw .dr-actions button{flex:1;min-height:48px;padding:0 6px;font-size:15px;font-weight:800}
+#draw .dr-actions button[data-draw="mc"]{background:#f0f4ff;color:#2c51be;border-color:#d9e3ff}
+#draw .dr-preview>p{text-align:center;font-size:12px}
+#draw .dr-more{flex-wrap:wrap;gap:8px 24px;margin:18px 0 12px;border-top:1px solid var(--dr-line);padding-top:15px}
+#draw .dr-more label:not(.dr-toggle){display:flex;gap:10px;align-items:center;white-space:nowrap}
+#draw .dr-more select{width:auto;max-width:225px}
+#draw .dr-more .dr-toggle{min-height:42px}
+#draw summary{cursor:pointer;touch-action:manipulation}
+#draw #draw-advanced>summary,#draw #draw-notes>summary{padding:6px 0;font-size:14px;color:#3557b8;font-weight:750}
+#draw #draw-settings-note{color:var(--dr-sub);margin-left:8px;font-weight:600}
+#draw #draw-advanced>summary{padding-bottom:0}
+#draw .dr-options{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:16px;background:#f6f9ff;border-radius:14px;margin-top:10px}
+#draw .dr-options p,#draw #draw-notes p{margin-top:8px}
+#draw .dr-add,#draw .dr-stock,#draw .dr-probs{display:grid;gap:8px;align-items:end}
+#draw .dr-add{grid-template-columns:1fr 85px auto;margin-top:12px}
+#draw .dr-probs{grid-template-columns:repeat(4,minmax(0,1fr))}
+#draw .dr-stock{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:12px}
+#draw #draw-output{scroll-margin-top:86px}
+#draw #draw-output:focus:not(:focus-visible){outline:none}
+#draw .dr-toolbar{gap:5px;flex-wrap:wrap}
+#draw .dr-toolbar button{font-weight:800;min-height:42px;padding:0 15px;border-color:transparent;color:var(--dr-sub)}
+#draw .dr-toolbar [aria-pressed=true]{background:#e8efff;color:#254fc0}
+#draw #draw-notice:not(:empty){padding:12px;margin-top:12px;background:#f4f7fe;color:var(--dr-sub);border-radius:10px}
+#draw .dr-source{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--dr-bg);color:#254ca9;padding:8px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+#draw .dr-source button{font-size:13px;color:#254ca9}
+#draw .dr-nap{margin-bottom:6px;color:#815009}
+#draw .dr-sub{margin-top:14px;margin-bottom:8px}
+#draw .dr-sub>b{font-size:16px;font-weight:800}
+#draw .dr-sub button{padding:0 16px}
+#draw .dr-totals,#draw .dr-expect-values,#draw .dr-values,#draw .dr-breakdown>div {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:center;
+  min-width:0;
+}
+#draw .dr-totals{padding:15px 0;border-radius:14px;background:linear-gradient(125deg,#f1f7ff,#f0f2ff);margin:14px 0 9px}
+#draw :is(.dr-totals,.dr-expect-values,.dr-breakdown>div,.dr-values)>span{font-size:13px;color:var(--dr-sub);text-align:center}
+#draw :is(.dr-totals,.dr-expect-values,.dr-breakdown>div,.dr-values)>span strong{display:block;font-size:16px;font-weight:800;color:var(--dr-ink);overflow-wrap:anywhere}
+#draw .dr-totals>span+span{border-left:1px solid #d6e0f4}
+#draw .dr-research-item{grid-column:1/-1;margin:12px 16px 0;padding-top:10px;border-top:1px solid #d6e0f4;text-align:center;font-size:14px;color:var(--dr-sub)}
+#draw .dr-research-item b{margin-left:6px;color:#274caa;font-size:17px}
+#draw .dr-values small{grid-column:1/-1;text-align:center}
+#draw #draw-body .dr-totals>span strong{color:#274caa;font-size:22px;font-weight:900}
+#draw #draw-history{margin-bottom:12px}
+#draw .dr-filter{margin:14px 0;flex-wrap:wrap}
+#draw .dr-filter input{max-width:275px}
+#draw .dr-filter select{width:auto}
+#draw .dr-filter span{font-size:13px;color:var(--dr-sub)}
+#draw #draw-more{width:100%;margin-top:14px}
+#draw .dr-visitor,#draw .dr-unlock,#draw .dr-expect>summary,#draw .dr-breakdown,#draw .dr-thresholds>div {
+  display:grid;
+  align-items:center;
+  gap:12px;
+  border-top:1px solid #e5ebf4;
+  padding:12px 0;
+}
+#draw .dr-visitor{grid-template-columns:28px 1fr 1.55fr 1.35fr auto}
+#draw .dr-number{font-weight:850;font-size:14px;color:#60769b;text-align:center}
+#draw .dr-face{gap:10px;font-weight:800;line-height:1.35}
+#draw .dr-face img{width:47px;height:47px;object-fit:contain;flex-shrink:0}
+#draw :is(.dr-face,.dr-pose,.dr-cost,.dr-skills,.dr-thresholds,.dr-map,.dr-snacks) small{display:block;font-size:12px;line-height:1.5;font-weight:600;margin-top:2px}
+#draw .dr-style,#draw .dr-cost{font-size:14px;font-weight:750}
+#draw .dr-style b,#draw .dr-pose small b{color:#ad5c0a}
+#draw .dr-pose small{overflow-wrap:anywhere}
+#draw .dr-full{grid-column:1/-1}
+#draw .dr-spec{background:#f5f8ff;border:1px solid #e5ecfa;border-radius:14px;padding:16px}
+#draw .dr-traits{gap:4px;flex-wrap:wrap;margin-bottom:8px;font-size:14px}
+#draw .dr-traits b,#draw .dr-traits span{margin-right:12px}
+#draw .dr-traits b+img{margin-left:4px}
+#draw .dr-traits img{height:30px;width:30px;object-fit:contain;vertical-align:middle}
+#draw .dr-traits span{display:flex;align-items:center;gap:4px}
+#draw .dr-traits b~span{margin-left:8px}
+#draw .dr-skills{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#draw .dr-skills>span{display:flex;flex-direction:column;align-items:center;padding:9px;background:white;border-radius:10px;text-align:center;font-size:14px;font-weight:750}
+#draw .dr-skills>span[data-rarity="金"]{background:#ffedbc;color:#8b560f}
+#draw .dr-skills>span[data-rarity="蓝"]{background:#e0ebff;color:#2453ac}
+#draw .dr-skills small{color:inherit}
+#draw .dr-nature{font-size:14px;margin-top:10px}
+#draw .dr-nature button{color:#244cb7}
+#draw .dr-unlock{grid-template-columns:1.12fr 1.05fr .74fr 1.15fr}
+#draw .dr-values,#draw .dr-breakdown>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+#draw .dr-expect>summary{grid-template-columns:28px 1fr 2.5fr 28px;list-style:none}
+#draw .dr-expect>summary::-webkit-details-marker{display:none}
+#draw .dr-expect>summary:after{display:inline-block;content:"＋";color:var(--dr-accent);font-size:17px}
+#draw .dr-expect[open]>summary:after{content:"−"}
+#draw .dr-breakdown{grid-template-columns:1fr 1.4fr 1fr;padding:12px;gap:8px;background:#f6f9ff}
+#draw .dr-breakdown:last-child{border-radius:0 0 14px 14px;margin-bottom:10px}
+#draw .dr-thresholds>div{grid-template-columns:85px 1fr minmax(160px,.45fr);padding-inline:12px}
+#draw .dr-thresholds>div[aria-current]{background:#f1f5ff;color:#274caa}
+#draw .dr-map{display:grid;grid-template-columns:repeat(var(--dr-columns),minmax(0,1fr));gap:10px;padding:18px;border-radius:15px 15px 0 0;background:linear-gradient(#25438085,#173662b0),var(--atlas-night) no-repeat 50% 60%/cover,#294775}
+#draw .dr-map button{gap:3px;padding:10px 5px;flex-direction:column;border:2px solid transparent;background:#fffc;color:var(--dr-ink);text-align:center}
+#draw .dr-map button[aria-pressed=true]{background:#fffae6;border-color:#ffbe4a;box-shadow:0 0 0 2px #ffdb6b55}
+#draw .dr-map img{width:51px;height:51px;object-fit:contain}
+#draw .dr-map progress{height:7px;width:75%;max-width:95px;accent-color:#159573}
+#draw .dr-map span{color:#246b5f;font-size:13px}
+#draw .dr-snacks{padding:14px;border-radius:0 0 15px 15px;background:var(--dr-bg);margin-bottom:18px}
+#draw .dr-snacks>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0 0}
+#draw .dr-snacks button{flex-direction:column;gap:0;padding:9px 4px}
+#draw .dr-snacks #draw-fed:not(:empty){margin-top:8px;font-size:14px;color:#176d5d}
+@media(hover:hover){
+  #draw button:enabled:hover{border-color:#7697f2;color:#1946af;background:#f5f8ff}
+  #draw button.dr-primary:hover{background:#234abc;color:#fff}
+}
+@media(max-width:1080px){
+  #draw .dr-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #draw .dr-settings{grid-template-columns:minmax(0,1fr) 305px}
+  #draw .dr-more{column-gap:14px}
+  #draw .dr-visitor{grid-template-columns:22px 1fr 1.4fr 1.15fr auto}
+  #draw .dr-face{gap:6px}
+  #draw .dr-face img{width:40px;height:40px}
+  #draw .dr-visitor,#draw .dr-unlock{gap:8px}
+}
+@media(max-width:875px){
+  #draw .dr-settings{display:flex;flex-direction:column;gap:15px}
+  #draw .dr-banner{padding:12px 16px}
+  #draw .dr-preview{gap:8px}
+  #draw .dr-options{grid-template-columns:1fr}
+  #draw .dr-fields{grid-template-columns:1.2fr 1.1fr 1fr 1.1fr}
+  #draw .dr-score button,#draw .dr-score input[type=number]{min-height:42px}
+  #draw .dr-chips button{min-height:36px}
+  #draw .dr-unlock{grid-template-columns:1fr 1fr}
+  #draw .dr-map{grid-template-columns:repeat(var(--dr-columns),minmax(0,1fr))}
+}
+@media(max-width:720px){
+  #draw .dr-sheet{padding:14px;border-radius:17px;margin-bottom:12px}
+  #draw .dr-settings{margin-top:13px}
+  #draw .dr-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #draw :is(select,input:not([type=checkbox],[type=range])){font-size:16px;padding-inline:8px;min-height:44px}
+  #draw .dr-score>label,#draw .dr-strip b,#draw label{font-size:13px}
+  #draw #draw-sleep{gap:5px}
+  #draw #draw-sleep button{flex-direction:column;line-height:1.25;gap:0;font-size:13px}
+  #draw .dr-score{margin-top:10px}
+  #draw .dr-score input[type=range]{margin:0 8px}
+  #draw .dr-chips button{padding-inline:7px;font-size:12px}
+  #draw .dr-more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 6px;margin:10px 0;padding-top:10px}
+  #draw .dr-more label:not(.dr-toggle){display:grid;gap:5px}
+  #draw .dr-more label:first-child{grid-column:span 2}
+  #draw .dr-more select{width:100%;max-width:100%}
+  #draw .dr-more .dr-toggle{min-height:40px;justify-content:center;gap:4px;font-size:13px}
+  #draw .dr-more .dr-toggle input{height:16px;width:16px}
+  #draw .dr-visitor{grid-template-columns:18px 1fr auto;gap:8px}
+  #draw .dr-visitor .dr-pose{grid-column:1/3;grid-row:2}
+  #draw .dr-visitor .dr-values{grid-column:1/-1;grid-row:3}
+  #draw .dr-visitor button[data-draw=spec]{grid-row:1/3;grid-column:3}
+  #draw .dr-visitor .dr-face{display:flex;align-items:center}
+  #draw .dr-visitor .dr-face small{display:inline;margin-left:6px}
+  #draw .dr-values{background:#f5f8ff;border-radius:8px;padding:5px 0}
+  #draw .dr-sub>b{font-size:14px}
+  #draw .dr-totals{grid-template-columns:1fr 1fr;gap:12px 0}
+  #draw .dr-totals>span:nth-child(odd){border:0}
+  #draw #draw-body .dr-totals>span strong{font-size:20px}
+  #draw .dr-traits{font-size:13px}
+  #draw .dr-traits span{margin-right:4px}
+  #draw .dr-traits b~span{margin-left:0}
+  #draw .dr-spec{padding:12px}
+  #draw .dr-skills{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #draw .dr-skills>span{padding:6px 4px;font-size:13px}
+  #draw .dr-map{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px}
+  #draw .dr-map button{font-size:13px;padding:8px 3px}
+  #draw .dr-snacks>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #draw .dr-snacks button{font-size:13px}
+  #draw .dr-filter{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  #draw .dr-filter input{grid-column:1/-1;max-width:none}
+  #draw .dr-filter>span{grid-column:1/-1}
+  #draw .dr-toolbar{display:grid;grid-template-columns:1fr 1fr 1.25fr 1fr;gap:3px}
+  #draw .dr-toolbar button{font-size:13px;min-height:40px;padding:0 1px;letter-spacing:-.03em}
+  #draw .dr-expect>summary{grid-template-columns:25px 1fr 24px;gap:5px}
+  #draw .dr-expect-values{grid-column:1/-1;grid-row:2}
+  #draw .dr-expect .dr-face small{display:inline;margin-left:8px}
+  #draw .dr-breakdown{grid-template-columns:minmax(0,1fr);gap:6px}
+  #draw .dr-unlock .dr-values>span strong,#draw .dr-breakdown>div span strong,#draw .dr-expect-values>span strong{font-size:14px}
+  #draw .dr-unlock .dr-values>span,#draw .dr-expect-values>span{font-size:12px}
+  #draw .dr-thresholds>div{grid-template-columns:40px minmax(0,1fr) minmax(80px,.8fr);padding-inline:0;gap:6px;font-size:13px}
+  #draw .dr-thresholds button{font-size:13px;padding:5px;overflow-wrap:anywhere}
+  #draw .dr-options{padding:10px;gap:12px}
+  #draw .dr-options label{font-size:12px}
+  #draw .dr-add{grid-template-columns:1fr 66px auto}
+  #draw .dr-probs{grid-template-columns:1fr 1fr}
+  #draw .dr-stock{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:390px){
+  #draw .dr-sheet{padding:10px}
+  #draw .dr-toolbar button,#draw #draw-sleep button,#draw .dr-more .dr-toggle{font-size:12px}
+  #draw .dr-unlock{grid-template-columns:1fr 1.1fr}
+  #draw .dr-banner{padding-inline:12px}
+  #draw .dr-actions{gap:6px}
+  #draw .dr-actions button{font-size:14px}
+  #draw .dr-add{grid-template-columns:1fr 1fr}
+  #draw .dr-add label:first-child{grid-column:1/-1}
+}
+@media(max-width:359px){#draw .dr-map{grid-template-columns:1fr 1fr}}

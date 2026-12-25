@@ -2,8 +2,8 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -52,6 +52,7 @@
       get('expandchart')?.click()
     }
     current = view
+    if(view==='rewards')get('notes').hidden=['#draw','#map-rewards'].includes(sub)
     if(view==='experience'){
       const plan=!!anchor?.closest('#xp-plan-panel') || (anchor?.id==='xp-rules-anchor' && !get('xp-plan-panel').hidden)
       get('xp-plan-panel').hidden=!plan
@@ -75,13 +76,13 @@
     }
     for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
     for (const a of links) {
-      if (a.hash === '#' + view) a.setAttribute('aria-current','page')
+      if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
-    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#styles' ? '#sb-notes' : '#' + notes[view]
+    document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
-    document.title = (view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
+    document.title = (sub==='#map-rewards'?'睡眠研究地图奖励':sub==='#draw'?'抽取睡姿':view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
     const page = get(view)
     if (scheduled) cancelAnimationFrame(scheduled)
     scheduled=0
@@ -123,6 +124,7 @@
     }
     if (!get(a.hash.slice(1))) return
     remember()
+    if(a.hasAttribute('data-from-encounter')) window.atlasResearchTarget=get('enc-species').value
     if (a.hash!==location.hash) {
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
     }

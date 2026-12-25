@@ -13,7 +13,7 @@
 #rating #rs-settings .rs-inner{padding:0 14px 14px}
 #rating #rs-settings .rt-toggles{margin:10px 0;gap:8px 16px}
 #rating #rs-settings :disabled:not(button){cursor:default;opacity:.68}
-#rating #rs-settings .rt-fields,#rating #rs-alternate{margin-top:10px;color:#425575;font-size:14px}
+#rating #rs-settings .rt-fields,#rating #rs-alternate,#rating #rs-psychic{margin-top:10px;color:#425575;font-size:14px}
 #rating #rs-settings :is(input,select){color:var(--ink,#18294b);font-weight:600;font-size:14px}
 #rating #rs-settings :is(input[type=number],select){margin-top:4px}
 #rating .rs-slider{display:flex;gap:12px;align-items:center;padding:6px 0;accent-color:var(--rt-blue)}
@@ -95,4 +95,14 @@
 @media(max-width:380px){
  #rating .rs-helper-row>div:first-child{display:flex;align-items:center;gap:8px}
  #rating #rs-helpers{max-width:none}
+}
+
+#lab #rating #rs-cadence .rs-options{margin-left:auto;flex:1 1 200px;max-width:340px}
+#lab #rating #rs-cadence button{flex:1;min-height:40px;touch-action:manipulation}
+#lab #rating #rs-cadence button[aria-pressed=true]{color:#214da9}
+#lab #rating #rs-cadence button[aria-pressed=false]{color:#506181}
+#lab #rating #rs-berries button{min-height:42px}
+@media(max-width:520px){
+ #lab #rating #rs-cadence .rs-options{max-width:none}
+ #lab #rating #rs-cadence>div:first-child{display:flex;align-items:center;gap:8px}
 }

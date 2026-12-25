@@ -89,12 +89,14 @@
         <div><span>${labels[k]} · ${tier?'效率档位':'组合名次'}</span><strong>${rankText}</strong></div>
         <div><span>同种百分位</span><strong>${row.percentile==null?'—':num(row.percentile,2)+'%'}</strong></div>
         <div class="gv-track"><i style="width:${row.percentile??0}%"></i></div>
-        <small>${p.name} · ${period} · 中位 ${metric(k,row.reference)} · 最高 ${metric(k,row.best)}</small>
+        <small>${p.name} · ${period}${r.fullBag?'满包':r.instant?'随产随收':c.hours===3?'':'按时收取'} · 中位 ${metric(k,row.reference)} · 最高 ${metric(k,row.best)}</small>
       </div>
+      ${r.pending?'<p class="gv-trial">当前有 '+r.pending+' 个已解锁槽留空，排名按无加成试算。</p>':''}
       <div class="gv-row gv-cols"><span>选择维度</span><span>当前</span><span>加成</span><span>${tier?'档位':'名次'}</span></div>
       ${list}
       <button id="sr-open-matrix" type="button" aria-expanded="${api.expanded}">${api.expanded?'收起部分指标 ︿':'展开全部 12 项  ˅'}</button>
       <details class="rt-how"><summary>排名和加成怎么算</summary>
+      <p>当前排名使用${c.hours===3?'帮手哨的 3 小时产出':r.fullBag?'全天满包的树果产出':r.instant?'随产随收的理论产出':'每 '+c.checkHours+' 小时收取、睡眠 '+c.sleepHours+' 小时的估算产出'}。</p>
       <p>只比较 Lv.${c.level} 的${p.name}，固定食材和计算环境。25 种性格 × ${num(row.samples/25)} 组不重复的已解锁副技能${c.goldLocks?'（前 '+c.goldLocks+' 槽锁金）':''}。副技能顺序不影响当前产出。</p>
       <p>${num(row.better)} 组更高，${num(row.ties)} 组同分，${num(row.lower)} 组更低。组合名次按更高的组数加一计算，效率档位模式每种数值只占一个档位。百分位计入一半同分组合。</p>
       <p>加成与同环境下无性格修正、无副技能的同种个体比较。≈ 表示当前数值在可选组合中没有精确匹配。排名使用实际技能，不含种子推演。</p></details>`;

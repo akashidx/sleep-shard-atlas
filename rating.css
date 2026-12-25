@@ -226,3 +226,46 @@
   #rt-roadmap table {font-size:12px}
   #rating #rt-roadmap .rp-levels button {min-width:38px}
 }
+
+/* Individual production: panel time, party time and estimated live time. */
+#lab #rating #rt-level-dial{height:28px;min-height:28px;width:100%;border:none;accent-color:#345bd2;padding:0;margin:4px 0 1px;cursor:pointer}
+#lab #rating #rt-presets button{min-width:38px;padding-inline:6px}
+#rating #rt-pace{background:#f2f6fe;border:1px solid #e2eafa;border-radius:14px;color:var(--rt-muted);font-size:13px}
+#rating #rt-pace summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 16px;align-items:center;text-align:center;padding:10px 8px;gap:4px;list-style:none}
+#rating #rt-pace summary::-webkit-details-marker{display:none}
+#rating #rt-pace summary:after{content:"";justify-self:center;width:7px;height:7px;border:solid #4561a0;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+#rating #rt-pace[open] summary:after{transform:rotate(225deg)}
+#rating #rt-pace summary span+span{border-left:1px solid #d6e2fb}
+#rating #rt-pace summary b{display:block;color:#253e73;font-size:16px;font-weight:800;margin-top:1px}
+#rating #rt-pace summary span:last-child b{color:#2258d4}
+#rating #rt-pace>div{padding:0 16px 14px;border-top:1px solid #dbe5f9}
+#rating #rt-pace p b{font-weight:750;color:#334f88}
+#rating #rt-pace table{width:100%;border-collapse:collapse;background:white;border-radius:10px;overflow:hidden;text-align:center;color:#2b447a;font-weight:650;table-layout:fixed}
+#rating #rt-pace caption{text-align:left;margin:12px 0 6px;color:#325396;font-weight:750}
+#rating #rt-pace :is(td,th){padding:8px 1px;border-bottom:1px solid #e7edf9}
+#rating #rt-pace th{font-size:12px;color:#5c7296;font-weight:650}
+#rating #rt-pace th:first-child{width:17%}
+#rating #rt-pace td[aria-current=true]{background:#335bd2;color:white;font-weight:850;border-radius:8px}
+#lab #rating .rt-plan-row{width:100%;display:grid;align-items:center;grid-template-columns:1.35fr .65fr .9fr 1fr;gap:5px;text-align:right;background:white;min-height:44px;border:1px solid transparent;padding:6px 8px;color:#243859;line-height:1.35;font-size:13px}
+#lab #rating .rt-plan-row span:first-child{display:flex;align-items:center;text-align:left;gap:2px}
+#lab #rating .rt-plan-row img{width:23px;height:23px}
+#lab #rating .rt-plan-row[aria-pressed=true]{border-color:#91acff;background:#eff4ff;color:#244daa}
+#lab #rating .rt-plan-row[aria-pressed=false]:hover{background:var(--rt-bg)}
+#lab #rating div.rt-plan-row{color:var(--rt-muted);font-size:12px;min-height:32px;margin-top:8px;font-weight:650;background:transparent}
+#lab #rating .gv-trial{color:#86510d;font-size:12px;line-height:1.5;margin:10px 4px}
+@media(max-width:1020px) and (min-width:821px), (max-width:540px){
+ #lab #rating #rt-presets{width:100%;order:3}
+ #lab #rating #rt-presets button{flex:1;min-height:42px}
+ #lab #rating #rt-level-dial{height:36px}
+ #lab #rating .rt-plan-row{padding-inline:4px;gap:3px;font-size:12px}
+ #lab #rating .rt-plan-row img{width:18px;height:18px}
+ #rating #rt-pace summary{padding-inline:3px;font-size:12px}
+ #rating #rt-pace summary b{font-size:14px}
+ #rating #rt-pace>div{padding-inline:9px}
+}
+@media(max-width:375px){
+ #lab #rating .rt-plan-row{grid-template-columns:1fr .65fr .9fr 1fr}
+ #lab #rating .rt-plan-row img{display:none}
+ #rating #rt-pace summary b{font-size:13px}
+ #rating #rt-pace td{font-size:12px}
+}

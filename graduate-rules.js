@@ -295,7 +295,7 @@
     const notes=[];
     const result={kind:type,level,slotCount:count,basis:names.get(final)||p.name,gold,notes,grade:'待填写',
       pending:true,graduated:false,rawGrade:'',ratio:null,gradeRatio:null,rank:null,total:0,thresholds:[],warning:''};
-    if (id==='7045' || id==='7046') notes.push('参考站未列此地区形态，采用功能型通用规则');
+    if (['7045','7046','872','873','9009'].includes(id)) notes.push('该形态暂按功能型通用门槛判断。');
     if (discouraged.has(id)) result.warning=id==='380' ? '如无毕业拉帝欧斯，不推荐使用' : '不推荐使用';
     if (noData.has(id)){
       result.grade='不推荐使用';

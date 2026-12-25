@@ -29,33 +29,56 @@
     return '<button type="button" title="'+s.description+'" data-quick="'+s.id+'" data-rarity="'+s.rarity+'">'+s.name+'</button>';
   }).join('')+'</div></div>').join('');
 
+  // Keep the mode beside Helping Bonus so a player can change the assumed
+  // collection behavior without expanding the complete settings panel.
+  get('alternate').insertAdjacentHTML('beforebegin',
+    '<label id="rs-psychic" hidden>新月祈祷 · 超能力种数（含自己）'+
+    '<select data-key="psychicCount" name="atlas-psychic-count">'+[1,2,3,4,5].map(n=>option(n,n+' 种')).join('')+'</select></label>');
+  get('fullbag').insertAdjacentHTML('beforebegin',
+    '<div id="rs-cadence" class="rs-helper-row">'+
+    '<div><strong id="rs-cadence-title">收取方式</strong><small id="rs-cadence-note"></small></div>'+
+    '<div role="group" aria-labelledby="rs-cadence-title" aria-describedby="rs-cadence-note" class="rs-options">'+
+    '<button type="button" data-instant="0">按时收取</button><button type="button" data-instant="1">随产随收</button></div></div>');
   function renderBerries() {
     const island=maps[c.map];
     get('favorite').hidden=!!island;
     const box=get('berries');
     box.hidden=!island;
     if(!island)return;
-    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.hours,c.fullBag]);
+    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.exChance,c.hours,c.fullBag]);
     if(lastBerries===key)return;
     lastBerries=key;
     const group=(name,items,text)=>{
       const enabled=c[name],full=enabled.length===3;
       return '<div class="rs-caption">'+text+'</div><div class="rs-btns">'+items.map(t=>{
         const k=enabled.indexOf(t);
-        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+t+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
+        const invalid=name==='favTypes'&&!enabled.length&&island.primary&&!island.primary.includes(t);
+        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(invalid||name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+t+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
       }).join('')+'</div>';
     };
     const fixed=island.types.length>0;
     const ex=island.boost,whistle=c.hours===3;
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
      group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
-     (ex&&!whistle?'<p>首选属性的帮忙间隔缩短 '+island.boost+'%，非喜好属性延长 '+island.penalty+'%。再次点选可取消。</p>':'')+
-     (ex&&c.favTypes.length?(c.fullBag||whistle?'':group('exFood',c.favTypes,'每次采集多 1 个食材'))+group('exBerry',c.favTypes,'树果能量 ×2.4'):'');
+     (ex?'<p>'+(island.primary?'首选水、飞行或妖精。':'')+
+       (whistle?'帮手哨仅保留树果倍率。':'首选属性间隔 −'+island.boost+'%，技能等级 +1'+(island.carry?'，持有 +'+island.carry:'')+'。非喜好属性间隔 +'+island.penalty+'%。')+'</p>':'')+
+     (ex&&c.favTypes.length?exEffects(whistle):'');
     const focus=box.contains(document.activeElement)?document.activeElement.dataset:null;
     box.innerHTML=markup;
-    if(focus)box.querySelector('[data-list="'+focus.list+'"][data-type="'+focus.type+'"]')?.focus({preventScroll:true});
+    if(focus)box.querySelector(focus.ex?'[data-ex="'+focus.ex+'"]':'[data-list="'+focus.list+'"][data-type="'+focus.type+'"]')?.focus({preventScroll:true});
   }
 
+  function exEffects(whistle){
+    const whole=tags=>c.favTypes.every(t=>tags.includes(t));
+    const mode=c.exChance?'skill':c.exFood.length&&whole(c.exFood)&&!c.exBerry.length?'food':
+      c.exBerry.length&&whole(c.exBerry)&&!c.exFood.length?'berry':!c.exFood.length&&!c.exBerry.length?'none':'custom';
+    const controls=[['none','无'],['berry','树果 ×2.4'],['food','食材 +1～2'],['skill','技能率 ×1.25']];
+    const text={none:'',berry:'喜好树果从 2 倍改为 2.4 倍。',food:'每次食材 +1，食材专长按 50% 机会再加 1 估算。',
+      skill:'活动已有同类加成时，EX 通常不会再抽到这项效果。',custom:'已保留原有自选条件。切换可统一三种喜好属性的加成。'};
+    return '<div class="rs-caption">本周 EX 效果 · 仅限喜好属性</div><div class="rs-btns">'+
+      controls.map(([key,label])=>'<button type="button" data-ex="'+key+'" aria-pressed="'+(key===mode)+'">'+label+'</button>').join('')+
+      '</div><p>'+((whistle||c.fullBag)&&['skill','food'].includes(mode)?'当前收取方式不应用此加成。':text[mode])+'</p>';
+  }
   function render(mon,config){
     p=mon;c=config;
     const r=engine.evaluate(p,c);
@@ -66,6 +89,9 @@
     get('brief').textContent=[(island?.name||'岛屿')+' +'+c.bonus+'%',whistle?'帮手哨':c.energy===100?'满活力':'活力 '+c.energy+'%',whistle?'3 小时':r.fullBag?'全天满包':skill,c.hours===168?'一周':''].filter(Boolean).join(' · ');
     const bag=get('fullbag');
     bag.hidden=!engine.canFullBag(p);
+    get('cadence').hidden=whistle||r.fullBag;
+    get('cadence-note').textContent=r.instant?'忽略满包与蓄积限制':'每 '+c.checkHours+' 小时 · 睡眠 '+c.sleepHours+' 小时';
+    for(const b of get('cadence').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.instant===+c.instant));
     bag.querySelector('small').textContent=whistle?'帮手哨不受背包限制，仍可获得食材':'只收树果，不采食材、不发动技能';
     get('helpers').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.helpers===c.hb)));
     get('helper-note').textContent=own?'自己另计 1 层':'不含自己';
@@ -80,6 +106,7 @@
     get('evolutions').disabled=!evoMax;
     setOptions(get('skill-lv'),Array.from({length:Math.max(c.skillLevel,r.skillCap)},(_,n)=>option(n+1,'Lv.'+(n+1)+(n+1===r.skillCap?'（满级）':n>=r.skillCap?'（超上限）':''))).join(''));
     get('alternate').hidden=String(p.id)!=='151';
+    get('psychic').hidden=p.id!=='488'||whistle;
     get('skill').textContent=r.fullBag?'全天满包，不发动技能':r.skillSummary;
     get('speed').textContent='每 '+interval(r.interval)+' 帮忙一次';
     pack.textContent='基础持有量填 0 时使用图鉴值 '+engine.baseCarry(p)+'。实际可携带 '+r.carry+' 个'+(r.ribbon.speed?'，缎带缩短 '+r.ribbon.speed+'% 帮忙间隔':'')+'。';
@@ -98,7 +125,8 @@
       else if(field.type==='checkbox')field.checked=!!c[k];
       else if(field!==document.activeElement||field.type!=='number')field.value=c[k];
       if(['camp','energy'].includes(k))field.disabled=whistle;
-      if(['skillBoost','pityMode','checkHours','sleepHours'].includes(k))field.disabled=whistle||r.fullBag;
+      if(['skillBoost','pityMode'].includes(k))field.disabled=whistle||r.fullBag;
+      if(['checkHours','sleepHours'].includes(k))field.disabled=whistle||r.fullBag||r.instant;
     }
     for(const button of get('group').querySelectorAll('button')){
       const selected=c.subskills.includes(button.dataset.quick);
@@ -113,7 +141,7 @@
     if(key==='map'){
       const before=maps[c.map],island=maps[value];
       if(island?.types.length||before?.types.length||!island)patch.favTypes=[];
-      patch.exFood=[];patch.exBerry=[];
+      patch.exFood=[];patch.exBerry=[];patch.exChance=false;
       if(!island)patch.favorite=false;
     }else if(key==='evolutions'){
       const cap=engine.skillCap(p,c.skillId);
@@ -139,10 +167,18 @@
   root.addEventListener('click',e=>{
     const button=e.target.closest('button');
     if(!button)return;
-    const {hours,list,type,quick,helpers}=button.dataset;
+    const {hours,list,type,quick,helpers,instant,ex}=button.dataset;
+    if(instant!==undefined){change('instant',instant==='1');return;}
+    if(ex){onEdit({exChance:ex==='skill',exFood:ex==='food'?[...c.favTypes]:[],exBerry:ex==='berry'?[...c.favTypes]:[]});return;}
+    if(list==='favTypes'&&type){
+      const favTypes=c.favTypes.includes(type)?c.favTypes.filter(t=>t!==type):[...c.favTypes,type];
+      const patch={favTypes};
+      for(const k of ['exBerry','exFood'])if(c[k].length&&c.favTypes.every(t=>c[k].includes(t)))patch[k]=[...favTypes];
+      onEdit(patch);return;
+    }
     if(helpers!==undefined){change('hb',Number(helpers));return;}
     if(hours)change('hours',Number(hours));
-    if(list&&type)change(list,c[list].includes(type)?c[list].filter(t=>t!==type):[...c[list],type]);
+
     if(quick){
       const skills=[...c.subskills];
       const old=skills.indexOf(quick),index=old===-1?skills.indexOf(''):old;

@@ -66,6 +66,7 @@
     '十项全能':['糖果',[1,1,1,1,1,1.3,1.6,1.9]],
     '活力填充S':['自身活力',[12,16,21,26,33,43]],
     '活力全体疗愈S':['每位队员活力',[5,7,9,11,15,18]],
+    '新月祈祷（活力全体疗愈S）':['每位队员活力',[3,4,5,7,9,11]],
     '活力疗愈S':['单名队员活力',[12,15,20,25,33,44]],
     '帮手支援S':['额外帮忙',[6,7,8,9,10,11,12]],
     '料理成功S':['大成功百分点',[4,5,6,7,8,10]],
@@ -92,7 +93,7 @@
     5:{name:'宝蓝湖畔',types:['草','格斗','超能力']},6:{name:'黄金旧发电厂',types:['电','钢','幽灵']},
     7:{name:'琥褐溪谷',types:['毒','虫','龙']},
     10001:{name:'萌绿之岛 EX',types:[],boost:10,penalty:15},
-    10002:{name:'天青沙滩 EX',types:[],boost:20,penalty:35}
+    10002:{name:'天青沙滩 EX',types:[],boost:20,penalty:35,primary:['水','飞行','妖精'],carry:5}
   };
   const mew=[
     ['13','挥指',4],['5','能量填充S(X~Y)',6.4],['7','活力填充S',6.4],['4','活力疗愈S',4.39],
@@ -133,8 +134,8 @@
   function defaultConfig(p) {
     const evolutions=stages(p);
     return {level:60,nature:'neutral',subskills:['','','','',''],slots:[0,0,0],camp:false,favorite:false,bonus:0,
-      shiny:false,map:0,favTypes:[],exFood:[],exBerry:[],skillId:p.id==='151'?'13':'',skillBoost:1,hours:24,ribbon:0,pityMode:true,carryBase:0,judge:'auto',
-      direction:'normal',dragonCount:1,latiasActive:false,pityOn:false,seed:true,fullBag:false,
+      shiny:false,map:0,favTypes:[],exFood:[],exBerry:[],exChance:false,instant:false,skillId:p.id==='151'?'13':'',skillBoost:1,hours:24,ribbon:0,pityMode:true,carryBase:0,judge:'auto',
+      direction:'normal',psychicCount:1,dragonCount:1,latiasActive:false,pityOn:false,seed:true,fullBag:false,
       evolutions,skillLevel:1+evolutions,energy:80,sleepHours:8.5,checkHours:3,hb:0,goldLocks:0};
   }
   // The individual evaluator models full investment. Team templates and
@@ -162,11 +163,11 @@
       }),
       slots:foodLevels.map((lv,i)=>int(c.slots?.[i],0,(p?.ingredients?.[lv]?.length||1)-1,0)),
       camp:!!c.camp,favorite:map?favTypes.includes(p.type):!!c.favorite,bonus:bound(c.bonus,0,100,0),
-      map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),hours,shiny:canShine(p)&&!!c.shiny,
+      map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),exChance:!!island?.boost&&c.exChance===true,instant:c.instant===true,hours,shiny:canShine(p)&&!!c.shiny,
       fullBag,judge:metricAvailable(judge,{hours,fullBag})?judge:hours===3?'total':'auto',
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
       direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
-      dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
+      psychicCount:int(c.psychicCount,1,5,1),dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
       ribbon:ribbonHours.includes(+c.ribbon)?+c.ribbon:0,pityMode:c.pityMode!==false,carryBase:int(c.carryBase,0,150,0),
       evolutions,skillLevel:int(c.skillLevel,1,8,1+evolutions),
       energy:bound(c.energy,0,150,80),sleepHours:bound(c.sleepHours,0,24,8.5),
@@ -175,20 +176,28 @@
   }
   // Berry Burst is one source of skill strength. Leave normal berry production
   // untouched so that the team simulator can apply the actual teammates' units.
-  // The solo model uses iqdooh's max-level berry equivalents for four allies.
-  // For lower levels, scale self and ally portions by the game skill tables.
+  // Without an actual party, four allies are valued in equivalent berries.
+  // Graduation applies its own thresholds, independently of these estimates.
   const burstSelf=[11,14,21,24,27,30],burstAllies=[1,2,2,3,4,5];
   const meteorSelf=[[12,14,18,18,20],[21,24,29,30,33],[29,29,35,37,41],[38,39,42,45,50],[43,44,48,52,57],[48,50,55,60,65]];
   const meteorAllies=[[1,1,1,2,2],[1,1,1,2,2],[1,2,2,3,3],[1,2,3,4,4],[2,3,4,5,5],[3,4,5,6,6]];
   function burstValues(p,c,name){
+    if(name==='新月祈祷（活力全体疗愈S）'){
+      // Self plus four allies, indexed by distinct psychic species including self.
+      // https://wikiwiki.jp/poke_sleep/メインスキル/げんきオール/みかづきのいのり
+      return [[9,11,13,16,22],[13,16,19,24,31],[17,21,26,32,40],
+        [21,27,33,40,49],[25,32,39,48,58],[29,37,46,55,68]].map(row=>row[c.psychicCount-1]);
+    }
     if(name==='流星群（树果遽增）'){
       const d=c.dragonCount-1;
-      const ally=([51.6,57.6,65.4,71.5,78][d]-meteorSelf[5][d])/meteorAllies[5][d];
-      return meteorSelf.map((row,i)=>row[d]+meteorAllies[i][d]*ally+(c.latiasActive?[2,3,5,7,9,11][i]:0));
+      // Four teammates get the listed berries each. Graduation deliberately
+      // uses different, weighted equivalents and must not affect production.
+      // https://wiki.pokesleep.com/en/main-skills/dracometeorberryburst
+      return meteorSelf.map((row,i)=>row[d]+4*meteorAllies[i][d]+(c.latiasActive?[2,3,5,7,9,11][i]:0));
     }
     if(name==='画皮（树果遽增）'){
       const ally=(c.direction==='reverse'?4.108:20)/5;
-      return [8,10,15,17,19,21].map((own,i)=>own*36.17/21+burstAllies[i]*ally);
+      return [8,10,15,17,19,21].map((own,i)=>own+burstAllies[i]*ally);
     }
     if(name==='树果遽增'){
       const ally=c.direction==='normal'?20:p.type==='草'?6.6:p.type==='火'||p.type==='格斗'?7.2:9;
@@ -201,7 +210,11 @@
     const field=maps[c.map],whistle=c.hours===3,fullBag=isFullBag(c);
     const ex=field?.boost&&!whistle;
     const exInterval=!ex?1:!c.favorite?1+field.penalty/100:c.favTypes[0]===p.type?1-field.boost/100:1;
-    const foodExtra=ex&&!fullBag&&c.exFood.includes(p.type)?1:0;
+    // EX rules: https://wikiwiki.jp/poke_sleep/リサーチフィールド/EXモード
+    const primary=!!ex&&c.favTypes[0]===p.type;
+    const exCarry=primary?field.carry||0:0;
+    const exRate=ex&&c.exChance&&c.favorite?1.25:1;
+    const foodExtra=ex&&!fullBag&&c.exFood.includes(p.type)?(p.specialty==='食材'?1.5:1):0;
     // Whistles keep the EX berry value, but ignore its speed and food bonuses.
     // https://wikiwiki.jp/poke_sleep/どうぐ/おてつだいホイッスル
     const berryMultiplier=field?.boost&&c.exBerry.includes(p.type)?2.4:c.favorite?2:1;
@@ -214,7 +227,10 @@
     let qty=0,raw=0;
     for(const [id,n] of foods){qty+=n;raw+=foodBase[id]*n;}
     const k=c.level-1, base=berryBase[p.type],area=1+c.bonus/100;
-    const unitBerry=Math.round(Math.max(base+k,base*Math.pow(1.025,k)))*berryMultiplier*area;
+    // Field multiplier rounds up per berry, then favorite bonus applies.
+    // https://wikiwiki.jp/poke_sleep/きのみ
+    const berryPower=Math.round(Math.max(base+k,base*Math.pow(1.025,k)));
+    const unitBerry=Math.ceil(berryPower*area-1e-9)*berryMultiplier;
     const burst=burstValues(p,c,choice.name);
     const isEnergy=window.AtlasGraduation?.kind?window.AtlasGraduation.kind(p)==='energy':
       p.specialty==='技能'&&(!!burst||choice.name==='能量填充M'||p.number===54||p.number===55);
@@ -226,68 +242,179 @@
     const factor=whistle||c.energy>80?.45:c.energy>60?.52:c.energy>40?.58:c.energy>0?.66:1;
     const awake=24-c.sleepHours,full=Math.floor(awake/c.checkHours);
     // Repeated full checks, one short check before sleep, then morning.
-    const windows=fullBag?[]:[[c.checkHours*3600,full],[(awake-full*c.checkHours)*3600,1],[c.sleepHours*3600,1]].filter(([s,n])=>s>0&&n);
+    const instant=c.instant&&!fullBag&&!whistle;
+    const windows=instant||fullBag||whistle?[]:[[c.checkHours*3600,full],[(awake-full*c.checkHours)*3600,1],[c.sleepHours*3600,1]].filter(([s,n])=>s>0&&n);
     const direct=strength[choice.name],extra=resource[choice.name];
+    // Preserve the distribution of EX +1 / +2 rolls at the bag boundary.
+    const drops=foodExtra===1.5?foods.flatMap(([id,n])=>[[id,n-.5],[id,n+.5]]):foods;
     const cap=skillCap(p,c.skillId);
     const rawSeconds=p.seconds*(1-.002*k)*(1-ribbon.speed/100);
     return {p,c,area,unitBerry,foods,mean:qty/foods.length,raw:raw/foods.length,metricKey,metricLabel,two,
       exInterval,foodExtra,berryMultiplier,ribbon,choice,whistle,fullBag,factor,burst,effectCap:effectCap(choice.name),
-      pity:two?Math.max(1,Math.floor(144000/p.seconds)):78,
-      bag:(c.carryBase||baseCarry(p))+ribbon.capacity,baseSeconds:rawSeconds*factor*exInterval/(c.camp&&!whistle?1.2:1),windows,direct,extra,cap};
+      // Community approximation shared with the independent graduation test.
+      // https://wikiwiki.jp/poke_sleep/ポケモンの一覧/スキル天井影響一覧
+      pity:two?Math.max(1,Math.ceil(144000/p.seconds)):78,
+      primary,exCarry,exRate,instant,drops,berryPower,profiles:new Map(),
+      bag:(c.carryBase||baseCarry(p))+ribbon.capacity+exCarry,rawSeconds,
+      pace:factor*exInterval/(c.camp&&!whistle?1.2:1),windows,direct,extra,cap};
   }
-  // E[min(X,stock)] for binomial skill rolls. Fractional helps represent
-  // a mix of floor and ceil counts rather than fractional coin flips.
-  function stored(n,r,two) {
-    if(n<=1||r===0)return n*r;
-    if(r>=1)return Math.min(n,two?2:1);
-    const a=Math.floor(n),f=n-a,q=1-r,zero=Math.pow(q,a);
-    const p0=zero*(1-f*r);
-    if(!two)return 1-p0;
-    const p1=zero*r*(a/q*(1-f*r)+f);
-    return Math.max(0,Math.min(n*r,2-2*p0-p1));
+  // The box panel omits Helping Bonus. The party panel includes it, but
+  // excludes camp, EX and energy. Both truncate only after all panel factors.
+  // https://wikiwiki.jp/poke_sleep/おてつだい/おてつだい時間
+  const panel=(raw,speed,reduction)=>Math.max(1,Math.floor(raw*speed*(100-reduction)/100+1e-9));
+  // The team simulator changes parties mid-day. Reapply teammate bonuses
+  // before the panel rounds to seconds, including each active bonus only once.
+  function withTeammates(result,otherBonuses){
+    const reduction=Math.min(35,result.speedReduction+5*(otherBonuses+Number(result.active.includes('helperBonus'))));
+    return panel(result.rawSeconds,result.speedNature,reduction)*result.pace;
+  }
+  function speedTable(p,config){
+    const c=normalize(p,config),ctx=setup(p,c);
+    if(!ctx)return [];
+    const active=c.subskills.filter((s,i)=>s&&levels[i]<=c.level);
+    const own=active.includes('helperBonus')?1:0;
+    const current=byNature.get(c.nature.toLowerCase()).speed;
+    const speedBonus=(active.includes('speedM')?14:0)+(active.includes('speedS')?7:0);
+    return [0,7,14,21].map(bonus=>{
+      const reduction=Math.min(35,bonus+5*(c.hb+own));
+      return [1.075,1,.9].map(speed=>({
+        seconds:panel(ctx.rawSeconds,speed,reduction),
+        current:bonus===speedBonus&&speed===current,reduction
+      }));
+    });
+  }
+  // State before each help is the number of free spaces in the bag. A berry
+  // crossing capacity is fed automatically. Ingredients exceeding the remaining
+  // room are discarded, even on the roll which fills the bag. Only subsequent
+  // rolls turn into pure berry helps. https://wikiwiki.jp/poke_sleep/最大所持数
+  // Cache per (probability, berry quantity, capacity) within one comparison.
+  function inventory(ctx,food,berries,capacity){
+    const key=food+'/'+berries+'/'+capacity;
+    if(ctx.profiles.has(key))return ctx.profiles.get(key);
+    const {drops}=ctx;
+    const portion=food/drops.length;
+    const limit=capacity; // Even the smallest possible roll occupies one space.
+    const normal=new Float64Array(limit+1);
+    const rejected=drops.map(()=>new Float64Array(limit+1));
+    let states=new Float64Array(limit+1),next=states.slice();
+    states[capacity]=1;
+    for(let i=1;i<=limit;i++){
+      next.fill(0);
+      let open=0;
+      for(let j=0;j<drops.length;j++)rejected[j][i]=rejected[j][i-1];
+      for(let spaces=1;spaces<=capacity-i+1;spaces++){
+        const chance=states[spaces];
+        if(!chance)continue;
+        open+=chance;
+        if(spaces>berries)next[spaces-berries]+=chance*(1-food);
+        for(let j=0;j<drops.length;j++){
+          const room=spaces-drops[j][1];
+          if(room>0)next[room]+=chance*portion;
+          else if(room<0)rejected[j][i]-=chance*portion*room;
+        }
+      }
+      normal[i]=normal[i-1]+Math.min(1,open);
+      const old=states;states=next;next=old;
+    }
+    const result={normal,rejected,byRate:new Map()};
+    ctx.profiles.set(key,result);
+    return result;
+  }
+  // Increment in E[min(successes, stock)] on step i equals the probability
+  // the bag is open times the probability stock is not full times the rate.
+  // This avoids treating fractional average bag capacity as a certain cutoff.
+  function activations(profile,rate,two){
+    const key=two?rate:-rate;
+    if(profile.byRate.has(key))return profile.byRate.get(key);
+    const normal=profile.normal,result=new Float64Array(normal.length);
+    let zero=1,one=0;
+    for(let i=1;i<normal.length;i++){
+      result[i]=result[i-1]+(normal[i]-normal[i-1])*rate*(zero+(two?one:0));
+      one=one*(1-rate)+zero*rate;
+      zero*=1-rate;
+    }
+    profile.byRate.set(key,result);
+    return result;
+  }
+  // Unknown progress at a collection boundary: interpolate between two
+  // adjacent integer roll counts, independently for each collection window.
+  function sample(values,rolls){
+    const end=values.length-1;
+    if(rolls>=end)return values[end];
+    const i=Math.floor(rolls);
+    return values[i]+(rolls-i)*(values[i+1]-values[i]);
   }
   function produce(ctx,nature,b) {
-    const {p,c,mean,two,pity}=ctx;
-    const reduction=Math.min(35,c.hb*5+(b&bits.helperBonus?5:0)+(b&bits.speedM?14:0)+(b&bits.speedS?7:0));
-    const interval=ctx.baseSeconds*nature.speed*(1-reduction/100);
+    const {p,c,two,pity,whistle,fullBag,drops}=ctx;
+    const speedReduction=(b&bits.speedM?14:0)+(b&bits.speedS?7:0);
+    const totalBonus=speedReduction+c.hb*5+(b&bits.helperBonus?5:0);
+    const reduction=Math.min(35,totalBonus);
+    const displayInterval=panel(ctx.rawSeconds,nature.speed,speedReduction);
+    const partyInterval=panel(ctx.rawSeconds,nature.speed,reduction);
+    const interval=partyInterval*ctx.pace;
     const helps=c.hours*3600/interval;
     const bag=ctx.bag+(b&bits.invL?18:0)+(b&bits.invM?12:0)+(b&bits.invS?6:0);
-    const carry=c.camp&&!ctx.whistle?Math.ceil(bag*1.2):bag;
+    const carry=c.camp&&!whistle?Math.ceil(bag*1.2):bag;
     const berryQty=p.berryQty+(b&bits.fruitS?1:0);
-    const food=ctx.fullBag?0:Math.min(1,p.foodRate*.01*nature.food*(1+(b&bits.ingS?.18:0)+(b&bits.ingM?.36:0)));
-    const skill=ctx.whistle||ctx.fullBag?0:Math.min(1,ctx.choice.rate*.01*c.skillBoost*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
+    const food=fullBag?0:Math.min(1,p.foodRate*.01*nature.food*(1+(b&bits.ingS?.18:0)+(b&bits.ingM?.36:0)));
+    const skill=whistle||fullBag?0:Math.min(1,ctx.choice.rate*.01*c.skillBoost*ctx.exRate*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
     const effective=skill&&c.pityMode?skill/(1-Math.pow(1-skill,pity)):skill;
-    const skillLevel=Math.min(ctx.cap,c.skillLevel+(b&bits.lvM?2:0)+(b&bits.lvS?1:0));
-    const room=carry/(food*mean+(1-food)*berryQty);
-    let normal=0,skills=0;
-    for(const [duration,count] of ctx.windows){
-      const rolls=Math.min(room,duration/interval);
-      normal+=rolls*count;
-      skills+=stored(rolls,effective,two)*count;
+    const skillLevel=Math.min(ctx.cap,c.skillLevel+Number(ctx.primary)+(b&bits.lvM?2:0)+(b&bits.lvS?1:0));
+    let normalHelps=fullBag?0:helps,skills=helps*effective;
+    // Mimikyu may get a triple burst only once until the next sleep report.
+    // The 18.5% chance is a community estimate, also used for team analysis.
+    // https://wikiwiki.jp/poke_sleep/メインスキル/きのみバースト/ばけのかわ
+    const disguise=skill>0&&ctx.choice.name==='画皮（树果遽增）';
+    const lucky=.185;
+    let noTriple=1;
+    if(disguise&&ctx.instant){
+      const daily=86400/interval,probability=effective*lucky;
+      noTriple=Math.pow(1-probability,Math.floor(daily))*(1-(daily%1)*probability);
     }
-    skills*=c.hours/24;
-    const normalHelps=ctx.whistle?helps:Math.min(helps,normal*c.hours/24),overflowHelps=helps-normalHelps;
-    const foodRolls=normalHelps*food;
-    const rawBerries=(helps-foodRolls)*berryQty;
-    const berryCount=ctx.whistle?Math.round(rawBerries):rawBerries;
-    const berryEnergy=berryCount*ctx.unitBerry;
-    let foodCount=foodRolls*mean,foodEnergy=foodRolls*ctx.raw*ctx.area;
-    if(ctx.whistle){
-      // The whistle rounds separately for each unlocked slot, even duplicates.
-      foodCount=foodEnergy=0;
-      for(const [id,n] of ctx.foods){
-        const q=Math.round(foodRolls*n/ctx.foods.length);
-        foodCount+=q;
-        foodEnergy+=q*foodBase[id]*ctx.area;
+    const quantities=new Array(drops.length).fill(0);
+    if(ctx.windows.length){
+      const bagModel=inventory(ctx,food,berryQty,carry);
+      const triggers=activations(bagModel,effective,two);
+      normalHelps=skills=0;
+      for(const [duration,count] of ctx.windows){
+        const rolls=duration/interval,repeats=count*c.hours/24;
+        normalHelps+=sample(bagModel.normal,rolls)*repeats;
+        const stored=sample(triggers,rolls);
+        skills+=stored*repeats;
+        if(disguise){
+          const first=sample(activations(bagModel,effective,false),rolls);
+          const second=stored-first;
+          noTriple*=Math.pow(1-lucky*(first+(1-lucky)*second),count);
+        }
+        for(let j=0;j<drops.length;j++)quantities[j]-=sample(bagModel.rejected[j],rolls)*repeats;
       }
+      normalHelps=Math.min(helps,normalHelps);
+      skills=Math.min(normalHelps*effective,skills);
     }
+    const overflowHelps=helps-normalHelps,foodRolls=normalHelps*food;
+    const rawBerries=(helps-foodRolls)*berryQty;
+    const berryCount=whistle?Math.round(rawBerries):rawBerries;
+    const berryEnergy=berryCount*ctx.unitBerry;
+    let foodCount=0,foodEnergy=0;
+    for(let j=0;j<drops.length;j++){
+      const [id,qty]=drops[j];
+      const expected=Math.max(0,foodRolls*qty/drops.length+quantities[j]);
+      // The whistle rounds separately for each unlocked slot, even duplicates.
+      quantities[j]=whistle?Math.round(expected):expected;
+      foodCount+=quantities[j];
+      foodEnergy+=quantities[j]*foodBase[id]*ctx.area;
+    }
+    const discarded=whistle?0:Math.max(0,foodRolls*ctx.mean-foodCount);
     const effectLevel=Math.min(skillLevel,ctx.effectCap);
-    const skillBerries=(ctx.burst?.[effectLevel-1]||0)*skills;
-    const skillEnergy=(ctx.direct?.[effectLevel-1]||0)*skills*ctx.area+skillBerries*ctx.unitBerry;
+    const triples=(1-noTriple)*c.hours/24;
+    const skillBerries=(ctx.burst?.[effectLevel-1]||0)*(skills+2*triples);
+    const direct=(ctx.direct?.[effectLevel-1]||0)*ctx.area;
+    const payout=ctx.choice.name==='能量填充S(X~Y)'||ctx.choice.name==='蓄力（能量填充S）'?direct:Math.ceil(direct-1e-9);
+    const skillEnergy=payout*skills+skillBerries*ctx.unitBerry;
     const total=berryEnergy+foodEnergy+skillEnergy;
-    const values={helps,interval,carry,berryCount,berryEnergy,foodCount,foodEnergy,skills,skillEnergy,total,normalHelps,overflowHelps,
-      skillLevel,effectLevel,skillBerries,foodRate:food*100,skillRate:skill*100,effectiveSkillRate:effective*100,foodRolls,berryQty,reduction};
-    return values;
+    return {helps,interval,displayInterval,partyInterval,carry,berryCount,berryEnergy,foodCount,foodEnergy,skills,skillEnergy,total,normalHelps,overflowHelps,
+      quantities,discarded,triples,totalBonus,speedReduction,skillLevel,effectLevel,skillBerries,foodRate:food*100,skillRate:skill*100,
+      effectiveSkillRate:effective*100,foodRolls,berryQty,reduction};
   }
   function evaluate(p,config) {
     const c=normalize(p,config),ctx=setup(p,c);
@@ -295,17 +422,22 @@
     const active=c.subskills.filter((id,i)=>id&&levels[i]<=c.level);
     const v=produce(ctx,byNature.get(c.nature.toLowerCase()),active.reduce((b,id)=>b|bits[id],0));
     const metric=v[ctx.metricKey],ingredients={},warnings=[];
-    if(!ctx.fullBag)for(const [id,n] of ctx.foods){
-      const qty=v.foodRolls*n/ctx.foods.length;
-      ingredients[id]=(ingredients[id]||0)+(ctx.whistle?Math.round(qty):qty);
-    }
+    if(!ctx.fullBag)ctx.drops.forEach(([id],i)=>{
+      ingredients[id]=(ingredients[id]||0)+v.quantities[i];
+    });
     if(c.level>70)warnings.push('超过当前 Lv.70 上限，结果为推演。');
     if(!ctx.fullBag&&v.overflowHelps>0.01)warnings.push('预计有 '+v.overflowHelps.toFixed(1)+' 次帮忙发生在满包后，只计树果。');
+    if(v.discarded>.005)warnings.push('装满背包的最后一次采集，预计有 '+v.discarded.toFixed(2)+' 份食材装不下，已扣除。');
+    if(v.totalBonus>35)warnings.push('帮忙速度与帮手奖励合计缩短 '+v.totalBonus+'%，超过 35% 的部分未生效。');
+    if(ctx.primary&&!ctx.fullBag)warnings.push('EX 主要喜好使发动等级 +1，最高为 Lv.'+ctx.cap+'。'+(ctx.exCarry?'持有上限另加 '+ctx.exCarry+'，先于露营加成。':''));
+    if(ctx.exRate>1&&c.skillBoost>1&&!ctx.fullBag)warnings.push('EX 通常不会抽到与活动同类的加成。本次按自选情景将技能倍率 ×1.25 与 ×'+c.skillBoost+' 相乘。');
+    if(c.map===10002&&c.favTypes.length&&!maps[10002].primary.includes(c.favTypes[0]))warnings.push('天青沙滩 EX 的第一喜好通常为水、飞行或妖精。当前按自选情景试算。');
     if(ctx.whistle)warnings.push('帮手哨按满活力 3 小时计算，树果及各档食材分别取整。忽略满包、露营券与活动加成，不发动主技能。技能触发类评级改看综合能量。');
     else if(ctx.fullBag)warnings.push('全天满包时，从第一次帮忙起只产树果。所有同种组合均按全天满包排名。');
     else if(ctx.burst)warnings.push('技能树果按本体树果单价折算，含四名队友的预估贡献。实战产量请在队伍分析中查看。');
     else if(!ctx.direct)warnings.push('辅助效果未折算成能量，建议比较同类技能的触发次数。');
     if(c.map&&!maps[c.map].types.length&&c.favTypes.length<3)warnings.push('岛屿喜好树果未选满，未选中的属性按非喜好计算。');
+    if(ctx.choice.name==='画皮（树果遽增）'&&!ctx.whistle)warnings.push('画皮按每次约 18.5% 大成功估算，每天最多一次，成功时全队技能树果变为三倍。');
     if(p.skill==='蓄力（能量填充S）')warnings.push('蓄力按持续在队、每次 25% 概率释放和第 10 层后必释放的长期均值估算。');
     if(p.id==='491')warnings.push('梦魇只计直接能量，未扣除队友的活力损失。');
     if(p.id==='151')warnings.push('十项全能按所选技能的发动率推算，未将糖果折算为能量。');
@@ -317,7 +449,8 @@
       config:c,fullBag:ctx.fullBag,unitBerry:ctx.unitBerry,pity:ctx.pity,stock:ctx.two?2:1,skillCap:ctx.cap,
       skillSummary:p.id==='151'?'十项全能 Lv.'+v.skillLevel+' · '+ctx.choice.name+' Lv.'+v.effectLevel:ctx.choice.name+' · Lv.'+v.skillLevel,
       skillName:ctx.choice.name,skillId:ctx.choice.id,foodExtra:ctx.foodExtra,berryMultiplier:ctx.berryMultiplier,
-      ribbon:ctx.ribbon,exInterval:ctx.exInterval,displayInterval:v.interval/ctx.factor,
+      ribbon:ctx.ribbon,exInterval:ctx.exInterval,exCarry:ctx.exCarry,exRate:ctx.exRate,instant:ctx.instant,
+      rawSeconds:ctx.rawSeconds,pace:ctx.pace,berryPower:ctx.berryPower,energyFactor:ctx.factor,speedNature:byNature.get(c.nature.toLowerCase()).speed,
       skillOutput:extra?{label:extra[0],count:extra[1][v.effectLevel-1]*v.skills}:null};
   }
   // A rank counts each legal set of unlocked skills and nature exactly once.
@@ -401,7 +534,7 @@
     // metric, nature or subskill must reuse the same species distribution.
     const key=JSON.stringify([p.id,p.type,p.seconds,p.carry,p.berryQty,p.foodRate,p.skillRate,p.skill,p.specialty,
       ctx.foods,c.level,c.camp,c.bonus,c.skillLevel,c.sleepHours,c.checkHours,c.hb,locks,c.skillId,c.skillBoost,
-      c.hours,c.pityMode,ctx.fullBag,ctx.baseSeconds,ctx.bag,ctx.unitBerry,ctx.burst]);
+      c.hours,c.pityMode,ctx.fullBag,ctx.rawSeconds,ctx.pace,ctx.bag,ctx.unitBerry,ctx.burst,ctx.instant,ctx.primary,ctx.exRate,ctx.drops]);
     if(cache.has(key)){
       const row=cache.get(key);
       cache.delete(key);
@@ -519,8 +652,9 @@
     '只比较同种、同等级、同食材与相同环境的个体。穷举 25 种性格与 17 个副技能的所有已解锁组合，副技能不重复、不计顺序，锁金时只保留符合条件的组合。',
     '相同产出并列一个档位。百分位按低于本次产出的组合数加上一半同分组合数计算。再捕获概率另按金、蓝、白每项 2、6、12.5 的相对权重逐项不放回计算。',
     '个体评级默认岛屿加成 95%、全天活力 100%、主技能满级。队友帮手奖励只填写其余四位，自己的帮手奖励解锁后自动计入。帮忙速度类副技能合计最多缩短 35% 的间隔。',
-    '按每段收菜间隔和夜间睡眠分别估算满包，等概率抽取已解锁食材槽。满包后只产树果。技能用长时保底率和一至两次蓄积上限估算，不模拟未公开的每日动态修正。',
-    '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算，满级采用 iqdooh 的等效树果数，低等级按技能表折算。未加入菜谱与料理暴击。'
+    '个体面板不含帮手奖励，队伍面板含已解锁的自身奖励和队友奖励，均向下取整到秒。实际间隔再计活力、露营和 EX 修正。',
+    '按时收取时，按每次帮忙前背包剩余空间的概率累积产出。装不下的食材丢弃，满包后只产树果。技能用长期保底率和一至两次蓄积上限估算。随产随收忽略背包及蓄积限制。未模拟官方未公开的每日动态修正与预排队列。',
+    '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算。新月祈祷按超能力种数计，画皮按每日一次大成功上限计。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();

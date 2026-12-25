@@ -7,9 +7,9 @@
     core:['art'], xp:['art'], rewards:['core'], events:['core'],
     tools:['core','xp'], search:['tools','events'],
     dozing:['core'], snoozing:['core'], slumbering:['core'],
-    matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
+    math:['core'], research:['math'], draw:['math'], matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const fetched = new Set(), ready = new Set(), requests = new Map();
   const get = id => document.getElementById(id);
@@ -116,7 +116,7 @@
       activePanel.removeAttribute('aria-busy');
       activePanel.inert=false;
     }
-    const key=main(view);
+    const key=main(view==='rewards' ? sub?.slice(1) : view);
     const panel=get(view==='rewards'?sub.slice(1):view==='lab'?get('lab').dataset.panel:view);
     activePanel=panel;
     const finish=()=>{
@@ -126,6 +126,12 @@
       get('atlas-loading').hidden=true;
       if(!retry && get('start-status').hidden)clear();
       if(sub==='#weekly') loadHunt(n);
+      if(key==='draw'&&window.atlasDrawOptions){
+        const opts=window.atlasDrawOptions;
+        window.atlasDrawOptions=null;
+        window.AtlasDrawPreset?.(opts);
+      }
+      if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
     if(ready.has(key)){finish();return}
