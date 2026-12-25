@@ -112,7 +112,7 @@
         const number = Number(dexNumber[1]);
         return (!dexNumber[2] && p.number === number) || p.id === String(number) + (dexNumber[2] || '');
       }
-      return [p.name, p.traditional, p.english, p.skill, p.fruit].some(text => norm(text).includes(q));
+      return [p.name, p.traditional, p.english, p.skill, p.fruit, ...(p.aliases||[])].some(text => norm(text).includes(q));
     });
     const sort = get('sort').value;
     if (sort === 'speed') matches.sort((a,b) => a.seconds - b.seconds);

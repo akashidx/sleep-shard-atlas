@@ -15,7 +15,7 @@
     // Optional larger originals. Use the smaller local illustration if the full-size original cannot be loaded.
     if(!faceSet)faceSet=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='./atlas-faces.js?v=4fb58d680a68';
+      script.src='./atlas-faces.js?v=5fad5c0afc60';
       const finish=()=>{
         clearTimeout(timer);
         script.onload=script.onerror=null;
@@ -47,7 +47,8 @@
     }finally{clearTimeout(timer)}
   }
   async function face(p){
-    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
+    // Size variants share a form portrait. A costume must never load the regular species portrait.
+    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[String(p.id).split('-')[0]];
     if(original){
       try{return await picture(original,'头像')}catch{}
     }

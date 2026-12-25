@@ -108,7 +108,17 @@
 #rating #rt-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;max-height:48dvh;overflow:auto;overscroll-behavior:contain;padding:4px 5px 6px 3px;margin-top:12px}
 #rating #rt-grid button{flex-direction:column;gap:3px;justify-content:flex-start;padding:8px 3px}
 #rating #rt-grid img{width:50px;height:50px}
-#rating #rt-grid small{color:var(--rt-muted);font-size:11px}
+#rating #rt-grid button:has(.rt-recent){position:relative}
+#rating #rt-grid button:has(.rt-recent)[aria-pressed=false]{background:linear-gradient(165deg,#dff5ff,#f3fafc 62%,#fff);border-color:#b8dfeb}
+#rating #rt-grid .rt-recent{position:absolute;top:5px;left:5px;background:#047662;color:white;font-size:11px;line-height:18px;width:18px;border-radius:6px}
+#rating #rt-tabs [data-specialty="新登场"][aria-pressed=false]{background:#edfbf7;border-color:#abe5d5;color:#06745f}
+#rating #rt-grid button>span:not(.rt-recent){text-wrap:balance;overflow-wrap:anywhere}
+@media(max-width:520px){
+  #rating #rt-tabs{gap:5px}
+  #rating #rt-tabs button{flex:1 0 21%}
+  #rating #rt-grid .rt-recent{top:3px;left:3px;font-size:10px;line-height:16px;width:16px}
+}
+#rating #rt-grid small{margin-top:auto;color:var(--rt-muted);font-size:11px}
 #rating #rt-grid p{grid-column:1/-1}
 @media(max-width:1050px){
  #rating .rt-layout{gap:12px}

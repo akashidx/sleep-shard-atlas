@@ -111,6 +111,9 @@
   const copy = obj => JSON.parse(JSON.stringify(obj));
   const picName = p => portrait(p) + '<span>'+p.name+'</span>';
   const picker = get('picker');
+  // Promote these forms only for browsing. Text search keeps the original species order.
+  const recentIds = new Set(['9009','7045','7046','872','873']);
+  const browse = [...recentIds].map(id=>byId.get(id)).filter(Boolean).concat(dex.filter(m=>!recentIds.has(m.id)));
   const inputFields = [...root.querySelectorAll('[data-key]')];
   let p, config, uid, boundId, specialty = '', saveTimer;
   const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();},glyph);
@@ -356,14 +359,29 @@
     p=mon;
     renderPokemon(); update();
   }
+  get('tabs').innerHTML=['','新登场',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部')).join('');
   function search() {
     const q=norm(get('query').value);
-    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty||(specialty==='能量型'&&AtlasGraduation.kind(mon)==='energy'))&&
-      [mon.name,mon.traditional,mon.english,code(mon),mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':null].some(name=>name&&norm(name).includes(q)));
+    const matches=(q?dex:browse).filter(mon=>{
+      if(specialty==='新登场'){
+        if(!recentIds.has(mon.id))return false;
+      }else if(specialty==='能量型'){
+        if(AtlasGraduation.kind(mon)!=='energy')return false;
+      }else if(specialty&&mon.specialty!==specialty)return false;
+      if(!q||q===mon.id)return true;
+      const alias=mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':'';
+      return [mon.name,mon.traditional,mon.english,code(mon),alias,...(mon.aliases||[])].some(name=>norm(name).includes(q));
+    });
     const grid=get('grid');
-    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+(AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty)+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
+    grid.innerHTML=matches.map(mon=>{
+      const recent=recentIds.has(mon.id);
+      const badge=recent?'<span class="rt-recent" aria-label="新登场">新</span>':'';
+      const role=AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty;
+      const label=mon.aliases?.length?portrait(mon)+'<span title="'+mon.name+'">'+mon.aliases[0]+'</span>':picName(mon);
+      return btn('pick',mon.id,badge+label+'<small>'+code(mon)+' · '+role+'</small>',mon===p);
+    }).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
     grid.scrollTop=0;
-    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
+    for(const tab of get('tabs').children)tab.setAttribute('aria-pressed',String(tab.dataset.specialty===specialty));
   }
 
   function pct(value, reference) {

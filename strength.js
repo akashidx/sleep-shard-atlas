@@ -210,7 +210,7 @@ function boot(){
  function search(){
    page=0;
    const q=by('query').value.toLowerCase().trim().replace(/^#0*/,'');
-   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
+   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,...(p.aliases||[]),p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
    by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';

@@ -173,7 +173,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         const number = Number(dexNumber[1]);
         return (!dexNumber[2] && p.number === number) || p.id === String(number) + (dexNumber[2] || '');
       }
-      return [p.name, p.traditional, p.english, p.skill, p.fruit].some(text => norm(text).includes(q));
+      return [p.name, p.traditional, p.english, p.skill, p.fruit, ...(p.aliases||[])].some(text => norm(text).includes(q));
     });
     const sort = get('sort').value;
     if (sort === 'speed') matches.sort((a,b) => a.seconds - b.seconds);
@@ -1234,7 +1234,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 (() => {
   'use strict';
   // [tables]
-  const evolutions = {"1":"3","2":"3","4":"6","5":"6","7":"9","8":"9","10":"12","11":"12","19":"20","23":"24","27":"28","35":"36","37":"38","7006":"7007","39":"40","50":"51","52":"53","54":"55","56":"57","58":"59","69":"71","70":"71","74":"76","75":"76","79":"80","81":"462","82":"462","84":"85","92":"94","93":"94","104":"105","133":"134","147":"149","148":"149","152":"154","153":"154","155":"157","156":"157","158":"160","159":"160","172":"26","173":"36","174":"40","175":"468","176":"468","177":"178","179":"181","180":"181","194":"195","7054":"980","198":"430","215":"461","228":"229","246":"248","247":"248","252":"254","253":"254","255":"257","256":"257","258":"260","259":"260","280":"282","281":"282","287":"288","304":"306","305":"306","316":"317","328":"330","329":"330","333":"334","353":"354","360":"202","363":"365","364":"365","371":"373","372":"373","387":"389","388":"389","390":"392","391":"392","393":"395","394":"395","403":"405","404":"405","425":"426","438":"185","439":"122","440":"113","447":"448","453":"454","459":"460","517":"518","546":"547","557":"558","590":"591","627":"628","696":"697","710":"711","710-2":"711-2","710-3":"711-3","710-4":"711-4","714":"715","736":"738","737":"738","742":"743","759":"760","848":"849","906":"908","907":"908","909":"911","910":"911","912":"914","913":"914","921":"923","922":"923","957":"959","958":"959","974":"975"};
+  const evolutions = {"1":"3","2":"3","4":"6","5":"6","7":"9","8":"9","10":"12","11":"12","19":"20","23":"24","27":"28","35":"36","37":"38","7006":"7007","39":"40","50":"51","52":"53","54":"55","56":"57","58":"59","7045":"7046","69":"71","70":"71","74":"76","75":"76","79":"80","81":"462","82":"462","84":"85","92":"94","93":"94","104":"105","133":"134","147":"149","148":"149","152":"154","153":"154","155":"157","156":"157","158":"160","159":"160","172":"26","173":"36","174":"40","175":"468","176":"468","177":"178","179":"181","180":"181","194":"195","7054":"980","198":"430","215":"461","228":"229","246":"248","247":"248","252":"254","253":"254","255":"257","256":"257","258":"260","259":"260","280":"282","281":"282","287":"288","304":"306","305":"306","316":"317","328":"330","329":"330","333":"334","353":"354","360":"202","363":"365","364":"365","371":"373","372":"373","387":"389","388":"389","390":"392","391":"392","393":"395","394":"395","403":"405","404":"405","425":"426","438":"185","439":"122","440":"113","447":"448","453":"454","459":"460","517":"518","546":"547","557":"558","590":"591","627":"628","696":"697","710":"711","710-2":"711-2","710-3":"711-3","710-4":"711-4","714":"715","736":"738","737":"738","742":"743","759":"760","848":"849","872":"873","906":"908","907":"908","909":"911","910":"911","912":"914","913":"914","921":"923","922":"923","957":"959","958":"959","974":"975"};
   const usable = {"1":"AAA","2":"AAA","3":"AAA","4":"AAA","5":"AAA","6":"AAA","7":"AAA+ABB","8":"AAA+ABB","9":"AAA+ABB","50":"","51":"","69":"AAA","70":"AAA","71":"AAA","74":"AAA","75":"AAA","76":"AAA","83":"AAA","92":"ABB","93":"ABB","94":"ABB","113":"AAA","115":"","122":"","127":"AAA","132":"","147":"AAA+ABB","148":"AAA+ABB","149":"AAA+ABB","194":"AAA","7054":"AAA","195":"AAA","225":"AAA","242":"AAA","246":"AAA+ABB","247":"AAA+ABB","248":"AAA+ABB","303":"","304":"AAA","305":"AAA","306":"AAA","328":"AAA","329":"AAA","330":"AAA","359":"AAA","403":"AAA+ABB","404":"AAA+ABB","405":"AAA+ABB","439":"","440":"AAA","442":"AAA","453":"AAA","454":"AAA","459":"AAA","460":"AAA","546":"AAA","547":"AAA","590":"AAA","591":"AAA","710":"AAA","710-2":"AAA","710-3":"AAA","710-4":"AAA","711":"AAA","711-2":"AAA","711-3":"AAA","711-4":"AAA","736":"AAA+ABB","737":"AAA+ABB","738":"AAA+ABB","742":"AAA+ABB","743":"AAA+ABB","759":"AAA+ABB","760":"AAA+ABB","764":"","780":"AAA","845":"AAA","906":"AAA","907":"AAA","908":"AAA","909":"AAA","910":"AAA","911":"AAA","912":"AAA","913":"AAA","914":"AAA","974":"AAA","975":"AAA","980":"AAA"};
   const demand = {"咖啡":84,"肠":84,"油":96,"土豆":90,"蛋":105,"苹果":105,"番茄":99,"奶":123,"叶子":90,"玉米":84,"豆":84,"牛油果":84,"南瓜":60,"蘑菇":93,"姜":117,"葱":81,"蜜":114,"可可":90,"坚果":90};
   // ID → 基础间隔、食材率、技能率、A/B/C 食材、A1/A30/A60/B30/B60/C60 数量
@@ -1558,7 +1558,6 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const notes=[];
     const result={kind:type,level,slotCount:count,basis:names.get(final)||p.name,gold,notes,grade:'待填写',
       pending:true,graduated:false,rawGrade:'',ratio:null,gradeRatio:null,rank:null,total:0,thresholds:[],warning:''};
-    if (['7045','7046','872','873','9009'].includes(id)) notes.push('该形态暂按功能型通用门槛判断。');
     if (x.upgraded.length) notes.push('银色种子模拟升级'+x.upgraded.join('、')+' S → M');
     const standard=type==='energy'?energyProfile(final,50,c):null;
     const lines=boundaries(x,standard);
@@ -2795,7 +2794,7 @@ window.AtlasGradeEffects={decorate,share};
     // Optional larger originals. Use the smaller local illustration if the full-size original cannot be loaded.
     if(!faceSet)faceSet=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='./atlas-faces.js?v=4fb58d680a68';
+      script.src='./atlas-faces.js?v=5fad5c0afc60';
       const finish=()=>{
         clearTimeout(timer);
         script.onload=script.onerror=null;
@@ -2827,7 +2826,8 @@ window.AtlasGradeEffects={decorate,share};
     }finally{clearTimeout(timer)}
   }
   async function face(p){
-    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[p.number];
+    // Size variants share a form portrait. A costume must never load the regular species portrait.
+    const original=window.AtlasFaces?.[p.id]||window.AtlasFaces?.[String(p.id).split('-')[0]];
     if(original){
       try{return await picture(original,'头像')}catch{}
     }
@@ -3446,6 +3446,9 @@ window.AtlasGradeEffects={decorate,share};
   const copy = obj => JSON.parse(JSON.stringify(obj));
   const picName = p => portrait(p) + '<span>'+p.name+'</span>';
   const picker = get('picker');
+  // Promote these forms only for browsing. Text search keeps the original species order.
+  const recentIds = new Set(['9009','7045','7046','872','873']);
+  const browse = [...recentIds].map(id=>byId.get(id)).filter(Boolean).concat(dex.filter(m=>!recentIds.has(m.id)));
   const inputFields = [...root.querySelectorAll('[data-key]')];
   let p, config, uid, boundId, specialty = '', saveTimer;
   const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();},glyph);
@@ -3691,14 +3694,29 @@ window.AtlasGradeEffects={decorate,share};
     p=mon;
     renderPokemon(); update();
   }
+  get('tabs').innerHTML=['','新登场',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部')).join('');
   function search() {
     const q=norm(get('query').value);
-    const matches=dex.filter(mon=>(!specialty||mon.specialty===specialty||(specialty==='能量型'&&AtlasGraduation.kind(mon)==='energy'))&&
-      [mon.name,mon.traditional,mon.english,code(mon),mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':null].some(name=>name&&norm(name).includes(q)));
+    const matches=(q?dex:browse).filter(mon=>{
+      if(specialty==='新登场'){
+        if(!recentIds.has(mon.id))return false;
+      }else if(specialty==='能量型'){
+        if(AtlasGraduation.kind(mon)!=='energy')return false;
+      }else if(specialty&&mon.specialty!==specialty)return false;
+      if(!q||q===mon.id)return true;
+      const alias=mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':'';
+      return [mon.name,mon.traditional,mon.english,code(mon),alias,...(mon.aliases||[])].some(name=>norm(name).includes(q));
+    });
     const grid=get('grid');
-    grid.innerHTML=matches.map(mon=>btn('pick',mon.id,picName(mon)+'<small>'+code(mon)+' · '+(AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty)+'</small>',mon===p)).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
+    grid.innerHTML=matches.map(mon=>{
+      const recent=recentIds.has(mon.id);
+      const badge=recent?'<span class="rt-recent" aria-label="新登场">新</span>':'';
+      const role=AtlasGraduation.kind(mon)==='energy'?'能量型':mon.specialty;
+      const label=mon.aliases?.length?portrait(mon)+'<span title="'+mon.name+'">'+mon.aliases[0]+'</span>':picName(mon);
+      return btn('pick',mon.id,badge+label+'<small>'+code(mon)+' · '+role+'</small>',mon===p);
+    }).join('')||'<p>没有找到匹配的宝可梦，请换个名称或专长。</p>';
     grid.scrollTop=0;
-    get('tabs').innerHTML=['',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部',s===specialty)).join('');
+    for(const tab of get('tabs').children)tab.setAttribute('aria-pressed',String(tab.dataset.specialty===specialty));
   }
 
   function pct(value, reference) {
@@ -4406,7 +4424,7 @@ function boot(){
  function search(){
    page=0;
    const q=by('query').value.toLowerCase().trim().replace(/^#0*/,'');
-   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
+   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,...(p.aliases||[]),p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
    by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';

@@ -33,7 +33,7 @@
     title, words, hint:'工具', action:() => id==='library'?document.querySelector('[data-open-library]').click():id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
   }));
   for (const p of window.AtlasDex) {
-    entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' #' + String(p.number).padStart(3,'0'),
+    entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' ' + (p.aliases||[]).join(' ') + ' #' + String(p.number).padStart(3,'0'),
       hint:'#'+String(p.number).padStart(3,'0')+' · '+p.type+' · '+(AtlasGraduation.kind(p)==='energy'?'能量':p.specialty), image:AtlasArt.pokemon[p.id], number:p.number,
       rate:()=>{const current=window.getRating?.();window.visitRating(p.id,current?.id===p.id?current.config:undefined);},
       action:() => {window.openDexResource('pokemon');window.openAtlasDex(p.id);}});

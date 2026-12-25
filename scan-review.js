@@ -155,7 +155,7 @@ window.AtlasScanReview=function(session){
     const filter=s=>String(s).normalize('NFKC').replace(/[\s#()]/g,'').toLowerCase();
     const q=filter(draftInput('query'));
     const candidates=[...new Set([...matches.map(m=>species(m.id)),...AtlasDex])].filter(Boolean);
-    const rows=candidates.filter(m=>[m.name,m.traditional,m.english,m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
+    const rows=candidates.filter(m=>[m.name,m.traditional,m.english,...(m.aliases||[]),m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
     get('list').innerHTML=rows.map(m=>'<button type="button" data-mon="'+m.id+'" aria-pressed="'+(m===p)+'">'+portrait(m)+'<span>'+m.name+'</span></button>').join('')||'<p>未找到匹配的宝可梦</p>';
   }
   function picker(on){
