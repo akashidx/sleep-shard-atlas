@@ -765,6 +765,12 @@
 #strength #sr-subset:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:12px;padding:10px 14px;border:1px solid #abc6ff;border-radius:13px;background:#eef5ff;color:#21479c;font-size:14px;font-weight:700}
 #strength #sr-show-box{min-height:42px;padding:6px 12px;border-radius:10px;border:1px solid #a8bcf5;background:white;color:#254ca6;font:inherit;cursor:pointer}
 
+/* Long rank headings must wrap before they touch the adjacent metric. */
+html[lang=en] #strength #sr-axes button{white-space:normal;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance;padding-block:7px;min-width:0;height:auto}
+@media(min-width:741px) and (max-width:960px){
+ html[lang=en] #strength #sr-axes{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 /* lab.css */
 /* Box analysis shares the collection filters and stays folded until requested. */
 #lb-analysis{margin-top:var(--ap-gap,14px);border:1px solid #c9d8fa;background:#fff;border-radius:var(--lab-round,16px);box-shadow:var(--ap-shadow)}

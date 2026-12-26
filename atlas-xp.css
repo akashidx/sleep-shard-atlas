@@ -982,3 +982,8 @@ background:radial-gradient(circle at calc(100% - 68px) 50%,#fff1 0 48px,#fff4 49
   #experience .xp-step-tools button{min-width:40px;min-height:40px}
   #experience .xp-step-head{flex-wrap:wrap}
 }
+
+/* Leave room for focused fields below the summary in landscape. */
+@media(max-width:960px) and (max-height:475px){
+  #experience .xq-outcome{position:static}
+}

@@ -72,7 +72,8 @@ function encounters(){
 rewards();
 encounters();
 // Keep the planner independent of the full announcements and store catalog.
-const history=vm.runInNewContext(read('calendar-data.js')+'\n;window.SleepCalendarData.rows',{window:{}});
+const calendarData=vm.runInNewContext(read('calendar-data.js')+'\n;window.SleepCalendarData',{window:{}});
+const history=calendarData.rows;
 const moonRows=history.filter(r=>r.kind==='event'&&/好眠日|新月日/.test(r.title)).map(r=>{
  const peak=new Date(Date.parse(r.start.slice(0,10)+'T00:00:00Z')+86400000).toISOString().slice(0,10);
  const text=r.details.flatMap(d=>d.items).join(' ');
@@ -95,8 +96,17 @@ js('atlas-ledger','ledger');
 js('atlas-base-stats','base-stats');
 js('atlas-friendship','friendship');
 js('atlas-scan','scan-layout scan-text scan-slots scan-species scan-review');
-js('shop-data','shop-catalog shop-exchange shop-bundles shop-value shop-art shop');
-js('atlas-events','calendar-data calendar-bonuses calendar-plan shop-catalog shop-exchange shop-bundles shop-value shop-art shop calendar');
+// Entering the shop doesn't require historical notices, Pokémon base stats
+// or the calendar UI. Calendar loads reuse exactly the same offers in place.
+const shopModules='shop-catalog shop-exchange shop-bundles shop-value shop-art shop';
+const offers={rows:[],monthly:calendarData.monthly};
+const timeline=history.map(row=>row.kind==='pack'?offers.rows.push(row)-1:row);
+write('shop-rows.js','// Generated from calendar-data.js\nwindow.AtlasOfferData='+JSON.stringify(offers)+';\n');
+write('calendar-rows.js','// Generated from calendar-data.js. Numeric positions refer to shop-rows.js.\n'+
+ 'window.SleepCalendarData={rows:'+JSON.stringify(timeline)+'.map(row=>typeof row==="number"?window.AtlasOfferData.rows[row]:row),monthly:window.AtlasOfferData.monthly,updated:'+JSON.stringify(calendarData.updated)+'};\n');
+js('shop-data',shopModules);
+js('atlas-offers','shop-rows '+shopModules);
+js('atlas-events','calendar-rows calendar-bonuses calendar-plan calendar');
 // Keep search independent from the rendering and simulation bundles. Build its
 // labels and deep links from the same sources as the destination tools.
 function searchIndex(){
@@ -142,10 +152,22 @@ function searchIndex(){
    });
  write('atlas-today.js','window.AtlasTodayData='+JSON.stringify({routines,practice,schedule})+';\n'+read('today.js'));
  const articles=sections.flat().map(([id])=>[id,Object.fromEntries(Object.entries(editions).map(([lang,v])=>[lang,v.content[id].slice(0,2)]))]);
+ // The modal shows the current tool's guide even before loading search data.
+ const topics={'split-title':'score',finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
+   encounter:'encounters',spawn:'encounters',rating:'ranking',strength:'ranking',team:'team',box:'site-box',calendar:'events',
+   shop:'shop',dex:'evolution',kitchen:'stock',experience:'experience','xp-plan-panel':'experience',learn:'start'};
+ const lessonNames={},lessonLocale={};
+ for(const id of new Set(Object.values(topics))){
+   const entry=articles.find(([key])=>key===id)?.[1];
+   if(!entry)throw Error('Missing search lesson '+id);
+   const title=lessonNames[id]=entry['zh-Hans'][0];
+   lessonLocale[title]=['en','ja','ko'].map(lang=>entry[lang][0]);
+ }
+ dictionaries.push(['search',lessonLocale]);
  const energy=window.AtlasDex.filter(p=>window.AtlasGraduation.kind(p)==='energy').map(p=>p.id);
  // Short navigation labels and expanded page headings may use different
  // translations. Ship both as aliases in the search bundle only.
- const labels=new Set('副技能组合概率 基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
+ const labels=new Set('截图识别 副技能组合概率 基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
  for(const {name} of shop.flat())labels.add(name);
  const aliases={};
  for(const label of labels){
@@ -157,7 +179,9 @@ function searchIndex(){
  }
  const resources=[...window.AtlasDex.flatMap(p=>[p.name,p.fruit]),...Object.values(window.KitchenData.foods),...window.KitchenData.recipes.map(r=>r.name)];
  for(const name of resources)if(terms[name])aliases[name]=terms[name];
- write('atlas-lookup.js','// Generated from local calendars, guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({events,eventTerms,shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
+ write('atlas-lookup-events.js','// Extended event search, requested only for relevant queries.\nwindow.AtlasEventLookups='+JSON.stringify({events,eventTerms})+';\n');
+ write('atlas-lookup.js','// Generated from local guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
+ return {topics,lessonNames};
 }
 // Optional delivery encodes, keeping both master files untouched.
 if(process.argv.includes('--backgrounds')){
@@ -192,20 +216,20 @@ for(const [id,files] of Object.entries(sheets)){
  if(id!=='base'&&id!=='frame')styleMap[id]=version(file);
 }
 for(const f of css)if(!allSheets.has(f))throw Error('Unassigned sheet '+f);
-const scripts={'base-stats':'atlas-base-stats',ledger:'atlas-ledger',friendship:'atlas-friendship',today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',matches:'atlas-matches',search:'atlas-lookup',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
+const scripts={'base-stats':'atlas-base-stats',ledger:'atlas-ledger',friendship:'atlas-friendship',today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',offers:'atlas-offers',matches:'atlas-matches',search:'atlas-lookup','event-lookup':'atlas-lookup-events',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
 for(const part of ['learn','learn-data','learn-en','learn-ja','learn-ko'])scripts[part]=part;
 const terms=JSON.parse(read('locales/terms.json'));
 const dictionaries=fs.readdirSync(path.join(__dirname,'locales')).sort()
  .filter(f=>f.endsWith('.json')&&!['terms.json','hant.json'].includes(f))
  .map(f=>[f.slice(0,-5),JSON.parse(read('locales/'+f))]).sort(([a],[b])=>Number(b==='shell')-Number(a==='shell'));
-searchIndex();
+const searchLessons=searchIndex();
 // The camp, beginner guide, navigation and sign-in share a compact first load.
 // Keep translated headings for every pin, plus glossary terms used by notices.
 const markup=read('index.html');
 const shellText=[markup.slice(markup.indexOf('<body'),markup.indexOf('<main')),
  markup.slice(markup.indexOf('</main>'),markup.indexOf('<!-- navigation -->')),
- ...['atlas-today.js','atlas-nav.js','atlas-account.js','atlas-boot.js','learn.js'].map(read)].join('\n');
-const shellKeys=new Set(dictionaries.filter(([k])=>['shell','today'].includes(k)).flatMap(([,rows])=>Object.keys(rows)));
+ ...['atlas-today.js','search-panel.js','atlas-nav.js','atlas-account.js','atlas-boot.js','learn.js'].map(read)].join('\n');
+const shellKeys=new Set(dictionaries.filter(([k])=>['shell','today','search'].includes(k)).flatMap(([,rows])=>Object.keys(rows)));
 for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
  const values=i===0?JSON.parse(read('locales/hant.json')):{};
  for(const [key,row] of Object.entries(terms))values[key]=row[i];
@@ -249,5 +273,5 @@ function inline(html,name,code){
  return html.slice(0,html.indexOf(start)+start.length)+'\n<script>\n'+code+'\n</script>\n'+html.slice(html.indexOf(end));
 }
 let html=inline(read('index.html'),'boot','window.AtlasSheets='+JSON.stringify(styleMap)+';\nwindow.AtlasModules='+JSON.stringify(manifest)+';\nwindow.AtlasCovers='+JSON.stringify(covers)+';\n'+read('atlas-locale.js')+';\n'+read('atlas-boot.js'));
-html=inline(html,'navigation',read('camp-time.js')+';\n'+read('atlas-account.js')+';\n'+read('atlas-nav.js'));
+html=inline(html,'navigation',read('camp-time.js')+';\n'+read('atlas-account.js')+';\n'+read('atlas-nav.js')+';\nwindow.AtlasSearchLessons='+JSON.stringify(searchLessons)+';\n'+read('search-panel.js'));
 write('index.html',html.replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));

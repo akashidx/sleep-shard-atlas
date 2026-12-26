@@ -13,7 +13,7 @@
   const panels={
     'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-odds':['rating'],'rt-scan':['rating','#rt-scan'],
     'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
-    'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
+    'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience','#xp-q-mix'],
     'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={

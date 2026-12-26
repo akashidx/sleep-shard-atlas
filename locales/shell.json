@@ -1,4 +1,8 @@
 {
+  "输入关键词或编号":["Keyword or number","キーワード・番号","검색어 또는 번호"],
+  "正在载入搜索资料…":["Loading search results…","検索データを読み込んでいます…","검색 자료를 불러오는 중…"],
+  "加载较慢，可以继续输入或切换分类。":["Still loading. Keep typing or switch categories.","読み込み中です。入力の続きやカテゴリの変更ができます。","불러오는 중입니다. 계속 입력하거나 분류를 변경할 수 있어요."],
+  "搜索资料暂时无法载入。":["Search data couldn't load.","検索データを読み込めませんでした。","검색 자료를 불러올 수 없어요."],
   "副技能组合概率":["Sub skill odds","サブスキルの確率","서브 스킬 확률"],
   "换页或搜索会保留勾选。确认后才会合并到云端，本机盒子保持原样。":["Selections carry across pages and searches. Confirm to merge into your cloud box. Your device box stays unchanged.","検索やページ移動をしても選択は残ります。確認後にクラウドへ追加します。端末のデータは変わりません。","검색하거나 페이지를 이동해도 선택이 유지돼요. 확인 후에만 클라우드에 합치며 기기 박스는 그대로 유지돼요."],
   "仅查看勾选伙伴":["Show selected only","選んだポケモンだけ表示","선택한 포켓몬만 보기"],

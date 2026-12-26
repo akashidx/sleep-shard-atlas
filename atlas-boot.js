@@ -6,15 +6,18 @@
   const deps = {
     'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
     'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
-    xp:['art','training'], rewards:['stylebook','index'], events:['core'],
+    xp:['art','training'], rewards:['stylebook','index'], events:['core','offers'],
     catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['core'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'offers',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const styles=new Map();
+  // The calendar embeds offers, so both routes share one stylesheet.
+  const sheetKey=key=>key==='offers'?'events':key;
   function sheet(key){
+    key=sheetKey(key);
     const href=window.AtlasSheets?.[key];
     if(!href)return;
     if(styles.has(key))return styles.get(key);
@@ -54,7 +57,7 @@
     }
     return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
     /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$|^friendship$/.test(id)?'matches':/^(meal-|recipe-level|base-stats)/.test(id)?'catalog':
-    /^cal-/.test(id)||/^sh-/.test(id)||id==='ledger'?'events':main(id);
+    /^cal-/.test(id)?'events':/^sh-/.test(id)||id==='ledger'?'offers':main(id);
   }
   const direct=routeModule(id);
   // Start requests before the reset sheet has finished downloading. Applying
@@ -65,8 +68,14 @@
     link.rel='preload';link.as=as;link.href=href;
     link.fetchPriority='high';document.head.appendChild(link);
   }
-  earlyAsset('style',window.AtlasSheets?.[direct]);
+  earlyAsset('style',window.AtlasSheets?.[sheetKey(direct)]);
   preload(direct);
+  // The calendar needs both dictionaries. Start the archive with the
+  // main translations so it doesn't cost a second round trip.
+  function preloadCalendar(code){
+    if(['en','ja','ko'].includes(code))preload('lang-history-'+code);
+  }
+  if(direct==='events')preloadCalendar(window.AtlasLocale.initial);
   const scene=['matches','xp','catalog'].includes(direct);
   const night=['today','learn','rewards','squads','draw'].includes(direct)
     || (direct==='tools'&&!/^(box|lb-|strength|sr-)/.test(id)) || (direct==='events'&&/^cal/.test(id));
@@ -83,8 +92,11 @@
     preload(key);
     const pending=(deps[key]||[]).map(need);
     const css=sheet(key);if(css)pending.push(css);
-    if(key==='events')pending.push(window.AtlasLocale.archive());
-    else if(key!=='today'&&key!=='art'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
+    if(key==='events'){
+      preloadCalendar(document.readyState==='loading'?window.AtlasLocale.initial:window.AtlasLocale.lang);
+      pending.push(window.AtlasLocale.archive());
+    }
+    else if(key!=='today'&&key!=='art'&&key!=='event-lookup'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
     if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
       const code=window.AtlasLocale.lang;
       if(['en','ja','ko'].includes(code))return need('learn-'+code);
@@ -248,28 +260,22 @@
     };
   }
   window.AtlasBoot={route,run,need,sleep,listPhotos,requested:key=>requests.has(key),has:key=>ready.has(key)};
-  function search(){run('search',()=>{if(!document.querySelector('dialog[open]'))get('all-search').click()},'资料就绪后打开搜索…')}
   document.addEventListener('click',e=>{
     const t=e.target.closest?.('button,a');
     if(!t)return;
     if(t.id==='start-retry'){const go=retry;clear();go?.();return}
     if(t.id==='start-dismiss'){action++;clear();return}
-    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('squads'))){
+    if(t.hasAttribute('data-open-library')&&!ready.has('squads')){
       e.preventDefault();e.stopImmediatePropagation();
-      if(t.id==='all-search')search();else run('squads',()=>t.click());
-    }
-  },true);
-  document.addEventListener('keydown',e=>{
-    if(!ready.has('search')&&!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
-      e.preventDefault();e.stopImmediatePropagation();search();
+      run('squads',()=>t.click());
     }
   },true);
   function hint(e){
     const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search,.isle-brand,#today a');
     if(!t)return;
-    if(t.id==='all-search')preload('search');
-    else if(t.matches('#lab-nav a'))preload(t.hash==='#team'?'squads':'tools');
-    else if(t.hash==='#site-search')preload('search');
+    if(t.id==='all-search'||t.hash==='#site-search')return;
+    if(t.matches('#lab-nav a'))preload(t.hash==='#team'?'squads':'tools');
+
     else if(t.hash)preload(routeModule(t.hash.slice(1).split(/[/?]/)[0]));
   }
   document.addEventListener('pointerdown',hint,{passive:true,capture:true});

@@ -2597,6 +2597,11 @@ background:radial-gradient(circle at calc(100% - 68px) 50%,#fff1 0 48px,#fff4 49
   #experience .xp-step-head{flex-wrap:wrap}
 }
 
+/* Leave room for focused fields below the summary in landscape. */
+@media(max-width:960px) and (max-height:475px){
+  #experience .xq-outcome{position:static}
+}
+
 /* kitchen.css */
 body.field-guide #kitchen {
   --k-border: #dfe6f2;
@@ -5202,6 +5207,12 @@ body.field-guide #rewards #explore.focuschart {
 
 #strength #sr-subset:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:12px;padding:10px 14px;border:1px solid #abc6ff;border-radius:13px;background:#eef5ff;color:#21479c;font-size:14px;font-weight:700}
 #strength #sr-show-box{min-height:42px;padding:6px 12px;border-radius:10px;border:1px solid #a8bcf5;background:white;color:#254ca6;font:inherit;cursor:pointer}
+
+/* Long rank headings must wrap before they touch the adjacent metric. */
+html[lang=en] #strength #sr-axes button{white-space:normal;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance;padding-block:7px;min-width:0;height:auto}
+@media(min-width:741px) and (max-width:960px){
+ html[lang=en] #strength #sr-axes{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 
 /* lab.css */
 /* Box analysis shares the collection filters and stays folded until requested. */
@@ -10677,6 +10688,24 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
   #site-search[open]{max-height:calc(100dvh - 12px);overflow:auto}
   #site-search #search-period:not([hidden]){gap:4px 8px;padding:5px}
   #site-search #search-results{min-height:100px}
+}
+
+/* The empty search menu is a lightweight directory, usable without data requests. */
+#site-search .search-tools{--tone:#355fcb;--wash:#f1f5ff;margin:0 5px 16px;display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#site-search .search-box{--tone:#7043b2;--wash:#f6f1fe}
+#site-search .search-pot{--tone:#116b59;--wash:#ecf8f5}
+#site-search .search-book{--tone:#8e5316;--wash:#fff6e7}
+#site-search .search-tools h3{grid-column:1/-1;color:var(--tone);display:flex;align-items:center;gap:7px;font-size:14px;line-height:1.5;margin:3px 0}
+#site-search .search-tools h3::before{content:"";height:14px;width:4px;background:currentColor;border-radius:5px}
+#site-search #search-results .search-tools .search-hit{display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:750;line-height:1.35;min-width:0;padding:7px 6px;background:var(--wash);color:var(--tone);border-radius:10px;overflow-wrap:anywhere}
+#site-search #search-results .search-tools a:is(:hover,:focus-visible){box-shadow:inset 0 0 0 1.5px currentColor}
+#site-search #search-results[aria-busy=true]{min-height:96px;border-top:1px solid #e5ebf6;background:linear-gradient(#f3f6fb,#f3f6fb) 6px 22px / 55% 12px no-repeat,linear-gradient(#eff3fa,#eff3fa) 6px 55px / 75% 12px no-repeat}
+@media(max-width:495px){
+  #site-search .search-tools{margin-inline:2px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #site-search #search-results .search-tools .search-hit{font-size:13px;min-height:44px}
+}
+@media(max-height:460px){
+  #site-search #search-results{flex:none;max-height:none;overflow:visible}
 }
 
 /* today.css */

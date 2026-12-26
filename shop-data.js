@@ -126,7 +126,7 @@
  function parse(pack,row,index){
    const monthly=!row||row.kind==='monthly';
    const eventId=monthly?'monthly':row.id;
-   const siblings=monthly?window.SleepCalendarData?.monthly:row.packs;
+   const siblings=monthly?(window.AtlasOfferData||window.SleepCalendarData)?.monthly:row.packs;
    const position=index??Math.max(0,siblings?.indexOf(pack)??0);
    const startAt=monthly?'':row.start,endAt=monthly?'':row.end;
    const raw=pack.price?.trim()||'';
@@ -143,7 +143,7 @@
      notes:pack.notes?.join(' ')||row?.note||''
    };
  }
- function bundles(data=window.SleepCalendarData){
+ function bundles(data=window.AtlasOfferData||window.SleepCalendarData){
    const out=[],seen=new Set();
    for(const row of data?.rows||[]){
      if(row.kind!=='pack'||seen.has(row.id))continue;

@@ -133,7 +133,9 @@ test('English plural forms do not treat the last decimal digit as a standalone v
 test('Event lookup keeps exact times, forecasts and searchable multilingual nouns without loading the archive',()=>{
   const window={};
   vm.runInNewContext(read('atlas-lookup.js').split('\n;\n')[0],{window});
-  const {events,eventTerms}=window.AtlasLookups;
+  assert.equal(window.AtlasLookups.events,undefined);
+  vm.runInNewContext(read('atlas-lookup-events.js'),{window});
+  const {events,eventTerms}=window.AtlasEventLookups;
   for(const row of events){
     assert.equal(typeof row[7],'boolean');
     assert.ok(eventTerms[row[8]],row[2]);

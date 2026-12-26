@@ -65,3 +65,53 @@ test('相遇图鉴不依赖三套曲线，重复请求合并，完整分析再�
  assert.equal(scripts.at(-1),'night');
  assert.deepEqual(scripts.sort(),keys.sort());
 });
+
+test('商店单独打包的礼包与完整日历共用数据，保持价格、项目、原顺序和月礼包',()=>{
+ const source={window:{}},split={window:{}};
+ evaluate(['calendar-data','shop-bundles'],source);
+ evaluate(['shop-rows','shop-bundles'],split);
+ const offers=split.window.AtlasOfferData;
+ assert.ok(offers.rows.length&&offers.rows.every(row=>row.kind==='pack'));
+ assert.equal(split.window.SleepCalendarData,undefined);
+ const packed=JSON.stringify(split.window.AtlasShopBundles());
+ assert.equal(packed,JSON.stringify(source.window.AtlasShopBundles()));
+ evaluate(['calendar-rows'],split);
+ const cal=split.window.SleepCalendarData;
+ assert.equal(JSON.stringify(cal),JSON.stringify(source.window.SleepCalendarData));
+ assert.equal(cal.monthly,offers.monthly);
+ assert.ok(offers.rows.every(r=>cal.rows.includes(r)));
+ assert.equal(JSON.stringify(split.window.AtlasShopBundles()),packed);
+});
+test('商店深链不下载图鉴与历史译文，日历复用已装入的商店',async()=>{
+ const scripts=[],links=[],noop=()=>{};
+ const document={addEventListener:noop,createElement:tag=>({tag}),head:{appendChild(el){
+   if(el.tag==='link')links.push(el.href);
+   else {scripts.push(el.src);queueMicrotask(()=>el.onload())}
+ }}};
+ const keys=['offers','events','art','core'];
+ for(const hash of ['#shop','#sh-notes','#ledger']){
+   scripts.length=0;links.length=0;
+   let archived=0;
+   const window={AtlasLocale:{tools:async()=>{},archive:async()=>{archived++}},
+     AtlasModules:Object.fromEntries(keys.map(k=>[k,k])),addEventListener:noop,removeEventListener:noop};
+   evaluate(['atlas-boot'],{document,window,location:{hash,search:''},addEventListener:noop,URLSearchParams});
+   const boot=window.AtlasBoot;
+   assert.deepEqual(links,['offers'],hash);
+   await boot.need('offers');
+   assert.deepEqual(scripts,['offers']);
+   assert.equal(archived,0);
+   await boot.need('events');
+   assert.equal(archived,1);
+   assert.deepEqual(scripts,['offers','art','core','events']);
+ }
+});
+test('空搜索面板随导航就绪，图鉴检索不依赖活动全文',()=>{
+ const html=read('index.html');
+ assert.ok(html.includes(read('search-panel.js').trim()));
+ const entries=JSON.parse(html.match(/window\.AtlasModules=(\{.*?\});\n/)[1]);
+ assert.match(entries['event-lookup'],/^\.\/atlas-lookup-events\.js\?v=[a-f0-9]{12}$/);
+ assert.match(entries.offers,/^\.\/atlas-offers\.js\?v=[a-f0-9]{12}$/);
+ const {gzipSync}=require('node:zlib');
+ assert.ok(gzipSync(read('atlas-lookup.js')).length<65000);
+ assert.ok(gzipSync(read('atlas-offers.js')).length<45000);
+});

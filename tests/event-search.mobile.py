@@ -17,7 +17,7 @@ def check(browser, width):
     page = browser.new_page(viewport={"width": width, "height": 700}, has_touch=True,
                             is_mobile=True, timezone_id="America/New_York", service_workers="block")
     page.set_default_timeout(9000)
-    errors, writes = [], []
+    errors, writes, modules = [], [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
     def local(route):
@@ -28,6 +28,8 @@ def check(browser, width):
         target = (ROOT / (urlsplit(req.url).path.lstrip("/") or "index.html")).resolve()
         if not req.url.startswith(URL) or ROOT not in target.parents or not target.is_file():
             return route.abort()
+        if target.suffix == ".js":
+            modules.append(target.name)
         route.fulfill(path=target)
 
     page.route("**/*", local)
@@ -39,7 +41,15 @@ def check(browser, width):
     assert "×3" in page.inner_text("#tc-events")
     assert "2027" in page.inner_text("#tc-view")
     page.tap("#all-search")
+    page.wait_for_selector('#search-results a[href="#rt-scan"]')
+    assert page.locator(".search-tools").count() == 4
+    assert "atlas-lookup.js" not in modules and "atlas-lookup-events.js" not in modules
+    page.tap('#search-groups [data-scope="dex"]')
+    page.wait_for_selector("#search-results .search-rate")
+    assert "atlas-lookup.js" in modules and "atlas-lookup-events.js" not in modules
     page.tap('#search-groups [data-scope="event"]')
+    page.wait_for_selector("#search-results [data-event]")
+    assert "atlas-lookup-events.js" in modules
     page.select_option("#search-window", "now")
     assert page.locator('[data-event="n474663079292960771"]').count() == 1
     assert not page.locator('[data-event="n471800165536104450"]').count()
