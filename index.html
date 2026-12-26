@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
-<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=1a92f04d8b88">
+<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=003faf972950">
 <!-- boot -->
 <script>
-window.AtlasSheets={"rewards":"./atlas-rewards.css?v=7f2be52ce150","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=e1717a02e491","catalog":"./atlas-catalog.css?v=b5595194018c","tools":"./atlas-tools.css?v=ed3634641f1a","squads":"./atlas-squads.css?v=e73a29be1e41","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=ba770bd02940","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=ff1b528f81a9","today":"./atlas-today.css?v=8ceabd0e3db2","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=808b242cb70a"};
-window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=b9231c101125","today":"./atlas-today.js?v=9e48340fd7f6","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=a76634b6c9e2","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=0c2dd94eb963","catalog":"./atlas-catalog.js?v=44a57edf4c39","scan":"./atlas-scan.js?v=e2f639856122","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=6daaa87920a2","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=43d2855007bf","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=ca2c84c358b6","tools":"./atlas-tools.js?v=71fd37833c8e","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=15734c4a90ff","search":"./atlas-lookup.js?v=e89ccea712e8","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=576cfbfd62c9","learn-data":"./learn-data.js?v=1121fd1110a9","learn-en":"./learn-en.js?v=d31fc6dc2878","learn-ja":"./learn-ja.js?v=2b9fb4a5ee0d","learn-ko":"./learn-ko.js?v=41bff2da55a1","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=a242ba799035","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=f5fd0f9133b2","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=70928cc84284","lang-en":"./atlas-lang-en.js?v=86dc08abc023","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=84753d293d90","lang-ja":"./atlas-lang-ja.js?v=48216c342af7","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=3cf1622984ff","lang-ko":"./atlas-lang-ko.js?v=6ad3961ba394"};
+window.AtlasSheets={"rewards":"./atlas-rewards.css?v=7f2be52ce150","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=e1717a02e491","catalog":"./atlas-catalog.css?v=b5595194018c","tools":"./atlas-tools.css?v=ed3634641f1a","squads":"./atlas-squads.css?v=e73a29be1e41","events":"./atlas-events.css?v=c7d5eea06670","research":"./atlas-research.css?v=ba770bd02940","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=ff1b528f81a9","today":"./atlas-today.css?v=8a9d7a3f4a94","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=808b242cb70a"};
+window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=b9231c101125","today":"./atlas-today.js?v=ba5c2065c43f","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=a76634b6c9e2","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=0c2dd94eb963","catalog":"./atlas-catalog.js?v=44a57edf4c39","scan":"./atlas-scan.js?v=e2f639856122","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=6daaa87920a2","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=43d2855007bf","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=ca2c84c358b6","tools":"./atlas-tools.js?v=71fd37833c8e","events":"./atlas-events.js?v=5b90e428b059","matches":"./atlas-matches.js?v=15734c4a90ff","search":"./atlas-lookup.js?v=8917c17cbc0c","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=576cfbfd62c9","learn-data":"./learn-data.js?v=1121fd1110a9","learn-en":"./learn-en.js?v=d31fc6dc2878","learn-ja":"./learn-ja.js?v=2b9fb4a5ee0d","learn-ko":"./learn-ko.js?v=41bff2da55a1","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=e4c9e0585808","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=f5fd0f9133b2","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=af65afe2788a","lang-en":"./atlas-lang-en.js?v=6888c51424cd","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=7d03ff163f0c","lang-ja":"./atlas-lang-ja.js?v=5b2ec23d8bf2","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=b9c891c48d0c","lang-ko":"./atlas-lang-ko.js?v=2bdc2d6dbad9"};
 window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef4790763","./scenes-864.webp?v=0e236ce4bbcc","./scenes-1536.webp?v=15187170abbe"];
 (() => {
  'use strict';
@@ -610,7 +610,7 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
 
 </script>
 <!-- /boot --><link rel="stylesheet" href="./atlas-base.css?v=77b7ddf4a580">
-<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=1a92f04d8b88">
+<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=003faf972950">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -1885,7 +1885,17 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    }
    return {read,save,temporary:period=>session.has(period),key};
  }
- const core={iso,shift,dates,routineStore};
+ // Civil event times use the viewer's device. A Beijing shop time is a
+ // single global instant. The announced closing minute is inclusive.
+ function eventTime(value,beijing,end=false){
+   const [y,m,d,h=end?23:0,i=end?59:0]=value.split(/[- :T]/).map(Number);
+   const time=beijing?Date.UTC(y,m-1,d,h-8,i):+new Date(y,m-1,d,h,i);
+   return time+(end?60000:0);
+ }
+ function researchWindow(day,length=1){
+   return [shift(day,0).setHours(4),shift(day,length).setHours(4)];
+ }
+ const core={iso,shift,dates,routineStore,eventTime,researchWindow};
  if(!w){module.exports=core;return}
  const store=routineStore(()=>w.localStorage);
  let today=dates(),timer;

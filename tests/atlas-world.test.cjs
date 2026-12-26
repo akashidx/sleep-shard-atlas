@@ -129,3 +129,23 @@ test('English plural forms do not treat the last decimal digit as a standalone v
   assert.equal(api.t('1 次'),'1 time');
   for(const s of ['1.1','11','21','2,001'])assert.equal(api.t(s+' 次'),s+' times');
 });
+
+test('Event lookup keeps exact times, forecasts and searchable multilingual nouns without loading the archive',()=>{
+  const window={};
+  vm.runInNewContext(read('atlas-lookup.js').split('\n;\n')[0],{window});
+  const {events,eventTerms}=window.AtlasLookups;
+  for(const row of events){
+    assert.equal(typeof row[7],'boolean');
+    assert.ok(eventTerms[row[8]],row[2]);
+    for(const i of row[9])assert.ok(eventTerms[i],row[2]);
+  }
+  const sale=events.find(e=>e[2]==='好眠日限定包 vol.42');
+  assert.ok(sale[7]);
+  assert.equal(sale[4],'2026-12-27 11:59');
+  assert.ok(eventTerms[sale[8]].includes('Good Sleep Day Bundle'));
+  assert.ok(events.some(e=>e[5]&&e[3].startsWith('2027')));
+  const exchange=events.find(e=>e[0]==='new-year-exchange-2027');
+  assert.equal(exchange[7],false);
+  const keywords=exchange[9].map(i=>eventTerms[i]).join(' ');
+  for(const key of ['美夢幣','Dream Coins','ドリームコイン','드림 코인'])assert.ok(keywords.includes(key));
+});

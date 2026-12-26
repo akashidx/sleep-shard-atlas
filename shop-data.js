@@ -452,12 +452,43 @@ window.AtlasShopArt={
    const group={live:0,later:1,monthly:2,permanent:2,past:3};
    return group[a.s]-group[b.s]||(a.s==='past'?b.p.endAt.localeCompare(a.p.endAt):a.p.endAt.localeCompare(b.p.endAt));
  }
- if(typeof document==='undefined'&&typeof module==='object'){module.exports={budgetBalance,byDeadline};return;}
+ // Search is forgiving about accents and kana. Pricing still uses the exact catalog key.
+ function searchKey(value){
+   return String(value??'').normalize('NFKD').toLowerCase()
+    .replace(/([a-z])[\u0300-\u036f]+/gu,'$1').normalize('NFC')
+    .replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96))
+    .replaceAll('薰','熏').replace(/[\s·.,!「」:、/－‘’'‐‑–—-]/gu,'');
+ }
+ function searchRows(rows,query,index){
+   const full=searchKey(query);
+   if(!full)return rows;
+   const tokens=query.trim().split(/\s+/).map(searchKey).filter(Boolean);
+   const item=tokens.filter(token=>!/^20\d\d$/.test(token)).join('');
+   const matches=[],exact=[],items=[];
+   let namedItem=false;
+   for(const row of rows){
+     const {titles,text,names}=index(row);
+     if(titles.includes(full))exact.push(row);
+     const isItem=item&&names?.includes(item);
+     if(isItem)namedItem=true;
+     if(!tokens.every(token=>text.includes(token)))continue;
+     matches.push(row);
+     if(isItem)items.push(row);
+   }
+   // A full title identifies its size. "Poké Biscuit" should not match
+   // "Pokémon" in a title and "Great Biscuit" elsewhere in the same card.
+   return exact.length?exact:namedItem?items:matches;
+ }
+ function pointBalance(item,amount){
+   return Number.isSafeInteger(amount)&&amount>=0&&Number.isSafeInteger(item.price)&&item.price>0
+    ?amount-item.price:null;
+ }
+ if(typeof document==='undefined'&&typeof module==='object'){module.exports={budgetBalance,byDeadline,pointBalance,searchKey,searchRows};return;}
  const M=window.AtlasShopMath,C=window.AtlasShopCatalog,E=window.AtlasShopExchange;
  const prices=M.unitPrices(C.items),bundles=window.AtlasShopBundles(),byId=new Map(bundles.map(p=>[p.id,p]));
  const root=document.getElementById('shop'), $=id=>document.getElementById('sh-'+id);
  const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
- const n=x=>x==null?'—':x.toLocaleString('zh-CN',{maximumFractionDigits:2});
+ const n=x=>x==null?'—':x.toLocaleString('zh-CN',x>0&&x<.01?{maximumSignificantDigits:2}:{maximumFractionDigits:2});
  const discount=M.discount;
  const source=(url,title)=>'<a class="sh-source" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' ↗</a>';
  const options={exclusive:false,cash:null},assess=p=>M.value(p,prices,options);
@@ -525,37 +556,65 @@ window.AtlasShopArt={
    '<input type="number" inputmode="numeric" min="0" step="1" id="sh-diamonds" placeholder="选填" aria-describedby="sh-budget-note">'+
    '<label class="sh-toggle"><input id="sh-within" type="checkbox" disabled>只看预算内</label>'+
    '<p id="sh-budget-note" role="status" hidden></p></div>');
- const budgetInput=$('diamonds'),within=$('within');
- function readBudget(){
+ $('budget').insertAdjacentHTML('afterend',
+   '<div id="sh-pt-budget" hidden><label for="sh-points">'+points+'点数预算</label>'+
+   '<input type="number" inputmode="numeric" min="0" step="1" id="sh-points" placeholder="选填" aria-describedby="sh-pt-note">'+
+   '<label class="sh-toggle"><input id="sh-pt-within" type="checkbox" disabled>只看预算内</label>'+
+   '<p id="sh-pt-note" role="status" hidden></p></div>');
+ const budgetInput=$('diamonds'),within=$('within'),pointInput=$('points'),pointWithin=$('pt-within');
+ function readBudget(exchange=false){
+   const budgetInput=exchange?pointInput:$('diamonds'),within=exchange?pointWithin:$('within');
+   const note=$(exchange?'pt-note':'budget-note');
+   const paused=!exchange&&['past','cash'].includes(state.filter);
    const amount=budgetInput.valueAsNumber;
    const empty=budgetInput.value===''&&!budgetInput.validity.badInput;
    const valid=budgetInput.validity.valid&&Number.isSafeInteger(amount)&&amount>=0;
    budgetInput.setAttribute('aria-invalid',String(!valid&&!empty));
-   within.disabled=!valid;
+   within.disabled=!valid||paused;
    if(empty)within.checked=false;
-   $('budget-note').hidden=empty;
-   $('budget-note').textContent=empty?'':valid?
+   note.hidden=empty;
+   note.textContent=empty?'':valid?
+     paused?'该分类不使用钻石预算，返回钻石礼包时恢复筛选。':
+     exchange?'每项按兑换一次单独试算，请另行确认会员资格、剩余额度和持有上限。':
      '每款按一份单独试算。只比较在售、每月限购和预告的钻石礼包，现金搭售与已结束礼包不计入。':
      '请输入非负整数，预算筛选已暂停。';
-   return valid?amount:null;
+   return valid&&!paused?amount:null;
  }
  function setup(){
    const page=state.page;
    $('budget').hidden=page!=='packs';
+   $('pt-budget').hidden=page!=='exchange';
    for(const a of root.querySelectorAll('[data-page]'))a.setAttribute('aria-pressed',String(a.dataset.page===page));
    $('filter').innerHTML=sels(sets[page]);
    $('sort').innerHTML=sels(page==='packs'?{default:'在售优先',deadline:'即将下架优先',ratio:'性价比优先',saved:'省钻最多',price:'价格从低到高',date:'最新开售'}:{default:'默认排序',price:'价格从低到高',high:'价格从高到低'});
    $('query').value=state.q;$('filter').value=state.filter;$('sort').value=state.sort;
    $('query').placeholder=page==='packs'?'搜礼包、道具或年份':'搜索道具名称';
  }
- function match(row){
-   const text=M.key(row+' '+(window.AtlasLocale?.t(row,'events')||''));
-   return state.q.trim().split(/\s+/).every(q=>text.includes(M.key(q)));
+ const translated=s=>window.AtlasLocale?.t(s,'events')||s;
+ // Keep terms from a previous language searchable after switching languages.
+ const records=new WeakMap();
+ function index(row){
+   const lang=window.AtlasLocale?.lang||'zh-Hans';
+   let entry=records.get(row);
+   if(!entry){
+     const words=row.items?[row.name,...row.items.map(i=>i.name)]:[row.name,...(row.aliases||[]),row.effect,row.notes].filter(Boolean);
+     entry={words,langs:new Set(['zh-Hans']),titles:[searchKey(row.name)],names:row.items?words.slice(1).map(searchKey):null,
+       text:words.concat(row.start,row.end).map(searchKey).join(' ')};
+     records.set(row,entry);
+   }
+   if(!entry.langs.has(lang)){
+     const localized=entry.words.map(word=>searchKey(translated(word)));
+     entry.langs.add(lang);
+     entry.titles.push(localized[0]);
+     if(entry.names)entry.names.push(...localized.slice(1));
+     entry.text+=' '+localized.join(' ');
+   }
+   return entry;
  }
  function cards(){
    const {filter,sort}=state,now=Date.now(),amount=readBudget();
    const ranks={live:0,monthly:1,permanent:1,later:2,past:3};
-   const data=bundles.filter(p=>!state.q||match([p.name,p.start,p.end,...p.items.map(i=>i.name)].join(' ')))
+   const data=searchRows(bundles,state.q,index)
     .map(p=>{const s=M.status(p,now);return {p,v:assess(p),s,balance:budgetBalance(p,s,amount)}})
     .filter(({balance})=>amount===null||!within.checked||(balance!==null&&balance>=0))
     .filter(({p,s,v})=>filter==='all'||s===filter||
@@ -577,12 +636,15 @@ window.AtlasShopArt={
  }
  function listing(){
    const exchange=state.page==='exchange';
+   const amount=exchange?readBudget(true):null;
    const groups=exchange?[['一般兑换处','regular',E.items.filter(x=>x.section==='普通兑换')],['进阶兑换处','premium',E.items.filter(x=>x.section==='高级兑换')]]:
     [['常驻道具','items',C.items.filter(x=>!x.override)],['容量扩充','upgrades',C.upgrades],['仅供礼包估价','estimate',C.items.filter(x=>x.override)]];
    $('more').hidden=true;
    let count=0;
    const html=groups.map(([title,id,items])=>{
-     const rows=items.filter(i=>(['all',id].includes(state.filter)||state.filter==='limit'&&i.monthlyLimit)&&match([i.name,...(i.aliases||[]),i.effect].join(' ')));
+     const rows=searchRows(items,state.q,index)
+      .filter(i=>(['all',id].includes(state.filter)||state.filter==='limit'&&i.monthlyLimit)
+       &&(amount===null||!pointWithin.checked||(pointBalance(i,amount)??-1)>=0));
      if(!rows.length)return '';
      count+=rows.length;
      if(state.sort!=='default')rows.sort((a,b)=>(a.price-b.price)*(state.sort==='high'?-1:1));
@@ -591,9 +653,11 @@ window.AtlasShopArt={
        const desc=i.notes||i.effect||'';
        const related=[i.name,...(i.aliases||[])].find(name=>itemNames.has(M.key(name)));
        const detail=exchange?'':(i.qty>1?' × '+i.qty:'');
-       return '<div class="sh-item">'+icon(i.name)+'<div><b>'+esc(i.name)+detail+'</b>'+(desc?'<p>'+esc(desc)+'</p>':'')+
+       const balance=exchange?pointBalance(i,amount):null;
+       return '<div class="sh-item'+(balance===null?'':' sh-budgeted')+'">'+icon(i.name)+'<div><b>'+esc(i.name)+detail+'</b>'+(desc?'<p>'+esc(desc)+'</p>':'')+
          (!exchange&&related?'<button type="button" class="sh-related" data-related="'+esc(related)+'">查相关礼包 →</button>':'')+
-         '</div><div class="sh-cost"><b>'+(exchange?points:gem)+n(i.price)+(exchange?' 点':' 钻')+'</b><span>'+esc(unit||i.limit)+'</span>'+(unit?'<span>'+esc(i.limit)+'</span>':'')+'</div></div>';
+         '</div><div class="sh-cost"><b>'+(exchange?points:gem)+n(i.price)+(exchange?' 点':' 钻')+'</b><span>'+esc(unit||i.limit)+'</span>'+(unit?'<span>'+esc(i.limit)+'</span>':'')+'</div>'+
+         (balance===null?'':'<div class="sh-balance'+(balance<0?' sh-short':'')+'">'+(balance<0?'预算还差':'预算结余')+' <b>'+n(Math.abs(balance))+' 点</b></div>')+'</div>';
      }).join('')+'</div></div>';
    }).join('');
    $('count').textContent=exchange?'共 '+count+' 条兑换记录':'共 '+count+' 条商品及估价记录';
@@ -610,6 +674,8 @@ window.AtlasShopArt={
    for(const el of root.querySelectorAll('.sh-pack'))if(open.has(el.dataset.row))el.querySelector('details').open=true;
  }
  budgetInput.addEventListener('input',refreshCards);
+ pointInput.addEventListener('input',refreshCards);
+ pointWithin.addEventListener('change',refreshCards);
  within.addEventListener('change',()=>{state.limit=12;refreshCards();});
  function show(page='packs',q='',filter='all'){
    Object.assign(state,{page,q,filter,sort:'default',limit:12});
@@ -629,6 +695,7 @@ window.AtlasShopArt={
     '<h3>价格与限额</h3><p>商品资料核对至 '+esc(C.asOf)+'，礼包取自站内活动日历，日期按公布的售卖期显示。实际库存、限额与当地售价请以游戏为准。</p><div class="sh-links">'+Array.from(refs,([url,title])=>source(url,title)).join('')+'</div><p class="sh-credit">游戏图标来自 Pokémon Sleep，版权归原权利人所有。专属熏香、种子和活动材料搭配对应宝可梦头像显示。<a href="./shop-image-sources.md" target="_blank" rel="noopener noreferrer">查看图源 ↗</a></p><a class="sh-top" href="#shop">回到商店 ↑</a>';
    $('exclusive').onchange=e=>{options.exclusive=e.target.checked;refresh()};
    const convert=$('convert');
+   convert.addEventListener('invalid',()=>{$('result').textContent='礼包售价、购钻花费和购钻数量均需填写有效正数。'},true);
    convert.onsubmit=e=>{
      e.preventDefault();
      const quote=Object.fromEntries(Array.from(new FormData(convert),([k,v])=>[k,Number(v)]));
@@ -642,13 +709,19 @@ window.AtlasShopArt={
      for(const el of document.querySelectorAll('#calendar .sh-inline')){const p=byId.get(el.dataset.offer);if(p)el.outerHTML=calendarValue(p)}
    }
  }
- function toTop(){root.querySelector('.sh-nav').scrollIntoView({block:'start',behavior:'instant'})}
+ function toTop(){
+   // The clicked result is replaced. Give keyboard users a stable next tab stop.
+   root.querySelector('.sh-nav [aria-pressed="true"]')?.focus({preventScroll:true});
+   root.querySelector('.sh-nav').scrollIntoView({block:'start',behavior:'instant'});
+ }
  root.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return;
    if(b.dataset.page)show(b.dataset.page);
    if(b.id==='sh-reset'||b.hasAttribute('data-clear')){
      if(state.page==='packs'){within.checked=false;budgetInput.value='';}
+     if(state.page==='exchange'){pointWithin.checked=false;pointInput.value='';}
      show(state.page);
+     if(b.hasAttribute('data-clear'))toTop();
    }
    if(b.id==='sh-more'){
      const old=state.limit;
@@ -659,7 +732,7 @@ window.AtlasShopArt={
      if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'start',behavior:'instant'})}
    }
    if(b.dataset.related){
-     within.checked=false;show('packs',b.dataset.related);
+     within.checked=false;show('packs',translated(b.dataset.related));
      toTop();
    }
  });
@@ -669,7 +742,7 @@ window.AtlasShopArt={
    const a=e.target.closest('[data-compare]');
    if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
    const pack=byId.get(a.dataset.compare);
-   if(pack){within.checked=false;show('packs',pack.name);}
+   if(pack){within.checked=false;show('packs',translated(pack.name));}
  });
  window.AtlasShop={show,calendarValue,icon};
  rules();show();

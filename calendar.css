@@ -393,3 +393,16 @@ body:has(#cal-dialog[open]){overflow:hidden}
  html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-bonus-filters button{white-space:normal}
  html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-regular{width:100%;justify-content:center;order:3}
 }
+
+/* In landscape, long translated headings can use up the whole sheet. Let
+   everything below the share/close controls use a single scroll area. */
+@media (max-height:440px){
+ #calendar #cal-dialog[open]{display:block;overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:54px}
+ #calendar .cal-dhead{display:contents}
+ #calendar .cal-dtop{position:sticky;top:0;z-index:2;background:#20356c;color:#fff;min-height:50px;padding:5px 68px 5px 16px}
+ #calendar #cal-close{top:4px;right:12px}
+ #calendar #cal-detail-title,#calendar #cal-time{background:#20356c;margin:0;padding:2px 16px}
+ #calendar #cal-time{padding-bottom:10px}
+ #calendar #cal-content{overflow:visible}
+}
+#calendar :is(.ca-date,#cal-view):focus-visible{outline:3px solid #3459d6;outline-offset:-2px;border-radius:8px}

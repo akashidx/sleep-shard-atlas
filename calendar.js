@@ -73,8 +73,41 @@
    // Preserve ids not known to this version, including entries from a newer tab.
    return new Set(data.map(id=>lookup.get(id)?.id||id));
  }
+ const normalize=x=>x.toLowerCase().normalize('NFKC').replace(/[\s·.！「」：\-（）、()]/g,'').replace(/薰/g,'熏').replace(/机率/g,'概率');
+ // Snapshot the matching ids when the query changes. Language switches can then
+ // translate the same results, even when the input contains a localized name.
+ function calendarSearch(raw,rows,original,localized,labels){
+   const words=raw.split(/[\s，,]+/).map(normalize).filter(Boolean);
+   if(!words.length)return null;
+   const bonuses=new Map(['闪光','闪光加成','异色','色违','閃光','閃光加成','異色','色違'].map(s=>[s,'shiny']));
+   bonuses.set('迷你糖果增强','mini');
+   bonuses.set('迷你糖果增強','mini');
+   for(const [k,name] of Object.entries(labels))bonuses.set(normalize(name),k);
+   const terms=[],flags=[];
+   // Prefer a complete multi-word label over one of its individual words.
+   const max=Math.max(...Array.from(bonuses.keys(),s=>s.length));
+   for(let i=0;i<words.length;){
+     let phrase='',end=i,flag;
+     for(let j=i;j<words.length&&phrase.length<max;j++){
+       phrase+=words[j];
+       if(bonuses.has(phrase)){flag=bonuses.get(phrase);end=j+1;}
+     }
+     if(flag){flags.push(flag);i=end;}
+     else terms.push(words[i++]);
+   }
+   const scores=new Map();
+   for(const r of rows){
+     if(!flags.every(k=>r.flags[k]))continue;
+     if(!terms.length){scores.set(r.id,0);continue;}
+     const translated=localized(r);
+     if(!terms.every(w=>original.get(r.id).includes(w)||translated.all.includes(w)))continue;
+     const title=normalize(r.title)+' '+translated.title;
+     scores.set(r.id,terms.filter(w=>title.includes(w)).length);
+   }
+   return scores;
+ }
  if(typeof document==='undefined'&&typeof module==='object'){
-   module.exports={calendarWindow,calendarFile,nearbySchedule,watchIds};
+   module.exports={calendarWindow,calendarFile,nearbySchedule,watchIds,calendarSearch};
    return;
  }
 
@@ -97,7 +130,6 @@
  const now=()=>toISO(new Date());
  let today=now();
  const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
- const normalize=x=>x.toLowerCase().normalize('NFKC').replace(/[\s·.！「」：\-（）、()]/g,'').replace(/薰/g,'熏').replace(/机率/g,'概率');
  const symbols={
   watch:'<path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4Z"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -130,7 +162,8 @@
  function translated(r){
    if(!localized.has(r.id)){
      const subjects=[r.title,r.keywords,...(r.packs||[]).map(x=>x.name),...(r.details||[]).map(x=>x.title)];
-     localized.set(r.id,normalize(subjects.map(s=>window.AtlasLocale?.t(s,'events')||'').join(' ')));
+     const texts=subjects.map(s=>window.AtlasLocale?.t(s,'events')||'');
+     localized.set(r.id,{title:normalize(texts[0]),all:normalize(texts.join(' '))});
    }
    return localized.get(r.id);
  }
@@ -149,9 +182,7 @@
  }
  const inPeriod=(r,a,b)=>r.begin<=b&&r.finish>=a;
  const selectedRows=()=>{
-   const terms=state.q.split(' ').filter(Boolean);
-   const matches=(r,part)=>['闪光','闪光加成','异色','色违'].includes(part)?r.flags.shiny:part==='迷你糖果增强'?r.flags.mini:(research.get(r.id).includes(part)||translated(r).includes(part));
-   return rows.filter(r=>(!state.bonus||r.flags[state.bonus])&&(state.filter==='all'||r.kind===state.filter)&&terms.every(part=>matches(r,part)));
+   return rows.filter(r=>(!state.bonus||r.flags[state.bonus])&&(state.filter==='all'||r.kind===state.filter)&&(!state.q||state.q.has(r.id)));
  };
  const isSmall=()=>matchMedia('(max-width:650px)').matches;
  const lunarTitle=t=>t.replace(/^第(\d+)次「(.+?)」/,'$2 · $1');
@@ -272,9 +303,7 @@
    $('reset').textContent=bonus?'清除筛选':q?'清除搜索':'查看整月';
    const liveMonth=!q&&!bonus&&!selected&&first<=today&&today<=end;
    if(q){
-     const terms=q.split(' ');
-     const score=t=>terms.filter(w=>normalize(t).includes(w)).length;
-     result.sort((a,b)=>score(b.title)-score(a.title)||b.start.localeCompare(a.start));
+     result.sort((a,b)=>q.get(b.id)-q.get(a.id)||b.start.localeCompare(a.start));
    }
    else if(bonus)result.sort((a,b)=>Number(a.finish<today)-Number(b.finish<today)||(a.finish<today?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
    else if(liveMonth)result.sort((a,b)=>period(a)-period(b)||(period(a)===3?b.end.localeCompare(a.end):a.start.localeCompare(b.start)));
@@ -493,6 +522,7 @@
    $('tabs').innerHTML=n?button('data-tab="rules"','活动详情')+button('data-tab="packs"',icon('pack')+'相关礼包 · '+n):'';
    detailTab('rules');
    if(!dialog.open)dialog.showModal();
+   dialog.scrollTop=0;
    $('close').focus({preventScroll:true});
  }
  function chooseMonth(m){
@@ -516,7 +546,25 @@
    chooseMonth(opts.includes(m)?m:m<opts[0]?opts[0]:opts.at(-1));
  };
  $('month').onchange=e=>chooseMonth(e.target.value);
- $('query').oninput=e=>{state.annual=false;state.q=e.target.value.split(/[\s，,]+/).map(normalize).filter(Boolean).join(' ');state.selected='';render()};
+ $('query').oninput=e=>{
+   const labels=Object.fromEntries(Object.entries(bonusText).map(([k,s])=>[k,window.AtlasLocale?.t(s,'events')||s]));
+   state.annual=false;
+   state.q=calendarSearch(e.target.value,rows,research,translated,labels);
+   state.selected='';render();
+ };
+ function showDay(day,keyboard){
+   render();
+   const mobile=matchMedia('(max-width:850px)').matches;
+   if(mobile&&state.selected){
+     if(keyboard){
+       $('view').tabIndex=-1;
+       $('view').focus({preventScroll:true});
+     }
+     $('view').closest('aside').scrollIntoView({block:'start'});
+   }else if(keyboard){
+     $('grid').querySelector('[data-day="'+day+'"]')?.focus();
+   }
+ }
  root.addEventListener('click',event=>{
    const b=event.target.closest('button')||event.target.closest('.ca-cell')?.querySelector('button');
    if(!b||b.disabled)return;
@@ -533,17 +581,21 @@
    if(b.id==='cal-year-view')viewAnnual(!state.annual);
    if(d.week)planWeek(b);
    if(d.day){
-     state.month=d.day.slice(0,7);state.selected=state.selected===d.day?'':d.day;render();
-     if(matchMedia('(max-width:850px)').matches&&state.selected)$('view').closest('aside').scrollIntoView({block:'start'});
+     state.month=d.day.slice(0,7);state.selected=state.selected===d.day?'':d.day;
+     showDay(d.day,event.detail===0);
    }
    if(b.id==='cal-now'){
-     today=now();$('query').value=state.q='';state.filter='all';state.month=today.slice(0,7);state.selected=today;render();
-     if(matchMedia('(max-width:850px)').matches)$('view').closest('aside').scrollIntoView({block:'start'});
+     today=now();$('query').value=state.q='';state.filter='all';state.month=today.slice(0,7);state.selected=today;
+     showDay(today,event.detail===0);
    }
    if(b.id==='cal-reset'){
+     const day=state.selected;
      if(state.agenda)state.filter='all';
      $('query').value=state.q=state.selected=state.bonus=state.agenda='';render();
-     if(matchMedia('(max-width:850px)').matches)root.querySelector('.cal-month').scrollIntoView({block:'start'});
+     const mobile=matchMedia('(max-width:850px)').matches;
+     const target=day&&$('grid').querySelector('[data-day="'+day+'"]');
+     if(event.detail===0)(target||$('month')).focus();
+     if(mobile&&(!target||event.detail!==0))root.querySelector('.cal-month').scrollIntoView({block:'start'});
    }
    if(b.id==='cal-regular'||b.id==='cal-monthly')openItem('monthly');
    if(d.open)openItem(d.open);

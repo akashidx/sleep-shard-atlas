@@ -167,3 +167,11 @@
  #today .tc-heading h2{font-size:17px}
  #today .tc-start a:first-child{font-size:13px}
 }
+
+#today #tc-view{font-size:13px;color:#455e87;font-weight:800;margin-top:14px;padding-bottom:6px;border-bottom:1px solid #e1e8f6}
+#today #tc-events{margin:0;overflow-wrap:anywhere}
+#today #tc-events a>span{min-width:0}
+#today #tc-events em{display:table;font:700 13px/1.5 var(--serif);color:#116356;background:#e5f7ef;border-radius:7px;margin:6px 0;padding:3px 7px}
+#today #tc-events [data-phase=ending] small{color:#a63831;font-weight:800}
+#today #tc-events [data-phase=soon] small{color:#344fba}
+#today #tc-events [data-phase=past] b{color:#617393}

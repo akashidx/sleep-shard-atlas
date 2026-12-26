@@ -3,7 +3,7 @@
   const dialog = get('site-search');
   const input = get('global-query');
   const list = get('search-results');
-  const {articles,events,energy,shop,foodBase,aliases={}}=window.AtlasLookups;
+  const {articles,events,eventTerms,energy,shop,foodBase,aliases={}}=window.AtlasLookups;
   const catalog=fn=>window.AtlasBoot.run('catalog',fn);
   const calendar=fn=>window.AtlasBoot.run('events',fn);
   const pages = [
@@ -99,9 +99,17 @@
       entries.push({group:'event',title:item.name,image:item.image,words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>calendar(()=>{go('shop');window.AtlasShop.show(page,item.name)})});
     }
   }
-  for(const [id,kind,title,date,end,forecast,content] of [...events].reverse()){
-    const label=forecast||({pack:'礼包',event:'活动',gift:'赠礼',debut:'登场'}[kind]||'日历');
-    entries.push({group:'event',title,words:[date,end,label,content].join(' '),hint:date+' · '+label,
+  const camp=window.AtlasCamp;
+  const tr=s=>window.AtlasLocale.t(s,'events');
+  for(const [id,kind,title,start,end,forecast,content,fixed,titleId,keys] of [...events].reverse()){
+    const label=forecast||({pack:'礼包',event:'活动',gift:'赠礼',debut:'登场',extra:'特别提醒'}[kind]||'日历');
+    const from=camp.eventTime(start,fixed),until=camp.eventTime(end,fixed,true);
+    // Gift announcements sometimes specify only a distribution date.
+    // Don't describe such gifts as live until that first day is over.
+    const confirmed=start.length===16?from:camp.eventTime(start,fixed,true);
+    const timed={id,label,from,until,forecast,confirmed,hasStart:start.length===16,hasEnd:end.length===16};
+    const alt=eventTerms[titleId]||'';
+    entries.push({group:'event',title,timed,words:[start,end,label,content,alt,...keys.map(k=>eventTerms[k])].join(' '),hint:label,
       action:()=>calendar(()=>{go('calendar');window.openSleepEvent(id)})});
   }
   for(const [id,editions] of articles){
@@ -115,22 +123,32 @@
     anchor.click();
     anchor.remove();
   }
-  const clean = value => value.normalize('NFKC').toLowerCase().replace(/[，,。·.！「」：\-（）()、\/\s#]/g,'').replaceAll('薰','熏').replaceAll('機率','概率').replaceAll('机率','概率');
+  const clean=value=>value.normalize('NFKD').toLowerCase()
+    .replace(/([a-z])[\u0300-\u036f]+/gu,'$1').normalize('NFC')
+    .replace(/[ァ-ヶ]/gu,c=>String.fromCharCode(c.charCodeAt(0)-96))
+    .replace(/[，,。·.！!「」：:\-（）()、\/\s#‘’'‐‑–—]/gu,'')
+    .replaceAll('薰','熏').replaceAll('機率','概率').replaceAll('机率','概率');
+  const stockNames=new Set(shop.flat().flatMap(item=>aliases[item.name]||[item.name]).map(clean));
+  let dateFmt,timeFmt;
   const scopes=get('search-groups'), count=get('search-count');
   const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动商店',tool:'工具',guide:'百科'};
   const related={finder:['睡眠收益'],weekly:['一周收益预测'],rating:['评级与配队','宝可梦评级'],strength:['强度排行'],shop:['道具礼包'],box:['云端盒子']};
   const scopesFor={sleep:'finder split-title explore weekly styles map-rewards draw',dex:'dex kitchen ingredients berries',xp:'experience xp-plan-panel',encounter:'encounter spawn enc-multi',rating:'rating rt-roadmap strength box',team:'team',events:'calendar shop'};
   function index(){
+    const locale=window.AtlasLocale.lang;
+    dateFmt=new Intl.DateTimeFormat(locale,{year:'numeric',month:'numeric',day:'numeric'});
+    timeFmt=new Intl.DateTimeFormat(locale,{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const title=(s,category)=>window.AtlasLocale?.t(s,category)||s;
     for(const it of entries){
       it.group ||= 'tool';
       if(it.editions)it.title=(it.editions[window.AtlasLocale?.lang]||it.editions['zh-Hans'])[0];
-      const category=it.group==='tool'?Object.keys(scopesFor).find(k=>scopesFor[k].split(' ').includes(it.id)):'';
+      const category=it.group==='event'?'events':it.group==='tool'?Object.keys(scopesFor).find(k=>scopesFor[k].split(' ').includes(it.id)):'';
       it.display=it.editions?.[window.AtlasLocale?.lang]?it.title:title(it.title,category);
       it.titleKey=clean(it.display);
       const labels=[it.title,...(it.group==='tool'&&pages.some(([id,label])=>id===it.id&&label===it.title&&label!=='补货助手')?related[it.id]||[]:[])];
       it.altKeys=labels.flatMap(label=>aliases[label]||[label]).map(clean);
-      it.keys=[it.titleKey,clean(it.title),...it.altKeys,clean(it.words),clean(title(it.group==='event'?it.hint:it.words,category))].join(' ');
+      it.wordKey??=clean(it.words);
+      it.keys=[it.titleKey,clean(it.title),...it.altKeys,it.wordKey,clean(title(it.group==='event'?it.hint:it.words,category))].join(' ');
     }
   }
   index();
@@ -151,7 +169,54 @@
     b.dataset.scope=id;
     scopes.append(b);
   }
+  const period=document.createElement('div');
+  period.id='search-period';
+  period.hidden=true;
+  period.dataset.noTranslate='';
+  period.innerHTML='<select id="search-window" aria-describedby="search-time-hint"></select>'+
+    '<input id="search-day" type="date" aria-describedby="search-time-hint" hidden><small id="search-time-hint"></small>';
+  scopes.after(period);
+  const times=get('search-window'),day=get('search-day'),tip=get('search-time-hint');
+  const spans={all:'不限时段',now:'此刻进行中',week:'未来七天内',day:'指定研究日'};
+  for(const key of Object.keys(spans))times.add(new Option('',key));
+  times.onchange=()=>{if(times.value==='day'&&!day.value)day.value=camp.dates().daily;render()};
+  day.oninput=()=>render();
+  const live=(x,now)=>x&&!x.forecast&&x.hasEnd&&x.confirmed<=now&&now<x.until;
+  let now,timer,byDay;
+  function timeFilter(){
+    clearTimeout(timer);
+    period.hidden=scope!=='event';
+    now=Date.now();
+    if(period.hidden)return;
+    times.setAttribute('aria-label',tr('搜索时段'));
+    for(const opt of times.options)opt.textContent=tr(spans[opt.value]);
+    day.hidden=times.value!=='day';
+    day.setAttribute('aria-label',tr('指定研究日'));
+    tip.textContent=tr(times.value==='day'||times.value==='week'?'研究日从当地时间 04:00 开始':'显示设备当地时间');
+    if(times.value==='day')return day.value?camp.researchWindow(day.value):[];
+    if(times.value==='week')return [now,camp.researchWindow(camp.dates().daily,7)[1]];
+    if(times.value==='now')return [now,now+1];
+  }
+  function refresh(){
+    if(!dialog.open||document.hidden)return;
+    const focused=document.activeElement.closest('.search-hit')?.dataset.event;
+    const scroll=list.scrollTop;
+    const before=shown;
+    render();
+    while(shown<before&&shown<matches.length)more(false);
+    if(focused)(list.querySelector('[data-event="'+focused+'"]')||times).focus({preventScroll:true});
+    list.scrollTop=scroll;
+  }
+  dialog.addEventListener('close',()=>clearTimeout(timer));
+  document.addEventListener('visibilitychange',()=>{if(scope==='event'&&!document.hidden)refresh()});
+  function eventCaption(x){
+    const start=(x.hasStart?timeFmt:dateFmt).format(x.from);
+    const end=(x.hasEnd?timeFmt:dateFmt).format(x.until-1);
+    const when=start===end?start:start+' – '+end;
+    return (!byDay&&live(x,now)?tr('进行中')+' · ':'')+tr(x.label)+' · '+when;
+  }
   function render(){
+    const range=timeFilter();
     const raw=input.value.normalize('NFKC').trim();
     const id=topics[document.body.dataset.tool]||'start';
     const entry=articles.find(([key])=>key===id);
@@ -162,16 +227,45 @@
       const text=(entry[1][window.AtlasLocale?.lang]||entry[1]['zh-Hans'])[0];
       lesson.textContent=(window.AtlasLocale?.lang==='zh-Hant'?window.AtlasLocale.t(text):text)+' ↗';
     }
-    const parts=raw.split(/\s+/).map(clean).filter(Boolean);
+    const dateQuery=(scope==='all'||scope==='event')&&raw.match(/^(20\d\d)[-/.](\d{1,2})[-/.](\d{1,2})(?:\s|$)/);
+    let queryDay;
+    if(dateQuery){
+      const [,y,m,d]=dateQuery;
+      const iso=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');
+      if(camp.iso(camp.shift(iso,0))===iso)queryDay=camp.researchWindow(iso);
+    }
+    byDay=!!queryDay||(!period.hidden&&times.value==='day');
+    const parts=(queryDay?raw.slice(dateQuery[0].length):raw).split(/\s+/).map(clean).filter(Boolean);
     const term=parts.join('');
     // A year can match the calendar, while an explicit # always means a dex number.
-    const dexNo=/^#\s*\d+$/.test(raw)||/^\d{1,3}$/.test(raw)||/^0\d+$/.test(raw);
-    const available=entries.filter(e=>scope==='all'||e.group===scope);
+    const dexNo=(scope==='all'||scope==='dex')&&(/^#\s*\d+$/.test(raw)||/^\d{1,3}$/.test(raw)||/^0\d+$/.test(raw));
+    const available=entries.filter(e=>{
+      if(scope!=='all'&&e.group!==scope)return false;
+      const x=e.timed;
+      if(queryDay&&(!x||x.from>=queryDay[1]||x.until<=queryDay[0]))return false;
+      if(!range)return true;
+      return !!x&&x.from<range[1]&&x.until>range[0]&&(times.value!=='now'||live(x,now));
+    });
     const rank=e=>e.titleKey===term||e.altKeys.includes(term)?0:e.titleKey.startsWith(term)?1:e.titleKey.includes(term)?2:e.group==='event'?4:3;
     matches=term?available.filter(e=>(dexNo||/^\d{4,}$/.test(raw))&&e.number===Number(term) ||
       !dexNo && parts.every(k=>e.keys.includes(k))):
-      available.filter(e=>scope!=='all'||e.group==='tool');
-    if(term)matches.sort((a,b)=>rank(a)-rank(b));
+      available.filter(e=>queryDay||scope!=='all'||e.group==='tool');
+    // A specific item must be present as a phrase. "Poké" in a Pokémon
+    // name and "Biscuit" in another item's name are not a Poké Biscuit.
+    if(term&&stockNames.has(term))matches=matches.filter(e=>e.group!=='event'||e.keys.includes(term));
+    if(scope==='event'||queryDay){
+      // Live deadlines first. Untimed shop items stay discoverable before
+      // distant projections and archived sales.
+      const group=x=>byDay?Number(!!x.forecast):!x?2:live(x,now)?0:x.until<=now?4:x.forecast?3:1;
+      const order=x=>byDay?x.until:!x?0:x.until<=now?-x.until:live(x,now)?x.until:x.from;
+      matches.sort((a,b)=>(term?rank(a)-rank(b):0)||group(a.timed)-group(b.timed)||order(a.timed)-order(b.timed));
+      let boundary=+camp.dates().next;
+      for(const {timed:x} of entries)if(x){
+        if(x.confirmed>now)boundary=Math.min(boundary,x.confirmed);
+        if(x.until>now)boundary=Math.min(boundary,x.until);
+      }
+      timer=setTimeout(refresh,boundary-now+50);
+    }else if(term)matches.sort((a,b)=>rank(a)-rank(b));
     for(const b of scopes.children)b.setAttribute('aria-pressed',String(scope===b.dataset.scope));
     list.replaceChildren();
     list.scrollTop=0;
@@ -180,6 +274,12 @@
       count.textContent='没有匹配结果';
       const msg=document.createElement('p');
       msg.className='search-empty';
+      if(range){
+        msg.dataset.noTranslate='';
+        msg.textContent=tr(!day.hidden&&!day.value?'请选择研究日期':'时间筛选只显示有日程的活动和商品。');
+        list.append(msg,btn(tr('清除时间筛选'),()=>{times.value='all';render();times.focus()},'search-more'));
+        return;
+      }
       msg.textContent=scope==='all'?'试试图鉴编号、简称，或用空格分开关键词。':'试试在全部分类中搜索。';
       list.append(msg);
       list.append(btn(scope==='all'?'清空搜索':'查看全部分类',()=>{
@@ -188,10 +288,10 @@
       },'search-more'));
       return;
     }
-    count.textContent=!term && scope==='all'?'常用工具':matches.length+' 条结果';
+    count.textContent=!raw && scope==='all'?'常用工具':matches.length+' 条结果';
     more();
   }
-  function more(){
+  function more(focus=true){
     const prev=shown;
     list.querySelector('.search-more')?.remove();
     const frag=document.createDocumentFragment();
@@ -207,7 +307,12 @@
       }
       const copy=document.createElement('span');
       const caption=document.createElement('small');
-      caption.textContent=item.hint;
+      if(item.timed){
+        open.dataset.event=item.timed.id;
+        caption.dataset.noTranslate='';
+        caption.textContent=eventCaption(item.timed);
+        if(!byDay&&live(item.timed,now))caption.classList.add('search-live');
+      }else caption.textContent=item.hint;
       const label=document.createElement('span');
       label.dataset.noTranslate='';
       label.textContent=item.display;
@@ -225,10 +330,10 @@
     }
     list.append(frag);
     if(shown<matches.length)list.append(btn('查看更多（还有 '+(matches.length-shown)+' 条）',more,'search-more'));
-    if(prev)list.children[prev].querySelector('button').focus();
+    if(prev&&focus)list.children[prev].querySelector('button').focus();
   }
   function open(){
-    input.value='';scope='all';
+    input.value='';scope='all';times.value='all';day.value='';
     document.dispatchEvent(new Event('atlas:search-open'));
     render();
     dialog.showModal();input.focus();
@@ -246,7 +351,7 @@
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){
       e.preventDefault();open();return;
     }
-    if(!dialog.open)return;
+    if(!dialog.open||period.contains(e.target))return;
     if(e.key==='Enter'&&e.target===input){e.preventDefault();list.querySelector('.search-hit')?.click();return;}
     if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
     e.preventDefault();

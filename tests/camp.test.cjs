@@ -81,3 +81,44 @@ test('聚合入口不漏工具、不重复置顶，五语清单只打包轻量�
  assert.ok(gzipSync(js).length<24000);
  assert.ok(read('index.html').includes(read('camp-time.js').trim()));
 });
+
+test('节日加成遵循研究日，跨年后的兑换与薰香提醒没有残留加成',()=>{
+ const {highlights}=require('../today.js');
+ const holiday='n474663079292960771',ny='n472178653577347077';
+ assert.deepEqual(highlights(holiday,'2026-12-28'),[]);
+ assert.match(highlights(holiday,'2026-12-25')[0],/×3$/);
+ assert.match(highlights(holiday,'2026-12-26')[0],/×2$/);
+ assert.match(highlights(holiday,'2026-12-27')[0],/×3$/);
+ assert.match(highlights(ny,'2026-12-31')[0],/主技能等级/);
+ assert.match(highlights(ny,'2027-01-01')[0],/睡意之力 ×3/);
+ assert.match(highlights(ny,'2027-01-03')[0],/睡意之力.*×1\.5/);
+ assert.match(highlights(ny,'2027-01-04')[0],/料理能量 ×1\.25/);
+ assert.deepEqual(highlights(ny,'2027-01-11'),[]);
+ const js=read('atlas-today.js'),window={};
+ runInNewContext(js.slice(0,js.indexOf(';\n')+1),{window});
+ const {schedule}=window.AtlasTodayData,{researchWindow}=require('../camp-time.js');
+ const ids=day=>onDay(schedule,...researchWindow(day)).map(x=>x[0]);
+ for(const [key,main,first,last,after] of [
+   ['holiday-incense-2026',holiday,'2026-12-28','2027-01-03','2027-01-04'],
+   ['new-year-exchange-2027',ny,'2027-01-11','2027-01-14','2027-01-15']
+ ]){
+   assert.ok(ids(first).includes(key)&&ids(last).includes(key));
+   assert.ok(!ids(first).includes(main)&&!ids(after).includes(key));
+   assert.deepEqual(highlights(key,first),[]);
+ }
+});
+test('夏令时前后的研究日保持 04:00 分界，北京时间的礼包截止分钟完整计入',()=>{
+ const {researchWindow}=require('../camp-time.js');
+ const prev=process.env.TZ;
+ try{
+   process.env.TZ='America/New_York';
+   for(const [day,h] of [['2026-03-07',23],['2026-10-31',25],['2026-12-26',24]]){
+     const [start,end]=researchWindow(day);
+     assert.equal((end-start)/3600000,h);
+     assert.equal(new Date(start).getHours(),4);
+     assert.equal(new Date(end).getHours(),4);
+   }
+   assert.equal(at('2026-12-27 11:59',true,true),Date.UTC(2026,11,27,4));
+   assert.equal(at('2026-12-27 11:59',false,true),Date.UTC(2026,11,27,17));
+ }finally{if(prev===undefined)delete process.env.TZ;else process.env.TZ=prev}
+});

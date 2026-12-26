@@ -43,7 +43,17 @@
    }
    return {read,save,temporary:period=>session.has(period),key};
  }
- const core={iso,shift,dates,routineStore};
+ // Civil event times use the viewer's device. A Beijing shop time is a
+ // single global instant. The announced closing minute is inclusive.
+ function eventTime(value,beijing,end=false){
+   const [y,m,d,h=end?23:0,i=end?59:0]=value.split(/[- :T]/).map(Number);
+   const time=beijing?Date.UTC(y,m-1,d,h-8,i):+new Date(y,m-1,d,h,i);
+   return time+(end?60000:0);
+ }
+ function researchWindow(day,length=1){
+   return [shift(day,0).setHours(4),shift(day,length).setHours(4)];
+ }
+ const core={iso,shift,dates,routineStore,eventTime,researchWindow};
  if(!w){module.exports=core;return}
  const store=routineStore(()=>w.localStorage);
  let today=dates(),timer;

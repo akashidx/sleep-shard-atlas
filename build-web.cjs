@@ -104,9 +104,30 @@ function searchIndex(){
  for(const file of ['moon-records','moon-days','calendar-data','calendar-bonuses','calendar-plan','shop-catalog','shop-exchange','shop-art','kitchen-data','dex-data','eval-engine','graduate-rules','learn-data','learn-en','learn-ja','learn-ko']){
    vm.runInNewContext(read(file+'.js'),{window},{filename:file+'.js'});
  }
+ // Only index the labels and item names actually used by each row.
+ // Reuse compact term IDs across hundreds of recurring events.
+ const eventTerms=[],termIds=new Map();
+ const trad=JSON.parse(read('locales/hant.json'));
+ const toTraditional=label=>Array.from(label,c=>trad[c]||c).join('');
+ const archiveKey=label=>{
+   if(termIds.has(label))return termIds.get(label);
+   const variants=terms[label]||dictionaries.find(([,d])=>Object.hasOwn(d,label))?.[1][label];
+   const key=variants?eventTerms.push([...new Set([toTraditional(label),...variants])].join(' '))-1:null;
+   termIds.set(label,key);
+   return key;
+ };
+ const stock=new Set([...window.AtlasDex.map(p=>p.name),...window.AtlasShopCatalog.items.map(i=>i.name),
+   ...window.AtlasShopExchange.items.map(i=>i.name),
+   ...'美梦币 梦之碎片 糖果增强 迷你糖果增强 友好哩程 主技能等级 技能概率 睡意之力 料理能量 睡眠点数 异色 好眠日 新月日 熏香 沙布蕾 睡眠经验 睡眠EXP 钻石 糖果'.split(' ')]);
  const events=window.AtlasCalendarPlan.rows.map(r=>{
    const words=(r.packs||r.details||[]).map(s=>[s.name,s.title,s.price,...s.items].join(' ')).join(' ');
-   return [r.id,r.kind,r.title,r.start.slice(0,10),r.end.slice(0,10),r.forecast,[r.keywords,words,r.note].join(' ')];
+   const content=[r.keywords,words,r.note].join(' ');
+   const text=(r.title+' '+content).replaceAll('薰','熏');
+   const keys=[...stock].filter(k=>k?.length>1&&text.includes(k.replaceAll('薰','熏')));
+   const base=r.title.replace(/\s*vol\.\s*\d+$/i,'');
+   const titleId=archiveKey(r.title)??archiveKey(base);
+   const terms=[...new Set(keys.map(archiveKey).filter(x=>x!=null&&x!==titleId))];
+   return [r.id,r.kind,r.title,r.start,r.end,r.forecast,content,r.zone==='北京时间',titleId,terms];
  });
  const shop=[window.AtlasShopCatalog,window.AtlasShopExchange].map(source=>source.items.map(({name,price,qty,override,aliases})=>({name,price,qty,override,aliases,image:window.AtlasShopArt[name]?.[0]})));
  const {sections,editions}=window.AtlasLearnData;
@@ -125,10 +146,10 @@ function searchIndex(){
  // Short navigation labels and expanded page headings may use different
  // translations. Ship both as aliases in the search bundle only.
  const labels=new Set('副技能组合概率 基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
+ for(const {name} of shop.flat())labels.add(name);
  const aliases={};
- const trad=JSON.parse(read('locales/hant.json'));
  for(const label of labels){
-   const variants=new Set([label,Array.from(label,c=>trad[c]||c).join('')]);
+   const variants=new Set([label,toTraditional(label),...(terms[label]||[])]);
    for(const [name,table] of dictionaries){
      if(!name.startsWith('history-')&&table[label])for(const v of table[label])variants.add(v);
    }
@@ -136,7 +157,7 @@ function searchIndex(){
  }
  const resources=[...window.AtlasDex.flatMap(p=>[p.name,p.fruit]),...Object.values(window.KitchenData.foods),...window.KitchenData.recipes.map(r=>r.name)];
  for(const name of resources)if(terms[name])aliases[name]=terms[name];
- write('atlas-lookup.js','// Generated from local calendars, guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({events,shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
+ write('atlas-lookup.js','// Generated from local calendars, guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({events,eventTerms,shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
 }
 // Optional delivery encodes, keeping both master files untouched.
 if(process.argv.includes('--backgrounds')){

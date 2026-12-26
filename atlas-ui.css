@@ -7351,6 +7351,19 @@ body:has(#cal-dialog[open]){overflow:hidden}
  html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-regular{width:100%;justify-content:center;order:3}
 }
 
+/* In landscape, long translated headings can use up the whole sheet. Let
+   everything below the share/close controls use a single scroll area. */
+@media (max-height:440px){
+ #calendar #cal-dialog[open]{display:block;overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:54px}
+ #calendar .cal-dhead{display:contents}
+ #calendar .cal-dtop{position:sticky;top:0;z-index:2;background:#20356c;color:#fff;min-height:50px;padding:5px 68px 5px 16px}
+ #calendar #cal-close{top:4px;right:12px}
+ #calendar #cal-detail-title,#calendar #cal-time{background:#20356c;margin:0;padding:2px 16px}
+ #calendar #cal-time{padding-bottom:10px}
+ #calendar #cal-content{overflow:visible}
+}
+#calendar :is(.ca-date,#cal-view):focus-visible{outline:3px solid #3459d6;outline-offset:-2px;border-radius:8px}
+
 /* shop.css */
 /* Allow all eight tools to stay visible, including on compact screens. */
 @media(max-width:925px){
@@ -7420,6 +7433,8 @@ body:has(#cal-dialog[open]){overflow:hidden}
 #shop .over{--tone:#b6462e;--pale:#ffede6}
 #shop .sh-ratio,#shop .sh-values{justify-content:space-between;flex-wrap:wrap}
 #shop .sh-ratio>div{display:flex;gap:10px;align-items:center;color:var(--sh-muted);font-size:14px;font-weight:700}
+#shop :is(.sh-ratio,.sh-values,.sh-breakdown,#sh-result){overflow-wrap:anywhere}
+#shop .sh-ratio>div>span{flex-shrink:0}
 #shop .sh-ratio strong{font-size:32px;line-height:1.2;letter-spacing:-.035em;color:var(--tone);font-weight:900}
 #shop .sh-ratio b{color:var(--tone);background:var(--pale);padding:4px 9px;border-radius:9px;font-size:14px}
 #shop .sh-values{margin-top:10px;color:var(--sh-muted);font-weight:660;font-size:14px}
@@ -7550,22 +7565,24 @@ body:has(#cal-dialog[open]){overflow:hidden}
 }
 
 /* A page-only budget for a single copy of each offer. */
-#shop #sh-budget {
+#shop :is(#sh-budget,#sh-pt-budget) {
  display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;
  margin-top:12px;padding-top:11px;border-top:1px solid #e1e8f7;
  font-weight:680;color:#304e80;font-size:14px;
 }
-#shop #sh-budget[hidden],#shop #sh-budget-note[hidden]{display:none}
-#shop #sh-budget label {display:inline-flex;align-items:center;gap:8px}
-#shop #sh-diamonds {
+#shop :is(#sh-budget,#sh-pt-budget,#sh-budget-note,#sh-pt-note)[hidden]{display:none}
+#shop :is(#sh-budget,#sh-pt-budget) label {display:inline-flex;align-items:center;gap:8px}
+#shop :is(#sh-diamonds,#sh-points) {
  max-width:140px;width:100%;min-width:0;padding:7px 11px;min-height:42px;border:1px solid #cad8f4;
  background:white;font-size:16px;font-weight:650;color:#1c3666;border-radius:11px;
 }
-#shop #sh-within {appearance:auto;accent-color:#3259c8}
-#shop #sh-diamonds[aria-invalid=true] {border-color:#ba3a4e}
-#shop #sh-budget-note {font-size:13px;font-weight:520;color:#495f85;line-height:1.6;flex-basis:100%}
-#shop #sh-diamonds[aria-invalid=true]~#sh-budget-note {color:#a82e42}
-#shop #sh-budget .sh-toggle:has(:disabled) {color:#657796;cursor:default}
+#shop :is(#sh-within,#sh-pt-within) {appearance:auto;accent-color:#3259c8}
+#shop :is(#sh-diamonds,#sh-points)[aria-invalid=true] {border-color:#ba3a4e}
+#shop :is(#sh-budget-note,#sh-pt-note) {font-size:13px;font-weight:520;color:#495f85;line-height:1.6;flex-basis:100%}
+#shop :is(#sh-diamonds,#sh-points)[aria-invalid=true]~p {color:#a82e42}
+#shop :is(#sh-budget,#sh-pt-budget) .sh-toggle:has(:disabled) {color:#657796;cursor:default}
+#shop .sh-item.sh-budgeted {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-content:start;overflow-wrap:anywhere}
+#shop .sh-budgeted .sh-balance {grid-column:1/-1;margin-top:0}
 #shop .sh-balance {
  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;
  font-size:13px;font-weight:650;line-height:1.5;padding:7px 10px;margin-top:9px;
@@ -7574,9 +7591,15 @@ body:has(#cal-dialog[open]){overflow:hidden}
 #shop .sh-balance.sh-short{color:#b03145;background:#fff0f2}
 #shop .sh-balance b {font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:560px){
- #shop #sh-budget {display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 9px;font-size:13px}
- #shop #sh-diamonds {max-width:none}
- #shop #sh-budget :is(.sh-toggle,p){grid-column:1/-1}
+ #shop :is(#sh-budget,#sh-pt-budget) {display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 9px;font-size:13px}
+ #shop :is(#sh-diamonds,#sh-points) {max-width:none}
+ #shop :is(#sh-budget,#sh-pt-budget) :is(.sh-toggle,p){grid-column:1/-1}
+}
+@media(max-width:510px){
+ :is(:lang(en),:lang(ja),:lang(ko)) #shop .sh-toolbar select{grid-column:1/-1}
+}
+@media(max-width:380px){
+ #shop .sh-toolbar select{grid-column:1/-1}
 }
 
 /* research-panel.css */
@@ -10640,6 +10663,22 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
 .apick-review input{width:18px;height:18px;accent-color:#345ac5}
 @media(max-width:365px){.apick-foot{flex-direction:column-reverse;align-items:stretch}}
 
+/* Search windows use local civil time, including the 04:00 day boundary. */
+#site-search #search-period:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px;padding:8px 10px;border:1px solid #dbe5fb;border-radius:13px;background:#f4f8ff}
+#site-search #search-period :is(select,input){flex:1 1 135px;margin:0;min-width:0;width:100%;max-width:100%;height:40px;border:1px solid #c3d4f4;border-radius:9px;background:white;color:#223f80;padding:0 6px;font:750 15px/1.4 var(--serif);appearance:auto}
+#site-search #search-period :is(select,input):focus-visible{outline:2px solid #4465cf;outline-offset:1px}
+#site-search #search-period small{flex:2 1 175px;font-size:13px;line-height:1.4;color:#43597b}
+#site-search #search-results .search-live{color:#116453;font-weight:800}
+@media(max-width:540px){
+  #site-search #search-period :is(select,input){flex:1 1 120px;padding:0 3px;font-size:16px}
+  #site-search #search-period small{flex-basis:100%}
+}
+@media(max-height:560px){
+  #site-search[open]{max-height:calc(100dvh - 12px);overflow:auto}
+  #site-search #search-period:not([hidden]){gap:4px 8px;padding:5px}
+  #site-search #search-results{min-height:100px}
+}
+
 /* today.css */
 /* Camp overview */
 #today{--tc-ink:#162c57;--tc-link:#294eae;--tc-muted:#536989;--tc-hair:#d9e4f6;--tc-lift:0 3px 0 #dfe7f5,0 8px 25px #28438508;color:var(--tc-ink);font-size:15px;line-height:1.5;min-width:0}
@@ -10809,6 +10848,14 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
  #today .tc-heading h2{font-size:17px}
  #today .tc-start a:first-child{font-size:13px}
 }
+
+#today #tc-view{font-size:13px;color:#455e87;font-weight:800;margin-top:14px;padding-bottom:6px;border-bottom:1px solid #e1e8f6}
+#today #tc-events{margin:0;overflow-wrap:anywhere}
+#today #tc-events a>span{min-width:0}
+#today #tc-events em{display:table;font:700 13px/1.5 var(--serif);color:#116356;background:#e5f7ef;border-radius:7px;margin:6px 0;padding:3px 7px}
+#today #tc-events [data-phase=ending] small{color:#a63831;font-weight:800}
+#today #tc-events [data-phase=soon] small{color:#344fba}
+#today #tc-events [data-phase=past] b{color:#617393}
 
 /* ledger.css */
 /* Resource accounts live inside Shop, but have their own compact layout. */
