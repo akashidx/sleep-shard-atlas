@@ -360,7 +360,7 @@
   "使梦之碎片翻倍，": [
     " doubles Dream Shards, and ",
     "でゆめのかけらが2倍、",
-    "는 꿈의조각을 두 배로,"
+    "는 꿈의조각을 두 배로, "
   ],
   "使研究 EXP 翻倍。只有当天和所选岛屿适用时，才填写活动的碎片倍率。": [
     " doubles Research EXP. Set the event Shard multiplier only for eligible dates and islands.",
@@ -370,7 +370,7 @@
   "活动碎片倍率可与幸运熏香相乘": [
     " The event multiplier stacks with Luck Incense",
     "イベント倍率とこううんのおこうの倍率は掛け合わせます",
-    "이벤트 배율과 행운의향로 효과를 곱해요"
+    " 이벤트 배율과 행운의향로 효과를 곱해요"
   ],
   "合计与取整": [
     "Totals & rounding",
@@ -598,7 +598,7 @@
     "RaenonX 원본 보기 ↗"
   ],
   "段位及分段睡眠的只数门槛来自": [
-    "Rating and split-sleep visitor thresholds use the standard area data from ",
+    "Snorlax rank thresholds and split-sleep encounter counts follow",
     "評価と分割睡眠の出現数の条件は",
     "평가와 분할 수면의 출현 수 기준은"
   ],
@@ -608,7 +608,7 @@
     "포켓몬 슬립 계산기"
   ],
   "的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。": [
-    ". Visitor counts use Drowsy Power bands and exclude extra visitors from incense or a Good Camp Ticket. Data as of Dec 12, 2026.",
+    "for standard areas. Visitor counts use Drowsy Power bands and exclude extra visitors from incense or a Good Camp Ticket. Data as of Dec 12, 2026.",
     "の通常マップ設定を使用します。出現数はねむけパワーの区分から推定し、おこうやいいキャンプチケットの追加分は含みません。2026年12月12日時点のデータです。",
     "의 일반 맵 설정을 사용해요. 졸음 파워 구간별로 추정하며 향로나 좋은캠프티켓으로 추가된 포켓몬은 제외해요. 2026년 12월 12일 기준이에요."
   ],

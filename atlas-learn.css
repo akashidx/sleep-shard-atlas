@@ -14,7 +14,7 @@
 #learn :is(a,button,input) {font:inherit;color:inherit}
 #learn a {text-decoration:none}
 #learn button {background:transparent;border:0;cursor:pointer}
-#learn :is(a,button,input):focus-visible {outline:3px solid #5388e9;outline-offset:2px}
+#learn :is(a,button,input,select):focus-visible {outline:3px solid #5388e9;outline-offset:2px}
 #learn :is(a,button) {touch-action:manipulation}
 #learn svg {display:block;flex:none}
 #learn .lg-header {
@@ -115,14 +115,26 @@
 #learn .lg-body aside p {font-size:15px;color:#63491b}
 #learn .lg-body h3 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;color:#865108;margin-bottom:7px}
 #learn .lg-demo {background:#edf9f6;border:1px solid #bde9df}
-#learn .lg-demo h3 {color:#086e62}
+#learn .lg-demo h3 {color:#086e62;margin:0}
+#learn .lg-example-title {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:10px}
+#learn button[data-example-reset] {font-size:13px;font-weight:720;line-height:1.4;padding:6px 10px;background:white;border:1px solid #a3d8ce;color:#156b60;border-radius:9px;min-height:37px}
+#learn button[data-example-reset]:hover {background:#d7f4eb}
 #learn .lg-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;align-items:end}
-#learn .lg-form :is(div,label) {display:grid;gap:5px;font-size:14px;font-weight:800;color:#245b59}
+#learn .lg-form :is(div,label) {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:5px;font-size:14px;font-weight:800;color:#245b59}
 #learn .lg-form :is(input,output) {display:flex;align-items:center;min-width:0;width:100%;min-height:42px;font-size:16px;font-variant-numeric:tabular-nums}
 #learn .lg-form input {border:1px solid #9acec4;border-radius:9px;color:var(--lg-ink);padding:7px 10px;background:white}
+#learn .lg-form:has(select) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#learn .lg-form :is(input,select) {max-width:100%;scroll-margin-block:110px}
+#learn .lg-form select {width:100%;min-width:0;min-height:42px;appearance:auto;padding:7px;border:1px solid #9acec4;background:white;color:var(--lg-ink);font-size:16px;font-weight:660;border-radius:9px}
+#learn .lg-form input[aria-invalid=true] {border-color:#b4453d;background:#fff5f4}
 #learn .lg-form output {color:#05695c;font-size:18px;line-height:1.3}
 #learn .lg-form output.lg-invalid {color:#9c3530;font-size:13px}
 #learn .lg-demo small {display:block;color:#316760;margin-top:9px;line-height:1.55;font-size:13px}
+#learn .lg-body .lg-follow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:7px;margin-bottom:11px;padding:13px 0;border-block:1px solid #e0e7f4}
+#learn .lg-follow h3 {grid-column:1/-1;margin:0 0 2px;color:#354f76;font-size:14px}
+#learn .lg-follow a {display:flex;justify-content:space-between;align-items:center;gap:7px;min-height:44px;padding:8px 11px;color:var(--lg-action);background:#f2f6ff;font-size:14px;font-weight:720;line-height:1.45;border-radius:10px}
+#learn .lg-follow a:hover {background:#e7efff}
+#learn .lg-follow a svg {width:16px;height:16px}
 #learn .lg-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:20px 0 14px}
 #learn :is(.lg-actions a,.lg-mark,.lg-matches button) {
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -156,6 +168,7 @@
   #learn .lg-chapters {grid-template-columns:repeat(4,minmax(0,1fr))}
   #learn .lg-chapters a {min-height:44px}
   #learn .lg-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #learn .lg-form:has(select) {grid-template-columns:minmax(0,1fr)}
   #learn .lg-form :last-child:nth-child(3) {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
   #learn .lg-form :last-child:nth-child(3) output {width:auto}
 }

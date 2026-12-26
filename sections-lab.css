@@ -199,3 +199,52 @@
  #lab #box #lb-filters{margin-inline:2px;gap:4px 10px;font-size:13px}
  #lab #box #lb-filters :is(select,button){padding-inline:7px}
 }
+
+/* Keep name search, ordering and compound filters together as a single surface. */
+#lab #box #lb-controls{border-bottom:0;border-radius:var(--ap-radius) var(--ap-radius) 0 0;box-shadow:none}
+#lab #box #lb-filters{background:#fff;margin:0;padding:10px var(--lab-pad);border:1px solid var(--ap-line);border-radius:0 0 var(--ap-radius) var(--ap-radius);box-shadow:var(--ap-shadow)}
+#lab #box #lb-filters #lb-combine{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#563d9f;background:#f6f2ff;border-color:#dacff5;white-space:normal}
+#lb-combine:after{content:"";border-right:2px solid;border-bottom:2px solid;width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+#lb-combine[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+#lb-combine span:not(:empty)+span:not(:empty){border-radius:12px;background:#6241ad;color:#fff;min-width:21px;padding-inline:5px}
+#lb-refine,.lb-chips{flex-basis:100%;min-width:0}
+#box .lb-chips{display:flex;gap:6px;flex-wrap:wrap}
+#box .lb-chips:empty,#lb-combine span:empty{display:none}
+#lab #box #lb-filters .lb-chips button{display:flex;gap:7px;align-items:center;max-width:100%;color:#513596;background:#f3efff;border-color:#e1d7fa;border-radius:24px;white-space:normal;overflow-wrap:anywhere;min-height:34px}
+#lb-filters .lb-chips button span:last-child{font-size:18px;line-height:1}
+#lb-refine{padding:12px 0 4px;border-top:1px solid #e3eaf8}
+#lb-refine .lb-criteria,#lb-refine .lb-skill-choices{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#lab #box #lb-refine .lb-criteria label{display:grid;align-content:end;grid-template-columns:minmax(0,1fr);font-size:13px;overflow-wrap:anywhere}
+#lab #box #lb-refine .lb-criteria select{width:100%;min-width:0;font-size:14px;height:42px;text-overflow:ellipsis;color:#193768}
+#lb-refine .lb-criteria+div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin:17px 0 9px}
+#lb-refine .lb-criteria+div b{font-size:15px;color:#152e60}
+#lb-refine .lb-criteria+div span{font-size:13px}
+#lab #box #lb-refine .lb-skill-choices button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:42px;line-height:1.3;color:#344e7a;font-size:13px}
+#lab #box #lb-refine .lb-skill-choices button[aria-pressed=true]{background:#523793;border-color:#523793;color:white}
+#lab #box #lb-refine .lb-skill-choices button[aria-pressed=true]:before{content:"✓";padding-right:4px}
+#lb-filters :is(button,input,select){scroll-margin-block:var(--lab-top,135px) 110px}
+#lb-filters :is(button,input,select):focus-visible{outline:3px solid #376bcc;outline-offset:2px}
+@media(max-width:1080px){
+ #lb-refine .lb-criteria{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #lb-refine .lb-skill-choices{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ #lb-refine .lb-criteria,#lb-refine .lb-skill-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #lab #box #lb-filters :is(select,button){min-height:40px}
+ #lab #box #lb-filters{gap:7px 10px}
+ #lab #box #lb-filters #lb-role{max-width:100%}
+}
+
+#lab #box #lb-filters #lb-results{display:none}
+#lab #box #lb-refine .lb-criteria select{
+  appearance:none;padding-right:25px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' fill='none' stroke='%23566790' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center
+}
+@media(max-width:720px){
+ #lab #box #lb-filters #lb-results{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:44px;background:#523793;border-color:#523793;color:white}
+}
+@media(forced-colors:active){#lab #box #lb-refine .lb-criteria select{appearance:auto}}
+
+#lab #box #lb-controls .lb-row:has(#lb-build:not([hidden])){flex-wrap:wrap;gap:10px 15px}
+#lab #box #lb-build{color:#513894;border-color:#cec3f1;white-space:normal}
+#lab #box #lb-build:hover{background:#ede8ff}

@@ -1465,8 +1465,9 @@ async function buildBoxTeams(box,source,{goal='energy',food,period=A.periodView?
   compared:trials.length,verified:finalists.length};
 }
 A.buildBoxTeams=buildBoxTeams;
-function builder(){
- const source=team(),period=A.periodView.id,slot=A.slot,box=getAtlasHelpers(),entries=boxEntries(box),locks=new Set();
+function builder(subset){
+ const source=team(),period=A.periodView.id,slot=A.slot,box=getAtlasHelpers(),locks=new Set();
+ const entries=boxEntries(subset?box.filter(h=>subset.has(h.uid)):box);
  const title='盒子自动组队',goals=builderGoals(source,period),snap=JSON.stringify([box,source]);
  let goal='energy',food=M.keys[0],query='',limit=20,expanded=false;
  if(!entries.length){
@@ -1478,7 +1479,7 @@ function builder(){
  const online=entries.filter(h=>active.has(h.uid));
  const metrics={...buildGoals,food:KitchenData.foods[food]};
  const ordinal=new Map(entries.map((h,i)=>[h.uid,i+1]));
- const head=()=>`<div class="tb-head"><b>${A.periodView.label}</b><span>${esc(E.maps[source.env.map]?.name||'自选喜好')}</span>
+ const head=()=>`<div class="tb-head"><b>${A.periodView.label}</b>${subset?`<span><b>仅限筛选结果</b> ${entries.length} / ${box.length}</span>`:''}<span>${esc(E.maps[source.env.map]?.name||'自选喜好')}</span>
   <span>${period==='whistle'?'满活力 3 小时':A.inventoryModes[source.env.inventory]}</span>
   ${period==='whistle'?'':`<span>${goal==='meal'||A.periodView.cooked?'按料理排程':'按食材原料'}</span>`}</div>`;
  const note=()=>{
@@ -1505,7 +1506,7 @@ function builder(){
    <input type="search" id="te-lock-query" placeholder="搜索要锁定的伙伴" aria-label="搜索要锁定的伙伴" value="${esc(query)}">
    <div id="te-pool"></div>
    </details>
-   <p>${entries.length<5?'盒子不足五只，将预览未满员的队伍。':'锁定的伙伴一定入队，其他位置从整个盒子中挑选。'}</p>
+   <p>${subset?(entries.length<5?'筛选结果不足五只，将预览未满员的队伍。':'只在筛选结果中选择伙伴，锁定的伙伴一定入队。'):(entries.length<5?'盒子不足五只，将预览未满员的队伍。':'锁定的伙伴一定入队，其他位置从整个盒子中挑选。')}</p>
    <button type="button" class="tm-primary" id="te-build">预览推荐阵容</button>
    <small>先快速比较最多 252 套，再按完整模型复核前 12 套。</small>
   </div>`);
@@ -1610,7 +1611,7 @@ function builder(){
  }
  configure();
 }
-actions.builder=async()=>{
+async function openBuilder(subset){
  if(window.AtlasAccount?.reading){
   modal('盒子自动组队','<p role="status" id="te-wait">正在读取盒子…</p>');
   const node=by('wait');
@@ -1622,8 +1623,18 @@ actions.builder=async()=>{
   tm('content').querySelector('a').onclick=close;
   return;
  }
- builder();
-};
+ if(subset){
+   const available=new Set(getAtlasHelpers().map(h=>h.uid));
+   if(!subset.size||[...subset].some(id=>!available.has(id))){
+     modal('盒子自动组队','<p>盒子或队伍已更新，请重新试算。</p><a href="#box">我的盒子</a>');
+     tm('content').querySelector('a').onclick=close;
+     return;
+   }
+ }
+ builder(subset);
+}
+actions.builder=()=>openBuilder();
+A.buildSelection=openBuilder;
 function updateBoxChoices(){
  if(!tm('modal').open)return;
  if(by('choices')&&mode==='box')list();

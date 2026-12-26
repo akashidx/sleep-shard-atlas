@@ -11,8 +11,22 @@
   const locales = { 'zh-Hans': 'zh/', 'zh-Hant': 'zh/', en: 'en/', ja: '', ko: 'ko/' };
   const exercises = {
     power: [[120000, 0, 999999999], [85, 0, 100]],
+    pace: [[31492, 0, 999999999], [19492, 0, 999999999], [3, 1, 7]],
+    chance: [[20, 0, 100], [3, 1, 7]],
+    snack: [[2, 1, 99], [1, 1, 3, 'biscuit'], [3, 1, 3, 'appetite']],
+    stamina: [[100, 0, 150], [240, 0, 1440]],
+    recipe: [[1080, 1, 999999999], [748, 1, 999999999]],
     stock: [[8, 1, 999], [3, 1, 21], [9, 0, 99999]],
     ranking: [[144, 1, 99999999], [154700, 1, 99999999]]
+  };
+  // Keep worked examples editable across related questions and language
+  // changes without writing research, team, inventory or reading progress.
+  const practiceValues = new Map();
+  const follow = {
+    week: ['styles', 'power'], styles: ['encounters', 'style-plan'], 'style-plan': ['week', 'encounters'],
+    encounters: ['biscuits', 'power'], biscuits: ['shiny', 'friendship'],
+    energy: ['bag', 'team'], team: ['energy', 'stock'],
+    recipes: ['recipe-xp', 'stock'], 'recipe-xp': ['meal-plan', 'preview'], 'meal-plan': ['recipe-xp', 'supplies']
   };
 
   function sourceURL(key, lang) {
@@ -24,12 +38,22 @@
     const query = new URLSearchParams(hash.split('?')[1]);
     return byId.get(query.get('topic')) || topics[0];
   }
+  const isRate = (key, index) => key === 'chance' && index === 0;
+  const validStep = (key, index, value) => isRate(key, index)
+    ? Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
+    : Number.isInteger(value);
   function calculate(key, values) {
     const limits = exercises[key];
-    if (!limits || limits.length !== values.length ||
-        limits.some(([, min, max], i) => !Number.isInteger(values[i]) || values[i] < min || values[i] > max)) return null;
+    if (!Object.hasOwn(exercises, key) || !Array.isArray(values) || limits.length !== values.length ||
+        limits.some(([, min, max, choice], i) => !validStep(key, i, values[i]) || values[i] < min || values[i] > max ||
+          (choice && values[i] !== min && values[i] !== max))) return null;
     const [a, b, c] = values;
     if (key === 'power') return a * b;
+    if (key === 'pace') return Math.max(0, Math.ceil((a - b) / c));
+    if (key === 'chance') return b === 1 ? a : 100 * (1 - (1 - a / 100) ** b);
+    if (key === 'snack') return Math.max(0, a - b * c);
+    if (key === 'stamina') return Math.max(0, a - Math.floor(b / 10));
+    if (key === 'recipe') return Math.ceil(a / b);
     if (key === 'stock') return Math.max(0, a * b - c);
     return a <= b ? a * 100 / b : null;
   }
@@ -107,7 +131,7 @@
       const { id, section, tool } = item;
       const aliases = lang === 'zh-Hant' ? data.editions['zh-Hans'].content[id].join('') : '';
       const [title, ...rest] = copy.content[id];
-      const full = [title, ...rest, copy.categories[section], copy.tools[tool], aliases, id].join(' ');
+      const full = [title, ...rest, ...(copy.exercises[item.exercise] || []), copy.categories[section], copy.tools[tool], aliases, id].join(' ');
       return { item, title: norm(title), text: norm(full) };
     });
   }
@@ -246,21 +270,39 @@
     function exerciseHTML(key) {
       if (!key) return '';
       const labels = copy.exercises[key];
-      return '<div class="lg-demo"><h3>' + icon('math') + local('mini') + '</h3><div class="lg-form">' +
-        exercises[key].map(([value, min, max], i) => '<label>' + esc(labels[i]) +
-        '<input data-number type="number" inputmode="numeric" step="1" min="' + min + '" max="' + max + '" value="' + value + '"></label>').join('') +
+      return '<div class="lg-demo"><div class="lg-example-title"><h3>' + icon('math') + local('mini') +
+        '</h3><button type="button" data-example-reset>' + local('restoreExample') + '</button></div><div class="lg-form">' +
+        exercises[key].map(([initial, min, max, choice], i) => {
+          const value = practiceValues.get(key)?.[i] ?? String(initial);
+          const control = choice ? '<select data-number>' + [min, max].map(n => '<option value="' + n + '"' +
+            (value === String(n) ? ' selected' : '') + '>' + esc(copy.choices[choice][n]) + '</option>').join('') + '</select>'
+            : '<input data-number type="number" ' + (isRate(key, i) ? 'inputmode="decimal" step="0.01"' : 'inputmode="numeric" step="1"') +
+              ' min="' + min + '" max="' + max + '" value="' + esc(value) + '">';
+          return '<label>' + esc(labels[i]) + control + '</label>';
+        }).join('') +
         '<div><span>' + esc(labels.at(-2)) + '</span><output aria-live="polite"></output></div></div>' +
         '<small>' + esc(labels.at(-1)) + '</small></div>';
     }
     function compute() {
       const key = selected.exercise;
       if (!key) return;
-      const values = [...article.querySelectorAll('[data-number]')].map(node => node.valueAsNumber);
+      const controls = [...article.querySelectorAll('[data-number]')];
+      const values = controls.map((node, i) => {
+        const value = node.tagName === 'SELECT' ? Number(node.value) : node.valueAsNumber;
+        node.setAttribute('aria-invalid', String(!validStep(key, i, value) || !node.validity.valid));
+        return value;
+      });
+      practiceValues.set(key, controls.map(node => node.value));
       const result = calculate(key, values);
       const out = get('.lg-demo output');
       out.classList.toggle('lg-invalid', result == null);
       const number = formatter.format(result);
-      out.textContent = result == null ? copy.invalid : key === 'ranking'
+      const bad = controls.find(node => node.getAttribute('aria-invalid') === 'true');
+      out.textContent = result == null ? isRate(key, controls.indexOf(bad)) ? copy.rateHint : copy.invalid + (bad ? ' · ' + bad.min + '–' + bad.max : '')
+        : key === 'snack' && !result ? '0 · ' + copy.enough
+        : key === 'chance'
+        ? (values[0] < 100 && result > 99.99 ? '>' + formatter.format(99.99) : number) + '%'
+        : key === 'ranking'
         ? copy.top.replace('{n}', result < 0.01 ? '<' + formatter.format(0.01) : number)
         : number;
     }
@@ -285,6 +327,9 @@
         exerciseHTML(exercise) +
         '<div class="lg-actions"><a href="#' + tool + '">' + local('open') + ' ' + esc(copy.tools[tool]) + icon('next') +
         '</a><button type="button" class="lg-mark"></button></div>' +
+        (follow[id] ? '<nav class="lg-follow" aria-label="' + local('follow') + '"><h3>' + local('follow') + '</h3>' +
+          follow[id].map(key => '<a data-topic href="' + href(byId.get(key)) + '">' + esc(copy.content[key][0]) +
+            icon('next') + '</a>').join('') + '</nav>' : '') +
         '<div class="lg-sources"><span>' + local('sources') + '</span>' +
         refs.map(key => '<a target="_blank" rel="noopener noreferrer" href="' + esc(sourceURL(key, lang)) + '">' +
           esc(copy.refs[data.sources[key].kind]) + icon('out') + '</a>').join('') + '</div></div>' +
@@ -354,6 +399,11 @@
         return;
       }
       if (event.target.closest('[data-clear]')) { reset(); search.focus(); return; }
+      if (event.target.closest('[data-example-reset]') && selected.exercise) {
+        article.querySelectorAll('[data-number]').forEach((node, i) => { node.value = exercises[selected.exercise][i][0]; });
+        compute();
+        return;
+      }
       if (event.target.closest('.lg-mark')) {
         const id = selected.id;
         if (!read.delete(id)) read.add(id);
@@ -420,7 +470,7 @@
     rating: 'ranking nature subskills roles skills energy special', strength: 'ranking roles berries skills ingredients',
     team: 'team build-team energy roles camp stock skills', box: 'site-box transfer build-team invest-plan subskills ranking roles ribbon',
     calendar: 'events missions achievements week friends', shop: 'shop supplies biscuits shards missions',
-    dex: 'evolution branch shiny special friendship skills types ingredients', kitchen: 'stock meals meal-plan recipes ingredients pot preview',
+    dex: 'evolution branch shiny special friendship skills types ingredients', kitchen: 'stock meals meal-plan recipes recipe-xp ingredients pot preview',
     experience: 'experience batch-plan invest-plan ledger-plan boost-plan shards evolution nap', 'xp-plan-panel': 'experience sleep bedtime nap boost-plan shards'
   };
   function example(tool) {

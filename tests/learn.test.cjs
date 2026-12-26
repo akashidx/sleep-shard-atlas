@@ -33,7 +33,7 @@ test('guide loads independently and picks up lazy language scripts', () => {
 
 test('chapters and translations cover every deep link, tool and exercise', () => {
   const page = read('index.html');
-  assert.ok(articles.length >= 55);
+  assert.ok(articles.length >= 56);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(api.topicFromHash('#learn?topic=missing').id, 'start');
   assert.equal(api.topicFromHash('#learn?topic=constructor').id, 'start');
@@ -48,7 +48,7 @@ test('chapters and translations cover every deep link, tool and exercise', () =>
       assert.ok(copy.tools[tool], lang + ' ' + tool);
       const detailPage = {
         'xp-budget': 'experience', 'xp-q-mix': 'experience', 'xi-load': 'experience',
-        'sb-goals': 'styles', 'meal-journal': 'kitchen', 'tm-builder': 'team'
+        'sb-goals': 'styles', 'meal-journal': 'kitchen', 'recipe-level': 'kitchen', 'tm-builder': 'team'
       }[tool];
       if (detailPage) {
         assert.ok(page.includes("'" + tool + "':['" + detailPage + "'"), 'missing detail route ' + tool);
@@ -57,7 +57,7 @@ test('chapters and translations cover every deep link, tool and exercise', () =>
       } else {
         assert.ok(page.includes('href="#' + tool + '"'), 'missing tool route ' + tool);
       }
-      if (exercise) assert.equal(copy.exercises[exercise].length, exercise === 'stock' ? 5 : 4);
+      if (exercise) assert.equal(copy.exercises[exercise].length, ['stock','pace','snack'].includes(exercise) ? 5 : 4);
       assert.ok(references.length);
       for (const key of references) {
         assert.ok(copy.refs[sources[key].kind]);
@@ -177,6 +177,69 @@ test('starter examples agree with recipe data, the calculator and the rules for 
     assert.equal(api.calculate('power', [120000, 85]), 10200000);
     expectNumbers('power', [120000, 85, 10200000]);
     expectNumbers('stock', [8, 3, 9, api.calculate('stock', [8, 3, 9])]);
+  }
+});
+
+test('first-week example links an actual island rank to its sleep style and the next dish level', () => {
+  const sandbox = { window: {} };
+  load('style-data.js');
+  runInNewContext(read('kitchen-data.js'), sandbox);
+  const { islands, styles } = context.window.AtlasStyles;
+  const great = islands[1].levels.find(([name]) => name === '超级2');
+  assert.equal(great[1], 31492);
+  const style = great[2].map(i => styles[i]).find(([species, , stars]) => species === 25 && stars === 2);
+  assert.ok(style);
+  assert.ok(editions['zh-Hans'].content.styles[3].includes(style[1]));
+  const dish = sandbox.window.KitchenData.recipes.find(r => r.id === 1001);
+  const levels = require('../recipe-level.js').forecast(dish, { level: 1, target: 2 });
+  const meals = api.calculate('recipe', [levels.end.min, levels.start.strength]);
+  assert.equal(meals, levels.end.most);
+  assert.equal(meals, 2);
+  const linked = Object.fromEntries(articles.map(([id, tool]) => [id, tool]));
+  assert.equal(linked['recipe-xp'], 'recipe-level');
+  assert.equal(linked.biscuits, 'friendship');
+  for (const lang of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko']) {
+    const copy = api.edition(lang);
+    for (const label of ['follow', 'restoreExample', 'enough', 'rateHint']) assert.ok(copy[label]?.trim(), lang + ' ' + label);
+    for (const selector of ['appetite', 'biscuit']) {
+      for (const value of [1, 3]) assert.ok(copy.choices[selector][value]?.trim(), lang);
+    }
+    const assertValues = (id, expected) => {
+      const numbers = copy.content[id].join(' ').replaceAll(',', '').match(/\d+/g).map(Number);
+      for (const value of expected) assert.ok(numbers.includes(value), lang + ' ' + id + ' ' + value);
+    };
+    assertValues('styles', [great[1], 2]);
+    assertValues('week', [great[1], 19492, 3, api.calculate('pace', [great[1], 19492, 3])]);
+    assertValues('energy', [100, 10, 240, api.calculate('stamina', [100, 240])]);
+    assertValues('recipe-xp', [70, levels.start.strength, levels.end.strength, levels.end.min,
+      levels.end.min - levels.start.strength, meals * levels.start.strength - levels.end.min]);
+    assert.ok(api.results(api.indexFor(copy, lang), copy.exercises.recipe[2]).some(row => row.id === 'recipe-xp'));
+  }
+});
+
+test('practice exercises distinguish targets, independent nights, first biscuits, energy and EXP', () => {
+  const calc = api.calculate;
+  assert.equal(calc('pace', [8, 3, 2]), 3);
+  assert.equal(calc('pace', [3, 9, 7]), 0);
+  assert.equal(calc('pace', [3, 3, 1]), 0);
+  assert.ok(Math.abs(calc('chance', [20, 3]) - 48.8) < 1e-10);
+  assert.equal(calc('chance', [0, 7]), 0);
+  assert.equal(calc('chance', [100, 1]), 100);
+  assert.equal(calc('chance', [.05, 1]), .05);
+  assert.equal(calc('snack', [2, 1, 3]), 0);
+  assert.equal(calc('snack', [2, 1, 1]), 1);
+  assert.equal(calc('snack', [10, 3, 3]), 1);
+  assert.equal(calc('stamina', [100, 9]), 100);
+  assert.equal(calc('stamina', [100, 10]), 99);
+  assert.equal(calc('stamina', [150, 120]), 138);
+  assert.equal(calc('stamina', [2, 999]), 0);
+  assert.equal(calc('recipe', [332, 748]), 1);
+  assert.equal(calc('recipe', [748, 748]), 1);
+  assert.equal(calc('recipe', [749, 748]), 2);
+  for (const [name, input] of [['constructor', []], ['chance', [101, 2]], ['chance', [.001, 1]],
+    ['chance', [1, 1.2]], ['chance', [50, 8]], ['snack', [1, 2, 3]], ['snack', [4, 3, 2]],
+    ['stamina', [151, 3]], ['pace', [1000, 0, 0]], ['recipe', [0, 0]], ['power', null]]) {
+    assert.equal(calc(name, input), null);
   }
 });
 

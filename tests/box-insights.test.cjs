@@ -78,3 +78,35 @@ test('全图鉴各类型和各级食材来源与当前数据一致，不误把�
   }
  }
 });
+
+const {fits}=require(path.join(base,'lab.js'));
+function matches(row,opt){
+ return fits(dex.get(row.id),row.config,{required:[],unlocked:true,...opt});
+}
+test('复合筛选要求各项同时匹配，食材与副技能按生效等级分别判定',()=>{
+ const skills=['fruitS','speedM','ingS','helperBonus','ingM'];
+ for(const level of [1,10,25,29,30,50,59,60,69,70,80]){
+   const row=build('149',level,{slots:[0,0,1],nature:'Brave',subskills:skills});
+   const before=JSON.stringify(row);
+   const opt={pattern:'AAB',berry:'龙',food:'16',boost:'H',required:['fruitS','helperBonus']};
+   assert.equal(matches(row,opt),level>=70);
+   assert.equal(matches(row,{...opt,required:['speedM']}),level>=60);
+   assert.equal(matches(row,{...opt,unlocked:false}),true);
+   assert.equal(matches(row,{...opt,unlocked:false,required:['invM']}),false);
+   assert.equal(matches(row,{pattern:'ABA'}),false);
+   assert.equal(matches(row,{boost:'neutral'}),false);
+   assert.equal(matches(row,{berry:'水'}),false);
+   assert.equal(matches(row,{band:'30-59'}),level>=30&&level<60);
+   assert.equal(JSON.stringify(row),before);
+ }
+});
+test('食材组合按食材种类分组，性格按实际生效的修正匹配',()=>{
+ const row=build('149',30,{slots:[0,0,2],nature:'Hardy'});
+ assert.equal(matches(row,{pattern:'AAC',boost:'neutral'}),true);
+ assert.equal(matches(row,{pattern:'AAB',boost:'neutral'}),false);
+ assert.equal(matches(row,{food:'10'}),false);
+ assert.equal(matches(row,{food:'10',unlocked:false}),true);
+ assert.equal(matches(row,{food:'6'}),true);
+ assert.equal(matches(build('149',20,{slots:[0,1,0]}),{pattern:'ABA'}),true);
+ assert.equal(matches(build('149',20,{slots:[0,1,2]}),{pattern:'ABC'}),true);
+});

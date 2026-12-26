@@ -420,8 +420,31 @@
    }
    return rows.sort((a,b)=>a.level-b.level);
  }
+ const boostByNature=new Map(engine.natures.map(n=>[n.id,n.up||'neutral']));
+ function fits(p,c,filters){
+   const {berry,food,boost,band,pattern,unlocked,required}=filters;
+   if(berry&&p.type!==berry||boost&&boostByNature.get(c.nature)!==boost)return false;
+   if(band){
+     const [low,high]=band.split('-').map(Number);
+     if(c.level<low||c.level>high)return false;
+   }
+   if(food){
+     const first=ingredients(p,c).get(Number(food));
+     if(first==null||unlocked&&first>c.level)return false;
+   }
+   if(pattern){
+     // The rating page assigns letters across all possible foods. In
+     // particular the unused second option must not turn AAC into AAB.
+     const kinds=engine.foodLevels.map((lv,i)=>p.ingredients[lv]?.[c.slots[i]]?.[0]);
+     if(kinds.includes(undefined))return false;
+     const letters=[...new Set(engine.foodLevels.flatMap(lv=>(p.ingredients[lv]||[]).map(x=>x[0])))];
+     const code=kinds.map(k=>String.fromCharCode(65+letters.indexOf(k))).join('');
+     if(code!==pattern)return false;
+   }
+   return required.every(id=>c.subskills.some((skill,i)=>id===skill&&(!unlocked||engine.levels[i]<=c.level)));
+ }
  if(typeof document==='undefined'&&typeof module!=='undefined'){
-   module.exports={traits,analyzeBox,sources};return;
+   module.exports={traits,analyzeBox,sources,fits};return;
  }
  const nav=[...$('lab-nav').querySelectorAll('a')];
  const rerun=()=>{};
@@ -628,6 +651,78 @@
  const berryOrder=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
  const berryNames=new Map(AtlasDex.map(p=>[p.type,p.fruit]));
  const foods=window.KitchenData.foods;
+ const refine=make('div',null,'lb-refine'),more=make('div'),criteria=make('div'),choices=make('div');
+ const required=new Set(),fields={};
+ refine.id='lb-refine';refine.hidden=true;
+ const toggle=action(null,()=>{
+   refine.hidden=!refine.hidden;
+   toggle.setAttribute('aria-expanded',String(!refine.hidden));
+ });
+ const counter=make('span');
+ toggle.append(make('span','组合筛选'),counter);
+ toggle.id='lb-combine';toggle.setAttribute('aria-controls',refine.id);toggle.setAttribute('aria-expanded','false');
+ el('matched').before(toggle);el('matched').setAttribute('role','status');
+ const chips=make('div',null,'lb-chips');
+ el('filters').append(chips,refine);
+ function updateFilters(){limit=24;render()}
+ function field(id,label,list){
+   const entry=make('label'),control=make('select');
+   control.id='lb-by-'+id;control.onchange=updateFilters;
+   for(const [key,text] of list){
+     const option=make('option',text);option.value=key;option.dataset.source=text;control.append(option);
+   }
+   entry.append(make('span',label),control);fields[id]=control;
+   criteria.append(entry);
+ }
+ field('band','等级范围',[['','不限等级'],...['1-9','10-24','25-29','30-49','50-59','60-69','70-79','80-100'].map(b=>[b,'Lv.'+b.replace('-','–')])]);
+ field('berry','采集树果',[['','不限树果'],...berryNames]);
+ field('food','采集食材',[['','不限食材'],...Object.entries(foods)]);
+ field('boost','性格加成',[['','不限性格'],['H','帮忙速度'],['F','食材发现率'],['S','技能概率'],['V','活力回复'],['E','经验获取'],['neutral','无修正']]);
+ field('pattern','三槽组合',[['','不限组合'],...['AAA','AAB','AAC','ABA','ABB','ABC'].map(k=>[k,k])]);
+ field('scope','食材与副技能',[['active','仅已解锁'],['all','含未解锁']]);
+ criteria.className='lb-criteria';choices.className='lb-skill-choices';
+ choices.setAttribute('role','group');choices.setAttribute('aria-label','副技能');
+ const buttons=new Map();
+ for(const {id,name} of engine.subskills){
+   if(!id)continue;
+   const pick=action(name,()=>{
+     if(!required.delete(id))required.add(id);
+     updateFilters();
+   });
+   pick.dataset.skill=id;buttons.set(id,pick);choices.append(pick);
+ }
+ more.append(make('b','同时具备以下副技能'),make('span','三槽组合始终按全部食材槽判断。'));
+ const done=action(null,()=>{
+   toggle.click();jump(toggle);
+ });
+ done.id='lb-results';done.append(make('span','查看筛选结果'),make('b'));
+ refine.append(criteria,more,choices,done);
+ function clearCriteria(){
+   required.clear();for(const select of Object.values(fields))select.selectedIndex=0;
+ }
+ function readCriteria(){
+   const selection={required:[...required],unlocked:fields.scope.value==='active'};
+   const tokens=[];
+   for(const [key,select] of Object.entries(fields)){
+     if(key!=='scope')selection[key]=select.value;
+     if(select.selectedIndex>0)tokens.push([select.selectedOptions[0].dataset.source,()=>{select.selectedIndex=0}]);
+   }
+   for(const [id,button] of buttons)button.setAttribute('aria-pressed',String(required.has(id)));
+   for(const id of required)tokens.push([skills.get(id),()=>required.delete(id)]);
+   counter.textContent=tokens.length?String(tokens.length):'';
+   chips.replaceChildren();
+   for(const [name,remove] of tokens){
+     const chip=action(null,()=>{
+       remove();updateFilters();
+       (chips.querySelector('button')||toggle).focus({preventScroll:true});
+     });
+     chip.append(make('span',name));
+     const mark=make('span','×');mark.setAttribute('aria-hidden','true');
+     chip.append(mark);chip.setAttribute('aria-label','移除筛选'+' · '+name);
+     chips.append(chip);
+   }
+   return tokens.length?selection:null;
+ }
  const views={overview:'练度与专长',berry:'树果覆盖',food:'食材覆盖',tags:'自动标签'};
  let analysisOpen=false,analysisView='overview',facet=null,island='',gaps=false;
  function jump(node){
@@ -796,7 +891,7 @@
      if(c.level<lv)cell.className='lb-locked';
      cell.append(picture(AtlasArt.food[id]),make('small','Lv.'+lv),make('b','×'+n));
      cell.title=foods[id];
-     if(facet.key==='later:'+id||facet.key==='food:'+id)cell.classList.add('lb-selected-slot');
+     if(facet?.key==='later:'+id||facet?.key==='food:'+id||fields.food.value===String(id))cell.classList.add('lb-selected-slot');
      note.append(cell);
    });
    return note;
@@ -831,20 +926,34 @@
      }
    }));
    article.append(header);
-   if(facet&&(analysisView==='food'||['tag:mono','tag:next','tag:near'].includes(facet.key)))article.append(slotNote(p,c));
+   if(fields.food.value||fields.pattern.value||facet&&(analysisView==='food'||['tag:mono','tag:next','tag:near'].includes(facet.key)))article.append(slotNote(p,c));
    article.append(desc,detail,row);return article;
  }
  let boxDirty=true,renderStamp=0;
  const giveTime=()=>window.scheduler?.yield?.()||new Promise(resolve=>setTimeout(resolve,0));
  function resetFilters(){
    facet=null;analysisOpen=false;analysisView='overview';island='';gaps=false;panel.replaceChildren();
-   limit=24;el('query').value='';el('role').value='';el('shiny').checked=false;
+   clearCriteria();limit=24;el('query').value='';el('role').value='';el('shiny').checked=false;
  }
  const refreshBox=new MutationObserver(()=>{
    if(boxDirty&&!$('box').closest('[hidden]')) render();
  });
  for(const panel of [$('box'),$('lab')])refreshBox.observe(panel,{attributes:true,attributeFilter:['hidden']});
  let rankSelection=null;
+ const buildSelection=action('用筛选结果组队',()=>{
+   if(!rankSelection)return;
+   const selected=rankSelection;
+   window.AtlasBoot.run('squads',()=>{
+     if($('box').closest('[hidden]')||selected!==rankSelection)return;
+     $('lab-nav').querySelector('a[href="#team"]').click();
+     // Team calculations start when the panel becomes visible.
+     requestAnimationFrame(()=>{
+       if(!$('team').closest('[hidden]')&&rankSelection===selected)window.TeamUI.buildSelection(new Set(selected));
+     });
+   });
+ });
+ buildSelection.id='lb-build';buildSelection.hidden=true;
+ el('rank').before(buildSelection);
  async function render(){
    const stamp=++renderStamp;
    const status=el('progress'),progress=status.querySelector('progress');
@@ -858,17 +967,19 @@
    const q=el('query').value.trim().normalize('NFKC').toLowerCase(),order=el('order').value;
    const role=el('role').value,shiny=el('shiny').checked;
    if(!items.length)facet=null;
-   el('reset-filters').hidden=!q&&!role&&!shiny&&!facet;
+   const extra=readCriteria();
+   el('reset-filters').hidden=!q&&!role&&!shiny&&!facet&&!extra;
    const matches=items.filter(t=>{
      const p=mons.get(t.id);
-     if((role&&role!==p.specialty)||(shiny&&!t.config.shiny))return false;
+     if((role&&role!==p.specialty)||(shiny&&!t.config.shiny)||extra&&!fits(p,t.config,extra))return false;
      if(!q)return true;
      const fields=[p.name,p.skill,names.get(t.config.nature),...t.config.subskills.filter(Boolean).map(id=>skills.get(id))].filter(Boolean);
      return [t.name,p.english,p.traditional,p.number,...fields,...fields.map(n=>window.AtlasLocale?.t(n))].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(q));
    });
-   const shown=analyzeSelection(matches,!!(q||role||shiny));
-   el('matched').textContent=shown.length+' / '+items.length;
+   const shown=analyzeSelection(matches,!!(q||role||shiny||extra));
+   done.lastElementChild.textContent=el('matched').textContent=shown.length+' / '+items.length;
    rankSelection=shown.length<items.length ? shown.map(h=>h.uid) : null;
+   buildSelection.hidden=!rankSelection?.length;
    el('rank').hidden=!shown.length;
    el('rank').textContent=rankSelection?'给筛选结果排行 ↑':'给盒中伙伴排行 ↑';
    el('more').hidden=true;
@@ -1562,7 +1673,7 @@ window.AtlasGradeGlyphs.script={
     }
   }
   add([
-    ['眠岛手记','眠島手記','Sleep Atlas','ねむりの島手帳','수면섬 수첩'],
+    ['眠岛手记','眠島手記','Sleep Atlas','ねむり島手帖','수면섬 수첩'],
     ['每日','每日','Daily','1日','하루'],
     ['每周','每週','Weekly','1週間','일주일'],
     ['单日','單日','Day','1日','하루'],

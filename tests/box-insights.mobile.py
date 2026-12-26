@@ -82,6 +82,22 @@ def check(browser, width):
     page.select_option("#lb-role", index=1)
     panel.locator("button[data-view=overview]").tap()
     assert panel.locator(".lb-insights b").first.inner_text() == page.locator("#lb-matched").inner_text().split()[0]
+    page.tap("#lb-reset-filters")
+    page.tap("#lb-combine")
+    page.select_option("#lb-by-band", "80-100")
+    page.tap('#lb-refine [data-skill="helperBonus"]')
+    page.tap('#lb-refine [data-skill="fruitS"]')
+    assert page.locator("#lb-matched").inner_text() == "6 / 36"
+    page.tap("#lb-results")
+    page.tap("#lb-build")
+    page.wait_for_selector("#te-build")
+    assert "6 / 36" in page.locator("#te-basis").inner_text()
+    page.tap("#te-lock-panel summary")
+    assert page.locator("#te-pool [data-lock]").count() == 6
+    page.tap("#te-build")
+    page.wait_for_selector("#te-results .tb-roster")
+    assert page.locator("#te-results .tb-roster").first.locator("img").count() == 5
+    assert "Private" not in page.locator("#te-results").inner_text()
     assert json.loads(page.evaluate("key=>localStorage.getItem(key)", KEY)) == fixture
     assert not errors and not writes, (errors, writes)
     page.context.close()

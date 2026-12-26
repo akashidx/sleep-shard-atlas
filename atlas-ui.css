@@ -9609,6 +9609,55 @@ body:has(#scan-dialog[open]){overflow:hidden}
  #lab #box #lb-filters :is(select,button){padding-inline:7px}
 }
 
+/* Keep name search, ordering and compound filters together as a single surface. */
+#lab #box #lb-controls{border-bottom:0;border-radius:var(--ap-radius) var(--ap-radius) 0 0;box-shadow:none}
+#lab #box #lb-filters{background:#fff;margin:0;padding:10px var(--lab-pad);border:1px solid var(--ap-line);border-radius:0 0 var(--ap-radius) var(--ap-radius);box-shadow:var(--ap-shadow)}
+#lab #box #lb-filters #lb-combine{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#563d9f;background:#f6f2ff;border-color:#dacff5;white-space:normal}
+#lb-combine:after{content:"";border-right:2px solid;border-bottom:2px solid;width:6px;height:6px;transform:translateY(-2px) rotate(45deg)}
+#lb-combine[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+#lb-combine span:not(:empty)+span:not(:empty){border-radius:12px;background:#6241ad;color:#fff;min-width:21px;padding-inline:5px}
+#lb-refine,.lb-chips{flex-basis:100%;min-width:0}
+#box .lb-chips{display:flex;gap:6px;flex-wrap:wrap}
+#box .lb-chips:empty,#lb-combine span:empty{display:none}
+#lab #box #lb-filters .lb-chips button{display:flex;gap:7px;align-items:center;max-width:100%;color:#513596;background:#f3efff;border-color:#e1d7fa;border-radius:24px;white-space:normal;overflow-wrap:anywhere;min-height:34px}
+#lb-filters .lb-chips button span:last-child{font-size:18px;line-height:1}
+#lb-refine{padding:12px 0 4px;border-top:1px solid #e3eaf8}
+#lb-refine .lb-criteria,#lb-refine .lb-skill-choices{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#lab #box #lb-refine .lb-criteria label{display:grid;align-content:end;grid-template-columns:minmax(0,1fr);font-size:13px;overflow-wrap:anywhere}
+#lab #box #lb-refine .lb-criteria select{width:100%;min-width:0;font-size:14px;height:42px;text-overflow:ellipsis;color:#193768}
+#lb-refine .lb-criteria+div{display:flex;align-items:baseline;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin:17px 0 9px}
+#lb-refine .lb-criteria+div b{font-size:15px;color:#152e60}
+#lb-refine .lb-criteria+div span{font-size:13px}
+#lab #box #lb-refine .lb-skill-choices button{white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:42px;line-height:1.3;color:#344e7a;font-size:13px}
+#lab #box #lb-refine .lb-skill-choices button[aria-pressed=true]{background:#523793;border-color:#523793;color:white}
+#lab #box #lb-refine .lb-skill-choices button[aria-pressed=true]:before{content:"✓";padding-right:4px}
+#lb-filters :is(button,input,select){scroll-margin-block:var(--lab-top,135px) 110px}
+#lb-filters :is(button,input,select):focus-visible{outline:3px solid #376bcc;outline-offset:2px}
+@media(max-width:1080px){
+ #lb-refine .lb-criteria{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #lb-refine .lb-skill-choices{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ #lb-refine .lb-criteria,#lb-refine .lb-skill-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #lab #box #lb-filters :is(select,button){min-height:40px}
+ #lab #box #lb-filters{gap:7px 10px}
+ #lab #box #lb-filters #lb-role{max-width:100%}
+}
+
+#lab #box #lb-filters #lb-results{display:none}
+#lab #box #lb-refine .lb-criteria select{
+  appearance:none;padding-right:25px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' fill='none' stroke='%23566790' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center
+}
+@media(max-width:720px){
+ #lab #box #lb-filters #lb-results{margin-top:12px;display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:44px;background:#523793;border-color:#523793;color:white}
+}
+@media(forced-colors:active){#lab #box #lb-refine .lb-criteria select{appearance:auto}}
+
+#lab #box #lb-controls .lb-row:has(#lb-build:not([hidden])){flex-wrap:wrap;gap:10px 15px}
+#lab #box #lb-build{color:#513894;border-color:#cec3f1;white-space:normal}
+#lab #box #lb-build:hover{background:#ede8ff}
+
 /* sections-tools.css */
 /* Cooking and training share the rating page's visual hierarchy.
    Recipe cards keep the full width of the results column on small screens. */
@@ -9847,7 +9896,7 @@ body:has(#scan-dialog[open]){overflow:hidden}
 #learn :is(a,button,input) {font:inherit;color:inherit}
 #learn a {text-decoration:none}
 #learn button {background:transparent;border:0;cursor:pointer}
-#learn :is(a,button,input):focus-visible {outline:3px solid #5388e9;outline-offset:2px}
+#learn :is(a,button,input,select):focus-visible {outline:3px solid #5388e9;outline-offset:2px}
 #learn :is(a,button) {touch-action:manipulation}
 #learn svg {display:block;flex:none}
 #learn .lg-header {
@@ -9948,14 +9997,26 @@ body:has(#scan-dialog[open]){overflow:hidden}
 #learn .lg-body aside p {font-size:15px;color:#63491b}
 #learn .lg-body h3 {display:flex;align-items:center;gap:8px;font-size:16px;font-weight:900;color:#865108;margin-bottom:7px}
 #learn .lg-demo {background:#edf9f6;border:1px solid #bde9df}
-#learn .lg-demo h3 {color:#086e62}
+#learn .lg-demo h3 {color:#086e62;margin:0}
+#learn .lg-example-title {display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-bottom:10px}
+#learn button[data-example-reset] {font-size:13px;font-weight:720;line-height:1.4;padding:6px 10px;background:white;border:1px solid #a3d8ce;color:#156b60;border-radius:9px;min-height:37px}
+#learn button[data-example-reset]:hover {background:#d7f4eb}
 #learn .lg-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;align-items:end}
-#learn .lg-form :is(div,label) {display:grid;gap:5px;font-size:14px;font-weight:800;color:#245b59}
+#learn .lg-form :is(div,label) {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:5px;font-size:14px;font-weight:800;color:#245b59}
 #learn .lg-form :is(input,output) {display:flex;align-items:center;min-width:0;width:100%;min-height:42px;font-size:16px;font-variant-numeric:tabular-nums}
 #learn .lg-form input {border:1px solid #9acec4;border-radius:9px;color:var(--lg-ink);padding:7px 10px;background:white}
+#learn .lg-form:has(select) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#learn .lg-form :is(input,select) {max-width:100%;scroll-margin-block:110px}
+#learn .lg-form select {width:100%;min-width:0;min-height:42px;appearance:auto;padding:7px;border:1px solid #9acec4;background:white;color:var(--lg-ink);font-size:16px;font-weight:660;border-radius:9px}
+#learn .lg-form input[aria-invalid=true] {border-color:#b4453d;background:#fff5f4}
 #learn .lg-form output {color:#05695c;font-size:18px;line-height:1.3}
 #learn .lg-form output.lg-invalid {color:#9c3530;font-size:13px}
 #learn .lg-demo small {display:block;color:#316760;margin-top:9px;line-height:1.55;font-size:13px}
+#learn .lg-body .lg-follow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:7px;margin-bottom:11px;padding:13px 0;border-block:1px solid #e0e7f4}
+#learn .lg-follow h3 {grid-column:1/-1;margin:0 0 2px;color:#354f76;font-size:14px}
+#learn .lg-follow a {display:flex;justify-content:space-between;align-items:center;gap:7px;min-height:44px;padding:8px 11px;color:var(--lg-action);background:#f2f6ff;font-size:14px;font-weight:720;line-height:1.45;border-radius:10px}
+#learn .lg-follow a:hover {background:#e7efff}
+#learn .lg-follow a svg {width:16px;height:16px}
 #learn .lg-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:20px 0 14px}
 #learn :is(.lg-actions a,.lg-mark,.lg-matches button) {
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -9989,6 +10050,7 @@ body:has(#scan-dialog[open]){overflow:hidden}
   #learn .lg-chapters {grid-template-columns:repeat(4,minmax(0,1fr))}
   #learn .lg-chapters a {min-height:44px}
   #learn .lg-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #learn .lg-form:has(select) {grid-template-columns:minmax(0,1fr)}
   #learn .lg-form :last-child:nth-child(3) {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
   #learn .lg-form :last-child:nth-child(3) output {width:auto}
 }

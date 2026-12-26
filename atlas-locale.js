@@ -43,7 +43,8 @@
    retry.onclick=()=>{alertLanguage('');change(code)};
    errorTimer=setTimeout(()=>{root.hidden=true},10000);
  }
- const jobs=new Map(),cn=/[\u3400-\u9fff]/;
+ // Punctuation between two links can be a text node of its own.
+ const jobs=new Map(),cn=/[\u3400-\u9fff]|^\s*[，。、；：]\s*$/;
  const skip='script,style,template,noscript,[data-no-translate],[translate="no"],[contenteditable],.rt-lettering';
  const attrs=['aria-label','title','placeholder','aria-description','aria-valuetext','alt','data-time'];
  const pairs=new WeakMap(),memo=new Map();
@@ -112,6 +113,38 @@
    for(const list of lists.values())list.sort((a,b)=>b.length-a.length);
  }
  const space=(s,n)=>lang==='en'&&/[a-zA-Z0-9%)]$/.test(s)&&/^[a-zA-Z0-9(]/.test(n)?' ':'';
+ function punctuate(out){
+   if(lang==='ja')return out.replace(/ *， */g,'、').replace(/；/g,'。')
+     .replace(/(\d) (秒|分|日|時間|回|個|件|匹|組|種類|枠|層|位)(?=[\s\d、。・()（）をにはがでかご]|$)/g,'$1$2')
+     .replace(/(\d時間) (?=\d+分)/g,'$1').replace(/(\d分) (?=\d+秒)/g,'$1')
+     .replace(/(Lv\.\d+) (?=の|を|に|で|から|まで)/g,'$1');
+   if(lang==='zh-Hant')return out;
+   out=out.replace(/ *[，、]/g,', ').replace(/ *。/g,'. ').replace(/ *：/g,': ')
+     .replace(/ *；/g,'; ').replace(/（/g,' (').replace(/）/g,')')
+     .replace(/「/g,'“').replace(/」/g,'”').replace(/ +/g,' ').trim();
+   if(lang==='ko')out=out
+     .replace(/(\d) (초|분|시간|회|마리|개|일|배|장|종)(?=[\s\d,.()은는이가을를에로의]|$)/g,'$1$2')
+     .replace(/(\d시간)(?=\d+분)/g,'$1 ').replace(/(\d분)(?=\d+초)/g,'$1 ')
+     .replace(/% (은|는|을|를|의|가|에|로)(?=[\s,.()]|$)/g,'%$1');
+   return out;
+ }
+ // Only parse known rating sentences. Reorder their slots without putting
+ // species, skill names or formatted numbers through a second translation.
+ function ratingSentence(s,scope,local){
+   const fill=(key,...slots)=>(local?.[key]||dict[key])?.replace(/\{(\d)\}/g,(_,i)=>slots[i]);
+   const gain=s.match(/^若 Lv\.(\d+) 持有「([^」]+)」，(.+)可提升约 ([\d,.]+)%。$/);
+   if(gain)return fill('若 Lv.{0} 持有「{1}」，{2}可提升约 {3}%。',gain[1],t(gain[2],scope),t(gain[3],scope),gain[4]);
+   const group=s.match(/^只比较 Lv\.(\d+) 的(.+?)，固定食材和计算环境。(性格无加减，每组副技能只计一次。共|25 种性格 ×) ([\d,]+) 组不重复的已解锁副技能(?:（前 (\d+) 槽锁金）)?。副技能顺序不影响当前产出。$/);
+   if(!group)return;
+   const [,level,name,mode,count,locks]=group;
+   const rows=[
+     fill('只比较 Lv.{0} 的{1}，固定食材和计算环境。',level,t(name,scope)),
+     fill(mode.startsWith('25')?'25 种性格 × {0} 组不重复的已解锁副技能。':'性格无加减，每组副技能只计一次。共 {0} 组不重复的已解锁副技能。',count)
+   ];
+   if(locks)rows.push(fill(locks==='1'?'前 1 槽锁金。':'前 {0} 槽锁金。',locks));
+   rows.push(fill('副技能顺序不影响当前产出。'));
+   if(rows.every(Boolean))return rows.join(lang==='ja'?'':' ');
+ }
  function parts(s,local){
    let out='',last=0;
    for(let i=0;i<s.length;){
@@ -128,7 +161,7 @@
      out+=space(out,v)+v;last=i+=k.length;
    }
    if(last<s.length){const tail=s.slice(last);out+=space(out,tail)+tail}
-   return lang==='en'?out.replace(/，/g,', ').replace(/[。]/g,'. ').replace(/：/g,': ').replace(/（/g,' (').replace(/）/g,')').replace(/、/g,', ').replace(/ +/g,' ').trim():out;
+   return last?punctuate(out):null;
  }
  function t(source,scope=''){
    if(!source||typeof source!=='string'||lang==='zh-Hans'||!cn.test(source))return source;
@@ -137,6 +170,11 @@
    const trimmed=source.trim(),s=trimmed.replace(/\s+/g,' ');
    const local=dict.$scopes?.[scope];
    let v=local?.[s]||dict[s];
+   if(s.length===1&&'，。、；：'.includes(s)){
+     v=punctuate(s);
+     if((lang==='en'||lang==='ko')&&s!=='。'&&!/\s$/.test(source))v+=' ';
+   }
+   if(v==null&&lang!=='zh-Hant'&&/^(?:若|只比较) Lv\./.test(s))v=ratingSentence(s,scope,local);
    const numbered=s.match(/^(.+?) · (\d+) 号$/);
    if(numbered&&lang==='en')v=t(numbered[1],scope)+' · No. '+numbered[2];
    const target=scope&&s.match(/^给(.+)评级$/);
@@ -144,11 +182,16 @@
      const name=t(target[1]);
      v=({en:'Rate '+name,ja:name+'を評価',ko:name+' 평가'})[lang];
    }
+   const entry=scope&&s.match(/^查看(.+)的图鉴资料$/);
+   if(entry&&lang!=='zh-Hant'){
+     const name=t(entry[1]);
+     v=({en:'Open Pokédex entry for '+name,ja:name+'の図鑑情報を見る',ko:name+' 도감 정보 보기'})[lang];
+   }
    if(v==null&&window.AtlasShareLocale){
      const shared=window.AtlasShareLocale.t(s);
      if(shared!==s)v=shared;
    }
-   if(v==null)v=parts(s,local);
+   if(v==null)v=parts(s,local)??trimmed;
    const result=source.replace(trimmed,()=>v);
    if(memo.size>8000)memo.clear();
    memo.set(key,result);return result;
