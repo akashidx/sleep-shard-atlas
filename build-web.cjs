@@ -86,8 +86,8 @@ js('atlas-math','research-data research-engine research-series');
 js('atlas-research','research-panel research-chart');
 js('atlas-worker','research-worker-env style-data research-data research-engine research-series research-worker');
 js('atlas-rewards','reward-tables app screen week-engine week finder');
-js('atlas-xp','xp-nap xp-ui');
-js('atlas-catalog','skill-data skill-view dex dex-resources kitchen restock');
+js('atlas-xp','xp-nap xp-invest xp-mix xp-ui');
+js('atlas-catalog','skill-data skill-view dex dex-resources meal-trial kitchen restock');
 js('atlas-tools','graduate-rules lab settings grade-view grade-letters share-locale grade-effects grade-art rating scan-import strength screening');
 js('atlas-squads','team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality library');
 js('atlas-matches','encounter hunt');
@@ -111,7 +111,7 @@ function searchIndex(){
  const energy=window.AtlasDex.filter(p=>window.AtlasGraduation.kind(p)==='energy').map(p=>p.id);
  // Short navigation labels and expanded page headings may use different
  // translations. Ship both as aliases in the search bundle only.
- const labels=new Set('新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
+ const labels=new Set('新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
  const aliases={};
  const trad=JSON.parse(read('locales/hant.json'));
  for(const label of labels){
@@ -170,7 +170,7 @@ for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
  for(const [key,row] of Object.entries(terms))values[key]=row[i];
  const scopes={},archive={};
  if(i)for(const [name,dictionary] of dictionaries){
-   scopes[name]={};
+   const scope=scopes[name==='box'?'rating':name]??={};
    for(const [key,row] of Object.entries(dictionary)){
      if(!key||row.length!==3||row.some(s=>typeof s!=='string'||!s.trim()))throw Error('Missing translation: '+key);
      const value=row[i-1];
@@ -179,7 +179,7 @@ for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
        if(!Object.hasOwn(archive,key))archive[key]=value;
        continue;
      }
-     if(values[key]&&values[key]!==value)scopes[name][key]=value;
+     if(values[key]&&values[key]!==value)scope[key]=value;
      else values[key]=value;
    }
  }

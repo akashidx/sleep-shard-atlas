@@ -184,6 +184,188 @@
   const modeNote=create('small');
   stockModes.append(readyLabel,nearLabel,modeNote);
 
+  // The two recipes are alternatives for one slot. Each sees the same unspent stock.
+  let reserved={};
+  function trialButton(recipe,replace=false) {
+    const btn=create('button','mt-open');
+    btn.type='button';
+    btn.setAttribute('aria-haspopup','dialog');
+    btn.innerHTML='<svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v14h14M7 13V9m4 4V5m4 8v-3"/></svg>';
+    const label=recipe?'试算':'按库存试算';
+    btn.append(label);
+    if (recipe) btn.setAttribute('aria-label','单餐试算 · '+recipe.name);
+    btn.onclick=()=>openTrial(btn,recipe,replace);
+    return btn;
+  }
+  function openTrial(source,recipe,replace) {
+    const trial=window.AtlasMealTrial;
+    const invalid=root.querySelector('#meal-stock-grid [aria-invalid=true],.meal-focus-row [aria-invalid=true],#meal-pot[aria-invalid=true]');
+    if (invalid) {
+      if (el('stock-grid').contains(invalid)) toggleStock(true);
+      invalid.focus();
+      return;
+    }
+    const stock=trial.available(inventory,reserved,replace?recipe:null);
+    const basePot=capacity && capacity<=999?capacity:69;
+    if (!recipe) {
+      // Prefer a cookable recipe in the selected category. Keep the user's filters intact.
+      const candidates=recipes.filter(r=>!category || r.type===category);
+      const feasible=candidates.filter(r=>r.size<=basePot);
+      const choices=feasible.length?feasible:candidates;
+      recipe=choices.map(r=>nextServing(r,stock,{})).sort((a,b)=>a.shortage-b.shortage||b.recipe.energy-a.recipe.energy)[0].recipe;
+    }
+    const dialog=create('dialog');
+    dialog.id='meal-trial';
+    dialog.setAttribute('aria-labelledby','mt-title');
+    dialog.innerHTML=
+      '<header><h2 id="mt-title">单餐试算</h2><button type="button" id="mt-close" aria-label="关闭试算" autofocus>×</button></header>'+
+      '<div class="mt-content"><p id="mt-note"></p><div id="mt-choices"></div>'+
+      '<section class="mt-settings" aria-label="共同条件">'+
+      '<div class="mt-numbers" id="mt-basic"></div><div id="mt-toggles"></div>'+
+      '<details><summary>扩锅、活动与大成功</summary><div class="mt-numbers" id="mt-boosts"></div></details>'+
+      '<div id="mt-applied"></div></section>'+
+      '<div id="mt-alert" role="alert"></div><div id="mt-delta" role="status"></div>'+
+      '<div id="mt-cards"></div><details class="mt-help"><summary>试算说明</summary>'+
+      '<p>先按食谱等级计算能量并四舍五入，再加填锅食材的基础能量，乘场地和活动倍率后向下取整。</p>'+
+      '<p>平日大成功为 2 倍，周日为 3 倍。预计能量按大成功率加权，实际结果会波动。</p>'+
+      '<p>活动锅量先取整，周日翻倍，再加技能扩锅，最后计算好露营的 1.5 倍并取整。</p>'+
+      '<p>填锅按单个食材的基础能量从高到低使用剩余库存。缺少的配方食材假设另行补齐。</p>'+
+      '</details></div>';
+    const get=id=>dialog.querySelector('#mt-'+id);
+    if (replace) {
+      get('note').append('试换清单中的一份', ' · ',create('strong','',recipe.name));
+    } else if (plan.size) get('note').textContent='已预留清单里的食材，试算额外一餐。';
+    get('note').append(' ',create('span','','关闭后回到原处，库存和清单保持不变。'));
+    const inputs={};
+    function number(parent,key,title,value,min,max,step=1) {
+      const label=create('label'), input=create('input');
+      input.type='number';
+      input.inputMode=step===1?'numeric':'decimal';
+      input.id='mt-'+key;
+      input.value=value;
+      input.min=min;input.max=max;input.step=step;
+      label.append(create('span','',title),input);
+      parent.append(label);
+      inputs[key]=input;
+    }
+    for (const key of ['a','b']) {
+      const row=create('div','mt-option'), label=create('label'), select=create('select');
+      select.id='mt-'+key;
+      select.setAttribute('aria-label',key==='a'?'食谱 A':'食谱 B');
+      if (key==='b') select.add(new Option('添加对比食谱',''));
+      const ordered=recipes.slice().sort((a,b)=>Number(b.type===recipe.type)-Number(a.type===recipe.type)||a.id-b.id);
+      for (const r of ordered) select.add(new Option(r.name,String(r.id)));
+      if (key==='a') select.value=String(recipe.id);
+      label.append(create('b','',key.toUpperCase()),select);
+      row.append(label);
+      number(row,'level-'+key,'Lv.',1,1,70);
+      inputs['level-'+key].setAttribute('aria-label',key.toUpperCase()+' · 食谱等级');
+      get('choices').append(row);
+    }
+    number(get('basic'),'cap',capacity?'基础锅容量':'试算锅容量',basePot,1,999);
+    number(get('basic'),'bonus','场地加成 %',0,0,100,'any');
+    if (capacity && capacity>999) inputs.cap.value=String(capacity);
+    for (const [key,name] of [['sunday','周日'],['camp','好露营'],['fill','用余料填锅']]) {
+      const label=create('label'), box=create('input');
+      box.type='checkbox';box.id='mt-'+key;
+      label.append(box,name);get('toggles').append(label);
+    }
+    number(get('boosts'),'pot','技能扩锅',0,0,999);
+    number(get('boosts'),'potMult','活动锅量倍率',1,.1,5,'any');
+    number(get('boosts'),'mult','料理能量倍率',1,.1,5,'any');
+    number(get('boosts'),'rate','基础大成功率 %',10,0,100,'any');
+    number(get('boosts'),'extra','额外成功率（百分点）',0,0,70,'any');
+    const rates=[10,30];
+    function metric(parent,name,value) {
+      const pair=create('div','mt-pair');
+      pair.append(create('span','',name),create('b','',value));
+      parent.append(pair);
+    }
+    function materials(parent,title,items) {
+      if (!Object.keys(items).length) return;
+      const wrap=create('div','mt-ingredients');
+      wrap.append(create('strong','',title));
+      for (const [id,n] of Object.entries(items)) {
+        const tag=create('span');
+        tag.append(icon(id),create('span','',foods[id]),create('b','','×'+n));
+        wrap.append(tag);
+      }
+      parent.append(wrap);
+    }
+    function card(letter,r,m) {
+      const box=create('article','mt-result'),heading=create('h3');
+      box.dataset.ready=String(m.ready);
+      heading.append(icon(r.id),create('span','',letter+' · '+r.name));
+      box.append(heading,create('small','mt-state',m.ready?'现在可以做':m.potGap?'当前锅容量不足':'还需补食材'));
+      const result=create('div','mt-value');
+      result.append(create('span','',m.ready?'本餐预计能量':'满足条件后预计能量'),create('strong','',fmt(Math.round(m.potential))));
+      box.append(result);
+      if (m.potGap) metric(box,'还需扩锅','+'+fmt(m.potGap));
+      materials(box,'缺少食材',m.missing);
+      const figures=create('div','mt-figures');
+      metric(figures,'普通成功',fmt(m.plain));
+      metric(figures,'料理大成功',fmt(m.extraTasty));
+      metric(figures,'食谱能量',fmt(m.base));
+      if (get('fill').checked) metric(figures,'填锅能量','+'+fmt(m.filler));
+      metric(figures,'用量 / 锅容量',fmt(r.size+m.filled)+' / '+fmt(m.capacity));
+      box.append(figures);
+      materials(box,'填锅食材',m.added);
+      return box;
+    }
+    function update(e) {
+      const sunday=get('sunday').checked,second=!!get('b').value;
+      inputs['level-b'].disabled=!second;
+      if (e?.target===get('sunday')) inputs.rate.value=rates[+sunday];
+      if (e?.target===inputs.rate) rates[+sunday]=inputs.rate.value;
+      const settings={sunday,camp:get('camp').checked,fill:get('fill').checked};
+      let bad;
+      for (const [k,v] of Object.entries(inputs)) {
+        const invalid=!v.disabled && (!v.value || !v.validity.valid);
+        v.setAttribute('aria-invalid',String(invalid));
+        if (invalid) bad ||= v;
+        settings[k]=v.valueAsNumber;
+      }
+      for (const id of ['alert','delta','applied','cards']) get(id).replaceChildren();
+      if (bad) {
+        if (bad.closest('details')) bad.closest('details').open=true;
+        get('alert').append('请检查标红数值', ' · ',bad.min+'–'+bad.max);
+        return;
+      }
+      const {capacity:pot,chance}=trial.conditions(settings);
+      metric(get('applied'),'实际锅容量',fmt(pot));
+      metric(get('applied'),'本餐大成功率',fmt(chance*100)+'%');
+      const entries=(second?['a','b']:['a']).map(key=>{
+        const r=byId.get(+get(key).value);
+        const m=trial.estimate(r,{...settings,level:settings['level-'+key]},stock,window.AtlasEval.foodBase);
+        get('cards').append(card(key.toUpperCase(),r,m));
+        return {r,m};
+      });
+      if (second) {
+        const [a,b]=entries, both=a.m.ready&&b.m.ready;
+        const delta=Math.round(a.m.potential)-Math.round(b.m.potential);
+        const scores=create('div','mt-scores');
+        for (const {m} of entries) scores.append(create('span','',(scores.childElementCount?'B':'A')+' · '+fmt(Math.round(m.potential))));
+        get('delta').append(scores);
+        metric(get('delta'),both?'预计差值 A − B':'潜在差值 A − B',(delta>0?'+':'')+fmt(delta));
+        get('delta').append(create('span','',both?'两道都能单独做':a.m.ready?'目前只能做 A':b.m.ready?'目前只能做 B':'两道都需要补足条件'));
+        if (a.r.type!==b.r.type) get('delta').append(create('small','','不同类别仅作对照，请按本周的料理类别选择。'));
+      }
+    }
+    root.append(dialog);
+    // Browser Back can hide the host panel while the dialog is still modal.
+    const watch=new MutationObserver(()=>{if (root.hidden) dialog.close();});
+    watch.observe(root,{attributes:true,attributeFilter:['hidden']});
+    dialog.addEventListener('input',update);
+    get('close').onclick=()=>dialog.close();
+    dialog.onclose=()=>{
+      watch.disconnect();
+      dialog.remove();
+      if (!root.hidden && source.isConnected) source.focus({preventScroll:true});
+    };
+    update();
+    dialog.showModal();
+  }
+
   // Reserve the existing plan first. A new serving can only use its remainder.
   function nextServing(recipe,inventory,needed) {
     let available=Infinity, shortage=0, missingTypes=0, lastMissing;
@@ -234,7 +416,7 @@
     label.setAttribute('aria-live','polite');
     const show = button('查看清单','show','查看备餐清单');
     const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
-    foot.append(label,show,add);
+    foot.append(label,show,trialButton(recipe),add);
     const supply = create('button','supply-start','这份食材谁来采集？');
     supply.type='button';supply.id='meal-supply-preview';
     supply.setAttribute('aria-haspopup','dialog');
@@ -343,7 +525,7 @@
     const foot = create('div','meal-card-foot');
     const link = button('查看备餐','show','查看备餐清单');
     const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
-    foot.append(create('small','meal-can-make'),link,add);
+    foot.append(create('small','meal-can-make'),link,trialButton(recipe),add);
     const title = create('h3');
     const open = button(recipe.name,'inspect','查看'+recipe.name+'食谱和库存');
     title.append(open);
@@ -437,7 +619,9 @@
         const row = create('div','meal-plan-row');
         row.dataset.recipe = id;
         const content = create('div');
-        content.append(create('span','',recipe.name),stepper(recipe));
+        const heading=create('div','mt-plan-name');
+        heading.append(create('span','',recipe.name),trialButton(recipe,true));
+        content.append(heading,stepper(recipe));
         row.append(icon(id),content,button('×','remove','移除'+recipe.name));
         servings.set(id,row);
         el('items').append(row);
@@ -483,6 +667,7 @@
       if (capacity && recipe.size>capacity) overPot.push(recipe.name);
       for (const [food,n] of recipe.ingredients) needed[food]=(needed[food]||0)+n*qty;
     }
+    reserved=needed;
     const totalStock=Object.values(inventory).reduce((sum,n)=>sum+n,0);
     el('stock-total').textContent = Number.isSafeInteger(totalStock)?fmt(totalStock):'超出范围';
     renderPlan(needed,portions,energy,overPot);
@@ -542,6 +727,9 @@
     el('message').after(link);
   }
   stockEditor();
+  const fromStock=trialButton();
+  fromStock.id='meal-stock-trial';
+  el('stock-grid').after(fromStock);
   root.querySelector('.meal-sampler').append(icon(5),icon(8),icon(3));
   togglePlan(!compact.matches);
   compact.addEventListener('change',()=>togglePlan(!compact.matches));

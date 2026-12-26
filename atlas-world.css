@@ -194,3 +194,19 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
  html:not([lang^=zh]) #lab #team #tm-tabs button{grid-column:span 2;padding:5px;font-size:13px}
  html:not([lang^=zh]) #lab #team #tm-tabs button:nth-child(n+4){grid-column:span 3}
 }
+
+/* Give names, translated search hints and sign-in actions room to wrap. */
+@media(max-width:510px){
+  #lab #box #lb-controls {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:9px 10px}
+  #lab #box #lb-controls .lb-row {display:contents}
+  #lab #box #lb-controls :is(input,select) {width:100%;min-width:0;min-height:40px}
+  #lab #box #lb-query {grid-column:1/-1}
+  #lab #box #lb-clear {grid-area:3/1/4/-1}
+  #lab #box #lb-rank {text-align:center;line-height:1.35}
+  #lab #box #account-details {height:auto;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:410px){
+  #lab #box #account-bar {display:grid;grid-template-columns:auto 1fr;gap:8px 12px}
+  #lab #box #account-bar>div {gap:1px 10px}
+  #lab #box #account-details {grid-column:1/-1;width:100%;max-width:none}
+}

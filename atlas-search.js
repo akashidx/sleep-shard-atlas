@@ -15,6 +15,7 @@
     ['enc-multi','多目标选岛','多只 相遇 全岛对比 一起捕捉'],
     ['kitchen','补货助手','备餐 缺口 食材缺口 采集伙伴 推荐采集'],
     ['library','存档迁移','备份 下载 恢复 换设备 导入 导出 收藏 伙伴 队伍 镜像 睡姿'],
+    ['split-title','按只数分睡','睡眠分割 分睡 睡意之力 两觉 拆睡 split sleep nap visitors 睡眠分割 分割睡眠 수면 분할'],
     ['finder','单晚速查','睡眠收益 梦之碎片 睡意之力 研究 EXP 分睡'],
     ['explore','八岛对比','收益曲线 数据表'],
     ['weekly','一周规划','周计划 熏香 活动 对照'],
@@ -36,6 +37,31 @@
   const entries = pages.map(([id, title, words]) => ({
     id, title, words, hint:'工具', action:() => id==='library'?document.querySelector('[data-open-library]').click():['berries','ingredients','dex'].includes(id)?catalog(()=>openDexResource(({berries:'berry',ingredients:'food',dex:'pokemon'})[id])):go(id)
   }));
+  // Resolve optional controls only after their parent bundle has finished.
+  // Navigating away cancels the load, so a late result cannot reopen a dialog.
+  function feature(id, title, words, key, selector, activate){
+    entries.push({id,title,words,hint:'工具',action:()=>window.AtlasBoot.run(key,()=>{
+      go(id);
+      requestAnimationFrame(()=>{
+        if(document.body.dataset.tool!==id||document.querySelector('dialog[open]'))return;
+        const el=document.querySelector(selector);
+        if(!el)return;
+        if(el.tagName==='DETAILS')el.open=true;
+        const target=el.querySelector('summary')||el;
+        if(target.getClientRects().length){
+          target.scrollIntoView({block:'center',behavior:'instant'});
+          target.focus({preventScroll:true});
+        }
+        if(activate&&el.getAttribute('aria-expanded')!=='true')el.click();
+      });
+    })});
+  }
+  feature('team','盒子自动组队','自动组队 自動組隊 推荐阵容 team builder auto team 自動編成 자동 편성','squads','#team [data-tm="builder"]',true);
+  feature('rating','净白薄荷使用建议','薄荷推荐 幫速 帮速性格对照 mint nature speed ミント ハーブ 민트','tools','#rt-mint');
+  feature('kitchen','单餐试算','料理对比 一餐 比较食谱 meal compare recipe 料理比較 요리 비교','catalog','#meal-stock-trial',true);
+  feature('experience','糖果增强优化','混合方案 迷你增强 省碎片 candy boost mix アメブースト 사탕 부스트','xp','#xp-q-mix');
+  feature('experience','糖果投资比较','糖果推荐 投资比较 candy investment アメ 投資 사탕 투자','xp','#xi-load');
+  feature('box','盒子分析','特长分布 树果覆盖 食材覆盖 box analysis ボックス分析 박스 분석','tools','#lb-toggle-analysis,#lb-back-analysis',true);
   for (const p of window.AtlasDex) {
     entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(energy.includes(p.id)?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' ' + (p.aliases||[]).join(' ') + ' #' + String(p.number).padStart(3,'0'),
       hint:'#'+String(p.number).padStart(3,'0')+' · '+p.type+' · '+(energy.includes(p.id)?'能量':p.specialty), image:AtlasArt.pokemon[p.id], number:p.number,
@@ -84,7 +110,7 @@
   const scopes=get('search-groups'), count=get('search-count');
   const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动商店',tool:'工具',guide:'百科'};
   const related={finder:['睡眠收益'],weekly:['一周收益预测'],rating:['评级与配队','宝可梦评级'],strength:['强度排行'],shop:['道具礼包'],box:['云端盒子']};
-  const scopesFor={sleep:'finder explore weekly styles map-rewards draw',dex:'dex kitchen ingredients berries',xp:'experience xp-plan-panel',encounter:'encounter spawn enc-multi',rating:'rating rt-roadmap strength box',team:'team',events:'calendar shop'};
+  const scopesFor={sleep:'finder split-title explore weekly styles map-rewards draw',dex:'dex kitchen ingredients berries',xp:'experience xp-plan-panel',encounter:'encounter spawn enc-multi',rating:'rating rt-roadmap strength box',team:'team',events:'calendar shop'};
   function index(){
     const title=(s,category)=>window.AtlasLocale?.t(s,category)||s;
     for(const it of entries){
@@ -93,14 +119,14 @@
       const category=it.group==='tool'?Object.keys(scopesFor).find(k=>scopesFor[k].split(' ').includes(it.id)):'';
       it.display=it.editions?.[window.AtlasLocale?.lang]?it.title:title(it.title,category);
       it.titleKey=clean(it.display);
-      const labels=[it.title,...(it.group==='tool'&&it.title!=='补货助手'?related[it.id]||[]:[])];
+      const labels=[it.title,...(it.group==='tool'&&pages.some(([id,label])=>id===it.id&&label===it.title&&label!=='补货助手')?related[it.id]||[]:[])];
       it.altKeys=labels.flatMap(label=>aliases[label]||[label]).map(clean);
       it.keys=[it.titleKey,clean(it.title),...it.altKeys,clean(it.words),clean(title(it.group==='event'?it.hint:it.words,category))].join(' ');
     }
   }
   index();
   document.addEventListener('atlas:translated',()=>{index();if(dialog.open)render()});
-  const topics={finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
+  const topics={'split-title':'score',finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
     encounter:'encounters',spawn:'encounters',rating:'ranking',strength:'ranking',team:'team',box:'subskills',calendar:'events',
     shop:'shop',dex:'evolution',kitchen:'stock',experience:'experience','xp-plan-panel':'experience',learn:'start'};
   const lesson=get('search-lesson');

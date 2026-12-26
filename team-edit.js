@@ -178,6 +178,246 @@ function move(step){
  if(j<0||j+step<0||j+step>=ids.length)return;
  close();edit(()=>{[ids[j],ids[j+step]]=[ids[j+step],ids[j]]});
 }
+// The box builder only reads its inputs. Only the final, explicit save action
+// goes through the same create/undo path as a manually assembled team.
+const buildGoals={energy:'总能量',berry:'树果能量',food:'指定食材产量',skills:'技能发动次数',meal:'料理能量'};
+function builderGoals(t,id){
+ const goals={...buildGoals};
+ if(id==='whistle')delete goals.skills;
+ if(id==='whistle'||t.cook.mode==='skip')delete goals.meal;
+ return goals;
+}
+function boxEntries(box){
+ const seen=new Set();
+ return box.filter(h=>{
+  if(!h?.uid||typeof h.uid!=='string'||!dex.has(String(h.id))||seen.has(h.uid))return false;
+  seen.add(h.uid);return true;
+ });
+}
+async function buildBoxTeams(box,source,{goal='energy',food,period=A.periodView?.id||'week',slot=A.slot,locks=[],cancelled=()=>false,progress=()=>{}}={}){
+ const entries=boxEntries(box),pinned=new Set(locks),base=clone(source);
+ if(!entries.length||pinned.size>5||!['day','week','sunday','whistle'].includes(period)||
+    !Object.hasOwn(builderGoals(base,period),goal)||(goal==='food'&&!M.keys.includes(String(food))))throw RangeError('Invalid builder settings');
+ // Both sides of a cooking comparison must use the same pantry and plan.
+ if(goal==='meal')base[period==='sunday'?'sundayCooked':'cooked']=true;
+ const fixed=[],others=[];
+ for(const h of entries)(pinned.has(h.uid)?fixed:others).push(h);
+ if(fixed.length!==pinned.size)throw RangeError('Unknown box member');
+ const size=Math.min(5-fixed.length,others.length);
+ // Maximum number of candidates with C(n, size) <= 252.
+ const limit=[0,252,22,12,10,10][size];
+ const member=h=>newMember(h.id,{...h.config,fullBag:false},h.uid,h.name);
+ const lineup=members=>({...base,demo:false,members,sessions:[{at:0,idx:members.map((_,i)=>i)}]});
+ const measure=v=>{
+  const t=v.data.totals;
+  const values={energy:v.total,berry:v.parts[0],skills:t.skills*v.n,food:(t.ingredients[food]||0)*v.n,meal:v.meal};
+  return {...values,score:values[goal],meals:v.mealCount};
+ };
+ const test=(t,fast,which=0)=>measure(A.project(t,sim(t,fast),undefined,period,which));
+ const order=(a,b)=>b.score-a.score||b.energy-a.energy;
+ async function batch(stage,items,visit){
+  let done=0;
+  while(done<items.length){
+   if(cancelled())return false;
+   progress(stage,done,items.length);
+   await new Promise(resolve=>setTimeout(resolve,0));
+   if(cancelled())return false;
+   const end=performance.now()+12;
+   do{visit(items[done++])}while(done<items.length&&performance.now()<end);
+  }
+  progress(stage,done,items.length);
+  return !cancelled();
+ }
+ const selected=fixed.map(member);
+ let shortlist=[];
+ if(size&&others.length>limit){
+  // Make space for helpers whose contribution isn't visible in a solo score.
+  const pool=[],whistle=period==='whistle';
+  if(!await batch('screen',others,h=>{
+   const m=member(h),t=lineup([m]),raw=sim(t,true),r=raw.totals;
+   const score=whistle?measure(A.project(t,raw,undefined,period,0)).score:
+    ({energy:r.total,berry:r.berryEnergy,food:r.ingredients[food]||0,skills:r.skills,meal:r.foodEnergy})[goal];
+   pool.push({m,score,energy:r.total,bonus:raw.members[0].active.includes('helperBonus'),healing:r.healing,pot:r.pot,crit:r.crit});
+  }))return null;
+  pool.sort(order);
+  const kept=new Set(pool.slice(0,Math.ceil(limit*.6)));
+  const support=['bonus'];
+  if(!whistle&&base.env.dynamicEnergy)support.push('healing');
+  if(goal==='meal'||goal==='energy'&&!whistle&&(period==='sunday'?base.sundayCooked:base.cooked))support.push('pot','crit');
+  for(const key of support){
+   const best=pool.reduce((a,b)=>b[key]>a[key]?b:a);
+   if(best[key])kept.add(best);
+  }
+  for(const row of pool){if(kept.size>=limit)break;kept.add(row)}
+  shortlist=[...kept].map(x=>x.m);
+ }else if(size)shortlist=others.map(member);
+ const trials=[];
+ function choose(start){
+  if(selected.length===fixed.length+size){trials.push({team:lineup([...selected])});return}
+  const remaining=fixed.length+size-selected.length;
+  for(let i=start;i<=shortlist.length-remaining;i++){
+   selected.push(shortlist[i]);choose(i+1);selected.pop();
+  }
+ }
+ choose(0);
+ if(!await batch('compare',trials,row=>Object.assign(row,test(row.team,true))))return null;
+ const finalists=trials.sort(order).slice(0,12);
+ let current;
+ if(!await batch('verify',[null,...finalists],row=>{
+  if(row)Object.assign(row,test(row.team,false));
+  else current=test(base,false,slot);
+ }))return null;
+ return {current,results:finalists.sort(order).slice(0,3),available:entries.length,considered:fixed.length+shortlist.length,
+  compared:trials.length,verified:finalists.length};
+}
+A.buildBoxTeams=buildBoxTeams;
+function builder(){
+ const source=team(),period=A.periodView.id,slot=A.slot,box=getAtlasHelpers(),entries=boxEntries(box),locks=new Set();
+ const title='盒子自动组队',goals=builderGoals(source,period),snap=JSON.stringify([box,source]);
+ let goal='energy',food=M.keys[0],query='',limit=20,expanded=false;
+ if(!entries.length){
+  modal(title,'<p>先在个体评级里保存伙伴，或在盒子中导入备份。</p><div class="tm-opts"><a href="#rating">个体评级</a><a href="#box">我的盒子</a></div>');
+  for(const link of tm('content').querySelectorAll('a'))link.onclick=close;
+  return;
+ }
+ const active=new Set(line().idx.map(i=>source.members[i]?.uid));
+ const online=entries.filter(h=>active.has(h.uid));
+ const metrics={...buildGoals,food:KitchenData.foods[food]};
+ const ordinal=new Map(entries.map((h,i)=>[h.uid,i+1]));
+ const head=()=>`<div class="tb-head"><b>${A.periodView.label}</b><span>${esc(E.maps[source.env.map]?.name||'自选喜好')}</span>
+  <span>${period==='whistle'?'满活力 3 小时':A.inventoryModes[source.env.inventory]}</span>
+  ${period==='whistle'?'':`<span>${goal==='meal'||A.periodView.cooked?'按料理排程':'按食材原料'}</span>`}</div>`;
+ const note=()=>{
+  if(period==='whistle')return '帮手哨按当前时段出场伙伴比较，不发动技能。';
+  if(goal!=='meal'&&!A.periodView.cooked)return '';
+  if(['always','full'].includes(source.cook.mode))return '本次料理允许额外补充食材，未必能靠队伍自给。';
+  return '料理沿用本队的库存、锅量和菜单，单日按整周日均计算。';
+ };
+ function configure(){
+  modal(title,`<div class="tb-panel">
+   <div id="te-basis"></div>
+   <p>沿用队伍环境和盒子等级。新队全程固定出场，不继承轮换或个人背包设置。</p>
+   <div class="tm-fields">
+    ${field('优化目标','goal',options(goals,goal))}
+    ${field('目标食材','food',options(KitchenData.foods,food))}
+   </div>
+   <div id="te-basis-note"></div>
+   <details id="te-lock-panel" ${expanded?'open':''}>
+   <summary>锁定伙伴 <span id="te-count"></span></summary>
+   <div class="tm-opts">
+    ${online.length?'<button type="button" id="te-lock-active">锁定出场伙伴</button>':''}
+    <button type="button" id="te-unlock">清空锁定</button></div>
+   <div id="te-pins"></div>
+   <input type="search" id="te-lock-query" placeholder="搜索要锁定的伙伴" aria-label="搜索要锁定的伙伴" value="${esc(query)}">
+   <div id="te-pool"></div>
+   </details>
+   <p>${entries.length<5?'盒子不足五只，将预览未满员的队伍。':'锁定的伙伴一定入队，其他位置从整个盒子中挑选。'}</p>
+   <button type="button" class="tm-primary" id="te-build">预览推荐阵容</button>
+   <small>先快速比较最多 252 套，再按完整模型复核前 12 套。</small>
+  </div>`);
+  function basis(){
+   goal=by('goal').value;food=by('food').value;metrics.food=KitchenData.foods[food];
+   by('food').parentElement.hidden=goal!=='food';
+   by('basis').innerHTML=head();
+   by('basis-note').innerHTML=(goal==='meal'&&!A.periodView.cooked?'<p>比较时双方都计入料理，新队也将按料理排程显示。</p>':'')+
+    (note()?`<p>${note()}</p>`:'')+
+    (goal==='meal'||A.periodView.cooked?`<small>${M.modeLabels[source.cook.mode]}</small>`:'');
+  }
+  function show(){
+   by('count').textContent=locks.size+'/5';
+   by('unlock').disabled=!locks.size;
+   by('pins').innerHTML=entries.map((h,i)=>locks.has(h.uid)?`<button type="button" data-lock="${i}">#${i+1} ${A.nameHtml(h)} ×</button>`:'').join('');
+   const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s#·()]/g,'');
+   const q=norm(query).replace(/^0+(?=\d)/,'');
+   const filtered=entries.filter(h=>{
+    if(!q)return true;
+    const p=dex.get(String(h.id));
+    return [h.name,p.name,p.english,p.traditional,p.number,p.id,window.AtlasLocale?.t?.(p.name),...(p.aliases||[])].some(v=>norm(v).includes(q));
+   });
+   by('pool').innerHTML=filtered.slice(0,limit).map(h=>{
+    const checked=locks.has(h.uid),i=ordinal.get(h.uid);
+    return `<button type="button" data-lock="${i-1}" aria-pressed="${checked}" ${!checked&&locks.size>=5?'disabled':''}>
+     ${img(h.id,34)}<span>${A.nameHtml(h,'b')}<small>${checked?'✓ ':''}#${i} · Lv.${h.config.level}</small></span></button>`;
+   }).join('')+(filtered.length>limit?`<button type="button" id="te-more">显示更多伙伴 ${limit}/${filtered.length}</button>`:'')||
+    '<small>没有匹配的伙伴</small>';
+  }
+  function toggle(e){
+   const b=e.target.closest('button');
+   if(!b)return;
+   if(b.id==='te-more'){limit+=20;show();by('pool').querySelectorAll('button')[limit-20]?.focus();return}
+   const h=entries[b.dataset.lock];
+   if(!h)return;
+   if(locks.has(h.uid))locks.delete(h.uid);else if(locks.size<5)locks.add(h.uid);
+   show();by('pool').querySelector(`[data-lock="${b.dataset.lock}"]`)?.focus({preventScroll:true});
+  }
+  by('pool').onclick=by('pins').onclick=toggle;
+  by('lock-panel').ontoggle=e=>expanded=e.target.open;
+  by('lock-query').oninput=e=>{query=e.target.value;limit=20;by('pool').scrollTop=0;show()};
+  if(online.length)by('lock-active').onclick=()=>{locks.clear();for(const h of online)locks.add(h.uid);show()};
+  by('unlock').onclick=()=>{locks.clear();show()};
+  by('goal').onchange=by('food').onchange=basis;
+  by('build').onclick=run;
+  basis();show();
+ }
+ function compare(out){
+  const {current,results,available,considered,compared,verified}=out;
+  const digits=goal==='food'||goal==='skills'?2:0;
+  const diff=v=>Math.abs(v)<.5*10**-digits?f(0):((v>0?'+':'')+f(v,digits));
+  const pair=(label,value)=>`<div><small>${esc(label)}</small><b>${value}</b></div>`;
+  const row=(r,i)=>`<article class="tb-result">
+   <div class="tm-row"><div class="tm-opts"><b class="tb-place">#${i+1}</b><strong>${f(r.score,digits)}</strong></div>
+    <span class="tb-delta" data-up="${r.score>=current.score}"><span>较当前队伍</span> ${diff(r.score-current.score)}</span></div>
+   <div class="tb-roster">${r.team.members.map(h=>`<div>
+    ${img(h.id,46)}${A.nameHtml(h,'b')}<small>${locks.has(h.uid)?'✓ ':''}#${ordinal.get(h.uid)} · Lv.${h.config.level}</small>
+   </div>`).join('')}</div>
+   <div class="tm-row tb-details">
+    ${pair(goal==='energy'?'树果能量':'总能量',f(goal==='energy'?r.berry:r.energy))}
+    ${i?pair('较首选阵容',diff(r.score-results[0].score)):''}
+    <button type="button" data-create="${i}" class="${i?'':'tm-primary'}">另存为新队伍</button>
+   </div>
+  </article>`;
+  modal(title,`<div class="tb-panel">${head()}
+   <div class="tm-row tb-headline"><h4>${goal==='food'?img(food,24,'food'):''}${esc(metrics[goal])}</h4>
+    <button type="button" id="te-again">调整条件</button></div>
+   <div class="tb-counts">${pair('当前队伍',f(current.score,digits))}${pair('入选伙伴',considered+'/'+available)}${pair('快速比较',compared)}${pair('完整复核',verified)}</div>
+   ${results[0].score<=0?'<p>本次候选的目标产出为零。请检查目标和队伍设置。</p>':''}
+   <p>仅列出本次复核中领先的阵容。另存后切换到新队，原队保留。</p>
+   <div id="te-results">${results.map(row).join('')}</div>
+   ${note()?`<p>${note()}</p>`:''}
+   ${considered<available&&locks.size<5?'<p>大盒子优先筛选单只产出，兼顾辅助技能。锁定伙伴可让其他组合参与试算。</p>':''}
+   <button type="button" id="te-retry">调整条件</button></div>`);
+  by('again').onclick=by('retry').onclick=configure;
+  by('results').onclick=e=>{
+   const row=results[e.target.closest('button')?.dataset.create];
+   if(!row)return;
+   if(snap!==JSON.stringify([getAtlasHelpers(),team()])){
+    modal(title,`<p>盒子或队伍已更新，请重新试算。</p>${btn('builder','调整条件')}`);return;
+   }
+   close();A.create({...row.team,name:'队伍 '+(A.teams.length+1)},'已另存为新队伍');
+  };
+ }
+ async function run(){
+  modal(title,`<div class="tb-panel"><div class="tm-row" role="status"><b id="te-stage"></b><span id="te-work"></span></div>
+   <progress id="te-progress" aria-labelledby="te-stage"></progress><button type="button" id="te-stop">取消试算</button></div>`);
+  const meter=by('progress'),labels={screen:'筛选盒子伙伴',compare:'快速比较',verify:'复核候选及当前队伍'};
+  const cancelled=()=>!meter.isConnected||!tm('modal').open;
+  by('stop').onclick=configure;by('stop').focus();
+  let phase;
+  const progress=(stage,n,max)=>{
+   if(stage!==phase){phase=stage;by('stage').textContent=labels[stage]}
+   meter.max=max;meter.value=n;by('work').textContent=n+'/'+max;
+  };
+  try{
+   const out=await buildBoxTeams(entries,source,{goal,food,period,slot,locks,progress,cancelled});
+   if(out&&!cancelled())compare(out);
+  }catch{
+   if(!cancelled())modal(title,`<p>试算未完成，请检查盒子和队伍设置。</p>${btn('builder','调整条件')}`);
+  }
+ }
+ configure();
+}
+actions.builder=builder;
+A.root.querySelector?.('[data-tm="draft"]')?.insertAdjacentHTML('beforebegin',btn('builder','盒子自动组队'));
 function recommend(){
  modal('智能补位',`<p>按快速估算比较候选加入前后的原料日能量，选用后按全天活力重新计算。满员时试算替换，轮换中的同一成员会一并更新。</p>
  <div class="tm-fields">${field('候选来源','source',options({box:'我的盒子',dex:'图鉴 · 中性 Lv.60'},getAtlasHelpers().length?'box':'dex'))}

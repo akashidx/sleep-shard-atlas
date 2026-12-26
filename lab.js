@@ -3,6 +3,61 @@
  const $=id=>document.getElementById(id), el=id=>$('lb-'+id), engine=window.AtlasEval;
  const mons=new Map(AtlasDex.map(p=>[String(p.id),p])), names=new Map(engine.natures.map(n=>[n.id,n.name]));
  const skills=new Map(engine.subskills.map(n=>[n.id,n.name]));
+ // Coverage describes the saved slots of a helper, not an estimate of yield.
+ // The index never consumes nicknames, account data or helper IDs.
+ const bands=[1,25,30,50,60,70,80];
+ const tags={helperBonus:'帮手奖励',fruitS:'树果数量S',ingM:'食材概率提升M',skillM:'技能概率提升M',
+   mono:'三槽同食材',next:'升级可采新食材',near:'距食材槽解锁 1–5 级',missing:'已解锁副技能待填写'};
+ function ingredients(p,c){
+   const first=new Map();
+   engine.foodLevels.forEach((lv,i)=>{
+     const id=p.ingredients[lv]?.[c.slots[i]]?.[0];
+     if(id&&!first.has(id))first.set(id,lv);
+   });
+   return first;
+ }
+ function traits(p,c){
+   const keys=['role:'+p.specialty,'berry:'+p.type,'level:'+bands.filter(n=>n<=c.level).at(-1)];
+   if(c.shiny)keys.push('shiny');
+   const active=c.subskills.filter((_,i)=>engine.levels[i]<=c.level);
+   for(const id of active)if(id&&Object.hasOwn(tags,id))keys.push('tag:'+id);
+   if(active.includes(''))keys.push('tag:missing');
+   const foods=ingredients(p,c);
+   for(const [id,lv] of foods)keys.push((lv<=c.level?'food:':'later:')+id);
+   if(foods.size===1)keys.push('tag:mono');
+   if([...foods.values()].some(lv=>lv>c.level))keys.push('tag:next');
+   if(engine.foodLevels.some(lv=>lv>c.level&&lv<=c.level+5))keys.push('tag:near');
+   return keys;
+ }
+ function analyzeBox(rows){
+   let total=0,levels=0,food=0,berry=0;
+   const counts=new Map(),forms=new Set();
+   for(const {id,config} of rows){
+     const p=mons.get(String(id));
+     if(!p)continue;
+     total++;levels+=config.level;forms.add(p.id);
+     for(const key of traits(p,config)){
+       if(!counts.has(key)){
+         if(key.startsWith('food:'))food++;
+         if(key.startsWith('berry:'))berry++;
+       }
+       counts.set(key,(counts.get(key)||0)+1);
+     }
+   }
+   return {total,average:total?levels/total:0,forms:forms.size,food,berry,counts};
+ }
+ function sources(kind,value){
+   const rows=[];
+   for(const p of mons.values()){
+     const level=kind==='berry'?p.type===value?1:0:
+       engine.foodLevels.find(lv=>p.ingredients[lv]?.some(([id])=>id===Number(value)));
+     if(level)rows.push({id:p.id,level});
+   }
+   return rows.sort((a,b)=>a.level-b.level);
+ }
+ if(typeof document==='undefined'&&typeof module!=='undefined'){
+   module.exports={traits,analyzeBox,sources};return;
+ }
  const nav=[...$('lab-nav').querySelectorAll('a')];
  const rerun=()=>{};
  window.visitRating=(id,config,uid)=>{
@@ -199,6 +254,186 @@
    for(const {cfg} of rows)n.insertCell().textContent=names.get(cfg.nature)||'—';
    wrap.append(tbl);dest.append(wrap,make('p',align?'保留各自的性格、副技能、食材与主技能等级。切换评级参数后自动重算，不改动存档。':'使用每只伙伴保存时的等级和环境。'));
  }
+ // The ordinary box search is always the base population. An analysis
+ // drill-down temporarily narrows the card list without changing the search.
+ const panel=make('section');
+ panel.id='lb-analysis';panel.hidden=true;el('filters').after(panel);
+ const berryOrder=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
+ const berryNames=new Map(AtlasDex.map(p=>[p.type,p.fruit]));
+ const foods=window.KitchenData.foods;
+ const views={overview:'练度与专长',berry:'树果覆盖',food:'食材覆盖',tags:'自动标签'};
+ let analysisOpen=false,analysisView='overview',facet=null,island='',gaps=false;
+ function jump(node){
+   node.focus({preventScroll:true});
+   node.scrollIntoView({block:'start',behavior:'instant'});
+ }
+ function openFacet(key,label){
+   facet={key,label};limit=24;render();
+   jump(el('back-analysis'));
+ }
+ function backToAnalysis(){
+   facet=null;analysisOpen=true;limit=24;render();
+   jump(el('toggle-analysis')||el('query'));
+ }
+ function picture(src){
+   const image=make('img');image.src=src;image.alt='';image.loading='lazy';image.decoding='async';
+   image.width=image.height=32;return image;
+ }
+ function chart(parent,stats,title,rows){
+   const group=make('div',null,'lb-chart');
+   group.append(make('h4',title));
+   for(const [key,label] of rows){
+     const n=stats.counts.get(key)||0;
+     const b=action(null,()=>openFacet(key,label),'lb-bar');
+     b.disabled=!n;b.dataset.trait=key;
+     const fill=make('span',null,'lb-fill');fill.setAttribute('aria-hidden','true');
+     fill.style.setProperty('--share',100*n/stats.total+'%');
+     b.append(make('span',label),fill,make('b',fmt(n)));group.append(b);
+   }
+   parent.append(group);
+ }
+ function sourceList(output,kind,id,name){
+   const rows=sources(kind,id);
+   const header=make('div',null,'lb-between'),title=make('h4',name),body=make('div',null,'lb-providers');
+   const trigger=output.parentElement.querySelector('[data-gap="'+kind+':'+id+'"]');
+   const close=action('收起来源',()=>{output.replaceChildren();trigger.focus()});
+   header.append(title,close);
+   output.replaceChildren(header,make('p',kind==='berry'?'图鉴中采集这种树果的宝可梦。':'图鉴中可采集这种食材的宝可梦及最早可选等级。'),body);
+   let offset=0;
+   function more(){
+     const start=offset;
+     for(const r of rows.slice(offset,offset+8)){
+       const b=action(null,()=>window.openAtlasDex(r.id));b.setAttribute('aria-haspopup','dialog');
+       b.append(photo(r.id),make('span',mons.get(r.id).name));
+       if(kind==='food')b.append(make('small','Lv.'+r.level));
+       body.append(b);offset++;
+     }
+     show.hidden=offset>=rows.length;
+     if(start)body.children[start]?.focus();
+   }
+   const show=action('更多图鉴来源',more);output.append(show);
+   more();jump(close);
+ }
+ function resources(body,stats){
+   const kind=analysisView,food=kind==='food',settings=make('div',null,'lb-between');
+   if(!food){
+     const menu=make('select');
+     menu.setAttribute('aria-label','按岛屿固定喜好筛选');
+     menu.append(new Option('全部树果',''));
+     for(const [id,map] of Object.entries(engine.maps)){
+       if(map.types.length)menu.append(new Option(map.name,id));
+     }
+     menu.value=island;settings.append(menu);
+     menu.onchange=()=>{island=menu.value;draw()};
+   }
+   const label=make('label'),only=make('input');only.type='checkbox';only.checked=gaps;
+   only.onchange=()=>{gaps=only.checked;draw()};
+   label.append(only,'仅看当前缺口');settings.append(label);
+   const grid=make('div',null,'lb-resources'),list=make('div',null,'lb-sources');
+   body.append(settings,make('p',food?'按已选食材槽统计，每只伙伴在同种食材中只算一次。待升级只计目前还不能采集的伙伴。':
+     '按伙伴自身的树果统计。可切换到有固定喜好树果的岛屿。'),grid,list);
+   function draw(){
+     grid.replaceChildren();list.replaceChildren();
+     const entries=food?Object.entries(foods):[...berryNames].filter(([type])=>!island||engine.maps[island].types.includes(type));
+     for(const [id,name] of entries){
+       const key=kind+':'+id,n=stats.counts.get(key)||0;
+       if(gaps&&n)continue;
+       const tile=make('div',null,'lb-resource'),head=make('div',null,'lb-resource-name');
+       head.id='lb-resource-'+kind+'-'+id;
+       tile.setAttribute('role','group');tile.setAttribute('aria-labelledby',head.id);
+       head.append(picture(food?AtlasArt.food[id]:AtlasArt.berry[berryOrder.indexOf(id)]),make('b',name));
+       tile.append(head);
+       for(const [trait,caption] of [[key,'已解锁'],['later:'+id,'待升级']]){
+         const count=stats.counts.get(trait);
+         if(!count)continue;
+         const b=action(null,()=>openFacet(trait,name));
+         b.id='lb-'+trait.replace(':','-');
+         b.setAttribute('aria-labelledby',head.id+' '+b.id);
+         b.dataset.trait=trait;b.append(make('span',caption),make('b',fmt(count)));
+         tile.append(b);
+       }
+       if(!n){
+         const source=action('图鉴来源',()=>sourceList(list,kind,id,name));
+         source.id='lb-source-'+kind+'-'+id;
+         source.setAttribute('aria-labelledby',head.id+' '+source.id);
+         source.dataset.gap=key;tile.classList.add('lb-gap');tile.append(source);
+       }
+       grid.append(tile);
+     }
+     if(!grid.childElementCount)grid.append(make('p','当前范围已全部覆盖。'));
+   }
+   draw();
+ }
+ function drawAnalysis(stats,filtered){
+   const toggle=action(null,()=>{
+     analysisOpen=!analysisOpen;toggle.setAttribute('aria-expanded',String(analysisOpen));
+     content.hidden=!analysisOpen;
+     if(analysisOpen)showView();
+   });
+   toggle.id='lb-toggle-analysis';toggle.setAttribute('aria-expanded',String(analysisOpen));
+   toggle.setAttribute('aria-controls','lb-analysis-body');
+   function metric(text,value){
+     const item=make('span');item.append(make('small',text),make('b',value));return item;
+   }
+   const name=make('span');name.append(make('strong','盒子分析'),make('small',filtered?'当前筛选':'整个盒子'));
+   toggle.append(name,metric('平均等级','Lv.'+fmt(stats.average,1)),metric('树果覆盖',stats.berry+'/'+berryNames.size),metric('食材覆盖',stats.food+'/'+Object.keys(foods).length));
+   const content=make('div');content.id='lb-analysis-body';content.hidden=!analysisOpen;
+   panel.replaceChildren(toggle,content);
+   function showView(){
+     const tabs=make('div',null,'lb-analysis-tabs'),body=make('div',null,'lb-analysis-view');
+     for(const [key,label] of Object.entries(views)){
+       const b=action(label,()=>{analysisView=key;fill()});
+       b.dataset.view=key;tabs.append(b);
+     }
+     content.replaceChildren(tabs,body);
+     function fill(){
+       for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.view===analysisView));
+       body.replaceChildren();
+       if(analysisView==='overview'){
+         const intro=make('div',null,'lb-insights'),grid=make('div',null,'lb-charts');
+         intro.append(metric('伙伴总数',fmt(stats.total)),metric('收录形态',fmt(stats.forms)),metric('异色',fmt(stats.counts.get('shiny')||0)));
+         body.append(intro,make('p','点选分组查看伙伴。按保存等级统计，包含尚未翻页显示的伙伴。'),grid);
+         chart(grid,stats,'等级分布',bands.map((level,i)=>['level:'+level,'Lv.'+level+'–'+((bands[i+1]||101)-1)]));
+         chart(grid,stats,'专长分布',['树果','食材','技能','全能'].map(key=>['role:'+key,key+'型']));
+       }else if(analysisView==='tags'){
+         const grid=make('div',null,'lb-charts');
+         const rows=Object.entries(tags).map(([key,v])=>['tag:'+key,v]);
+         body.append(make('p','自动标签仅供筛选，不写入存档。副技能只看已解锁槽，食材组合按三个已选槽判断。'),grid);
+         chart(grid,stats,'已生效副技能',rows.slice(0,4));
+         chart(grid,stats,'培养与配置',rows.slice(4));
+       }else resources(body,stats);
+     }
+     fill();
+   }
+   if(analysisOpen)showView();
+ }
+ function analyzeSelection(rows,filtered){
+   panel.hidden=!items.length||!rows.length&&!facet;
+   if(panel.hidden){panel.replaceChildren();return rows}
+   if(!facet){drawAnalysis(analyzeBox(rows),filtered);return rows}
+   const subset=rows.filter(h=>traits(mons.get(h.id),h.config).includes(facet.key));
+   const active=make('div',null,'lb-active'),caption=make('div');
+   caption.append(make('strong',facet.label));
+   if(facet.key.startsWith('later:'))caption.append(make('span','待升级'));
+   caption.append(make('b',fmt(subset.length)));
+   const back=action('返回盒子分析',backToAnalysis);
+   back.id='lb-back-analysis';active.append(caption,back);panel.replaceChildren(active);
+   return subset;
+ }
+ function slotNote(p,c){
+   const note=make('div',null,'lb-slot-note');
+   engine.foodLevels.forEach((lv,i)=>{
+     const slot=p.ingredients[lv]?.[c.slots[i]];
+     if(!slot)return;
+     const [id,n]=slot,cell=make('span');
+     if(c.level<lv)cell.className='lb-locked';
+     cell.append(picture(AtlasArt.food[id]),make('small','Lv.'+lv),make('b','×'+n));
+     cell.title=foods[id];
+     if(facet.key==='later:'+id||facet.key==='food:'+id)cell.classList.add('lb-selected-slot');
+     note.append(cell);
+   });
+   return note;
+ }
  function card(h){
    const p=mons.get(h.id),v=result(h),c=h.config,article=make('article',null,'lb-card');
    const header=make('div',null,'lb-head'),body=make('div'),rating=(c.hours===24&&v.graduation)||AtlasGraduation.evaluate(p,c),grade=make('b',rating.grade);
@@ -228,11 +463,14 @@
        message('已移除伙伴',()=>save(before));
      }
    }));
-   article.append(header,desc,detail,row);return article;
+   article.append(header);
+   if(facet&&(analysisView==='food'||['tag:mono','tag:next','tag:near'].includes(facet.key)))article.append(slotNote(p,c));
+   article.append(desc,detail,row);return article;
  }
  let boxDirty=true,renderStamp=0;
  const giveTime=()=>window.scheduler?.yield?.()||new Promise(resolve=>setTimeout(resolve,0));
  function resetFilters(){
+   facet=null;analysisOpen=false;analysisView='overview';island='';gaps=false;panel.replaceChildren();
    limit=24;el('query').value='';el('role').value='';el('shiny').checked=false;
  }
  const refreshBox=new MutationObserver(()=>{
@@ -251,14 +489,16 @@
    const grid=el('grid');grid.replaceChildren();
    const q=el('query').value.trim().normalize('NFKC').toLowerCase(),order=el('order').value;
    const role=el('role').value,shiny=el('shiny').checked;
-   el('reset-filters').hidden=!q&&!role&&!shiny;
-   const shown=items.filter(t=>{
+   if(!items.length)facet=null;
+   el('reset-filters').hidden=!q&&!role&&!shiny&&!facet;
+   const matches=items.filter(t=>{
      const p=mons.get(t.id);
      if((role&&role!==p.specialty)||(shiny&&!t.config.shiny))return false;
      if(!q)return true;
      const fields=[p.name,p.skill,names.get(t.config.nature),...t.config.subskills.filter(Boolean).map(id=>skills.get(id))].filter(Boolean);
      return [t.name,p.english,p.traditional,p.number,...fields,...fields.map(n=>window.AtlasLocale?.t(n))].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(q));
    });
+   const shown=analyzeSelection(matches,!!(q||role||shiny));
    el('matched').textContent=shown.length+' / '+items.length;
    el('more').hidden=true;
    const cancelled=()=>{

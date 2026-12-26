@@ -840,6 +840,11 @@ const WEEK_ENGINE = (() => {
   const names = [...f('island').options].map(source);
   const keys = ['shards','research','combined'];
   const controls = ['island','strength','score','type','incense','event'].map(f);
+  const splitFields=['split-a','split-b','split-duration'].map(get);
+  for(const el of splitFields.slice(0,2)){
+    for(const n of [10,11,13,15,20,25,30,40])el.add(new Option('× '+n/10,n));
+  }
+  controls.push(...splitFields);
   const storeKey = 'atlas-night-v1';
   const slider = get('first-score');
   // A partially typed total can shrink the slider. Keep its original preference.
@@ -1011,28 +1016,142 @@ const WEEK_ENGINE = (() => {
       return tr;
     }));
   }
+  // Use integer tenths throughout, including the exact boundary for a new visitor.
+  function splitSession(map,energy,score,tenths){
+    const power=Math.floor(energy*score*tenths/10);
+    const visitors=count(map,power);
+    const next=thresholds[map].find(([p])=>p>power);
+    const gap=next?Math.ceil(next[0]*10/(score*tenths))-energy:0;
+    return {power,visitors,gap};
+  }
+  function splitRanges(map,energy,score,boost1,boost2){
+    const ranges=[];
+    for(let first=1;first<score;first++){
+      const a=splitSession(map,energy,first,boost1).visitors;
+      const b=splitSession(map,energy,score-first,boost2).visitors;
+      const last=ranges.at(-1);
+      if(last&&last.a===a&&last.b===b)last.end=first;
+      else ranges.push({a,b,start:first,end:first});
+    }
+    return ranges.map(r=>({...r,mid:Math.round((r.start+r.end)/2)}));
+  }
+  function displaySplitRanges(map,energy,score,boost1,boost2,first){
+    const root=get('split-ranges');
+    const key=[map,energy,score,boost1,boost2,window.AtlasLocale?.lang].join('/');
+    if(root.dataset.key!==key){
+      const groups=splitRanges(map,energy,score,boost1,boost2);
+      const max=Math.max(...groups.map(r=>r.a+r.b));
+      root.replaceChildren(...groups.map(({a,b,start,end,mid})=>{
+        const btn=document.createElement('button');
+        btn.type='button';
+        Object.assign(btn.dataset,{start,end,mid});
+        if(a+b===max)btn.className='is-best';
+        const main=document.createElement('b'),sub=document.createElement('span');
+        main.textContent=a+' + '+b+' = '+(a+b);
+        sub.textContent=(start===end?start:start+'–'+end)+' '+(window.AtlasLocale?.lang==='en'&&end===1?'pt':translateSplit('分'));
+        btn.append(main,sub);
+        if(a+b===max){
+          const tag=document.createElement('small');
+          tag.textContent='只数最多';
+          btn.appendChild(tag);
+        }
+        return btn;
+      }));
+      root.dataset.key=key;
+    }
+    const more=get('split-more');
+    const expanded=more.getAttribute('aria-expanded')==='true';
+    let extras=0;
+    for(const btn of root.children){
+      const selected=first>=+btn.dataset.start&&first<=+btn.dataset.end;
+      const extra=!selected&&!btn.classList.contains('is-best');
+      btn.setAttribute('aria-pressed',String(selected));
+      if(extra)extras++;
+      btn.hidden=extra&&!expanded&&root.childElementCount>4;
+    }
+    more.hidden=!extras||root.childElementCount<=4;
+    more.textContent=expanded?'收起组合':'展开所有组合';
+  }
+  function compareIslands(){
+    const details=get('split-maps');
+    if(!model||!details.open||model.score<2)return;
+    const {energy,score,map}=model,first=Number(slider.value);
+    const [x,y]=splitFields.map(el=>Number(el.value));
+    const data=window.AtlasStyles.islands;
+    const key=[score,energy,x,y].join('/');
+    const body=get('split-map-list');
+    if(body.dataset.key!==key){
+      body.replaceChildren(...Object.keys(thresholds).map(id=>{
+        const row=document.createElement('tr');
+        const name=document.createElement('th');
+        name.scope='row';
+        const link=document.createElement('a');
+        link.href='#styles';link.textContent=data[id].name;
+        link.onclick=()=>window.setStyleSearch(id,energy);
+        name.append(link);row.append(name);
+        row.dataset.map=id;
+        row.insertCell().textContent=splitSession(id,energy,score,x).visitors;
+        row.insertCell();
+        row.insertCell().textContent=Math.max(...splitRanges(id,energy,score,x,y).map(r=>r.a+r.b));
+        return row;
+      }));
+      body.dataset.key=key;
+    }
+    for(const row of body.rows){
+      const id=row.dataset.map;
+      row.setAttribute('aria-current',String(id===String(map)));
+      const a=splitSession(id,energy,first,x).visitors,b=splitSession(id,energy,score-first,y).visitors;
+      row.cells[2].textContent=a+' + '+b+' = '+(a+b);
+      row.cells[2].classList.toggle('is-max',a+b===Number(row.cells[3].textContent));
+    }
+  }
+  get('split-maps').addEventListener('toggle',compareIslands);
+  const translateSplit=s=>window.AtlasLocale?.t(s,'sleep')||s;
+  function formatSplitTime(minutes){
+    const h=Math.floor(minutes/60),m=minutes%60;
+    const [hours,mins]=({en:[' h ',' min'],ko:['시간 ','분'],ja:['時間','分'],'zh-Hant':['小時','分鐘']})[window.AtlasLocale?.lang]||['小时','分钟'];
+    return '≈ '+((h?h+hours:'')+(m?m+mins:'')).trim();
+  }
   function split() {
     if(!model)return;
     const {island,energy,score,map}=model;
     const valid=score>=2;
-    get('split-controls').hidden=!valid;
+    for(const id of ['split-controls','split-plan','split-breakdown','split-time-note','split-maps'])get(id).hidden=!valid;
     get('split-data').replaceChildren();
     text('split-basis',names[island-1]+' · 共 '+score+' 分');
     if(!valid) {text('split-summary','至少需要 2 分才能进行分配。');return;}
     slider.max=score-1;
     slider.value=Math.min(score-1,firstPreference);
-    const first=Number(slider.value), second=score-first;
-    text('split-first',first+' 分'); text('split-second',second+' 分');
-    const session = s => {
-      const p=energy*s, r=reward(p,island,base);
-      return [count(map,p),Number(r.shards),Number(r.research),Number(r.combined)];
+    const first=Number(slider.value),second=score-first;
+    text('split-first',first+' 分');text('split-second',second+' 分');
+    const [boost1,boost2,full]=splitFields.map(el=>Number(el.value));
+    displaySplitRanges(map,energy,score,boost1,boost2,first);
+    compareIslands();
+    const estimate=(prefix,points,boost)=>{
+      const {power,gap,visitors}=splitSession(map,energy,points,boost);
+      if(prefix){
+        const minutes=Math.round(points*full/100);
+        text(prefix+'-time',formatSplitTime(minutes));
+        text(prefix+'-power',fmt(power));
+        text(prefix+'-gap',gap?'+'+fmt(gap):'已达上限');
+      }
+      // A boosted session can leave the reward table. Counts still use known thresholds.
+      const samples=sets[model.type].shards;
+      if(power<samples[0][0]*100||power>samples.at(-1)[0]*100)return [visitors,null,null,null];
+      const r=reward(power,island,base);
+      return [visitors,Number(r.shards),Number(r.research),Number(r.combined)];
     };
-    const one=session(score),a=session(first),b=session(second),total=a.map((v,i)=>v+b[i]);
+    const one=estimate(null,score,boost1),a=estimate('split-a',first,boost1),b=estimate('split-b',second,boost2);
+    const total=a.map((v,i)=>v==null||b[i]==null?null:v+b[i]);
+    const short=Math.min(first,second)*full<9000;
+    get('split-time-note').classList.toggle('is-short',short);
+    text('split-time-note',short?'有一觉折算不足 90 分钟。每觉通常需记录至少 90 分钟，第二觉可能受当天剩余分数限制。时长仅供换算。':'时长由分数等比换算，仅作参考。实际计分以游戏记录为准。');
     const header=['方案','只数','梦之碎片','研究 EXP','合计'];
     const rows=[['一觉睡完',one],['第一次',a],['第二次',b],['分睡合计',total]];
-    get('split-data').innerHTML='<table><thead><tr>'+header.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+v.map(t=>'<td>'+fmt(t)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    get('split-data').innerHTML='<table><thead><tr>'+header.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([k,v])=>'<tr><th scope="row">'+k+'</th>'+v.map(t=>'<td>'+(t==null?'—':fmt(t))+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
     const delta=i=>total[i]===one[i]?'相同':(total[i]>one[i]?'多 ':'少 ')+fmt(Math.abs(total[i]-one[i]))+(i===0?' 只':'');
-    text('split-summary','与一觉睡完相比，分睡的研究只数'+delta(0)+'，碎片与 EXP 合计'+delta(3)+'。实际分睡还需满足游戏的睡眠时长要求。');
+    if(one[3]==null||total[3]==null)text('split-summary','部分睡意之力超出采样范围。保留只数，缺少的收益用横线表示。');
+    else text('split-summary','与一觉睡完相比，分睡的研究只数'+delta(0)+'，碎片与 EXP 合计'+delta(3)+'。实际分睡还需满足游戏的睡眠时长要求。');
   }
   function render() {
     const energy=parse(f('strength')), score=parse(f('score')), island=+f('island').value;
@@ -1077,9 +1196,24 @@ const WEEK_ENGINE = (() => {
   f('form').addEventListener('input',render);
   f('strength').onblur=()=>{if(Number.isFinite(parse(f('strength')))){ f('strength').value=fmt(parse(f('strength'))); if(model)persist(); }};
   get('night-reset').onclick=()=>{
-    f('form').reset(); firstPreference=30;metric.selectedIndex=0;
+    f('form').reset();for(const el of splitFields)el.selectedIndex=0;
+    get('split-more').setAttribute('aria-expanded','false');
+    firstPreference=30;metric.selectedIndex=0;
     toggleExtras(false);render();
   };
+  for(const el of splitFields)el.onchange=()=>{if(model){split();persist();}};
+  get('split-more').onclick=e=>{
+    const btn=e.currentTarget;
+    btn.setAttribute('aria-expanded',String(btn.getAttribute('aria-expanded')!=='true'));
+    split();
+  };
+  get('split-ranges').onclick=e=>{
+    const btn=e.target.closest('button[data-mid]');
+    if(!model||!btn)return;
+    firstPreference=Number(btn.dataset.mid);
+    split();persist();
+  };
+  document.addEventListener('atlas:translated',split);
   slider.oninput=()=>{firstPreference=Number(slider.value);split();if(model)persist();};
   metric.onchange=()=>{if(model){renderRanks();persist();}};
   get('go-styles').onclick=()=>{if(model)window.setStyleSearch(model.map,model.energy);};

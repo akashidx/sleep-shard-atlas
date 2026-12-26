@@ -1,5 +1,36 @@
 (() => {
   'use strict';
+  // Compare the same build twice without ranking it or touching its saved state.
+  function mintTrial(E,mon,options) {
+    const before=E.evaluate(mon,options);
+    if (!before.valid) return {status:'missing'};
+    const c=before.config,nature=E.natureFor(mon,c.nature);
+    const speed=E.speedTable(mon,c).map(row=>row.map(cell=>({
+      ...cell,delta:cell.seconds-before.partyInterval
+    })));
+    const context={before,nature,speed};
+    if (E.neutralOnly(mon)) return {...context,status:'unsupported'};
+    if (!nature.up) return {...context,status:c.nature==='neutral'?'unset':'neutral'};
+    const after=E.evaluate(mon,{...c,nature:'neutral'});
+    if (!after.valid) return {status:'missing'};
+    const target=before.metricKey;
+    const keys=[...new Set([target,'total','berryEnergy','foodCount','skills'])].filter(k=>E.metricAvailable(k,c));
+    if (keys.some(k=>![before[k],after[k]].every(Number.isFinite))) return {status:'missing'};
+    const rows=keys.map(key=>{
+      const rate=key.endsWith('Rate');
+      const digits=key==='total'||key.endsWith('Energy')||key==='carry'?0:2;
+      // Compare at the precision shown so display rounding never flips a recommendation.
+      const unit=10**digits,a=Math.round(before[key]*unit),b=Math.round(after[key]*unit);
+      return {key,rate,digits,from:a/unit,to:b/unit,delta:(b-a)/unit};
+    });
+    const change=rows[0].delta;
+    const status=change===0?'same':change<0?'loss':rows.some(row=>row.delta<0)?'mixed':'gain';
+    return {...context,after,rows,status};
+  }
+  if (typeof document==='undefined'&&typeof module==='object'&&module.exports) {
+    module.exports={mintTrial};
+    return;
+  }
   const root = document.getElementById('rating');
   if (!root) return;
   const get = key => root.querySelector('#rt-' + key);
@@ -141,6 +172,81 @@
   dial.onchange=()=>targetLevel(Number(dial.value));
   get('food').insertAdjacentHTML('afterend',
     '<details id="rt-recipes" class="rt-how"><summary>食材组合对比</summary><div></div></details>');
+
+  get('nature').closest('.rt-row').insertAdjacentHTML('afterend',
+    '<details id="rt-mint"><summary>'+glyph('leaf')+'净白薄荷使用建议</summary>'+
+    '<div class="rt-mint-body"><div id="rt-mint-result"></div>'+
+    '<details id="rt-mint-pace"><summary>'+glyph('clock')+'帮速副技能与性格对照</summary><div></div></details>'+
+    '<p class="rt-mint-note"><span>薄荷会同时消除性格的加成与减益。试算不会更改配置或盒子。</span> '+
+    '<a target="_blank" rel="noopener noreferrer">官方道具说明</a></p></div></details>');
+  const mint=get('mint');
+  function mintSource(){
+    const pages={
+      en:'en/news/323930363034393439313037313133393835/',
+      ja:'news/323930363031353131363536383832313737/',
+      ko:'ko/news/323930363037343534313539333732323839/'
+    };
+    const page=pages[window.AtlasLocale?.lang]||'zh/news/323930363038373331333038313633303733/';
+    mint.querySelector('a').href='https://www.pokemonsleep.net/'+page;
+  }
+  mintSource();
+  document.addEventListener('atlas:translated',mintSource);
+  const mintMessages={
+    missing:'基础数据不足，暂时无法比较。',
+    unsupported:'本站对该宝可梦固定按无性格修正计算，无需试算薄荷。',
+    unset:'请选择实际性格，查看是否值得使用薄荷。',
+    neutral:'这个性格没有能力加减，无需使用薄荷。',
+    same:'当前指标没有明显变化，建议先保留薄荷。',
+    loss:'当前指标会下降，建议保留原性格。',
+    mixed:'当前指标会提升，但有其他产出下降，请先权衡。',
+    gain:'当前指标会提升，可以考虑使用薄荷。'
+  };
+  function mintSpeed(trial){
+    const pace=get('mint-pace');
+    pace.hidden=!trial.speed?.length;
+    if (pace.hidden) return;
+    const labels=['无','S','M','S + M'];
+    const rows=trial.speed.map((cells,i)=>'<tr><th scope="row">'+labels[i]+'</th>'+
+      cells.map(({delta,current})=>'<td'+(current?' aria-current="true"':'')+'>'+
+      (delta>0?'+':'')+num(delta,0)+'</td>').join('')+'</tr>').join('');
+    const columns=trial.speed[0].length===1?['无修正']:['性格 ↓','无修正','性格 ↑'];
+    pace.querySelector('div').innerHTML='<table><caption><span>当前队伍间隔</span> · '+num(trial.before.partyInterval,0)+
+      ' s</caption><thead><tr><th scope="col">帮速</th>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+
+      '</tr></thead><tbody>'+rows+'</tbody></table>'+
+      '<p>表中为相对当前间隔的秒数差，负数更快。仅假设帮速与性格变化，保留帮手奖励，副技能合计最多缩短 35%。</p>';
+  }
+  function renderMint(){
+    if (!mint.open) return;
+    const trial=mintTrial(engine,p,config);
+    mintSpeed(trial);
+    const {status,rows,before,nature}=trial;
+    const result=get('mint-result');
+    const advice='<strong class="rt-mint-advice" data-outcome="'+status+'">'+mintMessages[status]+'</strong>';
+    if (!rows) {result.innerHTML=advice;return;}
+    const period=config.hours===3?'帮手哨':config.hours===168?'每周':'每日';
+    const meta='<div class="rt-mint-meta"><span>当前排名指标</span><b>'+engine.judgeOptions[rows[0].key]+
+      '</b><small>'+period+'</small></div>';
+    const body=rows.map(({key,from,to,delta,digits,rate})=>{
+      const unit=rate?'%':'';
+      const sign=delta>0?'+':'';
+      return '<tr><th scope="row">'+engine.judgeOptions[key]+'</th><td>'+num(from,digits)+unit+
+        '</td><td>'+num(to,digits)+unit+'</td><td data-sign="'+Math.sign(delta)+'">'+sign+num(delta,digits)+
+        (rate?' <span>百分点</span>':'')+'</td></tr>';
+    }).join('');
+    const table='<table class="rt-mint-output"><caption>性格修正前后对照</caption>'+
+      '<thead><tr><th scope="col">指标</th><th scope="col">当前值</th><th scope="col">使用后</th>'+
+      '<th scope="col">变化</th></tr></thead><tbody>'+body+'</tbody></table>';
+    let note='';
+    if ([nature.up,nature.down].some(x=>x==='E'||x==='V'))
+      note+='<p>等级与活力固定，未计入经验获取或活力回复的变化。</p>';
+    if (config.level>70) note+='<p>超过当前 Lv.70 上限，结果为推演。</p>';
+    if (config.hours===3) note+='<p>帮手哨不发动主技能，树果和食材取整。</p>';
+    if (before.fullBag) note+='<p>全天满包只计算树果。</p>';
+    if (['total','skillEnergy'].includes(before.metricKey)&&before.skills>0&&!before.skillEnergy)
+      note+='<p>辅助效果未折算成能量，建议比较同类技能的触发次数。</p>';
+    result.innerHTML=meta+advice+table+note;
+  }
+  mint.addEventListener('toggle',renderMint);
 
   function speedPreview(r){
     const pace=get('pace');
@@ -635,6 +741,7 @@
     const nature=engine.natures.find(n=>n.id===config.nature);
     get('nature').title=nature?.description||'';
     renderChoices(); settings.render(p,config); renderSave(); renderResult();
+    renderMint();
     const state=snapshot();
     try {localStorage.setItem(key,JSON.stringify({...state,defaultsVersion:2}));} catch {}
     document.dispatchEvent(new CustomEvent('atlas:rating',{detail:state}));

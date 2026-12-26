@@ -119,3 +119,201 @@
   #experience .xp-compare thead {font-size:12px}
   #experience .xp-compare button {font-size:12px;padding-inline:5px}
 }
+
+/* Candy investment: independent scenarios for the saved helpers. */
+#experience .xi{
+  --xi-text:#183367;--xi-ink:#204aa8;--xi-soft:#526990;
+  margin:0 0 var(--tool-gap,18px);background:#fff;overflow:hidden;
+  border:1px solid #c8d8f8;border-radius:18px;color:var(--xi-text);
+  box-shadow:0 3px 0 #dce6fa,0 7px 18px #274a9308;container-type:inline-size;
+  overflow-wrap:anywhere;font-size:14px;line-height:1.5
+}
+#experience .xi :is(h3,dl,ol,dt,dd,p){margin:0;padding:0}
+#experience .xi-head{
+  display:flex;align-items:center;gap:12px;
+  background:linear-gradient(102deg,#eef4ff,#f4f2ff);
+  padding:14px clamp(12px,2vw,22px)
+}
+#experience .xi-art{
+  display:grid;place-items:center;flex:none;width:38px;height:38px;
+  background:#445dcc;color:white;border-radius:13px
+}
+#experience .xi-title{flex:1;min-width:0}
+#experience .xi-title h3{color:var(--xi-text);line-height:1.35;font-family:inherit;font-size:18px;font-weight:800}
+#experience .xi-title p{font-size:13px;font-weight:550;color:var(--xi-soft);margin-top:2px}
+#experience .xi :is(button,a){
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid #b4c9f8;border-radius:11px;background:#fff;
+  font:inherit;color:var(--xi-ink);font-weight:750;padding:8px 13px;min-height:42px;
+  white-space:normal;text-decoration:none;line-height:1.35
+}
+#experience .xi button.xi-primary{background:#3255c8;color:#fff;border-color:#3255c8}
+#experience .xi :is(input,select,button,a,summary):focus-visible{outline:3px solid #7497ff;outline-offset:2px}
+#experience .xi-body{padding:clamp(12px,2vw,22px);border-top:1px solid #d5e0fc}
+#experience .xi-status p{margin-bottom:10px;color:var(--xi-soft)}
+#experience .xi-status a{margin:0 10px 2px 0}
+#experience .xi-fields,#experience .xi-toolbar,#experience .xi-adjust{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:12px
+}
+#experience .xi-toolbar,#experience .xi-adjust{grid-template-columns:repeat(3,minmax(0,1fr))}
+#experience .xi label{gap:6px;color:var(--xi-text);font-size:14px;font-weight:700}
+#experience .xi :is(input,select){
+  display:block;min-width:0;width:100%;min-height:44px;
+  color:var(--xi-text);border:1px solid #c9d9fa;
+  border-radius:10px;background-color:#fff;font:inherit;font-weight:600;
+  font-size:16px;line-height:1.3;padding:9px 10px
+}
+#experience .xi select{padding-right:28px;text-overflow:ellipsis}
+#experience .xi [aria-invalid=true]{border-color:#c44948;background-color:#fff6f5}
+#experience .xi input::placeholder{font-weight:500;color:#677fa1}
+#experience .xi .xi-help,#experience .xi .xi-scope p{
+  margin-top:9px;color:var(--xi-soft);font-size:13px;line-height:1.6
+}
+#experience .xi-notes{display:flex;align-items:baseline;gap:12px;margin:4px 0 10px}
+#experience .xi-scope{flex:1}
+#experience .xi button.xi-skip{display:none}
+#experience .xi summary{cursor:pointer;color:var(--xi-ink);font-weight:700;line-height:1.4;padding:8px 0}
+#experience .xi-scope[open]{padding:5px 12px 14px;background:#f3f7ff;border-radius:12px}
+#experience .xi-results{border-top:1px solid #d2dff9;padding-top:16px}
+#experience .xi-info{margin:14px 0 10px;color:var(--xi-soft);font-variant-numeric:tabular-nums;font-weight:650;scroll-margin-top:140px}
+#experience .xi-list{list-style:none;display:grid;gap:10px}
+#experience .xi-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.3fr);align-items:center;
+  border:1px solid #d4e1fa;border-radius:14px;padding:14px;gap:10px 20px;
+  font-variant-numeric:tabular-nums
+}
+#experience .xi-identity{
+  display:flex;align-items:center;gap:8px 10px;min-width:0;flex-wrap:wrap;
+  background:none;border:0;box-shadow:none
+}
+#experience .xi-name{min-width:92px;flex:1}
+#experience .xi-name strong{display:block;font-size:16px;line-height:1.4}
+#experience .xi-identity:only-child{grid-column:1/-1}
+#experience .xi-identity img{border-radius:50%;background:#eef4ff;object-fit:contain}
+#experience .xi .xi-state{
+  display:inline-block;font-size:13px;line-height:1.35;font-weight:750;
+  color:#4b648b;background:#eff4fc;border-radius:9px;padding:5px 8px
+}
+#experience .xi .xi-ready{background:#ddf6ed;color:#06735d}
+#experience .xi .xi-short{background:#fff1d9;color:#875018}
+#experience .xi-metrics,#experience .xi-values{
+  display:grid;grid-template-columns:1fr 1.35fr 1fr 1fr;gap:8px 14px
+}
+#experience .xi dt,#experience .xi small{font-size:12px;color:var(--xi-soft);display:block;line-height:1.45;font-weight:580}
+#experience .xi dd{color:var(--xi-text);font-size:17px;font-weight:750;margin-top:3px}
+#experience .xi .xi-gain dd{color:#007963}
+#experience .xi .xi-negative dd,#experience .xi .xi-bad{color:#b03636}
+#experience .xi-row>.xi-help,#experience .xi-extra{grid-column:1/-1}
+#experience .xi-extra{border-top:1px solid #e4ecff;font-size:13px}
+#experience .xi-extra summary{padding:9px 0 0}
+#experience .xi-values{
+  grid-template-columns:repeat(5,minmax(0,1fr));background:#f3f7ff;
+  padding:12px!important;border-radius:10px;margin-top:10px!important
+}
+#experience .xi-adjust{margin-top:14px}
+#experience .xi-pages{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap}
+#experience .xi-pages:not(:empty){margin-top:14px}
+@media(hover:hover){
+  #experience .xi :is(button,a):not(:disabled):hover{border-color:#3156bd;background:#ebf3ff}
+  #experience .xi button.xi-primary:hover{background:#1e409f}
+}
+@container(max-width:950px){
+  #experience .xi-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #experience .xi-row{grid-template-columns:minmax(0,1fr)}
+  #experience .xi-values{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container(max-width:640px){
+  #experience .xi-head{flex-wrap:wrap;gap:9px}
+  #experience .xi-head button{width:100%}
+  #experience .xi-fields,#experience .xi-toolbar,#experience .xi-adjust,
+  #experience .xi-metrics,#experience .xi-values{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #experience .xi-toolbar label:first-child,#experience .xi-adjust button{grid-column:1/-1}
+  #experience .xi-fields{grid-template-columns:repeat(12,minmax(0,1fr));column-gap:8px}
+  #experience .xi-fields label{grid-column:span 6}
+  #experience .xi-fields label:nth-child(1){grid-column:span 3}
+  #experience .xi-fields label:nth-child(2){grid-column:span 4}
+  #experience .xi-fields label:nth-child(3){grid-column:span 5}
+  #experience .xi-fields input{padding-inline:7px}
+  #experience .xi button.xi-skip{display:inline-flex;max-width:46%;padding-inline:8px;border:0;font-size:13px}
+  #experience .xi button.xi-skip::after{content:'↓';margin-inline-start:6px}
+  #experience .xi-scope[open]+button.xi-skip{display:none}
+  #experience .xi-results{padding-top:12px}
+  #experience .xi-row{padding:11px}
+  #experience .xi .xi-state{max-width:45%;font-size:12px}
+  #experience .xi label{font-size:13px}
+  #experience .xi dd{font-size:16px}
+  #experience .xi .xi-help{font-size:12px}
+}
+@container(max-width:400px){
+  #experience .xi-fields label:nth-child(4),#experience .xi-fields label:nth-child(5),
+  #experience .xi-toolbar label{grid-column:1/-1}
+  #experience .xi label{gap:3px}
+  #experience .xi input::-webkit-inner-spin-button{appearance:none}
+}
+@container(min-width:328px) and (max-width:400px){
+  :lang(zh) #experience .xi-fields label:nth-child(4),
+  :lang(zh) #experience .xi-fields label:nth-child(5){grid-column:span 6}
+  :lang(zh) #experience .xi-toolbar label:not(:first-child){grid-column:span 1}
+}
+
+/* Single target / normal + event Candy. Shares the expandable comparison headers. */
+#experience #xp-plan-mix{margin-top:10px}
+#experience .xm .xm-body{padding:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+#experience .xm .xm-fields{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;
+  align-items:end;margin:12px 0 8px
+}
+#experience .xm label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:#203967;font-weight:700;min-width:0}
+#experience .xm :is(input,select){
+  min-width:0;width:100%;min-height:42px;background-color:#fff;
+  color:#1c3870;border-radius:10px;border:1px solid #bcd0f7;
+  padding:8px 10px;font-weight:600;font-size:16px;line-height:1.25
+}
+#experience .xm select{padding-right:26px;text-overflow:ellipsis}
+#experience .xm [aria-invalid=true]{border-color:#c44743}
+#experience .xm .xm-rates,#experience .xm .xm-balance{color:#2850ad;font-weight:700}
+#experience .xm :is(input,select,button,summary):focus-visible{outline:3px solid #799bff;outline-offset:2px}
+#experience .xm button{
+  display:block;min-height:42px;width:100%;line-height:1.4;padding:8px 14px;
+  font:inherit;font-weight:750;white-space:normal;margin-top:12px;
+  background:#3158c8;color:#fff;border:1px solid #3158c8;border-radius:11px
+}
+#experience .xm button.xm-all{background:#f0f5ff;color:#224aa6;border-color:#cbdcfc}
+#experience .xm .xm-output:not(:empty){border-top:1px solid #d8e4ff;margin-top:14px;padding-top:12px}
+#experience .xm .xm-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-weight:700}
+#experience .xm .xm-good{color:#00785d}
+#experience .xm .xm-short{color:#aa3c27;font-weight:700}
+#experience .xm .xm-costs{
+  background:#f1f6ff;border-radius:11px;margin:10px 0;padding:10px 13px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px
+}
+#experience .xm .xm-costs dd{font-size:17px;font-weight:800;color:#234ba6;margin:0}
+#experience .xm .xm-diff{color:#314e77}
+#experience .xm h4{font:inherit;font-weight:800;color:#173565;margin:12px 0 8px}
+#experience .xm .xm-steps{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+#experience .xm .xm-steps li{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:4px 9px;color:#1b376a;padding:8px 9px;border-radius:10px;border:1px solid #d5e2fc
+}
+#experience .xm .xm-index{
+  display:grid;place-items:center;font-weight:750;background:#e6edff;color:#2b4fba;
+  border-radius:50%;min-width:25px;min-height:25px
+}
+#experience .xm .xm-stage{color:#4a658d}
+#experience .xm .xm-fold li:nth-child(n+6){display:none}
+#experience .xm .xm-foot{margin-top:10px}
+@container(max-width:590px){
+  #experience .xm .xm-costs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #experience .xm .xm-steps li{grid-template-columns:auto minmax(0,1fr)}
+  #experience .xm .xm-index{grid-row:span 2}
+  #experience .xm .xm-stage{grid-column:2}
+}
+@container(max-width:398px){
+  #experience .xm .xm-body{padding:11px}
+  #experience .xm .xm-fields{grid-template-columns:1fr 1fr}
+  #experience .xm .xm-fields label:first-child,#experience .xm .xm-fields label:nth-child(2){grid-column:1/-1}
+  #experience .xm summary{flex-wrap:wrap}
+  #experience .xm summary span{flex-basis:54%}
+  #experience .xm summary small{order:1;flex-basis:100%;padding-left:28px}
+  #experience .xm summary small:empty{display:none}
+}

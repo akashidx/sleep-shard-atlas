@@ -270,6 +270,7 @@
       box.innerHTML='<summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9h4v7m6 0V4h4v12"/></svg><span>'+title+'</span><small></small></summary><div class="xp-compare-body"></div>';
       if (plan) $('follow').before(box);
       else q('send').parentElement.append(box);
+      const mix=window.AtlasXPMix?.mount(X,box,plan);
       const head=box.querySelector('small'),body=box.lastElementChild;
       let request=null,rows=[];
       function render() {
@@ -312,6 +313,7 @@
       });
       return data=>{
         request=data;
+        mix?.(data);
         head.textContent=!data?'':data.start.level>=data.goal?'Lv.'+data.goal:'Lv.'+data.start.level+' → '+data.goal;
         if (box.open) render();
       };
@@ -667,6 +669,7 @@
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
     $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
     renderSteps();calculate(false);
+    window.AtlasXPInvest?.mount(root);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

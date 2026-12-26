@@ -1097,3 +1097,64 @@ body.field-guide #rewards #explore.focuschart {
  #finder-steps thead{font-size:11px;overflow-wrap:anywhere}
  #finder-steps small{display:block;margin-left:0}
 }
+
+/* Split sleep: choose a pair of visitor counts or fine-tune the first score. */
+#split-title {scroll-margin-top:165px}
+#split-plan,.split-cards {margin-block:16px}
+.split-fields,.split-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.split-fields {grid-template-columns:1fr 1fr 1.4fr}
+.split-fields label {display:grid;gap:6px;min-width:0;font-size:14px;font-weight:750;color:#40527b}
+.split-fields select {width:100%;min-width:0;min-height:42px;border:1px solid #c6d5ee;color:#18325e;border-radius:10px;background-color:white;padding:8px 10px;font:inherit}
+.split-pick {display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin:20px 0 10px;font-size:14px;color:#536885}
+.split-pick h3 {margin:0;color:#142b56;font-size:17px}
+#split-ranges {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));gap:8px}
+#split-ranges button {display:grid;justify-items:center;align-content:center;gap:3px;font-variant-numeric:tabular-nums;border:1px solid #cfdbef;background:#fff;border-radius:13px;color:#33466b;padding:10px 5px}
+#split-ranges button:hover {background:#f1f5ff;border-color:#4274e0}
+#split-ranges button[aria-pressed=true] {background:#e9f0ff;border-color:#3766d7;box-shadow:inset 0 0 0 1px #3766d7;color:#1646ba}
+#split-ranges b {font-size:16px;font-weight:850}
+#split-ranges span {font-size:13px}
+#split-ranges small {color:#076455;background:#d4f7eb;border-radius:8px;font-size:12px;padding:2px 7px;font-weight:800}
+.split-cards>div {display:grid;align-items:center;gap:6px 10px;grid-template-columns:1fr auto;background:#f3f6ff;color:#243e80;border-radius:14px;padding:14px 16px;font-size:14px}
+.split-cards>div+div {background:#edf8f6;color:#12574f}
+.split-cards strong,.split-cards b:not(:first-child) {text-align:right;font-variant-numeric:tabular-nums}
+.split-cards strong {font-size:18px}
+.split-cards span {color:#425675}
+#finder #split-time-note {color:#516488;font-size:14px}
+#finder #split-time-note.is-short {background:#fff6df;color:#864500;border-radius:10px;padding:12px}
+@media(max-width:760px){
+  .split-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split-fields label:last-child {grid-column:1/-1}
+  .split-fields select {font-size:14px}
+  #split-ranges {grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr))}
+  #split-ranges b {font-size:14px}
+  .split-cards>div {display:flex;flex-direction:column;gap:2px;align-items:flex-start;padding:11px;font-size:13px;overflow-wrap:anywhere}
+  .split-cards>div span {margin-top:6px}
+  .split-cards strong {font-size:15px}
+  .split-cards strong,.split-cards b:not(:first-child) {text-align:left}
+}
+#split-ranges button[hidden],#split-plan[hidden],#split-controls[hidden],#split-breakdown[hidden]{display:none}
+#finder #split-more {margin:6px auto 0;min-height:38px;padding:6px 14px;background:transparent;color:#2758ba;font-size:14px;border-radius:10px;font-weight:700}
+#finder #split-more:hover {background:#f1f5ff}
+#split-ranges .is-best {row-gap:2px}
+@media(max-width:540px){
+  #split-controls b {white-space:nowrap;display:block}
+  #split-data thead th {white-space:normal;font-size:11px;line-height:1.24}
+  #split-data tbody th {white-space:normal;max-width:90px}
+  #split-data :is(td,th) {padding:10px 3px}
+}
+
+#split-maps {margin-top:14px;border-top:1px solid #dce4f8;font-size:14px}
+#split-maps summary {cursor:pointer;color:#2148a8;font-weight:800;padding:13px 0}
+#split-maps table {width:100%;border-collapse:collapse;line-height:1.4;font-variant-numeric:tabular-nums}
+#split-maps :is(th,td) {padding:10px 8px;text-align:center;border-bottom:1px solid #e0e7f6}
+#split-maps thead {background:#f1f5ff;color:#3d567d}
+#split-maps tr[aria-current=true] {background:#f1f5ff}
+#split-maps tr>*:first-child {text-align:left}
+#split-maps td.is-max {color:#006951;font-weight:800}
+#split-maps td:nth-child(3) {white-space:nowrap}
+#finder #split-maps a {display:inline;color:#2148a8;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+@media(max-width:540px){
+  #split-maps table {font-size:12px}
+  #split-maps :is(th,td) {padding:10px 3px}
+  #split-maps th {overflow-wrap:anywhere}
+}

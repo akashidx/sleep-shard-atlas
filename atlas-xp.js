@@ -122,6 +122,768 @@
 });
 
 ;
+/* xp-invest.js */
+/* Read-only, opt-in comparison. Only box rows, never the active rating or training plan. */
+(function (root) {
+  'use strict';
+  const curves = [null, 'normal', 'slow', 'legendary', 'mythical'];
+  const retained = ['nature','subskills','slots','shiny','skillId','skillLevel','ribbon','carryBase','evolutions'];
+  function quote(X, E, p, item, {goal,stock,wallet,mode='normal',saved=false,remaining}) {
+    if (!p || !item?.config || !curves[p.expType]) return {status:'missing'};
+    const c = E.normalize(p, item.config);
+    const group = curves[p.expType];
+    const level = c.level;
+    if (level > X.cap) return {level,status:'projection'};
+    const span = X.need(group,level);
+    if (level >= goal) return {level,span,status:'reached'};
+    const n = E.natureFor(p,c.nature);
+    const nature = n.up==='E' ? 'up' : n.down==='E' ? 'down' : 'normal';
+    const start = X.create(group,level,remaining);
+    const full = X.target(start,goal,nature,mode);
+    const within = X.affordable(start,full.used,{stock,wallet},nature,mode);
+    const status = within.state.level >= goal ? 'ready' : 'short';
+    const result = {
+      status,level,span,nature,group,
+      count:full.used,cost:full.shards,final:full.state.level,
+      candyGap:Math.max(0, full.used-(stock??Infinity)),
+      shardGap:Math.max(0, full.shards-(wallet??Infinity)),
+      attainable:within.state.level,used:within.used,spent:within.shards
+    };
+    const env = saved ? {...c} : E.defaultConfig(p);
+    if (!saved) for (const key of retained) env[key]=c[key];
+    // Each candidate is measured over the same 24 h, even for saved whistle/week views.
+    const production = level => {
+      const r = E.evaluate(p,{...env,hours:24,level});
+      return r.valid && Number.isFinite(r.total) ? r.total : null;
+    };
+    const base = production(level);
+    const target = production(result.final);
+    const available = status==='ready' ? target : level===result.attainable ? base : production(result.attainable);
+    if (base===null || target===null || available===null) return {...result,gain:null};
+    // Do not round before taking the differences or sorting the recommendations.
+    return {...result,base,target,available,gain:available-base,fullGain:target-base,
+      perCandy:within.used?(available-base)/within.used:null,
+      perThousand:within.shards?1000*(available-base)/within.shards:null};
+  }
+  function compare(a,b,key) {
+    const score = r=>Number.isFinite(r[key])?r[key]:-Infinity;
+    const group = r=>r.status==='ready'?0:r.status==='short'?1:r.status==='reached'?2:3;
+    return (score(b)-score(a)) || group(a)-group(b) || a.i-b.i;
+  }
+
+  function mount(host) {
+    if (!host || host.querySelector('.xi')) return;
+    const X=root.SleepXP;
+    const panel=document.createElement('section');
+    panel.className='xi';
+    panel.dataset.noTranslate='';
+    panel.setAttribute('translate','no');
+    panel.setAttribute('aria-labelledby','xi-title');
+    host.querySelector('.xp-switch').after(panel);
+    const text=s=>root.AtlasLocale?.t(s,'xp')||s;
+    const node=(tag,cls='',value='')=>{
+      const e=document.createElement(tag);
+      if (cls) e.className=cls;
+      if (value!=='') e.textContent=String(value);
+      return e;
+    };
+    const label=(tag,cls,s)=>{
+      const n=node(tag,cls,text(s));
+      n.dataset.xiText=s;
+      return n;
+    };
+    const button=(s,fn,cls)=>{
+      const b=label('button',cls,s);
+      b.type='button';b.onclick=fn;return b;
+    };
+    const options=(choices,el)=>{
+      for(const [id,title] of Object.entries(choices)){
+        const o=label('option','',title);
+        o.value=id;el.append(o);
+      }
+    };
+    const select=(group,key,title,choices)=>{
+      const field=node('select');
+      options(choices,field);
+      return wrap(group,key,title,field);
+    };
+    const number=(group,key,title,min,max,step=1)=>{
+      const input=node('input');
+      input.type='number';input.inputMode=step===1?'numeric':'decimal';
+      input.min=String(min);input.max=String(max);input.step=String(step);
+      return wrap(group,key,title,input);
+    };
+    const wrap=(group,key,title,field)=>{
+      const l=node('label');
+      if(key)field.id='xi-'+key;
+      l.append(label('span','',title),field);
+      group.append(l);
+      return field;
+    };
+    const amount=el=>el.value===''?undefined:el.valueAsNumber;
+    const locale=()=>root.AtlasLocale?.lang||'zh-Hans';
+    const fmt=(n,places=0)=>n.toLocaleString(locale(),{maximumFractionDigits:places});
+    const gain=(n,places=0)=>{
+      if(n==null)return '—';
+      if(n===0)return '0';
+      const amount=Math.abs(n);
+      return (n>0?'+':'−')+(amount<1?amount.toLocaleString(locale(),{maximumSignificantDigits:2}):fmt(amount,places));
+    };
+    const level=n=>'Lv.'+n;
+    let generation=0, loaded=false, opened=false, remoteBox=false, start=0, candidates=[], rows=[];
+    const overrides=new Map(), batch=6;
+
+    const head=node('header','xi-head'), intro=node('div','xi-title');
+    const title=label('h3','','糖果投资比较');
+    title.id='xi-title';
+    intro.append(title,label('p','','比较盒中伙伴的升级花费和每日能量增量。'));
+    const art=node('span','xi-art');
+    art.setAttribute('aria-hidden','true');
+    art.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 16v-3m6 3v-6m6 6V7M4 8l6-5 4 2 6-3"/></svg>';
+    const open=button('从盒子读取',readBox,'xi-primary');
+    open.id='xi-load';
+    open.setAttribute('aria-controls','xi-pane');
+    open.setAttribute('aria-expanded','false');
+    const close=button('收起并清除',()=>{clear();open.focus()},'xi-close');
+    close.hidden=true;
+    head.append(art,intro,open,close);
+    const body=node('div','xi-body');body.id='xi-pane';body.hidden=true;
+    const status=node('div','xi-status');status.setAttribute('role','status');
+    const fields=node('div','xi-fields');
+    const goal=number(fields,'goal','目标等级',2,X.cap);
+    goal.value=String(X.cap);goal.required=true;
+    const stock=number(fields,'stock','可用糖果',0,Number.MAX_SAFE_INTEGER);
+    const wallet=number(fields,'wallet','可用梦之碎片',0,Number.MAX_SAFE_INTEGER);
+    const mode=select(fields,'mode','喂糖方式',{normal:'普通糖果',mini:'迷你糖果增强',boost:'糖果增强',custom:'自定义倍率'});
+    const env=select(fields,'env','估算环境',{standard:'统一条件',saved:'各自保存的环境'});
+    const rate=number(fields,'rate','经验获取倍率',1,10,.1);
+    const shards=number(fields,'shards','梦碎消耗倍率',1,10,.1);
+    rate.required=shards.required=true;rate.value=shards.value='1';
+    const budgetHelp=label('p','xi-help','预算留空表示不限。每行单独试算，不会合计分配。不同家族的糖果不能通用，可在伙伴详情里单独填写。');
+    const assumption=node('p','xi-help'), note=node('details','xi-scope');
+    note.append(label('summary','','计算条件与限制'),assumption,
+      label('p','','默认从刚升到当前等级算起。预计产量按每天 24 小时计算，包含等级解锁的副技能和食材。辅助技能的间接收益与料理加成未计入。'),
+      label('p','','假定研究等级允许升级，不计进化、午睡或每日增强限额。超过游戏等级上限的推演个体不参与。结果只在本页显示，不修改盒子和培养计划。'));
+    const toolbar=node('div','xi-toolbar');
+    const find=wrap(toolbar,'query','搜索伙伴',node('input'));
+    find.type='search';find.maxLength=64;
+    const sort=select(toolbar,'sort','按预算内收益排序',{gain:'每日能量增量',perCandy:'每颗糖果收益',perThousand:'每千碎片收益'});
+    const eligible=select(toolbar,'show','显示范围',{all:'全部伙伴',ready:'仅能达到目标',short:'仅预算不足'});
+    const info=node('div','xi-info');info.setAttribute('role','status');info.tabIndex=-1;
+    const showResults=()=>{
+      info.focus({preventScroll:true});
+      info.scrollIntoView({block:'start'});
+    };
+    const list=node('ol','xi-list');
+    const pager=node('div','xi-pages');
+    const results=node('section','xi-results');
+    results.append(toolbar,info,list,pager);
+    const data=node('div','xi-data');
+    const notes=node('div','xi-notes');
+    notes.append(note,button('查看结果',showResults,'xi-skip'));
+    data.append(fields,budgetHelp,notes,results);
+    body.append(status,data);
+    panel.append(head,body);
+    const lookup=(p,h)=>h.name===p?.name?text(p.name):h.name;
+    const norm=s=>String(s||'').normalize('NFKC').toLowerCase().trim();
+    function renderDefaults(){
+      stock.placeholder=wallet.placeholder=text('不限');
+      const standard=env.value==='standard';
+      assumption.textContent=text(standard?
+        '统一条件采用活力 80、睡眠 8.5 小时、每 3 小时收取，无树果喜好、营地加成或队友加成。':'沿用各自的岛屿、活力与收取等设置。环境不同会影响排序，横向比较推荐统一条件。');
+      for (const e of [rate,shards]) e.parentElement.hidden=mode.value!=='custom';
+    }
+    function clear(){
+      generation++;opened=false;
+      close.hidden=true;open.hidden=false;body.hidden=true;
+      open.setAttribute('aria-expanded','false');
+      candidates=[]; rows=[]; overrides.clear();
+      status.replaceChildren(); info.replaceChildren();list.replaceChildren();pager.replaceChildren();
+      stock.value=wallet.value=find.value='';goal.value=String(X.cap);
+      mode.value='normal'; sort.value='gain';eligible.value='all';env.value='standard';
+      rate.value=shards.value='1';note.open=false;
+      renderDefaults();
+    }
+    function empty(message){
+      status.hidden=false;data.hidden=true;
+      status.replaceChildren(label('p','',message));
+      for(const [route,name] of [['#box','我的盒子'],['#rating','个体评级']]){
+        const link=label('a','',name);link.href=route;status.append(link);
+      }
+    }
+    async function readBox(){
+      if(opened)return;
+      const ticket=++generation;
+      opened=true;open.hidden=true;close.hidden=false;body.hidden=false;
+      open.setAttribute('aria-expanded','true');
+      status.hidden=false;data.hidden=true;status.replaceChildren(label('p','','正在读取盒子…'));
+      try{
+        if(!root.getAtlasHelpers) await root.AtlasBoot.need('tools');
+        if(ticket!==generation || !opened)return;
+        if(!root.getAtlasHelpers || !root.AtlasEval || !root.AtlasDex)throw Error();
+        loaded=true;
+      }catch{
+        if(opened && ticket===generation){clear();body.hidden=false;empty('读取失败，请重新尝试。')}
+        return;
+      }
+      if (opened) refresh();
+    }
+    function refresh(){
+      if (!opened || !loaded) return;
+      // A change can also mean an account switch. Discard names and per-helper inputs immediately.
+      const remote=!!root.AtlasAccount?.remote;
+      if(remoteBox!==remote)stock.value=wallet.value='';
+      remoteBox=remote;
+      rows=[];candidates=[];overrides.clear();find.value='';start=0;
+      list.replaceChildren();pager.replaceChildren();info.replaceChildren();generation++;
+      const byId=new Map(root.AtlasDex.map(p=>[String(p.id),p]));
+      candidates=root.getAtlasHelpers().map((item,i)=>({item,i,p:byId.get(String(item.id))}));
+      if (!candidates.length){
+        stock.value=wallet.value='';
+        empty('当前盒子暂无可比较的伙伴。若正在登录，请等待读取完成，也可以先用下方的经验计算器。');
+        return;
+      }
+      status.hidden=true;data.hidden=false;run();
+    }
+    function run(focusIndex){
+      if(!opened||!loaded||!candidates.length)return;
+      const version=++generation;
+      start=0;rows=[];list.replaceChildren();pager.replaceChildren();
+      renderDefaults();
+      const custom=mode.value==='custom';
+      const selected=custom?{xp:amount(rate),shards:amount(shards)}:mode.value;
+      let invalid=false;
+      for(const f of [goal,stock,wallet,rate,shards]){
+        const bad=!f.parentElement.hidden && !f.validity.valid;
+        f.setAttribute('aria-invalid',String(bad));invalid=invalid||bad;
+      }
+      if(invalid){
+        info.replaceChildren(label('p','xi-bad','请检查输入。目标为 Lv.2–70，库存填非负整数，倍率为 1–10，最多一位小数。'));
+        return;
+      }
+      const opts={goal:amount(goal),stock:amount(stock),wallet:amount(wallet),mode:selected,saved:env.value==='saved'};
+      const next=[];
+      info.textContent=text('正在比较…');
+      function step(){
+        if(version!==generation)return;
+        const began=performance.now();
+        while(next.length<candidates.length){
+          const entry=candidates[next.length], extra=overrides.get(entry.i);
+          const values={...opts,stock:extra?.stock??opts.stock,remaining:extra?.remaining};
+          const result=quote(X,root.AtlasEval,entry.p,entry.item,values);
+          next.push({...entry,...result});
+          if(performance.now()-began>10){setTimeout(step,0);return;}
+        }
+        rows=next;display(focusIndex);
+      }
+      step();
+    }
+    const valueBlock=(title,value,cls='')=>{
+      const block=node('div',cls);
+      block.append(label('dt','',title),node('dd','',value));
+      return block;
+    };
+    function details(row){
+      const more=node('details','xi-extra');
+      const prior=overrides.get(row.i);
+      const summary=label('summary','',prior?'已单独设置 · 查看明细':'查看明细 · 单独设置');
+      const values=node('dl','xi-values');
+      values.append(valueBlock('预算内消耗',fmt(row.used)+' / '+fmt(row.spent)),
+        valueBlock('达到目标后',level(row.final)),
+        valueBlock('目标日增量',gain(row.fullGain)),
+        valueBlock('每颗糖果收益',gain(row.perCandy,2)),
+        valueBlock('每千碎片收益',gain(row.perThousand,2)));
+      const costHint=label('p','xi-help','消耗按糖果 / 梦之碎片显示。单位收益用预算内的每日能量增量除以实际消耗。');
+      const form=node('form','xi-adjust');form.noValidate=true;
+      const candy=number(form,'','单独可用糖果',0,Number.MAX_SAFE_INTEGER);
+      candy.value=prior?.stock??'';
+      candy.placeholder=stock.value||text('不限');
+      const remaining=number(form,'','升级剩余 EXP',1,row.span);
+      remaining.value=prior?.remaining??'';
+      remaining.placeholder=String(row.span);
+      const apply=label('button','xi-primary','应用并重排');apply.type='submit';form.append(apply);
+      const hint=label('p','xi-help','留空使用上方糖果预算和本级完整经验。');
+      const error=node('p','xi-bad');error.setAttribute('role','alert');
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const c=!candy.validity.valid, r=!remaining.validity.valid;
+        candy.setAttribute('aria-invalid',String(c));remaining.setAttribute('aria-invalid',String(r));
+        if(c||r){
+          error.textContent=c?text('可用糖果须为非负整数。'):text('升级剩余 EXP')+' · 1–'+fmt(row.span);
+          (c?candy:remaining).focus();return;
+        }
+        if(!candy.value&&!remaining.value)overrides.delete(row.i);
+        else overrides.set(row.i,{stock:amount(candy),remaining:amount(remaining)});
+        run(row.i);
+      };
+      more.append(summary,values,costHint,form,hint,error);
+      return more;
+    }
+    function rowView(row){
+      const {item,p,status}=row;
+      const card=node('li','xi-row');
+      const header=node('header','xi-identity');
+      const image=root.AtlasArt?.pokemon?.[item.id];
+      if(image){
+        const img=node('img');
+        img.loading='lazy';img.alt='';img.width=44;img.height=44;img.src=image;header.append(img);
+      }
+      const name=node('div','xi-name');
+      name.append(node('strong','',lookup(p,item)));
+      if(p && item.config){
+        const nature=root.AtlasEval.natureFor(p,item.config.nature);
+        const detail=[item.name!==p.name?text(p.name):'',level(row.level??item.config.level),text(nature.name)].filter(Boolean);
+        name.append(node('small','',detail.join(' · ')));
+      }
+      const chip=label('span','xi-state xi-'+status,({
+        ready:stock.value===''&&wallet.value===''&&overrides.get(row.i)?.stock==null?'未限预算':'可达目标',
+        short:'预算不足',projection:'超过当前上限',reached:'已达目标',missing:'暂缺数据'
+      })[status]);
+      header.append(name,chip);
+      card.append(header);
+      if(!['ready','short'].includes(status))return card;
+      const metrics=node('dl','xi-metrics');
+      const heading=sort.value==='gain'?'每日能量增量':sort.value==='perCandy'?'每颗糖果收益':'每千碎片收益';
+      const metric=valueBlock(heading,gain(row[sort.value],sort.value==='gain'?0:2),row[sort.value]<0?'xi-negative':'xi-gain');
+      if(sort.value!=='gain' && row.gain!=null)metric.lastElementChild.append(node('small','',text('每日能量增量')+' '+gain(row.gain)));
+      const levelCell=valueBlock('预算内可达',level(row.attainable));
+      if(row.gain!=null)levelCell.lastElementChild.append(node('small','',fmt(row.base)+' → '+fmt(row.available)));
+      const candy=valueBlock('目标需糖果',fmt(row.count));
+      const cost=valueBlock('目标需碎片',fmt(row.cost));
+      for(const [cell,gap] of [[candy,row.candyGap],[cost,row.shardGap]]){
+        if(gap>0)cell.lastElementChild.append(node('small','xi-bad',text('缺口')+' '+fmt(gap)));
+      }
+      metrics.append(metric,levelCell,candy,cost);
+      card.append(metrics);
+      if(row.gain===null)card.append(label('p','xi-help','产量资料不足，仅比较培养成本。'));
+      card.append(details(row));
+      return card;
+    }
+    function display(focusIndex){
+      if(!rows.length)return;
+      const term=norm(find.value);
+      const matches=rows.filter(({p,item,status})=>(eligible.value==='all'||status===eligible.value)&&(!term||
+        [item.name,p?.name,p?.english,p?.traditional,p?.number,p&&text(p.name)].some(v=>norm(v).includes(term))));
+      matches.sort((a,b)=>compare(a,b,sort.value));
+      // A per-helper correction may move it to a different page or out of the active filter.
+      const reposition=Number.isInteger(focusIndex);
+      const at=reposition?matches.findIndex(r=>r.i===focusIndex):-1;
+      if(at>=0)start=Math.floor(at/batch)*batch;
+      const ready=rows.filter(r=>r.status==='ready').length;
+      const totals=[text('待培养')+' '+rows.filter(r=>r.status==='short'||r.status==='ready').length, text('可达目标')+' '+ready];
+      const mult=mode.value==='custom'?{xp:amount(rate),shards:amount(shards)}:X.modes[mode.value];
+      totals.push('EXP ×'+mult.xp+' / '+text('梦之碎片')+' ×'+mult.shards);
+      info.textContent=totals.join('   ·   ');
+      list.replaceChildren();
+      pager.replaceChildren();
+      if(!matches.length){list.append(label('li','xi-blank','没有符合条件的伙伴。'));if(reposition)showResults();return;}
+      for(const r of matches.slice(start,start+batch))list.append(rowView(r));
+      if(reposition){
+        const card=list.children[at-start],summary=card?.querySelector('summary');
+        if(summary){summary.focus({preventScroll:true});card.scrollIntoView({block:'center'})}
+        else showResults();
+      }
+      if(matches.length>batch){
+        const page=(n)=>{
+          start+=n;display();
+          showResults();
+        };
+        const prev=button('上一页',()=>page(-batch)), next=button('下一页',()=>page(batch));
+        prev.disabled=!start;next.disabled=start+batch>=matches.length;
+        pager.append(prev,node('span','',(start+1)+'–'+Math.min(start+batch,matches.length)+' / '+matches.length),next);
+      }
+    }
+    fields.addEventListener('input',()=>run());
+    for(const f of [find,sort,eligible]) f.addEventListener('input',()=>{start=0;display()});
+    document.addEventListener('atlas:box',refresh);
+    document.addEventListener('atlas:translated',()=>{
+      for(const el of panel.querySelectorAll('[data-xi-text]'))el.textContent=text(el.dataset.xiText);
+      renderDefaults();
+      if(opened && loaded && candidates.length)run();
+    });
+    renderDefaults();
+  }
+  const api={quote,compare,mount};
+  if(root) root.AtlasXPInvest=api;
+  if(typeof module==='object' && module.exports)module.exports=api;
+})(typeof window==='object'?window:null);
+
+;
+/* xp-mix.js */
+/* Ordinary + one 2x event. Prices and per-Candy EXP come from SleepXP, not a copied level table. */
+(function (root) {
+  'use strict';
+
+  // Split at every change of EXP per Candy. Within a band a boost advances exactly two
+  // normal units. If k units reach the boundary, the crossing step ends at k or k+1.
+  // k+1 must be a boost starting at k-1. At the final goal its overshoot is dominated
+  // by a normal last Candy. This enumerates all other possible cross-band carries.
+  function paths(X,start,goal,nature,mode) {
+    const table=[];
+    for (let lv=start.level;lv<goal;lv++){
+      const s=X.create(start.group,lv);
+      const n=X.candy(s,1,nature,'normal'), b=X.candy(s,1,nature,mode);
+      const unit=n.exp+n.overflow;
+      if(b.exp+b.overflow!==2*unit)throw new RangeError('Unsupported EXP ratio');
+      table[lv]={xp:s.total,unit,normal:n.shards,boost:b.shards};
+    }
+    table[goal]={xp:X.create(start.group,goal).total};
+    const paths=[];
+    function visit(level,total,prefix){
+      const unit=table[level].unit;
+      let end=level+1;
+      while(table[end].unit===unit)end++;
+      const prices=[];
+      for(let xp=total,lv=level;xp<table[end].xp;xp+=unit){
+        while(xp>=table[lv+1].xp)lv++;
+        prices.push(table[lv]);
+      }
+      const k=prices.length;
+      const exact=[...prefix,{prices}];
+      if(end===goal){paths.push(exact);return;}
+      visit(end,total+k*unit,exact);
+      visit(end,total+(k+1)*unit,[...prefix,{prices:prices.slice(0,-1),forced:prices[k-1]}]);
+    }
+    visit(start.level,start.total,[]);
+    return paths;
+  }
+
+  // On each path, replacing two adjacent normal units with one boost costs a
+  // non-negative premium. We want exactly k disjoint pairs with minimum total premium.
+  // For a cheapest edge e an optimum either takes e or takes BOTH its neighbors:
+  // otherwise exchanging the sole conflicting edge (or any edge) for e never costs more.
+  // Charge e now and contract that triple. The new edge L+R-e can undo e and take
+  // L,R instead. Removing a boundary pair needs no undo edge. This proves the
+  // recurrence for all cardinalities. Trace undo edges backwards to recover the steps.
+  function match(parts,needed,wallet) {
+    const edges=[],heap=[];
+    function earlier(a,b){
+      const diff=edges[a].cost-edges[b].cost;
+      return diff<0 || (diff===0 && a<b);
+    }
+    function insert(edge){
+      const id=edges.push(edge)-1;
+      let i=heap.length;
+      while(i>0){
+        const parent=(i-1)>>1;
+        if(!earlier(id,heap[parent]))break;
+        heap[i]=heap[parent];i=parent;
+      }
+      heap[i]=id;
+      if(edge.left>=0)edges[edge.left].right=id;
+      if(edge.right>=0)edges[edge.right].left=id;
+      return id;
+    }
+    function pop(){
+      const id=heap[0],last=heap.pop();
+      if(heap.length){
+        let i=0;
+        while(i*2+1 < heap.length){
+          let j=i*2+1;
+          if(j+1<heap.length && earlier(heap[j+1],heap[j]))j++;
+          if(!earlier(heap[j],last))break;
+          heap[i]=heap[j];i=j;
+        }
+        heap[i]=last;
+      }
+      return id;
+    }
+    let units=0,forced=0,cost=0,capacity=0;
+    for(const {prices,forced:last} of parts){
+      let left=-1;
+      for(let j=0;j<prices.length;j++){
+        const p=prices[j];
+        cost+=p.normal;
+        if(j+1===prices.length)continue;
+        const premium=p.boost-p.normal-prices[j+1].normal;
+        if(premium<0)throw new RangeError('Unsupported price ratio');
+        left=insert({cost:premium,left,right:-1,index:units+j});
+      }
+      units+=prices.length;
+      capacity+=Math.floor(prices.length/2);
+      if(last){forced++;cost+=last.boost;}
+    }
+    const {stock,limit}=needed;
+    const required=stock===undefined?0:Math.max(0,units+forced-stock);
+    const extra=Math.min(capacity,limit-forced,stock===undefined?Infinity:required);
+    const feasibility={
+      minCandy:units+forced-capacity,
+      requiredLimit:required<=capacity?required+forced:Infinity
+    };
+    if(forced>limit)return feasibility;
+    let pairs=0;
+    while(heap.length && pairs<extra){
+      const id=pop(),e=edges[id];
+      if(e.deleted)continue;
+      if(stock===undefined && cost+e.cost>wallet)break;
+      cost+=e.cost;pairs++;
+      e.selected=true;e.deleted=true;
+      const l=edges[e.left],r=edges[e.right];
+      if(l)l.deleted=true;
+      if(r)r.deleted=true;
+      if(l&&r){
+        insert({cost:l.cost+r.cost-e.cost,left:l.left,right:r.right,undo:[e.left,id,e.right]});
+      }else{
+        if(l && l.left>=0)edges[l.left].right=-1;
+        if(r && r.right>=0)edges[r.right].left=-1;
+      }
+    }
+    const chosen=new Uint8Array(units);
+    for(let i=edges.length-1;i>=0;i--){
+      const edge=edges[i];
+      if(!edge.selected)continue;
+      if(edge.undo){
+        for(const j of edge.undo)edges[j].selected=!edges[j].selected;
+      }else chosen[edge.index]=1;
+    }
+    return {...feasibility,chosen,cost,boost:pairs+forced,count:units+forced-pairs};
+  }
+
+  function optimise(X,{start,goal,nature='normal',mode='mini',stock,wallet,limit,used=0,shards=0}) {
+    if(!['mini','boost'].includes(mode))throw new TypeError('Unknown boost');
+    for(const n of [stock,wallet,limit,used,shards]){
+      if(n!==undefined && (!Number.isSafeInteger(n)||n<0))throw new RangeError('Invalid budget');
+    }
+    start=X.create(start.group,start.level,start.remaining);
+    if(!Number.isInteger(goal) || goal<=start.level || goal>X.cap)throw new RangeError('Invalid goal');
+    const budget=wallet===undefined?Infinity:wallet-shards;
+    const needed={stock:stock===undefined?undefined:stock-used,limit:limit??Infinity};
+    let best,minCandy=Infinity,requiredLimit=Infinity;
+    const better=(r,b)=>{
+      if(stock===undefined)return r.shardGap-b.shardGap || r.count-b.count || r.cost-b.cost;
+      return r.candyGap-b.candyGap || r.cost-b.cost || r.count-b.count;
+    };
+    for (const parts of paths(X,start,goal,nature,mode)){
+      const r=match(parts,needed,budget);
+      minCandy=Math.min(minCandy,r.minCandy);
+      requiredLimit=Math.min(requiredLimit,r.requiredLimit);
+      if(!r.chosen)continue;
+      r.candyGap=stock===undefined?0:Math.max(0,r.count-needed.stock);
+      r.shardGap=Math.max(0,r.cost-budget);
+      if(!best || better(r,best)<0)best={...r,parts};
+    }
+    const {chosen,count,cost,boost,candyGap,shardGap}=best;
+    const steps=[];
+    function take(key){
+      const last=steps.at(-1);
+      if(last && last.mode===key)last.qty++;
+      else steps.push({mode:key,qty:1});
+    }
+    let pos=0;
+    for(const {prices,forced} of best.parts){
+      const end=pos+prices.length;
+      while(pos<end){
+        if(chosen[pos]){take(mode);pos+=2;}
+        else {take('normal');pos++;}
+      }
+      if(forced)take(mode);
+    }
+    // Replay every recommended batch through the actual calculator before display.
+    let current=start,actualCost=0,actualCandy=0;
+    for(const batch of steps){
+      const run=X.candy(current,batch.qty,nature,batch.mode);
+      batch.from=current.level;batch.to=run.state.level;batch.cost=run.shards;
+      current=run.state;actualCost+=run.shards;actualCandy+=run.used;
+    }
+    if(current.level<goal || actualCost!==cost || actualCandy!==count){
+      throw new Error('Training replay mismatch');
+    }
+    const normal=X.target(start,goal,nature,'normal');
+    const boosted=X.target(start,goal,nature,mode);
+    return {count,cost,boost,regular:count-boost,candyGap,shardGap,possible:!candyGap&&!shardGap,steps,
+      state:current,normal,boosted,minCandy,requiredLimit:Number.isFinite(requiredLimit)?requiredLimit:null};
+  }
+
+
+  function mount(X,anchor,plan) {
+    const t=s=>root.AtlasLocale?.t(s,'xp')||s;
+    const fmt=n=>n.toLocaleString(root.AtlasLocale?.lang||'zh-Hans');
+    const delta=n=>(n>0?'+':n<0?'−':'±')+fmt(Math.abs(n));
+    const node=(tag,cls='',value='')=>{
+      const e=document.createElement(tag);
+      if(cls)e.className=cls;
+      if(value!=='')e.textContent=String(value);
+      return e;
+    };
+    const label=(tag,cls,key)=>{
+      const e=node(tag,cls,t(key));
+      e.dataset.xmText=key;return e;
+    };
+    const box=node('details','xp-compare xm');
+    box.id=plan?'xp-plan-mix':'xp-q-mix';
+    box.setAttribute('translate','no');box.dataset.noTranslate='';
+    const summary=node('summary'),head=node('small');
+    summary.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h2c6 0 6 12 12 12h3m-3-3 3 3-3 3M4 18h2c2 0 3-1 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>';
+    summary.append(label('span','','糖果增强优化'),head);
+    const body=node('div','xp-compare-body xm-body');
+    const feedback=node('p','xm-feedback');
+    const section=node('div','xm-section');
+    const intro=label('p','',plan?
+      '从计划结束时继续。下方费用只列追加用量，缺口包含原计划花费。':
+      '沿用上方的等级、剩余 EXP 和经验性格。这里单独选择一种活动与普通糖果混用。');
+    const balance=node('p','xm-balance');
+    const fields=node('div','xm-fields');
+    const wrap=(field,title,key)=>{
+      const l=node('label');
+      field.id=box.id+'-'+key;
+      l.append(label('span','',title),field);fields.append(l);
+      return field;
+    };
+    const number=(title,key)=>{
+      const f=node('input');
+      f.type='number';f.min='0';f.step='1';f.max=String(Number.MAX_SAFE_INTEGER);f.inputMode='numeric';
+      return wrap(f,title,key);
+    };
+    const event=wrap(node('select'),'增强方式','mode');
+    for(const [key,title] of [['mini','迷你糖果增强'],['boost','糖果增强']]){
+      const opt=label('option','',title);opt.value=key;event.append(opt);
+    }
+    const quota=number('剩余可增强颗数','limit');
+    const candies=plan?null:number('可用糖果','stock');
+    const funds=plan?null:number('可用梦之碎片','wallet');
+    const inputs=[quota,candies,funds].filter(Boolean);
+    const rate=node('p','xm-rates');
+    const priority=label('p','','填糖果库存时，先满足库存限制，再省碎片。糖果留空时，在碎片预算内优先少用糖果。碎片或额度留空表示不限。');
+    const note=label('p','','增强仅在对应活动开放。请填达到目标前还能增强的总颗数，分天执行时自行核对每日上限。');
+    const submit=label('button','xm-submit','计算混合方案');
+    submit.type='button';
+    const output=node('div','xm-output');output.setAttribute('aria-live','polite');
+    section.append(intro,balance,fields,rate,priority,note,submit,output);
+    body.append(feedback,section);
+    box.append(summary,body);anchor.after(box);
+    let request=null,key='',choice=false,last=null;
+    const option=()=>event.value==='mini'?'迷你糖果增强':'糖果增强';
+    const error=key=>output.replaceChildren(label('p','xm-short',key));
+    function invalidate(){
+      last=null;output.replaceChildren();
+      for(const field of inputs)field.removeAttribute('aria-invalid');
+    }
+    function layout(){
+      const done=request && request.start.level>=request.goal;
+      head.textContent=request?'Lv.'+(done?request.goal:request.start.level+' → '+request.goal):'';
+      section.hidden=!request||done;feedback.hidden=!section.hidden;
+      const lacksBudget=request && (request.used>request.stock || request.shards>request.wallet);
+      feedback.textContent=done?t(lacksBudget?'完整计划可以达标，但库存不足以执行已有步骤。请先查看计划缺口。':'完整计划已达目标，无需追加糖果。'):!request?
+        t(plan?'请先检查培养计划。':'请先检查输入。'):'';
+      for(const field of inputs)field.placeholder=t('不限');
+      if(plan&&request){
+        const left=(n,spent)=>n==null?t('不限'):fmt(Math.max(0,n-spent));
+        balance.textContent=t('可用糖果')+' '+left(request.stock,request.used)+' · '+
+          t('可用梦之碎片')+' '+left(request.wallet,request.shards);
+      }
+      balance.hidden=!plan;
+      rate.textContent=t(option())+' · EXP ×'+X.modes[event.value].xp+' / '+t('梦之碎片')+' ×'+X.modes[event.value].shards;
+    }
+    const block=(key,value)=>{
+      const item=node('div');
+      item.append(label('dt','',key),node('dd','',fmt(value)));
+      return item;
+    };
+    function render(){
+      if(!last)return;
+      const r=last;
+      output.replaceChildren();
+      const row=node('div','xm-head');
+      row.append(label('strong',r.possible?'xm-good':'xm-short',r.possible?'可达目标':'预算不足'),
+        node('span','','Lv.'+request.start.level+' → '+r.state.level));
+      const costs=node('dl','xm-costs');
+      costs.append(block('糖果合计',r.count),block('梦之碎片',r.cost),block('普通糖果',r.regular),block(option(),r.boost));
+      output.append(row,costs);
+      if(!r.possible){
+        const missing=[];
+        if(r.candyGap)missing.push(t('糖果')+' '+fmt(r.candyGap));
+        if(r.shardGap)missing.push(t('梦之碎片')+' '+fmt(r.shardGap));
+        output.append(node('p','xm-short',t('缺口')+' · '+missing.join(' / ')));
+        if(r.candyGap && r.requiredLimit!=null){
+          output.append(node('p','',t('按当前糖果数达标，至少需要的增强额度')+' · '+fmt(r.requiredLimit)));
+        }else if(r.candyGap){
+          output.append(node('p','',t('不限增强额度时的最低糖果用量')+' · '+fmt(r.minCandy)));
+        }
+      }
+      const vs=(title,baseline)=>node('p','xm-diff',
+        t(title)+' · '+t('糖果')+' '+delta(r.count-baseline.used)+' / '+t('梦之碎片')+' '+delta(r.cost-baseline.shards));
+      output.append(vs('相比全程普通',r.normal),vs('相比全程增强（不限额度）',r.boosted));
+      const steps=node('ol','xm-steps');
+      steps.id=box.id+'-steps';
+      r.steps.forEach(({mode,from,to,qty,cost},i)=>{
+        const step=node('li');
+        step.append(node('span','xm-index',i+1),
+          node('strong','',t(mode==='normal'?'普通糖果':option())+' × '+fmt(qty)),
+          node('span','xm-stage','Lv.'+from+(to!==from?' → '+to:'')+' · '+t('梦之碎片')+' '+fmt(cost)));
+        steps.append(step);
+      });
+      const title=node('h4');
+      title.append(label('span','',r.possible?'按此顺序手动喂糖':'补足缺口后按此顺序操作'));
+      if(r.steps.length>5)title.append(' · '+fmt(r.steps.length));
+      output.append(title,steps);
+      if(r.steps.length>5){
+        const toggle=label('button','xm-all','展开全部步骤');
+        toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',steps.id);
+        steps.classList.add('xm-fold');
+        toggle.onclick=()=>{
+          const folded=steps.classList.toggle('xm-fold');
+          toggle.setAttribute('aria-expanded',String(!folded));
+          toggle.textContent=t(folded?'展开全部步骤':'收起步骤');
+          if(folded)steps.scrollIntoView({block:'nearest'});
+        };
+        output.append(toggle);
+      }
+      output.append(label('p','xm-foot','按每颗糖喂下时的等级计价，可多次切换普通与增强。仅比较这两种方式，不计中途获得的其他经验。'));
+    }
+
+    function calculate(){
+      if(!request || section.hidden)return;
+      invalidate();
+      const invalid=inputs.filter(f=>!f.validity.valid);
+      if(invalid.length){
+        for(const field of invalid)field.setAttribute('aria-invalid','true');
+        error('库存和增强额度请填非负整数，或留空。');invalid[0].focus();return;
+      }
+      const read=f=>f.value===''?undefined:f.valueAsNumber;
+      try{
+        last=optimise(X,{...request,mode:event.value,limit:read(quota),
+          stock:plan?request.stock:read(candies),wallet:plan?request.wallet:read(funds)});
+      }catch{error('无法计算，请重新检查目标与库存。');return;}
+      render();
+    }
+    submit.onclick=calculate;
+    // Keep these transient controls out of the quick and planner event handlers.
+    for(const type of ['click','input','change']){
+      body.addEventListener(type,e=>{
+        e.stopPropagation();
+        if(type==='click')return;
+        if(e.target===event)choice=true;
+        invalidate();layout();
+      });
+    }
+    fields.addEventListener('keydown',e=>{
+      if(e.key==='Enter' && e.target.matches('input')){e.preventDefault();calculate();}
+    });
+    if(!plan)document.getElementById('xp-reset-quick')?.addEventListener('click',()=>{
+      choice=false;key='';event.value='mini';
+      for(const input of inputs)input.value='';
+      invalidate();layout();
+    });
+    document.addEventListener('atlas:translated',()=>{
+      for(const el of box.querySelectorAll('[data-xm-text]'))el.textContent=t(el.dataset.xmText);
+      layout();render();
+    });
+    return data=>{
+      request=data;
+      const next=JSON.stringify([data?.start,data?.goal,data?.nature,data?.stock,data?.wallet,data?.used,data?.shards]);
+      const mode=data?.mode==='boost'?'boost':'mini';
+      if(key!==next || (!choice && mode!==event.value))invalidate();
+      if(!choice)event.value=mode;
+      key=next;layout();
+    };
+  }
+
+  const api={optimise,mount};
+  if(root)root.AtlasXPMix=api;
+  if(typeof module==='object' && module.exports)module.exports=api;
+})(typeof window==='object'?window:null);
+
+;
 /* xp-ui.js */
 (() => {
   'use strict';
@@ -395,6 +1157,7 @@
       box.innerHTML='<summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9h4v7m6 0V4h4v12"/></svg><span>'+title+'</span><small></small></summary><div class="xp-compare-body"></div>';
       if (plan) $('follow').before(box);
       else q('send').parentElement.append(box);
+      const mix=window.AtlasXPMix?.mount(X,box,plan);
       const head=box.querySelector('small'),body=box.lastElementChild;
       let request=null,rows=[];
       function render() {
@@ -437,6 +1200,7 @@
       });
       return data=>{
         request=data;
+        mix?.(data);
         head.textContent=!data?'':data.start.level>=data.goal?'Lv.'+data.goal:'Lv.'+data.start.level+' → '+data.goal;
         if (box.open) render();
       };
@@ -792,6 +1556,7 @@
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
     $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
     renderSteps();calculate(false);
+    window.AtlasXPInvest?.mount(root);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

@@ -1578,5 +1578,110 @@
     "How Drowsy Power works",
     "ねむけパワーの計算方法",
     "졸음파워 계산 방법"
+  ],
+  "两觉沿用上方的能量和睡眠类型。一觉睡完使用第一觉的睡意之力倍率。这里不计熏香、露营券额外只数和碎片活动。": [
+    "Both sessions use the Strength and sleep type above. A single session uses the first Drowsy Power multiplier. Incense, extra campers and Dream Shard bonuses are excluded.",
+    "上のエナジーと睡眠タイプを両方に適用します。1回だけの場合は1回目のねむけパワー倍率を使います。おこう、キャンプの追加出現、ゆめのかけらボーナスは含みません。",
+    "두 번 모두 위의 에너지와 수면 타입을 사용합니다. 한 번에 자는 경우 첫 번째 졸음파워 배율을 적용합니다. 향로, 캠핑 추가 출현, 꿈의조각 보너스는 제외합니다."
+  ],
+  "第一觉倍率": [
+    "First multiplier",
+    "1回目の倍率",
+    "첫 수면 배율"
+  ],
+  "第二觉倍率": [
+    "Second multiplier",
+    "2回目の倍率",
+    "두 번째 수면 배율"
+  ],
+  "满分时长": [
+    "Time for 100 points",
+    "100点の睡眠時間",
+    "100점 기준 시간"
+  ],
+  "8 小时 30 分 · 16 岁及以上": [
+    "8 h 30 min · Age 16+",
+    "8時間30分 · 16歳以上",
+    "8시간 30분 · 16세 이상"
+  ],
+  "11 小时 · 未满 16 岁": [
+    "11 h · Under 16",
+    "11時間 · 16歳未満",
+    "11시간 · 16세 미만"
+  ],
+  "按只数分睡": [
+    "Split by visitor count",
+    "出現数で睡眠を分割",
+    "출현 수로 수면 분할"
+  ],
+  "下方是第一觉的分数范围。选择组合即可取区间中点。": [
+    "Each range is for the first sleep. Select a pair to use the midpoint.",
+    "1回目のスコア範囲です。組み合わせを選ぶと中間のスコアになります。",
+    "첫 수면의 점수 범위입니다. 조합을 선택하면 중간값이 적용됩니다."
+  ],
+  "分睡只数组合": [
+    "Visitor pairs",
+    "出現数の組み合わせ",
+    "출현 수 조합"
+  ],
+  "只数最多": [
+    "Most visitors",
+    "最多出現",
+    "최다 출현"
+  ],
+  "距下一只所差能量": [
+    "Strength to next visitor",
+    "次の1匹までのエナジー",
+    "다음 1마리까지 필요한 에너지"
+  ],
+  "已达上限": [
+    "At cap",
+    "上限到達",
+    "최대 도달"
+  ],
+  "有一觉折算不足 90 分钟。每觉通常需记录至少 90 分钟，第二觉可能受当天剩余分数限制。时长仅供换算。": [
+    "One estimate is below 90 minutes. Each session normally needs at least 90 recorded minutes. The remaining daily score may cap the second sleep. Times are approximate.",
+    "90分未満の換算結果があります。通常は1回につき90分以上の記録が必要です。2回目は残りスコアが上限になります。時間は目安です。",
+    "환산 시간이 90분 미만인 수면이 있습니다. 보통 한 번에 90분 이상 기록해야 합니다. 두 번째 수면은 남은 점수로 제한될 수 있습니다. 시간은 참고용입니다."
+  ],
+  "时长由分数等比换算，仅作参考。实际计分以游戏记录为准。": [
+    "Times are proportional estimates. The game determines your actual scores.",
+    "時間はスコアから比例計算した目安です。実際のスコアはゲーム内でご確認ください。",
+    "점수에 비례한 예상 시간입니다. 실제 점수는 게임 기록을 확인하세요."
+  ],
+  "部分睡意之力超出采样范围。保留只数，缺少的收益用横线表示。": [
+    "Some Drowsy Power values are outside the sampled range. Visitor counts still apply. A dash marks unavailable rewards.",
+    "ねむけパワーが集計範囲を超えた場合、出現数を残し、不明な報酬を横線で示します。",
+    "일부 졸음파워가 표본 범위를 벗어났습니다. 출현 수는 유지하고 알 수 없는 보상은 가로줄로 표시합니다."
+  ],
+  "展开所有组合": [
+    "Show all pairs",
+    "すべての組み合わせを表示",
+    "모든 조합 보기"
+  ],
+  "收起组合": [
+    "Show fewer pairs",
+    "折りたたむ",
+    "조합 접기"
+  ],
+  "同一能量下，九座岛各来几只？": [
+    "Compare visitors across all nine areas",
+    "同じエナジーで9つのフィールドを比較",
+    "같은 에너지로 9개 필드 출현 수 비교"
+  ],
+  "沿用当前分数和倍率。点岛名查看该能量解锁的睡姿。天青沙滩 EX 暂无收益曲线，只比较只数。": [
+    "Use your current scores and multipliers. Choose an area to see the sleep styles unlocked at this Strength. Cyan Beach EX has visitor counts only, as reward data is unavailable.",
+    "設定中のスコアと倍率で比較します。フィールド名から、このエナジーで解放される寝顔を確認できます。シアンの砂浜 EX は報酬データがないため出現数のみ表示します。",
+    "현재 점수와 배율로 비교합니다. 필드 이름을 눌러 지금 에너지로 해금되는 잠자는 모습을 확인하세요. 시안 모래해변 EX는 보상 데이터가 없어 출현 수만 표시합니다."
+  ],
+  "两觉合计": [
+    "Both sessions",
+    "2回の合計",
+    "두 수면 합계"
+  ],
+  "分睡最多": [
+    "Best split",
+    "分割時の最多",
+    "분할 시 최대"
   ]
 }
