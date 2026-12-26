@@ -319,6 +319,8 @@
       status.hidden=false;data.hidden=true;status.replaceChildren(label('p','','正在读取盒子…'));
       try{
         if(!root.getAtlasHelpers) await root.AtlasBoot.need('tools');
+        await root.AtlasAccount?.whenReady?.();
+        if(root.atlasBoxAvailable&&!root.atlasBoxAvailable())throw Error();
         if(ticket!==generation || !opened)return;
         if(!root.getAtlasHelpers || !root.AtlasEval || !root.AtlasDex)throw Error();
         loaded=true;
@@ -1428,6 +1430,8 @@
         status('正在读取盒子…');
         try{
           if(!root.getAtlasHelpers)await root.AtlasBoot.need('tools');
+          await root.AtlasAccount?.whenReady?.();
+          if(root.atlasBoxAvailable&&!root.atlasBoxAvailable())throw Error();
           if(generation!==read)return false;
           items=root.getAtlasHelpers();
         }catch{

@@ -61,6 +61,61 @@
     for(const [id,,points] of kinds)if(used[id])gain+=used[id]*points;
     return gain?Math.min(limit,previous+gain):null;
   }
+  const ordinary=kinds.slice(0,3),rewards=kinds.slice(3,5);
+  // One explicitly chosen reward goes first. For each bounded 5/3 pair, use
+  // exactly as many 1s as needed or available. More cannot improve either goal.
+  function trial(input,limit,journalPoints=null){
+    const invalid=[],stock={};
+    const start=number(input.start,0,limit)??journalPoints;
+    if(!integer(start,0,limit))invalid.push('start');
+    for(const [f] of ordinary){
+      stock[f]=number(input[f])??0;
+      if(!integer(stock[f]))invalid.push(f);
+    }
+    const reward=rewards.find(([f])=>f===input.reward);
+    if(input.reward&&!reward)invalid.push('reward');
+    if(input.goal&&!['count','waste'].includes(input.goal))invalid.push('goal');
+    if(invalid.length)return {invalid,unknown:start==null};
+    const gap=limit-start,bonus=gap&&reward?reward[2]:0;
+    const left=Math.max(0,gap-bonus),three=ordinary[1][2],five=ordinary[2][2];
+    let best;
+    const first=input.goal==='waste'?'overflow':'count',second=first==='count'?'overflow':'count';
+    // Stable ties prefer saving Ultra, then Great biscuits (ascending loops).
+    for(let u=0;u<=Math.min(stock.ultra,Math.ceil(left/five));u++){
+      const rest=Math.max(0,left-five*u);
+      for(let g=0;g<=Math.min(stock.great,Math.ceil(rest/three));g++){
+        const p=Math.min(stock.poke,Math.max(0,rest-three*g));
+        const gain=bonus+five*u+three*g+p;
+        const row={start,gain,end:Math.min(start+gain,limit),count:p+g+u+(bonus?1:0),
+          shortfall:Math.max(0,gap-gain),overflow:Math.max(0,gain-gap)};
+        if(best&&(row.shortfall-best.shortfall||row[first]-best[first]||row[second]-best[second])>=0)continue;
+        const used={};
+        if(bonus)used[reward[0]]=1;
+        if(u)used.ultra=u;
+        if(g)used.great=g;
+        if(p)used.poke=p;
+        best={...row,used};
+      }
+    }
+    return best;
+  }
+  // Only links present in the local Pokédex count. Costumes sharing a dex
+  // number stay separate unless the catalog explicitly connects them.
+  function owned(id,dexById,helpers){
+    if(!Array.isArray(helpers)||!dexById.has(id))throw Error('invalid box');
+    const family=new Set([id]);
+    for(const key of family){
+      const p=dexById.get(key);
+      for(const k of [p.previous,...(p.next||[])])if(dexById.has(k))family.add(k);
+    }
+    let same=0,related=0;
+    for(const h of helpers){
+      if(!dexById.has(h?.id))throw Error('unknown form');
+      if(h.id===id)same++;
+      if(family.has(h.id))related++;
+    }
+    return {same,related,total:helpers.length};
+  }
   function valid(row){
     return row&&integer(row.at,0,8640000000000000)&&Object.hasOwn(badges,row.badge)&&
       fields.every(f=>row[f]===null||integer(row[f],f==='level'||f==='goal'?1:0))&&
@@ -97,7 +152,7 @@
     return [p.name,p.english,p.traditional,translated,...(p.aliases||[])].some(n=>n&&clean(n).includes(term));
   }
   if(typeof module!=='undefined'&&module.exports){
-    module.exports={key,blank,inspect,summary,plan,estimate,read,update,matches};
+    module.exports={key,blank,inspect,summary,plan,estimate,read,update,matches,trial,owned};
     return;
   }
   const node=(tag,cls='',text)=>{
@@ -135,6 +190,130 @@
       ko:'ko/news/323537323733323436393933333530363537/'};
     return 'https://www.pokemonsleep.net/'+(paths[window.AtlasLocale?.lang]||cn);
   }
+  function recruitment(dexById){
+    const panel=node('details','fr-trial'),head=node('summary'),grid=node('div','fr-trial-grid'),
+      controls=node('div','fr-trial-inputs'),side=node('div','fr-trial-side'),
+      result=node('div','fr-trial-result'),error=node('p','fr-note fr-error'),
+      box=node('div','fr-trial-box'),counts=node('div','fr-trial-counts');
+    panel.id='fr-trial';
+    head.append(node('span','','招募前试算'),node('b','','不保存'));
+    panel.append(head,grid);grid.append(controls,side);
+    error.id='fr-trial-error';error.setAttribute('role','status');
+    result.setAttribute('role','status');counts.setAttribute('role','status');
+    const inputs={},options={reward:'',goal:'count'};
+    let form,points,sequence=0;
+    function field(key,label,hint=''){
+      const wrap=node('label'),cap=node('span','fr-label'),el=node('input');
+      cap.append(node('span','',label));
+      if(hint)cap.append(node('small','',hint));
+      el.type='text';el.inputMode='numeric';el.autocomplete='off';el.id='fr-try-'+key;
+      el.setAttribute('aria-describedby',error.id);
+      el.placeholder='0';el.oninput=refresh;inputs[key]=el;
+      wrap.append(cap,el);
+      return wrap;
+    }
+    function switcher(key,label,items){
+      const group=node('div','fr-trial-switch');
+      group.setAttribute('role','group');group.setAttribute('aria-label',label);
+      const buttons=[];
+      const sync=()=>buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.value===options[key])));
+      for(const [value,text,extra] of items){
+        const b=button(null,()=>{options[key]=value;sync();refresh()});
+        b.value=value;b.append(node('span','',text));
+        if(extra)b.append(node('strong','','+'+extra));
+        buttons.push(b);group.append(b);
+      }
+      sync();
+      return group;
+    }
+    const row=node('div','fr-trial-start'),stock=node('div','fr-trial-stock');
+    const cap=node('small');
+    const reset=button('从零开始',()=>{
+      inputs.start.value=inputs.start.value.trim()?'':'0';refresh();
+    });
+    row.append(field('start','起始友情点数'),reset);
+    row.querySelector('.fr-label').append(cap);
+    for(const [f,label,n] of ordinary)stock.append(field(f,label,'+'+n));
+    controls.append(row,node('p','fr-note','起点留空沿用手账中的当前点数。可用数量留空按零枚计算。'),
+      node('h4','','本次可用数量'),stock,error,node('h4','','先用一枚奖励沙布蕾'),
+      switcher('reward','奖励沙布蕾选择',[['','不用'],...rewards]),
+      switcher('goal','试算优先级',[['count','最少枚数'],['waste','最少溢出']]));
+    function refresh(){
+      const data=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.value]));
+      const limit=form.friendship,r=trial({...options,...data},limit,points);
+      const overridden=!!data.start.trim();
+      reset.textContent=overridden?'沿用手账':'从零开始';
+      inputs.start.placeholder=integer(points,0,limit)?String(points):'—';
+      for(const [key,el] of Object.entries(inputs))
+        el.setAttribute('aria-invalid',String(!!r.invalid?.includes(key)&&!(key==='start'&&r.unknown)));
+      error.hidden=!r.invalid;
+      error.textContent=!r.invalid?'':r.invalid.includes('start')?
+        (r.unknown?'请填写起点，或选择从零开始。':'点数须为零到该宝可梦上限之间的整数。'):
+        '可用数量请填不超过六位的非负整数。';
+      result.replaceChildren();
+      const bar=node('div','fr-track');
+      bar.append(node('b','',form.name),node('span','','/ '+limit));
+      result.append(bar);
+      result.dataset.status=r.invalid?'idle':r.shortfall?'short':'ready';
+      if(r.invalid){
+        bar.lastChild.textContent=(integer(points,0,limit)&&!overridden?points:'—')+' / '+limit;
+        result.append(node('p','fr-note','填好起点和数量后，这里会显示搭配与缺口。'));return;
+      }
+      bar.lastChild.textContent=r.start+' → '+r.end+' / '+limit;
+      const meter=node('progress');meter.max=limit;meter.value=r.end;
+      meter.setAttribute('aria-label','预计友情点数');
+      const figures=node('div','fr-result');
+      figures.append(line('使用枚数',r.count),r.shortfall?line('还差点数',r.shortfall):line('溢出点数',r.overflow));
+      result.append(meter,node('h4','',r.start===limit?'当前点数已满':r.shortfall?'现有数量不足':'预计可填满'),figures);
+      if(r.count){
+        const supplies=node('div','fr-trial-used');
+        for(const [key,n] of Object.entries(r.used)){
+          const [,label,v]=kinds.find(([k])=>k===key);
+          const line=node('div','fr-track');
+          line.append(node('span','',label),node('b','',n+' × '+v+' = +'+n*v));supplies.append(line);
+        }
+        const gross=node('div','fr-track');
+        gross.append(node('span','','合计基础点数'),node('b','','+'+r.gain));
+        supplies.append(gross);result.append(supplies);
+      }
+    }
+    function clearComparison(){
+      sequence++;check.disabled=false;
+      counts.replaceChildren();
+    }
+    const check=button('查看盒中数量',async()=>{
+      const token=++sequence;
+      check.disabled=true;
+      counts.replaceChildren(node('span','','正在读取盒子…'));
+      try{
+        await window.AtlasBoot.need('tools');
+        if(token!==sequence)return;
+        await window.AtlasAccount?.whenReady?.();
+        if(token!==sequence)return;
+        if(!window.atlasBoxAvailable()){
+          counts.replaceChildren(node('span','',window.AtlasAccount?.remote?'云端盒子尚未就绪，请稍后重试。':'无法读取完整的本机盒子，请先检查存档。'));
+          return;
+        }
+        const {total,same,related}=owned(form.id,dexById,window.getAtlasHelpers());
+        if(!total){counts.replaceChildren(node('span','','当前盒子为空。'));return}
+        const values=node('div','fr-result');
+        values.append(line('同一形态',same),line('同进化链',related));
+        counts.replaceChildren(values,node('p','fr-note','按盒子记录计数，同进化链包含本形态及图鉴所列分支。'));
+      }catch{
+        if(token===sequence)counts.replaceChildren(node('span','','未能读取盒子，请重试。'));
+      }finally{if(token===sequence)check.disabled=false}
+    });
+    // An initial account sync may emit this while the first read is pending.
+    // There is no retained snapshot during that wait. Read only after readiness.
+    document.addEventListener('atlas:box',()=>{if(!check.disabled)clearComparison()});
+    box.append(check,counts);
+    side.append(result,node('p','fr-note','先选能填满的组合，首选指标相同再比另一项。两项都相同，优先省下高级沙布蕾。'),
+      node('p','fr-note','只按基础点数试算，不考虑吃饱、饥饿、翻倍或活动加成。不会扣库存或保存记录。'),box);
+    return {panel,update(p,current){
+      if(form?.id!==p.id){inputs.start.value='';cap.textContent='/ '+p.friendship;clearComparison()}
+      form=p;points=current;refresh();
+    }};
+  }
   function mount(){
     const root=document.getElementById('friendship-body');
     if(!root||root.dataset.mounted)return;
@@ -142,6 +321,7 @@
     if(!dex?.length)return;
     root.dataset.mounted='true';
     const dexById=new Map(dex.map(p=>[p.id,p]));
+    const trialView=recruitment(dexById);
     const drafts=new Map(),pageSize=6;
     let id=dexById.has(species?.value)?species.value:dex[0].id;
     let book={version:1,entries:{}},tab='all',page=0,historyPage=0,problem='';
@@ -154,7 +334,7 @@
     notice.setAttribute('role','status');
     banner.tabIndex=-1;tools.append(query,modes);
     picker.append(toggle,tools,choices,pages);main.append(editor,reports);
-    root.replaceChildren(picker,banner,main,history,reference());
+    root.replaceChildren(picker,banner,trialView.panel,main,history,reference());
     const previous=()=>book.entries[id]||[];
     const current=()=>dexById.get(id);
     function notify(message){
@@ -296,6 +476,7 @@
       }
       function refresh(edit=false){
         const {row,invalid,count:added,changed:dirty}=inspect(values,limit,last);
+        trialView.update(p,row.points);
         const conflict=JSON.stringify(rows)!==JSON.stringify(base);
         if(edit){
           if(dirty||invalid.length)drafts.set(id,{values,base});

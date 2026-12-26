@@ -1236,6 +1236,9 @@ function picker(i,bench){
 }
 function list(){
  by('src').innerHTML=tabs('origin',{dex:'图鉴',box:'盒子',roster:'队内候补'},mode);
+ if(mode==='box'&&window.atlasBoxNotice?.()){
+   matches=[];by('choices').textContent=window.atlasBoxNotice();return;
+ }
  let l=mode==='box'?getAtlasHelpers():mode==='roster'?team().members.map((h,i)=>({...h,idx:i})).filter(h=>!line().idx.includes(h.idx)):AtlasDex;
  const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s#·()]/g,'');
  const q=norm(query).replace(/^0+(?=\d)/,''),priority=new Map();
@@ -1607,7 +1610,32 @@ function builder(){
  }
  configure();
 }
-actions.builder=builder;
+actions.builder=async()=>{
+ if(window.AtlasAccount?.reading){
+  modal('盒子自动组队','<p role="status" id="te-wait">正在读取盒子…</p>');
+  const node=by('wait');
+  await window.AtlasAccount.whenReady();
+  if(!node.isConnected||!tm('modal').open)return;
+ }
+ if(window.atlasBoxNotice?.()){
+  modal('盒子自动组队','<p>读取失败，请重新尝试。</p><div class="tm-opts"><a href="#box">我的盒子</a></div>');
+  tm('content').querySelector('a').onclick=close;
+  return;
+ }
+ builder();
+};
+function updateBoxChoices(){
+ if(!tm('modal').open)return;
+ if(by('choices')&&mode==='box')list();
+ if(by('list')&&by('source')?.value==='box')by('source').onchange();
+}
+document.addEventListener('atlas:box-state',updateBoxChoices);
+document.addEventListener('atlas:box',()=>{
+ if(!tm('modal').open)return;
+ if(tm('content').querySelector('.tb-panel')){
+   modal('盒子自动组队','<p>盒子或队伍已更新，请重新试算。</p>'+btn('builder','调整条件'));
+ }else updateBoxChoices();
+});
 A.root.querySelector?.('[data-tm="draft"]')?.insertAdjacentHTML('beforebegin',btn('builder','盒子自动组队'));
 function recommend(){
  modal('智能补位',`<p>按快速估算比较候选加入前后的原料日能量，选用后按全天活力重新计算。满员时试算替换，轮换中的同一成员会一并更新。</p>
@@ -1616,6 +1644,9 @@ function recommend(){
  function run(){
    replace=+by('target').value;
    if(!by('target').options.length){by('list').textContent='已达 10 只上限，请从候补中选择。';return}
+   if(by('source').value==='box'&&window.atlasBoxNotice?.()){
+     matches=[];by('list').textContent=window.atlasBoxNotice();return;
+   }
    const current=team(),deck=by('source').value==='box'?getAtlasHelpers().filter(h=>!current.members.some(r=>r.uid===h.uid)):AtlasDex;
    const base=sim(current,true).totals.total;
    matches=deck.map(h=>{

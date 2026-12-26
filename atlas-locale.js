@@ -21,6 +21,10 @@
    }
  }
  const catalogs=window.AtlasCatalogs=Object.create(null);
+ // Keep the marketing-free home screen and guide independent of the simulation vocabulary.
+ let light=!!window.location && /^#?(?:today(?:-notes)?|learn(?:\?.*)?)?$/.test(window.location.hash)
+   && !/[?&](?:pokemon|squad)(?:=|&|$)/.test(window.location.search);
+ const vocabulary=code=>light&&code!=='zh-Hans'?'start-'+code:code;
  let archiveNeeded=false;
  const expanded=new Set();
  const notices={
@@ -68,15 +72,36 @@
    expanded.add(code);
    if(lang===code)select(code);
  }
+ let extending;
+ async function tools(){
+   if(!light)return;
+   if(extending)return extending;
+   extending=(async()=>{
+     await ready;
+     for(;;){
+       const code=lang;
+       try{await load(code)}catch{
+         if(code!==lang)continue;
+         throw Error('资料下载失败');
+       }
+       if(code!==lang)continue;
+       light=false;
+       if(code!=='zh-Hans'){select(code);repaint()}
+       break;
+     }
+   })();
+   try{await extending}finally{extending=null}
+ }
  async function archive(){
    archiveNeeded=true;
    await ready;
+   await tools();
    await expand(lang);
  }
  function select(code){
    lang=code;
    document.documentElement.lang=code;
-   dict=catalogs[code]||{};
+   dict=catalogs[vocabulary(code)]||{};
    lists=new Map();memo.clear();
    for(const k of Object.keys(dict)){
      if(k==='$scopes')continue;
@@ -162,7 +187,7 @@
    if(root.nodeType===3){render(root);return}
    if(root.nodeType!==1||root.closest(skip))return;
    const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode(n){
-     return n.nodeType===1&&n.matches(skip)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;
+     return n.nodeType===1&&((light&&n.id==='top')||n.matches(skip))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;
    }});
    render(root);while(walker.nextNode())render(walker.currentNode);
  }
@@ -193,9 +218,11 @@
    const picker=document.getElementById('atlas-language');
    picker?.setAttribute('aria-busy','true');
    try{
-     await load(code);
+     await load(vocabulary(code));
      if(window.AtlasBoot?.requested('learn')&&['en','ja','ko'].includes(code))await window.AtlasBoot.need('learn-'+code);
+     if(!light||archiveNeeded)await load(code);
      await expand(code);
+     if(!light&&!catalogs[code]&&code!=='zh-Hans')await load(code);
      if(serial!==turn)return false;
      select(code);
      try{localStorage.setItem(key,code)}catch{}
@@ -207,8 +234,8 @@
      return false;
    }finally{if(serial===turn)picker?.removeAttribute('aria-busy')}
  }
- const ready=load(marked).then(()=>{if(!turn)select(marked)}).catch(()=>{if(!turn){failedLocale=marked;select('zh-Hans')}});
- window.AtlasLocale={get lang(){return lang},get initial(){return marked},ready,t,change,archive,source,
+ const ready=load(vocabulary(marked)).then(()=>{if(!turn)select(marked)}).catch(()=>{if(!turn){failedLocale=marked;select('zh-Hans')}});
+ window.AtlasLocale={get lang(){return lang},get initial(){return marked},ready,t,change,archive,tools,source,
    filename:label=>t(label).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_'),
    matches:(s,q)=>[s,t(s)].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))};
  document.addEventListener('DOMContentLoaded',()=>{

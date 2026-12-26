@@ -51,10 +51,12 @@ test('相遇图鉴不依赖三套曲线，重复请求合并，完整分析再�
    }
  }};
  const keys=['art','core','matches','dozing','snoozing','slumbering','rewards','night'];
- const window={AtlasModules:Object.fromEntries(keys.map(k=>[k,k])),addEventListener:noop,removeEventListener:noop};
+ let vocabReady=false;
+ const window={AtlasLocale:{tools:async()=>{vocabReady=true}},AtlasModules:Object.fromEntries(keys.map(k=>[k,k])),addEventListener:noop,removeEventListener:noop};
  evaluate(['atlas-boot'],{document,window,location:{hash:'#encounter',search:''},addEventListener:noop,URLSearchParams});
  const boot=window.AtlasBoot;
  await boot.need('matches');
+ assert.ok(vocabReady);
  assert.deepEqual(scripts,['art','core','matches']);
  assert.deepEqual(links,scripts);
  await Promise.all([boot.need('snoozing'),boot.need('snoozing')]);

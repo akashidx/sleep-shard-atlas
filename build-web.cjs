@@ -178,6 +178,13 @@ const dictionaries=fs.readdirSync(path.join(__dirname,'locales')).sort()
  .filter(f=>f.endsWith('.json')&&!['terms.json','hant.json'].includes(f))
  .map(f=>[f.slice(0,-5),JSON.parse(read('locales/'+f))]).sort(([a],[b])=>Number(b==='shell')-Number(a==='shell'));
 searchIndex();
+// The camp, beginner guide, navigation and sign-in share a compact first load.
+// Keep translated headings for every pin, plus glossary terms used by notices.
+const markup=read('index.html');
+const shellText=[markup.slice(markup.indexOf('<body'),markup.indexOf('<main')),
+ markup.slice(markup.indexOf('</main>'),markup.indexOf('<!-- navigation -->')),
+ ...['atlas-today.js','atlas-nav.js','atlas-account.js','atlas-boot.js','learn.js'].map(read)].join('\n');
+const shellKeys=new Set(dictionaries.filter(([k])=>['shell','today'].includes(k)).flatMap(([,rows])=>Object.keys(rows)));
 for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
  const values=i===0?JSON.parse(read('locales/hant.json')):{};
  for(const [key,row] of Object.entries(terms))values[key]=row[i];
@@ -203,6 +210,12 @@ for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
    write(file+'.js','// On-demand archive strings for the calendar and shop.\nwindow.AtlasCatalogs["history-'+code+'"]='+JSON.stringify(archive)+';\n');
    scripts['lang-history-'+code]=file;
  }
+ const initial={};
+ for(const [key,value] of Object.entries(values))if(key!=='$scopes'&&(shellKeys.has(key)||shellText.includes(key)))initial[key]=value;
+ if(i)initial.$scopes={today:scopes.today,shell:scopes.shell};
+ const intro='atlas-start-'+code;
+ write(intro+'.js','// Navigation, account and first-visit vocabulary.\nwindow.AtlasCatalogs["start-'+code+'"]='+JSON.stringify(initial)+';\n');
+ scripts['lang-start-'+code]=intro;
  const name='atlas-lang-'+code;
  write(name+'.js','// Generated from locales by build-web.cjs\nwindow.AtlasCatalogs['+JSON.stringify(code)+']='+JSON.stringify(values)+';\n');
  scripts['lang-'+code]=name;

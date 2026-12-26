@@ -84,6 +84,7 @@
     const pending=(deps[key]||[]).map(need);
     const css=sheet(key);if(css)pending.push(css);
     if(key==='events')pending.push(window.AtlasLocale.archive());
+    else if(key!=='today'&&key!=='art'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
     if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
       const code=window.AtlasLocale.lang;
       if(['en','ja','ko'].includes(code))return need('learn-'+code);

@@ -26,7 +26,22 @@
    limit:'超出云端容量，请先导出备份，再减少伙伴数量。',
    invalid:'无法同步此版本的盒子。请先导出备份，刷新后核对。'
  };
+ const waiters=new Set();
+ const loading=()=>mode==='checking'||mode==='cloud'&&(reading||current===null&&!warning);
+ let lastState;
+ function publishState(){
+   const state=loading()?'reading':warning?'error':'ready';
+   if(state!=='reading'){
+     for(const resolve of waiters)resolve();
+     waiters.clear();
+   }
+   if(lastState!==state){
+     lastState=state;
+     document.dispatchEvent(new Event('atlas:box-state'));
+   }
+ }
  function draw(){
+   publishState();
    const checking=mode==='checking', signed=mode==='cloud', guest=mode==='local', busy=checking||reading||sending||signed&&!current&&!warning;
    trigger.dataset.state=warning?'warning':signed?'cloud':'local';
    const title=signed?'云端盒子':checking?'正在连接…':guest?'本机盒子':'连接失败';
@@ -187,6 +202,14 @@
  window.AtlasAccount={
    get remote(){return mode!=='local'},
    get pending(){return !!queued||sending},
+   // Call after the tools bundle attaches the local/cloud adapter. A failed
+   // read also settles the wait, but isn't evidence of an empty collection.
+   whenReady(){
+     if(!store||!loading())return Promise.resolve();
+     return new Promise(resolve=>waiters.add(resolve));
+   },
+   get reading(){return loading()},
+   get available(){return mode==='local'||mode==='cloud'&&current!==null&&!warning&&!reading},
    attach(adapter){
      store=adapter;
      try{localCount=store.deviceItems().length}catch{localCount=0}

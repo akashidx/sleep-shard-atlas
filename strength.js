@@ -216,7 +216,7 @@ function boot(){
    shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,window.AtlasLocale?.t(p.name),...(p.aliases||[]),p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
-   by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';
+   by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?window.atlasBoxNotice?.()||'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';
    by('paging').hidden=shown.length<=size;
    const total=Math.ceil(shown.length/size);
    by('page').innerHTML=Array.from({length:total},(_,i)=>opt(i,(i+1)+' / '+total)).join('');
@@ -358,6 +358,7 @@ function boot(){
    paint();
  });
  by('show-box').onclick=()=>{subset=null;pinned=null;paint()};
+ document.addEventListener('atlas:box-state',()=>{if(boxMode&&!data.length)paint()});
  document.addEventListener('atlas:box',()=>{subset=null;paint()});
  setAxis('total');paint();
 }

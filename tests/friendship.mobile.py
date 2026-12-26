@@ -59,6 +59,70 @@ def check(browser, width):
     pick("9001-2")
     assert panel.locator(".fr-banner .fr-links a,.fr-banner .fr-links button").count() == 0
     pick("Dragonite")
+    # Opening and using the biscuit calculator must leave both stores untouched.
+    trial = panel.locator("#fr-trial")
+    assert not trial.evaluate("e=>e.open")
+    page.click("#fr-trial summary")
+    assert "请填写起点" in trial.inner_text()
+    page.click(".fr-trial-start button")
+    assert page.input_value("#fr-try-start") == "0"
+    page.fill("#fr-try-start", "21")
+    for kind in ("poke", "great", "ultra"):
+        page.fill("#fr-try-" + kind, "1")
+    metrics = trial.locator(".fr-trial-result .fr-metric b")
+    assert metrics.all_text_contents() == ["1", "1"]
+    page.click("#fr-trial [value=waste]")
+    assert metrics.all_text_contents() == ["2", "0"]
+    page.click("#fr-trial [value=premium]")
+    assert metrics.all_text_contents() == ["1", "0"]
+    assert page.input_value("#fr-points") == "" and page.is_disabled(".fr-save")
+    page.fill("#fr-try-ultra", "-1")
+    assert not metrics.count()
+    page.fill("#fr-try-ultra", "1")
+    assert not page.evaluate("AtlasBoot.requested('tools')")
+    assert value(KEY) is None and value("sleep-atlas.helpers.v1") is None
+    page.click(".fr-trial-box button")
+    counts = panel.locator(".fr-trial-counts")
+    page.wait_for_function("!document.querySelector('.fr-trial-box button').disabled")
+    assert "为空" in counts.inner_text()
+    # Exercise all availability states without contacting a server or importing a box.
+    page.evaluate("""()=>{
+      window.originalBox = [window.AtlasAccount, window.getAtlasHelpers, window.atlasBoxAvailable];
+      window.AtlasAccount = {remote: false};
+      window.atlasBoxAvailable = ()=>false;
+      window.getAtlasHelpers = ()=>{throw new Error('box not ready')};
+    }""")
+    page.click(".fr-trial-box button")
+    assert "本机" in counts.inner_text()
+    page.evaluate("AtlasAccount.remote=true")
+    page.click(".fr-trial-box button")
+    assert "云端" in counts.inner_text()
+    page.evaluate("window.atlasBoxAvailable=()=>true")
+    page.click(".fr-trial-box button")
+    assert "未能读取" in counts.inner_text()
+    page.evaluate("""()=>{
+      window.getAtlasHelpers = ()=>['147','149','149'].map(id=>({id,name:'private-test-name'}));
+      window.AtlasAccount.whenReady = ()=>new Promise(resolve=>{window.completeRead=resolve});
+    }""")
+    page.click(".fr-trial-box button")
+    assert page.is_disabled(".fr-trial-box button")
+    page.evaluate("document.dispatchEvent(new Event('atlas:box')); completeRead()")
+    assert counts.locator("b").all_text_contents() == ["2", "3"]
+    assert "private-test-name" not in trial.inner_text()
+    page.evaluate("document.dispatchEvent(new Event('atlas:box'))")
+    assert counts.inner_text().strip() == ""
+    page.click(".fr-trial-box button")
+    pick("#0001")
+    page.evaluate("completeRead()")
+    assert counts.inner_text().strip() == "" and not page.is_disabled(".fr-trial-box button")
+    assert page.input_value("#fr-try-start") == ""
+    page.evaluate("[window.AtlasAccount,window.getAtlasHelpers,window.atlasBoxAvailable]=window.originalBox")
+    pick("#149")
+    page.fill("#fr-points", "21")
+    assert metrics.all_text_contents() == ["1", "0"]
+    assert page.input_value("#fr-try-start") == ""
+    assert value(KEY) is None and value("sleep-atlas.helpers.v1") is None
+    page.click("#fr-trial summary")
     page.fill("#fr-points", "26")
     assert page.is_disabled(".fr-save")
     page.fill("#fr-points", "7")
@@ -86,11 +150,18 @@ def check(browser, width):
     page.click(".fr-save")
     page.click(".fr-history summary")
     page.click(".fr-reference summary")
+    page.click("#fr-trial summary")
+    page.fill("#fr-try-great", "2")
+    page.click("#fr-trial [value=bonus]")
+    page.click(".fr-trial-box button")
     for lang in ["zh-Hans", "zh-Hant", "ja", "ko", "en"]:
         assert page.evaluate("l=>AtlasLocale.change(l)", lang)
         assert page.input_value("#fr-points") == "13"
         assert page.input_value("#fr-recruits") == "2"
         assert page.input_value("#fr-level") == "4"
+        assert page.input_value("#fr-try-great") == "2"
+        assert metrics.all_text_contents() == ["3", "3"]
+        assert not page.is_enabled(".fr-save") and page.input_value("#fr-great") == ""
         page.click(".fr-picker summary")
         page.fill("#fr-query", "")
         verify(lang)

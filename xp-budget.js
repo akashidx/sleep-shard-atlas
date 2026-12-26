@@ -541,6 +541,8 @@
         status('正在读取盒子…');
         try{
           if(!root.getAtlasHelpers)await root.AtlasBoot.need('tools');
+          await root.AtlasAccount?.whenReady?.();
+          if(root.atlasBoxAvailable&&!root.atlasBoxAvailable())throw Error();
           if(generation!==read)return false;
           items=root.getAtlasHelpers();
         }catch{

@@ -190,6 +190,8 @@
    return true;
  }
  window.getAtlasHelpers=()=>JSON.parse(JSON.stringify(items));
+ window.atlasBoxAvailable=()=>account?.remote?account.available:!blocked&&!damaged;
+ window.atlasBoxNotice=()=>account?.reading?'正在读取盒子…':window.atlasBoxAvailable()?'':'读取失败，请重新尝试。';
  window.saveAtlasHelper=(id,c,uid,nickname)=>{
    const p=mons.get(String(id));if(!p)return;
    const old=items.find(t=>t.uid===uid&&t.id===String(id));
@@ -539,6 +541,7 @@
    if(!shown.length){
      const blank=make('div',null,'lb-empty');
      if(items.length)blank.append('没有找到这只伙伴。',action('重置筛选',()=>{resetFilters();render()}));
+     else if(window.atlasBoxNotice())blank.append(make('strong',window.atlasBoxNotice()));
      else blank.append(photo('133'),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
      grid.append(blank);
    }
@@ -585,6 +588,7 @@
    message('');window.detachRating?.();render();
    document.dispatchEvent(new Event('atlas:box'));
  }
+ document.addEventListener('atlas:box-state',()=>{if(!items.length)render()});
  account?.attach({
    parse:sanitize,
    deviceItems:()=>sanitize(JSON.parse(localStorage.getItem(key)||'[]')),

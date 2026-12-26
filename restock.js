@@ -93,7 +93,7 @@
     const dialog=document.getElementById('supply-dialog');
     if(!Object.keys(gaps).length||dialog.open)return;
     const foods=window.KitchenData.foods, art=window.AtlasArt;
-    const box=window.getAtlasHelpers?.()||[];
+    let box=window.getAtlasHelpers?.()||[];
     let days=1, level=60, focus='', picks=[], pool=[], count=6;
     const $=id=>document.getElementById('supply-'+id);
     const node=(tag,cls='',text='')=>{
@@ -225,9 +225,33 @@
       }
     }
     $('title').textContent=title;
-    $('source').options[0].disabled=!box.length;
-    $('source').options[0].textContent='我的盒子（'+box.length+'）';
+    function syncBox(){
+      const notice=window.atlasBoxNotice?.();
+      const option=$('source').options[0];
+      option.disabled=!box.length;
+      option.textContent=!box.length&&notice?notice:'我的盒子（'+box.length+'）';
+    }
+    function replaceBox(){
+      if(!dialog.open)return;
+      box=window.getAtlasHelpers?.()||[];
+      syncBox();
+      if($('source').value==='box'){
+        if(!box.length)$('source').value='dex';
+        changeMax();
+      }
+    }
+    syncBox();
     $('source').value=box.length?'box':'dex';
+    document.addEventListener('atlas:box',replaceBox);
+    document.addEventListener('atlas:box-state',syncBox);
+    dialog.addEventListener('close',()=>{
+      document.removeEventListener('atlas:box',replaceBox);
+      document.removeEventListener('atlas:box-state',syncBox);
+      if(!dialog.open){
+        box=[];picks=[];pool=[];
+        $('chosen').replaceChildren();$('candidates').replaceChildren();
+      }
+    },{once:true});
     $('target').replaceChildren(new Option('按剩余缺口',''));
     for(const key of Object.keys(gaps))$('target').add(new Option(foods[key],key));
     $('level').value='60';$('days').value='1';

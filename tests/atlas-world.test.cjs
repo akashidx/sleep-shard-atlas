@@ -9,9 +9,9 @@ const base=process.env.ATLAS_DIST||path.resolve(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(base,name),'utf8').replace(/\r\n/g,'\n');
 const html=read('index.html');
 const files=JSON.parse(html.match(/window\.AtlasModules=(\{.*?\});\n/)[1]);
-function runtime(language,extras={}){
+function runtime(language,extras={},initial){
   const requests=[];
-  const window={AtlasModules:files};
+  const window={AtlasModules:files,location:initial};
   const context=vm.createContext({window,...extras,localStorage:{getItem:()=>language},MutationObserver:class {},
     document:{documentElement:{},addEventListener(){},createElement(){return {}},
       head:{appendChild(script){
@@ -101,4 +101,31 @@ test('Phrase matching never separates digits of a count, date, or decimal multip
     assert.ok(text.includes(amount),text);
     assert.ok(text.includes('Ultra Biscuit'),text);
   }
+});
+
+test('Camp and guide use the compact translation bundle without changing visible labels',async()=>{
+  const keys=['今日营地','常用工具','食谱升级','资源收支','新手百科','按只数分睡','我的盒子','账号与盒子','打开搜索'];
+  for(const code of ['en','ja','ko','zh-Hant']){
+    const full=runtime(code,{}, {hash:'#rating',search:''});
+    await full.api.ready;
+    assert.deepEqual(full.requests,[files['lang-'+code]]);
+    for(const hash of ['','#today','#learn?topic=score']){
+      const lite=runtime(code,{}, {hash,search:''});
+      await lite.api.ready;
+      assert.deepEqual(lite.requests,[files['lang-start-'+code]]);
+      assert.equal(lite.api.lang,code);
+      for(const k of keys)assert.equal(lite.api.t(k,'today'),full.api.t(k,'today'),code+': '+k);
+    }
+    for(const search of ['?squad=1','?pokemon=149']){
+      const direct=runtime(code,{}, {hash:'',search});
+      await direct.api.ready;
+      assert.deepEqual(direct.requests,[files['lang-'+code]]);
+    }
+  }
+});
+test('English plural forms do not treat the last decimal digit as a standalone value',async()=>{
+  const {api}=runtime('en');
+  await api.ready;
+  assert.equal(api.t('1 次'),'1 time');
+  for(const s of ['1.1','11','21','2,001'])assert.equal(api.t(s+' 次'),s+' times');
 });
