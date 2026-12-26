@@ -181,7 +181,47 @@
   get('subskills').innerHTML = engine.levels.map((lv,i) =>
     '<div class="rt-sub"><label for="rt-s'+i+'">Lv.'+lv+'</label><select id="rt-s'+i+'" data-sub="'+i+'">'+
       '<option value="">未选择</option>'+engine.subskills.filter(s=>s.id).map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('')+
-    '</select><span></span></div>').join('');
+    '</select><span></span><div class="rt-sp-value" id="rt-sp-'+lv+'" data-level="'+lv+'"><small>SP</small><b></b></div></div>').join('');
+  get('subskills').insertAdjacentHTML('beforebegin',`
+    <details id="rt-sp">
+      <summary>${glyph('chart')}<span>预估 SP</span><span id="rt-sp-level"></span><strong id="rt-sp-current"></strong></summary>
+      <div class="rt-sp-about">
+        <div class="rt-sp-parts">
+          <div><span>树果</span><b id="rt-sp-berry"></b></div>
+          <div><span>食材</span><b id="rt-sp-food"></b></div>
+          <div><span>主技能</span><b id="rt-sp-skill"></b></div>
+        </div>
+        <p>三项相加后四舍五入。空槽按无加成计算。</p>
+        <p>保持当前形态、性格、缎带和主技能基础等级，仅计入当时已解锁的食材与副技能。队友、岛屿和活动加成不计入。</p>
+        <p id="rt-sp-mew" hidden>梦幻按所选技能与糖果的暂估值计算。</p>
+        <a id="rt-sp-source" target="_blank" rel="noopener noreferrer">查看社区估算公式 ↗</a>
+      </div>
+    </details>`);
+  get('subskills').insertAdjacentHTML('afterend','<p class="rt-sp-note">各行显示解锁时的总 SP。Lv.71 起为推演。</p>');
+  function spLocale(){
+    const lang=window.AtlasLocale?.lang;
+    const locale=({'zh-Hans':'zhs','zh-Hant':'zht',ja:'ja'})[lang]||'en';
+    get('sp-source').href='https://wiki.pokesleep.com/'+locale+'/sp';
+    for(const el of get('subskills').querySelectorAll('.rt-sp-value small'))el.textContent=lang==='en'?'RP':'SP';
+  }
+  spLocale();
+  document.addEventListener('atlas:translated',spLocale);
+  function renderSP(){
+    const at=level=>window.AtlasSP.at(p,config,level);
+    const current=at(config.level);
+    get('sp-level').textContent='Lv.'+config.level;
+    get('sp-current').textContent=num(current?.total,0);
+    for(const key of ['berry','food','skill'])get('sp-'+key).textContent=num(current?.[key],2);
+    get('sp-mew').hidden=p.id!=='151';
+    for(const [i,level] of engine.levels.entries()){
+      const value=level===config.level?current:at(level);
+      const slot=get('sp-'+level);
+      slot.dataset.skillLevel=value?.skillLevel??'';
+      slot.querySelector('b').textContent=num(value?.total,0);
+      slot.classList.toggle('is-current',level===config.level);
+      get('s'+i).setAttribute('aria-describedby',slot.id);
+    }
+  }
 
   get('presets').closest('.rt-row').insertAdjacentHTML('afterend',
     '<input type="range" id="rt-level-dial" min="1" max="100" step="1" aria-label="拖动调节评估等级">');
@@ -760,7 +800,7 @@
     config=engine.normalize(p,config);
     const nature=engine.natures.find(n=>n.id===config.nature);
     get('nature').title=nature?.description||'';
-    renderChoices(); settings.render(p,config); renderSave(); renderResult();
+    renderChoices(); renderSP(); settings.render(p,config); renderSave(); renderResult();
     renderMint();
     const state=snapshot();
     try {localStorage.setItem(key,JSON.stringify({...state,defaultsVersion:2}));} catch {}

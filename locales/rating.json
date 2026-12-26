@@ -1,4 +1,10 @@
 {
+  "预估 SP":["Estimated RP","推定SP","예상 SP"],
+  "三项相加后四舍五入。空槽按无加成计算。":["The three values are added and rounded to the nearest integer. Empty slots give no bonus.","3項目を合計して四捨五入します。未選択の枠には補正がありません。","세 수치의 합을 반올림해요. 빈 칸에는 보너스가 적용되지 않아요."],
+  "保持当前形态、性格、缎带和主技能基础等级，仅计入当时已解锁的食材与副技能。队友、岛屿和活动加成不计入。":["Form, nature, ribbon and base main skill level stay fixed. Only ingredients and sub skills unlocked at each level count. Team, area and event bonuses are excluded.","現在の姿・せいかく・リボン・メインスキルの基本レベルを固定し、各レベルで解放済みの食材とサブスキルだけを反映します。チーム・フィールド・イベントのボーナスは除きます。","현재 모습, 성격, 리본과 메인 스킬의 기본 레벨을 유지해요. 각 레벨에서 해금된 식재료와 서브 스킬만 반영하고 팀, 필드, 이벤트 보너스는 제외해요."],
+  "梦幻按所选技能与糖果的暂估值计算。":["Mew uses provisional values for its selected skill and candy.","ミュウは選択したスキルとアメの暫定値で計算します。","뮤는 선택한 스킬과 사탕의 잠정 수치로 계산해요."],
+  "查看社区估算公式 ↗":["Community RP formula ↗","有志によるSP計算式 ↗","커뮤니티 SP 계산식 ↗"],
+  "各行显示解锁时的总 SP。Lv.71 起为推演。":["Each row shows total RP at unlock. Values above Lv.70 are projections.","各行は解放時の合計SPです。Lv.71以降は予測値です。","각 행은 해금 레벨의 총 SP예요. Lv.71부터는 추정치예요."],
   "有 {0} 项标黄，请对照原图核对":["Check the highlighted fields against the original ({0}).","黄色の{0}項目を元画像と照らし合わせてください。","노란색으로 표시된 {0}개 항목을 원본과 대조하세요."],
   "面板已含副技能 +{0}，按基础 Lv.{1} 计算。":["The screenshot includes a +{0} sub skill bonus. Base level used for rating is Lv.{1}.","表示値にはサブスキルの +{0} が含まれます。基本の Lv.{1} で計算します。","표시 레벨에 서브 스킬 보너스 +{0}이 포함돼요. 기본 Lv.{1}로 계산해요."],
   "定位待核对项":["Go to field","要確認欄へ","확인할 항목"],

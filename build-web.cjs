@@ -89,7 +89,7 @@ js('atlas-worker','research-worker-env style-data research-data research-engine 
 js('atlas-rewards','reward-tables app screen week-engine week finder');
 js('atlas-xp','xp-nap xp-invest xp-mix xp-budget xp-ui');
 js('atlas-catalog','skill-data skill-view dex dex-resources meal-trial recipe-level meal-journal kitchen restock');
-js('atlas-tools','graduate-rules lab settings grade-view grade-letters share-locale grade-effects grade-art rating scan-import strength screening');
+js('atlas-tools','graduate-rules lab settings grade-view grade-letters share-locale grade-effects grade-art rating-sp rating scan-import strength screening');
 js('atlas-squads','team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality local-archive library');
 js('atlas-matches','encounter hunt');
 js('atlas-ledger','ledger');

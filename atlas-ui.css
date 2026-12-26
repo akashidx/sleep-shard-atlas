@@ -9158,6 +9158,46 @@ body:has(#scan-dialog[open]){overflow:hidden}
   #lab #rating #rt-results .rt-report-nav button{min-width:48px}
 }
 
+/* Personal SP uses the level of each sub skill, including locked slots. */
+#lab #rating .rt-abilities{container:abilities / inline-size}
+#lab #rating #rt-sp{margin:0 0 13px;border:1px solid var(--rule);color:#483284;background:#faf9ff;border-radius:12px}
+#lab #rating #rt-sp summary{display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:46px;list-style:none;border-radius:11px;font-size:14px}
+#rt-sp summary::-webkit-details-marker{display:none}
+#rt-sp summary::after{content:"";width:7px;height:7px;border:solid #7356b9;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);margin:0 3px}
+#rt-sp[open] summary::after{transform:translateY(2px) rotate(225deg)}
+#rt-sp summary:hover,#rt-sp[open] summary{background:var(--bar)}
+#lab #rating #rt-sp-level{font-weight:600;font-size:13px;color:#665790}
+#lab #rating #rt-sp-current{font-size:20px;letter-spacing:-.02em;margin-left:auto;color:#5b36b5;font-variant-numeric:tabular-nums}
+#lab #rating .rt-sp-about{padding:12px 13px;color:#48567a;line-height:1.6;font-size:13px}
+#lab #rating .rt-sp-about p{margin:7px 0 0;color:inherit;font-size:inherit}
+#lab #rating .rt-sp-about a{display:inline-block;padding:6px 0 1px;font-weight:650;color:#5340ac;text-underline-offset:3px}
+#lab #rating .rt-sp-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:1px 0 6px}
+#lab #rating .rt-sp-parts div+div{border-left:1px solid #ded8f1}
+#lab #rating .rt-sp-parts b{display:block;color:#233761;font-size:14px;font-variant-numeric:tabular-nums}
+#lab #rating #rt-subskills .rt-sub{grid-template-columns:45px minmax(155px,1.3fr) minmax(0,1fr) 72px;gap:3px 9px}
+#lab #rating #rt-subskills .rt-sub>span{grid-column:3}
+#lab #rating .rt-sp-value{grid-column:4;grid-row:1;display:flex;align-items:baseline;justify-content:flex-end;gap:4px;font-variant-numeric:tabular-nums;color:#293f73;font-size:15px;letter-spacing:-.02em}
+#lab #rating .rt-sp-value small{color:#615789;font-size:11px;font-weight:700}
+#lab #rating .rt-locked .rt-sp-value{color:#59688a}
+#lab #rating .rt-sp-value.is-current{color:#6740c0}
+#lab #rating .rt-sp-note{margin:11px 0 0;color:#56698c;font-size:12px;line-height:1.55}
+@container abilities (max-width:480px){
+  #lab #rating #rt-subskills .rt-sub{grid-template-columns:42px minmax(0,1fr) 67px;column-gap:7px}
+  #lab #rating #rt-subskills .rt-sub>span{grid-column:2/-1}
+  #lab #rating #rt-subskills .rt-sub>span:empty{display:none}
+  #lab #rating .rt-sp-value{grid-column:3;font-size:14px}
+}
+@container abilities (max-width:330px){
+  #lab #rating #rt-subskills .rt-sub{grid-template-columns:43px minmax(0,1fr);row-gap:5px}
+  #lab #rating #rt-subskills .rt-sub select{grid-column:1/-1;grid-row:2}
+  #lab #rating #rt-subskills .rt-sub>span{grid-column:1/-1}
+  #lab #rating .rt-sp-value{grid-column:2;font-size:15px}
+  #lab #rating .rt-sp-about{padding-inline:7px}
+  #lab #rating .rt-sp-parts{font-size:12px}
+  #lab #rating .rt-sp-parts b{font-size:12px}
+  #lab #rating #rt-sp summary{padding-inline:8px;gap:5px}
+}
+
 /* sections.css */
 /* Shared spacing and colour roles follow the individual rating panels. */
 :root {
