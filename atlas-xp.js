@@ -900,6 +900,7 @@
   const clean=s=>String(s??'').replace(/[\u0000-\u001F\u007F]/g,' ').trim();
   const norm=s=>clean(s).normalize('NFKC').toLowerCase();
   function families(dex,E=root?.AtlasEval){
+    const evo=root?.AtlasEvolution||(typeof module==='object'&&module.exports?require('./evolution.js'):null);
     const entries=new Map(dex.map(p=>[String(p.id),p]));
     const originals=new Map();
     for(const p of dex)if(!originals.has(p.number)||p.id===String(p.number))originals.set(p.number,p);
@@ -913,7 +914,7 @@
         if(!next||next.id===base.id)break;
         base=next;
       }
-      map.set(String(p.id),{p,base,key:'dex:'+base.number,neutral:!!E?.neutralOnly?.(p)});
+      map.set(String(p.id),{p,base,key:'dex:'+base.number,paths:evo?.targets(p,entries)||[],neutral:!!E?.neutralOnly?.(p)});
     }
     return map;
   }
@@ -955,17 +956,21 @@
         typeof row.name!=='string'||row.name.length>40||typeof row.pool!=='string'||row.pool.length>30)
         throw new TypeError('helper');
       const level=integer(row.level,'level',i,1,X.cap);
-      const goal=integer(row.goal,'goal',i,level,X.cap);
+      const target=integer(row.goal,'goal',i,level,X.cap);
+      const path=index.get(row.id).paths.find(s=>s.id===row.evolution);
+      if(row.evolution!==undefined&&row.evolution!==''&&!path)throw new RangeError('evolution');
+      const goal=Math.max(target,path?.level||0);
       const span=X.need(row.group,level);
       const remaining=integer(row.remaining,'remaining',i,0,span,true);
       const start=X.create(row.group,level,remaining||undefined);
       const key=poolKey(index,row);
       if(!pools.has(key)){
         const stock=optional(own(model.stocks,key)?model.stocks[key]:'','stock',i);
-        pools.set(key,{key,stock,count:0,need:0,spent:0});
+        pools.set(key,{key,stock,count:0,need:0,spent:0,reserve:0});
       }
       pools.get(key).count++;
-      return {start,goal,nature:index.get(row.id).neutral?'normal':row.nature,key};
+      pools.get(key).reserve+=path?.candy||0;
+      return {start,goal,path,nature:index.get(row.id).neutral?'normal':row.nature,key};
     });
     return {wallet,limit,pools,rows,mode:model.mode,policy:model.policy};
   }
@@ -1005,8 +1010,11 @@
     for(const profile of rows){
       const {start,goal,key}=profile;
       const pool=pools.get(key);
-      const stock=left(pool.stock,pool.spent),funds=left(wallet,spent.cost),cap=left(limit,spent.boost);
-      const plannedStock=left(pool.stock,pool.need),plannedQuota=left(limit,need.boost);
+      // Protect every selected evolution first, even a lower priority partner's.
+      // Only candy left after the reservation can be converted to EXP.
+      const available=left(pool.stock,pool.reserve);
+      const stock=left(available,pool.spent),funds=left(wallet,spent.cost),cap=left(limit,spent.boost);
+      const plannedStock=left(available,pool.need),plannedQuota=left(limit,need.boost);
       // Even the full-target estimate must respect the Shard budget when choosing a mix.
       // Fewer boosts can reach all targets without a deficit.
       const plannedFunds=left(wallet,need.cost);
@@ -1032,13 +1040,15 @@
       results.push({profile,total,full,actual});
       yield results.length;
     }
-    let candyGap=0;
+    let candyGap=0,reserve=0;
     for(const pool of pools.values()){
-      pool.gap=gap(pool.stock,pool.need);
-      pool.left=left(pool.stock,pool.spent);
+      reserve+=pool.reserve;
+      pool.reserveGap=gap(pool.stock,pool.reserve);
+      pool.gap=gap(pool.stock,pool.need+pool.reserve);
+      pool.left=left(pool.stock,pool.spent+pool.reserve);
       candyGap+=pool.gap;
     }
-    return {wallet,limit,mode,policy,reached,pools,results,need,spent,candyGap,
+    return {wallet,limit,mode,policy,reached,pools,results,need,spent,candyGap,reserve,
       shardGap:gap(wallet,need.cost),walletLeft:left(wallet,spent.cost),quotaLeft:left(limit,spent.boost)};
   }
   function allocate(X,M,index,model){
@@ -1054,7 +1064,11 @@
     const stocks=Object.create(null);
     for(const [key,pool] of pools)stocks[key]=String(pool.stock??'');
     const fields=['id','name','level','goal','remaining','group','nature','pool'];
-    const rows=model.rows.map(r=>Object.fromEntries(fields.map(k=>[k,String(r[k]??'')])));
+    const rows=model.rows.map(r=>{
+      const saved=Object.fromEntries(fields.map(k=>[k,String(r[k]??'')]));
+      if(r.evolution)saved.evolution=r.evolution;
+      return saved;
+    });
     return JSON.stringify({version:1,mode,policy,wallet:String(model.wallet??''),
       limit:mode==='normal'?'':String(model.limit??''),stocks,rows});
   }
@@ -1078,7 +1092,7 @@
   const curveLabels={normal:'普通',slow:'准神',legendary:'传说',mythical:'幻兽'};
   const modeLabels={normal:'无增强',mini:'迷你糖果增强',boost:'糖果增强'};
   const strategyLabels={shards:'优先省碎片',candy:'优先省糖果'};
-  let current,prefill;
+  let current,prefill,planEvolution;
   function mount(host){
     if(!host||current)return;
     const X=root.SleepXP,M=root.AtlasXPMix;
@@ -1192,6 +1206,7 @@
       if(!model.rows.length)model.stocks=Object.create(null);
       edit();drawEditor();
     }
+    const routeText=path=>path.steps.map(s=>idName(s)+' · '+root.AtlasEvolution.requirements(s,t).join(' · ')).join(' → ');
     function rowEditor(row,i){
       const card=make('li','xb-row'),detail=make('details','xb-detail');
       const summary=make('summary','xb-identity');
@@ -1223,11 +1238,41 @@
       if(index.get(row.id).neutral){nature.disabled=true;nature.value=row.nature='normal';}
       const hint=make('p','xb-assist');
       fields.append(hint);
+      const choices=index.get(row.id).paths;
+      const route=make('div','xb-route');
+      if(choices.length){
+        const pick=make('select','xb-evolve');
+        const none=make('option','',t('只升级'));none.value='';pick.append(none);
+        for(const path of choices){
+          const option=make('option','',idName(path)+' · '+path.candy);
+          option.value=path.id;pick.append(option);
+        }
+        pick.value=row.evolution||'';
+        pick.onchange=()=>{edit();row.evolution=pick.value;describe();};
+        field(fields,'进化目标与预留糖果',pick);
+        pick.parentElement.classList.add('xb-evolution');
+        fields.append(route);
+      }
       function describe(){
         name.textContent=displayName(row);
         const valid=+row.level>=1 && +row.level<=X.cap && Number.isInteger(+row.level);
         goal.min=valid?row.level:'1';
-        badge.textContent=(valid?lv(row.level):t('请填写实际等级'))+' → '+lv(+row.goal||'—')+' · '+poolName(row);
+        const path=choices.find(item=>item.id===row.evolution);
+        const goalLevel=Math.max(+row.goal||0,path?.level||0);
+        badge.textContent=(valid?lv(row.level):t('请填写实际等级'))+' → '+lv(goalLevel||'—')+(path?' · '+idName(path):'')+' · '+poolName(row);
+        route.hidden=!path;
+        if(path){
+          const tall=path.level>+row.goal;
+          route.replaceChildren(make('strong','',t('进化预留')+' ×'+path.candy+' · '+t('预算目标')+' '+lv(goalLevel)));
+          if(tall)route.append(make('div','',t('预算按进化所需的最低等级上调，保留原输入。')));
+          for(const step of path.steps){
+            const line=make('div','xb-route-step');
+            const source=make('a','',idName(step)+' ↗');
+            source.href=root.AtlasEvolution.reference(step);source.target='_blank';source.rel='noopener noreferrer';
+            line.append(source,make('span','',root.AtlasEvolution.requirements(step,t).join(' · ')));
+            route.append(line);
+          }
+        }
         if(valid){
           const span=X.need(row.group,+row.level);remaining.max=String(span);
           hint.textContent=t('升级剩余 EXP')+' · 0–'+fmt(span);
@@ -1289,7 +1334,7 @@
       link.href='https://wiki.pokesleep.com/en/candy';link.target='_blank';link.rel='noopener noreferrer';
       note.append(' ',link);
       group.append(settings,rate,make('h5','',t('各组可用糖果')),pools,note);
-      group.append(p('留空表示不限，填 0 表示没有。请先扣除进化等用途预留的资源。'));
+      group.append(p('留空表示不限，填 0 表示没有。先为所选进化预留糖果，再按优先顺序升级。已选的进化费用不用手动扣除。'));
       drawPools();editor.append(group);
       const bottom=make('div','xb-group');
       section(bottom,3,'分配与操作顺序');
@@ -1351,7 +1396,7 @@
         dirty=!!model.rows.length;status('已删除本机保存的批量方案。');
       }catch{status('本机存储不可用。当前清单仍可计算。',true);}
     }
-    function append(items,box){
+    function append(items,box,evolution){
       source=null;picker.replaceChildren();read++;
       let first;
       const existing=new Set(origins.values());
@@ -1360,6 +1405,7 @@
         const data=index.get(String(item.id));
         if(!data)continue;
         const row=helper(X,E,data.p,box?item:undefined);
+        if(evolution)row.evolution=evolution;
         if(box){origins.set(row,item.uid);existing.add(item.uid);}
         model.rows.push(row);
         if(!first||row.level==='')expanded.add(row);
@@ -1481,11 +1527,16 @@
       if(!last)return;
       const headers=['优先级','昵称','宝可梦','库存组','当前等级','升级剩余 EXP','目标等级','性格经验效果','经验类型',
         '预算内可达','实际使用糖果','消耗梦之碎片','增强用量','目标需糖果','目标需碎片','喂糖顺序'];
+      if(last.reserve)headers.push('进化预留','进化路线与条件','库存组预留缺口');
+      const reported=new Set();
       const lines=last.results.map(({profile,actual,total},i)=>{
+        const shortage=reported.has(profile.key)?'':last.pools.get(profile.key).reserveGap;
+        reported.add(profile.key);
         const row=model.rows[i];
         return [i+1,row.name,idName(row),poolName(row),profile.start.level,profile.start.remaining,profile.goal,
           t(natureLabels[profile.nature]),t(curveLabels[row.group]),actual.state.level,actual.count,actual.cost,
-          actual.boost,total.count,total.cost,actual.steps.map(stepText).join(' → ')];
+          actual.boost,total.count,total.cost,actual.steps.map(stepText).join(' → '),
+          ...(last.reserve?[profile.path?.candy||0,profile.path?routeText(profile.path):'',shortage]:[])];
       });
       const blob=new Blob([csv([headers.map(t),...lines])],{type:'text/csv;charset=utf-8'});
       const a=make('a');a.download='sleep-atlas-training.csv';a.href=URL.createObjectURL(blob);
@@ -1500,19 +1551,20 @@
       ring.style.setProperty('--xb-fill',(100*reached/results.length)+'%');
       ring.append(make('span','',Math.round(100*reached/results.length)+'%'));
       const about=make('div','xb-about');
-      about.append(make('strong','',t('可达目标')+' '+fmt(reached)+' / '+fmt(results.length)),
+      about.append(make('strong','',t(last.reserve?'等级达标':'可达目标')+' '+fmt(reached)+' / '+fmt(results.length)),
         make('small','',t('库存组')+' '+fmt(pools.size)+' · '+t(modeLabels[mode])));
       header.append(ring,about,button('导出 CSV',download));
       const metrics=make('dl','xb-metrics');
       function stat(key,value,target,shortage,remain){
         const block=make('div');
         block.append(make('dt','',t(key)),make('dd','',fmt(value)),
-          make('small','',t('全部达标需')+' '+fmt(target)));
-        if(shortage)block.append(make('small','xb-danger',t('缺口')+' '+fmt(shortage)));
-        else if(remain!==undefined)block.append(make('small','',t('剩余')+' '+fmt(remain)));
+          make('dd','xb-extra',t('全部达标需')+' '+fmt(target)));
+        if(shortage)block.append(make('dd','xb-extra xb-danger',t('缺口')+' '+fmt(shortage)));
+        else if(remain!==undefined)block.append(make('dd','xb-extra',t('剩余')+' '+fmt(remain)));
         metrics.append(block);
       }
-      stat('实际使用糖果',spent.count,need.count,candyGap);
+      const held=[...pools.values()].reduce((n,p)=>n+p.reserve-p.reserveGap,0);
+      stat(last.reserve?'升级与进化合计':'实际使用糖果',spent.count+held,need.count+last.reserve,candyGap);
       stat('消耗梦之碎片',spent.cost,need.cost,shardGap,walletLeft);
       if(mode!=='normal')stat('增强用量',spent.boost,need.boost,0,quotaLeft);
       const stock=make('details','xb-stock-report');
@@ -1521,13 +1573,25 @@
       for(const pool of pools.values()){
         const line=make('div','xb-stock-line');
         line.append(make('strong','',names.get(pool.key)),
-          make('span','',t('实际使用糖果')+' '+fmt(pool.spent)+' / '+fmt(pool.stock)),
-          make('span','',t('全部达标需')+' '+fmt(pool.need)),
+          make('span','',t('实际使用糖果')+' '+fmt(pool.spent)+' / '+fmt(pool.stock)+(pool.reserve?' · '+t('进化预留')+' '+fmt(pool.reserve):'')),
+          make('span','',t('全部达标需')+' '+fmt(pool.need+pool.reserve)),
           make('span',pool.gap?'xb-danger':'',pool.gap?t('缺口')+' '+fmt(pool.gap):t('剩余')+' '+fmt(pool.left)));
+        if(pool.reserveGap)line.append(make('strong','xb-danger',t('库存组预留缺口')+' '+fmt(pool.reserveGap)));
         stock.append(line);
       }
       stock.open=!!candyGap;
       output.replaceChildren(header,metrics,stock,p('全部达标的费用按同一优先顺序独立试算。缺糖逐组统计，其他组有余量也不能抵扣。'));
+      if(last.reserve){
+        const items=new Map();
+        for(const {profile} of results){
+          for(const item of profile.path?.items||[])items.set(item,(items.get(item)||0)+1);
+        }
+        const info=make('div','xb-route');
+        info.append(make('strong','',t('实际使用糖果')+' '+fmt(spent.count)+' · '+t('进化预留')+' '+fmt(held)+' / '+fmt(last.reserve)));
+        if(items.size)info.append(make('div','',t('所需道具')+' · '+[...items].map(([item,n])=>t(item)+' ×'+n).join(' / ')));
+        info.append(make('div','',t('等级达标只看升级。进化预留按所需数量列出，并不代表库存足够。道具、共同睡眠、时段等条件请另行确认。')));
+        output.append(info);
+      }
       if(last.wallet===undefined || (mode!=='normal'&&last.limit===undefined) || [...pools.values()].some(v=>v.stock===undefined)){
         output.append(p('未填的库存或额度按不限量估算。执行前请核对实际余量。'));
       }
@@ -1536,14 +1600,15 @@
       results.forEach(({profile,actual,total,full},i)=>{
         const row=model.rows[i],card=make('li','xb-result');
         const detail=make('details','xb-detail'),head=make('summary','xb-identity');
-        const who=make('span','xb-about'),done=actual.state.level>=row.goal;
+        const who=make('span','xb-about'),done=actual.state.level>=profile.goal;
         who.append(make('strong','',displayName(row)),
-          make('small','',lv(profile.start.level)+' → '+lv(actual.state.level)+' · '+t('目标等级')+' '+lv(row.goal)));
-        const badge=make('span','xb-state'+(done?'':' xb-wait'),t(done?'可达目标':actual.count?'部分可升':'暂缓'));
+          make('small','',lv(profile.start.level)+' → '+lv(actual.state.level)+' · '+t('目标等级')+' '+lv(profile.goal)));
+        const badge=make('span','xb-state'+(done?'':' xb-wait'),t(done?(profile.path?'等级达标':'可达目标'):actual.count?'部分可升':'暂缓'));
         head.append(make('span','xb-rank',i+1),avatar(row.id),who,badge);
         const body=make('div','xb-breakdown');
         const costLine=r=>t('糖果')+' '+fmt(r.count)+' / '+t('梦之碎片')+' '+fmt(r.cost);
         body.append(make('strong','',costLine(actual)));
+        if(profile.path)body.append(make('div','xb-route',routeText(profile.path)));
         if(!done){
           const missing=[];
           if(full.candyGap)missing.push(t('糖果')+' '+fmt(full.candyGap));
@@ -1623,6 +1688,13 @@
       if(!await ready())return false;
       return uid===undefined?true:choose(true,uid);
     };
+    planEvolution=async(id,target)=>{
+      if(!await current()||root.location.hash!=='#xp-budget')return false;
+      if(!index.get(id)?.paths.some(path=>path.id===target))return false;
+      const added=append([{id}],false,target);
+      if(added)status('已添加进化试算。请填实际等级，再核对道具和其他条件。');
+      return added;
+    };
     // A deliberate handoff from the local resource planner. Do not read its storage
     // or persist the draft. Keep the current queue and ask before replacing amounts.
     prefill=async({id,stock,wallet}={})=>{
@@ -1651,6 +1723,7 @@
   }
   const api={families,poolKey,draft,helper,allocate,prepare,snapshot,restore,csv,mount,
     open:uid=>current?current(uid):Promise.resolve(false),
+    planEvolution:(id,target)=>planEvolution?planEvolution(id,target):Promise.resolve(false),
     prefill:data=>prefill?prefill(data):Promise.resolve(false)};
   if(root)root.AtlasXPBudget=api;
   if(typeof module==='object'&&module.exports)module.exports=api;

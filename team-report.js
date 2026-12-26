@@ -187,8 +187,23 @@
    return sum('berryEnergy')+sum('skillEnergy')+meal*fraction;
  }
  let chartPeriod='';
+ function forecastInputs(start,span){
+   const energy=start.valueAsNumber,hours=span?span.valueAsNumber:3;
+   const startOK=Number.isInteger(energy)&&energy>=0&&energy<=9999999999;
+   const spanOK=Number.isInteger(hours*4)&&hours>=0&&hours<=168;
+   start.setAttribute('aria-invalid',String(!startOK));
+   span?.setAttribute('aria-invalid',String(!spanOK));
+   return {energy,hours,startOK,spanOK};
+ }
  function forecast(){
    const v=A.periodView;
+   const {energy:initial,hours,startOK,spanOK}=forecastInputs(tm('base'),tm('duration'));
+   if(!startOK||!spanOK){
+     const name=v.id==='whistle'?'使用前已有能量':'起床时已有能量';
+     tm('projection').textContent=!startOK?name+' · 0–9,999,999,999':'预测时长（小时） · 0, 0.25, 0.5, …, 168';
+     return;
+   }
+   base=initial;duration=hours;
    const energy=base+atHour(v,duration,'total',-1,weekday<0?null:weekday);
    const r=rank(energy);
    tm('projection').innerHTML=`<b>${f(energy)}　${r.name}</b><span>${r.next?'距'+r.next+' 还差 '+f(r.remaining):''}　${v.cooked?'计入排程料理':'按食材原料'} · ${v.id==='whistle'?'使用一次帮手哨':'起床后 '+f(duration,2)+' 小时'}</span>`;
@@ -220,37 +235,45 @@
    const ticks=lv?[0,3,6,9,13]:week?[0,24,48,72,96,120,144,168]:whistle?[0,1,2,3]:[0,6,12,18,24];
    const sleepWidth=564*t.env.sleepHours/v.hours;
    const shadow=whistle||lv?'':Array.from({length:v.n},(_,i)=>`<rect x="${50+(i+1)*564/v.n-sleepWidth}" y="18" width="${sleepWidth}" height="147" fill="#e9edfe"/>`).join('');
-   const svg=`<svg class="tm-curve" viewBox="0 0 642 197" role="img" aria-label="${metrics[metric]}">
+   // Keep labels at a readable font size even when the graph is 220px wide.
+   // Side labels and the bottom timeline are HTML so only the data is scaled.
+   const sparse=week?[0,72,168]:lv?[0,6,13]:[0,12,24];
+   const svg=`<div class="tp-plot">
+     ${[0,1,2,3].map(i=>`<span class="tp-y" style="bottom:${i/3*100}%">${i&&max>9999?f(i/3*max/1000,1)+'k':f(i/3*max,1)}</span>`).join('')}
+     <svg class="tm-curve" viewBox="50 18 564 147" preserveAspectRatio="none" role="img" aria-label="${metrics[metric]}">
      <defs><linearGradient x2="0" y2="1" id="tm-fade"><stop stop-color="#719afd" stop-opacity=".3"/><stop offset="1" stop-color="#719afd" stop-opacity=".02"/></linearGradient></defs>
-     ${[0,1,2,3].map(i=>`<path d="M50 ${165-49*i}h564" stroke="#e3eaf6"/><text x="44" y="${169-49*i}" text-anchor="end">${max>9999?f(i/3*max/1000,1)+'k':f(i/3*max,1)}</text>`).join('')}
+     ${[0,1,2,3].map(i=>`<path d="M50 ${165-49*i}h564" stroke="#e3eaf6"/>`).join('')}
      ${shadow}
      <polygon points="50,165 ${path} 614,165" fill="url(#tm-fade)"/><polyline points="${path}" stroke="#4163d6" stroke-width="3" fill="none" stroke-linejoin="round"/>
-     ${ticks.map(i=>`<text x="${points[i][0]}" y="187" text-anchor="middle">${label(i,true)}</text>`).join('')}
-     <line id="tm-cross" y1="17" y2="165" stroke="#5573bf" stroke-dasharray="3,4"/><circle id="tm-dot" fill="#3157d2" stroke="#fff" stroke-width="2" r="5"/></svg>`;
+     <line id="tm-cross" y1="17" y2="165" stroke="#5573bf" stroke-dasharray="3,4"/></svg><i id="tm-dot"></i>
+     ${ticks.map(i=>`<span class="tp-x${i===0?' tp-start':i===vals.length-1?' tp-end':!whistle&&!sparse.includes(i)?' tp-minor':''}" style="left:${100*i/(vals.length-1)}%">${label(i,true)}</span>`).join('')}
+   </div>`;
    pane.innerHTML=`<div class="tm-row"><h3>${lv?'全队统一等级 · '+v.label+'能量':v.label+'趋势 · '+v.hours+' 小时'}</h3>
      <div class="tm-opts"><select id="tm-metric" aria-label="报告指标">${options(available,metric)}</select>
      <select id="tm-who" aria-label="查看成员">${opt(-1,'全队'+(pct?'平均':''),who)}${b.members.filter(m=>!whistle||m.activeHours).map(m=>A.nameOpt(m.index,m,who)).join('')}</select></div></div>
      <div class="tm-chart"><strong id="tm-hover"></strong>${svg}<input aria-label="曲线取样点" id="tm-range" type="range" min="0" max="${vals.length-1}" step="1"></div>
-     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。':whistle?'按一次帮手哨的预估产量均匀展开，实际一次性领取。':'阴影为睡眠时段，技能就绪率显示收取前状态。'}${v.cooked?'计入三餐排程，队员按原料贡献分摊。':'按食材原值计入能量。'}</p>
+     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。':whistle?'按一次帮手哨的预估产量均匀展开，实际一次性领取。':'阴影为睡眠时段，技能就绪率显示收取前状态。'} ${v.cooked?'计入三餐排程，队员按原料贡献分摊。':'按食材原值计入能量。'}</p>
      <h3>卡比兽能量预测</h3>
-     <div class="tm-fields"><label>${whistle?'使用前已有能量':'起床时已有能量'}<input id="tm-base" type="number" min="0" max="9999999999" value="${base}"></label>
+     <div class="tm-fields"><label>${whistle?'使用前已有能量':'起床时已有能量'}<input id="tm-base" type="number" inputmode="numeric" required min="0" max="9999999999" value="${base}"></label>
      ${whistle?'':`<label>起始日<select id="tm-day">${v.id==='day'?opt(-1,'单日均值',weekday):''}${M.days.map((x,i)=>opt(i,'周'+x,weekday)).join('')}</select></label>
-     <label>预测时长（小时）<input id="tm-duration" type="number" min="0" step=".25" max="168" value="${duration}"></label>`}</div>
-     <div id="tm-projection" class="tm-live"></div>`;
-   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:v.hours;chart()};
-   tm('who').onchange=e=>{who=+e.target.value;chart()};
+     <label>预测时长（小时）<input id="tm-duration" type="number" inputmode="decimal" required min="0" step=".25" max="168" value="${duration}"></label>`}</div>
+     <div id="tm-projection" class="tm-live" role="status"></div>`;
+   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:v.hours;chart();tm('metric').focus({preventScroll:true})};
+   tm('who').onchange=e=>{who=+e.target.value;chart();tm('who').focus({preventScroll:true})};
    const probe=i=>{
      mark=Math.max(0,Math.min(vals.length-1,i));const [x,y]=points[mark];
      tm('hover').textContent=label(mark)+'　'+metrics[metric]+'　'+f(vals[mark],2)+(pct?'%':'');
-     tm('range').value=mark;tm('dot').setAttribute('cx',x);tm('dot').setAttribute('cy',y);
+     tm('range').value=mark;
+     tm('range').setAttribute('aria-valuetext',tm('hover').textContent);
+     tm('dot').style.left=100*mark/(vals.length-1)+'%';tm('dot').style.top=(y-18)/147*100+'%';
      for(const k of ['x1','x2'])tm('cross').setAttribute(k,x);
    };
    const svgEl=pane.querySelector('.tm-curve');
-   svgEl.onpointermove=svgEl.onpointerdown=e=>{const box=svgEl.getBoundingClientRect();probe(Math.round(((e.clientX-box.left)/box.width*642-50)/564*(vals.length-1)))};
+   svgEl.onpointermove=svgEl.onpointerdown=e=>{const box=svgEl.getBoundingClientRect();probe(Math.round((e.clientX-box.left)/Math.max(1,box.width)*(vals.length-1)))};
    tm('range').oninput=e=>probe(+e.target.value);probe(mark);
-   tm('base').oninput=e=>{base=A.clamp(e.target.value,0,9999999999,0);forecast()};
+   tm('base').oninput=forecast;
    if(!whistle)tm('day').onchange=e=>{weekday=+e.target.value;forecast()};
-   if(!whistle)tm('duration').oninput=e=>{duration=A.clamp(e.target.value,0,168,0);forecast()};
+   if(!whistle)tm('duration').oninput=forecast;
    forecast();
  }
  const M=A.M;

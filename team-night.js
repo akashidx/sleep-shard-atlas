@@ -11,12 +11,18 @@ const integer=s=>{
  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v))return NaN;
  const n=Number(v.replaceAll(',',''));return Number.isSafeInteger(n)?n:NaN;
 };
-const tidy=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s#·.]/g,'');
+const tidy=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s#·.()・-]/g,'');
 const species=ENCOUNTER_CATALOG.map(p=>{
  const h=dex.get(String(p.id));
  const num=p.dexNumber||p.dex||h?.number||p.id;
- return {p,num,keys:[num,p.name,h?.name,h?.traditional,h?.english].map(tidy)};
+ return {p,num,keys:[p.name,h?.name,h?.traditional,h?.english,...(h?.aliases||[])].map(tidy)};
 });
+function matchSpecies(x,query){
+ const number=query.replace(/^no(?=\d)/,'');
+ if(/^\d+$/.test(number))return Number(number)===Number(x.num)||Number(number)===Number(x.p.id);
+ // The language may change after this module was loaded.
+ return x.keys.some(k=>k.includes(query))||tidy(window.AtlasLocale?.t(x.p.name)).includes(query);
+}
 // Match the night finder: each row uses the power corresponding to a score of 100.
 // Outside its own range a series has no estimate, even if others continue.
 function nearest(rows,power){
@@ -46,7 +52,7 @@ function open(){
  let state=null,list=[],limit=8;
  function draw(){
    const query=tidy(at('search').value),source=at('source').value;
-   const filtered=list.filter(x=>(!source||x.src===source)&&(query?x.keys.some(k=>k.includes(query)):x.row?.[1]>0));
+   const filtered=list.filter(x=>(!source||x.src===source)&&(query?matchSpecies(x,query):x.row?.[1]>0));
    const note=at('results');
    note.textContent=!state?'':state.type==='balanced'?'选择具体的睡眠类型，即可查看相遇概率。':
     !filtered.length?(query?'本岛和当前睡眠类型下没有匹配记录。':'暂无非零相遇记录，可更换睡眠类型或能量。'):

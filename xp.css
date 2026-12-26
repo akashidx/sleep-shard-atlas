@@ -497,3 +497,17 @@
   #experience .xb .xb-result .xb-avatar{display:none}
   #experience .xb .xb-identity .xb-about{font-size:13px}
 }
+
+#experience .xb .xb-fields .xb-evolution,
+#experience .xb .xb-route{grid-column:1/-1;min-width:0}
+#experience .xb .xb-route{padding:12px 15px;border-radius:12px;color:#254971;background:#edf5ff;border:1px solid #cbdff9;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#experience .xb .xb-route strong{display:block;color:#173d8a}
+#experience .xb .xb-route-step{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 10px;border-top:1px solid #cbdff9;margin-top:7px;padding-top:7px}
+#experience .xb .xb-route-step a{font-weight:740;color:#1e50ab;text-underline-offset:3px}
+#experience .xb .xb-route-step span{flex:1 1 210px}
+#experience .xb .xb-stock-line .xb-danger:last-child:is(strong){grid-column:1/-1}
+
+#experience .xb .xb-metrics dd.xb-extra{font-size:13px;font-weight:600;line-height:1.55;margin:0;color:#465e84}
+#experience .xb .xb-metrics dd.xb-danger{color:#a13825}
+
+#experience .xb :is(input,button,select,summary,a){scroll-margin-block:48px 88px}

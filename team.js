@@ -74,9 +74,13 @@ tm('cards').addEventListener('change',e=>{
  }
  tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
 });
+// The Box nickname field allows 32 UTF-16 code units. Keep the same limit
+// across team previews, editing and sharing, including older saved helpers.
+const memberNameLimit=32;
 const newMember=(id,c,uid,name,inventory,startEnergy)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
- return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ const nickname=String(name||p.name).slice(0,memberNameLimit).replace(/[\uD800-\uDBFF]$/,'');
+ return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:nickname||p.name,
  startEnergy:Number.isFinite(startEnergy)?clamp(startEnergy,0,150,undefined):undefined,
  inventory:Object.hasOwn(inventoryModes,inventory)?inventory:(c?.fullBag===true&&c.hours!==3&&E.canFullBag(p)?'full':undefined)};
 };
@@ -353,7 +357,7 @@ tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.d
 tm('cards').ondragover=e=>e.preventDefault();
 tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,memberNameLimit,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions,nameLock,nameHtml,nameOpt};

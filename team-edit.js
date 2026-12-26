@@ -76,7 +76,7 @@ function member(){
  <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看单体评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
  <h4>个体配置</h4><div class="tm-fields">
- <label>昵称<input id="te-name" maxlength="30" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
+ <label>昵称<input id="te-name" maxlength="${A.memberNameLimit}" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
  ${field('性格','nature',E.naturesFor(p).map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}

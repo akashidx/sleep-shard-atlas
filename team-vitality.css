@@ -23,7 +23,8 @@
 .tv-main{min-width:0;display:grid;align-content:center}
 #team .tv-roster{gap:6px}
 #team .tv-roster button{display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:12px;min-height:37px;font-size:13px}
-#team .tv-roster span,.tv-targets b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:10em}
+#team .tv-roster span,.tv-targets b{min-width:0;max-width:14em;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#team .tv-roster img,.tv-targets img{flex-shrink:0}
 #team .tv-roster button[aria-pressed=true]{background:var(--member);border-color:var(--member);color:white}
 #team .tv-roster img,#team #tv-values img{display:inline-block;margin:0}
 .tv-legend{gap:13px;font-size:12px;color:#506486;font-weight:700;margin:14px 0 21px}
@@ -71,7 +72,7 @@
 #team #tv-stats button:hover b{text-decoration:underline}
 #team #tv-single summary span{font-weight:600;font-size:13px;color:var(--tm-sub);margin-left:6px}
 .tv-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin-bottom:10px}
-.tv-targets>div{display:grid;gap:3px;min-width:0;font-size:14px}
+.tv-targets>div{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:3px;min-width:0;font-size:14px;overflow-wrap:anywhere}
 .tv-targets>div>div{flex-wrap:nowrap}
 .tv-targets>div>i{background:#edf1fa;height:6px;border-radius:6px;overflow:hidden;margin:4px 0}
 .tv-targets i i{height:100%;display:block;background:var(--member);border-radius:6px}
@@ -91,7 +92,7 @@
  .tv-times,#tv-form>label,.tv-presets{grid-column:1;grid-row:auto}
  #tv-length{margin:0 0 4px}
  .tv-head{margin-bottom:11px}
- #team .tv-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #team .tv-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr));gap:5px}
  #team .tv-roster button{justify-content:center;gap:2px;padding:4px 2px;font-size:12px;min-height:40px}
  .tv-legend{margin:12px 0 18px;gap:6px 11px}
  .tv-graph{margin-left:34px;margin-right:6px;font-size:11px}
@@ -99,8 +100,8 @@
  #tv-stats{grid-template-columns:repeat(2,1fr);row-gap:10px}
  #team #tv-stats button:nth-child(3){border:0}
  .tv-targets{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
- .tv-probe{gap:5px}
- #tv-read{font-size:14px}
+ .tv-probe{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;gap:5px}
+ #tv-read{font-size:14px;overflow-wrap:anywhere}
  #tv-read strong{font-size:16px}
  #team #tv-values img{width:21px;height:21px}
  #tv-values{font-size:12px;gap:4px 8px}

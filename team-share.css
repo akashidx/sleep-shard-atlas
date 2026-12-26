@@ -18,3 +18,7 @@
 #team .ts-preview{display:grid;gap:8px;max-height:48dvh;overflow:auto}
 #team .ts-wrap .tm-foot{margin-top:0}
 @media(max-width:540px){#team .ts-wrap :is(input,select,textarea){font-size:16px}#team .ts-wrap .tm-opts button{flex:1 1 auto}}
+
+#team #ts-replaced{color:#864015;font-size:13px;overflow-wrap:anywhere}
+#team #ts-replaced .ts-member{margin-top:5px;padding:10px 12px;background:#fff5de;color:#64380f}
+#team .ts-member>div{min-width:0;overflow-wrap:anywhere}

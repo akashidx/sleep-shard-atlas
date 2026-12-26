@@ -109,3 +109,43 @@ test('大盒子按批筛选，完整复核有限套阵容，各阶段可中止',
  }
  assert.equal(writes,0);
 });
+
+test('自动组队保留盒子 32 位昵称，超长输入不截断代理对',async()=>{
+ const entries=box(3);
+ const names=['X'.repeat(32),'夜'.repeat(29)+'🌙!','A'.repeat(30)+'⭐️'];
+ entries.forEach((h,i)=>{h.name=names[i]});
+ const result=await A.buildBoxTeams(entries,A.sample(),{locks:entries.map(h=>h.uid)});
+ const saved=A.squad(result.results[0].team);
+ assert.deepEqual(saved.members.map(m=>m.name),names);
+ assert.equal(A.newMember('25',undefined,'id','H'.repeat(31)+'🎉').name,'H'.repeat(31));
+});
+
+test('伙伴分享码与历史链接兼容 30 位昵称，32 位可预览，超过上限拒绝',()=>{
+ const original=global.document.getElementById;
+ const location=global.location;
+ global.location={href:'https://example.test/'};
+ const nodes=new Map();
+ global.document.getElementById=id=>{
+  if(!nodes.has(id))nodes.set(id,{...node(),open:true,textContent:''});
+  return nodes.get(id);
+ };
+ try {
+  require(path.join(dist,'team-share.js'));
+  const input=document.getElementById('ts-code'),alert=document.getElementById('ts-alert');
+  const content=document.getElementById('tm-content');
+  for(const name of ['Y'.repeat(30),'早'.repeat(29)+'🌙!','A'.repeat(32),'Z'.repeat(33)]){
+   const data=JSON.stringify({v:1,member:{id:'25',name,config:{}}});
+   const code='AS1.'+Buffer.from(data).toString('base64url');
+   input.value=name.length===30?'https://example.test/?squad='+code+'#team':code;
+   alert.textContent=content.innerHTML='';
+   A.actions.tsPreview();
+   if(name.length<=32){
+    assert.equal(alert.textContent,'');
+    assert.ok(content.innerHTML.includes(name));
+   }else assert.match(alert.textContent,/无法识别/);
+  }
+ } finally {
+  global.document.getElementById=original;
+  if(location)global.location=location;else delete global.location;
+ }
+});

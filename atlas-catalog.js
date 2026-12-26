@@ -310,9 +310,16 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const ids = [p.previous, ...p.next].filter(id => byId.has(id));
     if (!ids.length) return '';
     return '<h3>进化关系</h3><div class="dex-related">' + ids.map(id => {
-      const other = byId.get(id);
-      return '<button type="button" data-entry="' + id + '">' + image(other,32) + '<span><small>' +
-        (p.previous === id ? '进化前' : '可进化为') + '</small>' + other.name + '</span></button>';
+      const other = byId.get(id),prior=p.previous===id;
+      const from=prior?id:p.id,to=prior?p.id:id;
+      const rule=window.AtlasEvolution?.path(from,to,byId)?.steps[0];
+      const entry='<button type="button" data-entry="' + id + '">' + image(other,32) + '<span><small>' +
+        (prior ? '进化前' : '可进化为') + '</small>' + label(other) + '</span></button>';
+      if(!rule)return entry;
+      const facts=AtlasEvolution.requirements(rule).map(item=>'<span>'+item+'</span>').join('');
+      return '<div class="dex-path"><div>'+entry+'<button type="button" class="dex-cost" data-evo-from="'+from+
+        '" data-evo-to="'+to+'">试算进化预算</button></div><div class="dex-conditions">'+facts+'</div>'+
+        '<a target="_blank" rel="noopener noreferrer" href="'+AtlasEvolution.reference(rule)+'">进化条件来源 ↗</a></div>';
     }).join('') + '</div>';
   }
   function details(p) {
@@ -448,6 +455,15 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       return;
     }
     const {map,energy,mon,star,train,rate}=button.dataset;
+    if(button.dataset.evoFrom){
+      const {evoFrom,evoTo}=button.dataset;
+      sheet.close();
+      navigate('xp-budget');
+      AtlasBoot.run('xp',()=>{
+        if(location.hash==='#xp-budget')window.AtlasXPBudget.planEvolution(evoFrom,evoTo);
+      });
+      return;
+    }
     if(rate) {
       sheet.close();
       const current=window.getRating?.();

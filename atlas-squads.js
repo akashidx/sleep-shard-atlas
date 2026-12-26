@@ -885,9 +885,13 @@ tm('cards').addEventListener('change',e=>{
  }
  tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
 });
+// The Box nickname field allows 32 UTF-16 code units. Keep the same limit
+// across team previews, editing and sharing, including older saved helpers.
+const memberNameLimit=32;
 const newMember=(id,c,uid,name,inventory,startEnergy)=>{
  const p=dex.get(String(id));if(!p)throw Error('无效的宝可梦');
- return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:String(name||p.name).slice(0,30),
+ const nickname=String(name||p.name).slice(0,memberNameLimit).replace(/[\uD800-\uDBFF]$/,'');
+ return {id:p.id,config:E.normalize(p,{...(c||E.defaultConfig(p)),hours:24,fullBag:false}),uid:typeof uid==='string'?uid.slice(0,80):undefined,name:nickname||p.name,
  startEnergy:Number.isFinite(startEnergy)?clamp(startEnergy,0,150,undefined):undefined,
  inventory:Object.hasOwn(inventoryModes,inventory)?inventory:(c?.fullBag===true&&c.hours!==3&&E.canFullBag(p)?'full':undefined)};
 };
@@ -1164,7 +1168,7 @@ tm('cards').ondragstart=e=>{const n=e.target.closest('.tm-card');if(n){drag=+n.d
 tm('cards').ondragover=e=>e.preventDefault();
 tm('cards').ondrop=e=>{e.preventDefault();const n=e.target.closest('.tm-partner');if(n&&drag!=null)edit(()=>{const a=line().idx,b=a.indexOf(+n.dataset.i);a.splice(a.indexOf(drag),1);a.splice(b,0,drag)});drag=null};
 tm('cards').ondragend=()=>drag=null;
-const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
+const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,memberNameLimit,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions,nameLock,nameHtml,nameOpt};
@@ -1267,7 +1271,7 @@ function member(){
  <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看单体评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
  <h4>个体配置</h4><div class="tm-fields">
- <label>昵称<input id="te-name" maxlength="30" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
+ <label>昵称<input id="te-name" maxlength="${A.memberNameLimit}" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
  ${field('性格','nature',E.naturesFor(p).map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
@@ -1898,8 +1902,23 @@ Object.assign(actions,{
    return sum('berryEnergy')+sum('skillEnergy')+meal*fraction;
  }
  let chartPeriod='';
+ function forecastInputs(start,span){
+   const energy=start.valueAsNumber,hours=span?span.valueAsNumber:3;
+   const startOK=Number.isInteger(energy)&&energy>=0&&energy<=9999999999;
+   const spanOK=Number.isInteger(hours*4)&&hours>=0&&hours<=168;
+   start.setAttribute('aria-invalid',String(!startOK));
+   span?.setAttribute('aria-invalid',String(!spanOK));
+   return {energy,hours,startOK,spanOK};
+ }
  function forecast(){
    const v=A.periodView;
+   const {energy:initial,hours,startOK,spanOK}=forecastInputs(tm('base'),tm('duration'));
+   if(!startOK||!spanOK){
+     const name=v.id==='whistle'?'使用前已有能量':'起床时已有能量';
+     tm('projection').textContent=!startOK?name+' · 0–9,999,999,999':'预测时长（小时） · 0, 0.25, 0.5, …, 168';
+     return;
+   }
+   base=initial;duration=hours;
    const energy=base+atHour(v,duration,'total',-1,weekday<0?null:weekday);
    const r=rank(energy);
    tm('projection').innerHTML=`<b>${f(energy)}　${r.name}</b><span>${r.next?'距'+r.next+' 还差 '+f(r.remaining):''}　${v.cooked?'计入排程料理':'按食材原料'} · ${v.id==='whistle'?'使用一次帮手哨':'起床后 '+f(duration,2)+' 小时'}</span>`;
@@ -1931,37 +1950,45 @@ Object.assign(actions,{
    const ticks=lv?[0,3,6,9,13]:week?[0,24,48,72,96,120,144,168]:whistle?[0,1,2,3]:[0,6,12,18,24];
    const sleepWidth=564*t.env.sleepHours/v.hours;
    const shadow=whistle||lv?'':Array.from({length:v.n},(_,i)=>`<rect x="${50+(i+1)*564/v.n-sleepWidth}" y="18" width="${sleepWidth}" height="147" fill="#e9edfe"/>`).join('');
-   const svg=`<svg class="tm-curve" viewBox="0 0 642 197" role="img" aria-label="${metrics[metric]}">
+   // Keep labels at a readable font size even when the graph is 220px wide.
+   // Side labels and the bottom timeline are HTML so only the data is scaled.
+   const sparse=week?[0,72,168]:lv?[0,6,13]:[0,12,24];
+   const svg=`<div class="tp-plot">
+     ${[0,1,2,3].map(i=>`<span class="tp-y" style="bottom:${i/3*100}%">${i&&max>9999?f(i/3*max/1000,1)+'k':f(i/3*max,1)}</span>`).join('')}
+     <svg class="tm-curve" viewBox="50 18 564 147" preserveAspectRatio="none" role="img" aria-label="${metrics[metric]}">
      <defs><linearGradient x2="0" y2="1" id="tm-fade"><stop stop-color="#719afd" stop-opacity=".3"/><stop offset="1" stop-color="#719afd" stop-opacity=".02"/></linearGradient></defs>
-     ${[0,1,2,3].map(i=>`<path d="M50 ${165-49*i}h564" stroke="#e3eaf6"/><text x="44" y="${169-49*i}" text-anchor="end">${max>9999?f(i/3*max/1000,1)+'k':f(i/3*max,1)}</text>`).join('')}
+     ${[0,1,2,3].map(i=>`<path d="M50 ${165-49*i}h564" stroke="#e3eaf6"/>`).join('')}
      ${shadow}
      <polygon points="50,165 ${path} 614,165" fill="url(#tm-fade)"/><polyline points="${path}" stroke="#4163d6" stroke-width="3" fill="none" stroke-linejoin="round"/>
-     ${ticks.map(i=>`<text x="${points[i][0]}" y="187" text-anchor="middle">${label(i,true)}</text>`).join('')}
-     <line id="tm-cross" y1="17" y2="165" stroke="#5573bf" stroke-dasharray="3,4"/><circle id="tm-dot" fill="#3157d2" stroke="#fff" stroke-width="2" r="5"/></svg>`;
+     <line id="tm-cross" y1="17" y2="165" stroke="#5573bf" stroke-dasharray="3,4"/></svg><i id="tm-dot"></i>
+     ${ticks.map(i=>`<span class="tp-x${i===0?' tp-start':i===vals.length-1?' tp-end':!whistle&&!sparse.includes(i)?' tp-minor':''}" style="left:${100*i/(vals.length-1)}%">${label(i,true)}</span>`).join('')}
+   </div>`;
    pane.innerHTML=`<div class="tm-row"><h3>${lv?'全队统一等级 · '+v.label+'能量':v.label+'趋势 · '+v.hours+' 小时'}</h3>
      <div class="tm-opts"><select id="tm-metric" aria-label="报告指标">${options(available,metric)}</select>
      <select id="tm-who" aria-label="查看成员">${opt(-1,'全队'+(pct?'平均':''),who)}${b.members.filter(m=>!whistle||m.activeHours).map(m=>A.nameOpt(m.index,m,who)).join('')}</select></div></div>
      <div class="tm-chart"><strong id="tm-hover"></strong>${svg}<input aria-label="曲线取样点" id="tm-range" type="range" min="0" max="${vals.length-1}" step="1"></div>
-     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。':whistle?'按一次帮手哨的预估产量均匀展开，实际一次性领取。':'阴影为睡眠时段，技能就绪率显示收取前状态。'}${v.cooked?'计入三餐排程，队员按原料贡献分摊。':'按食材原值计入能量。'}</p>
+     <p>${lv?'横轴按关键等级分段，Lv.70 以上为推演。':whistle?'按一次帮手哨的预估产量均匀展开，实际一次性领取。':'阴影为睡眠时段，技能就绪率显示收取前状态。'} ${v.cooked?'计入三餐排程，队员按原料贡献分摊。':'按食材原值计入能量。'}</p>
      <h3>卡比兽能量预测</h3>
-     <div class="tm-fields"><label>${whistle?'使用前已有能量':'起床时已有能量'}<input id="tm-base" type="number" min="0" max="9999999999" value="${base}"></label>
+     <div class="tm-fields"><label>${whistle?'使用前已有能量':'起床时已有能量'}<input id="tm-base" type="number" inputmode="numeric" required min="0" max="9999999999" value="${base}"></label>
      ${whistle?'':`<label>起始日<select id="tm-day">${v.id==='day'?opt(-1,'单日均值',weekday):''}${M.days.map((x,i)=>opt(i,'周'+x,weekday)).join('')}</select></label>
-     <label>预测时长（小时）<input id="tm-duration" type="number" min="0" step=".25" max="168" value="${duration}"></label>`}</div>
-     <div id="tm-projection" class="tm-live"></div>`;
-   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:v.hours;chart()};
-   tm('who').onchange=e=>{who=+e.target.value;chart()};
+     <label>预测时长（小时）<input id="tm-duration" type="number" inputmode="decimal" required min="0" step=".25" max="168" value="${duration}"></label>`}</div>
+     <div id="tm-projection" class="tm-live" role="status"></div>`;
+   tm('metric').onchange=e=>{metric=e.target.value;mark=metric==='level'?8:v.hours;chart();tm('metric').focus({preventScroll:true})};
+   tm('who').onchange=e=>{who=+e.target.value;chart();tm('who').focus({preventScroll:true})};
    const probe=i=>{
      mark=Math.max(0,Math.min(vals.length-1,i));const [x,y]=points[mark];
      tm('hover').textContent=label(mark)+'　'+metrics[metric]+'　'+f(vals[mark],2)+(pct?'%':'');
-     tm('range').value=mark;tm('dot').setAttribute('cx',x);tm('dot').setAttribute('cy',y);
+     tm('range').value=mark;
+     tm('range').setAttribute('aria-valuetext',tm('hover').textContent);
+     tm('dot').style.left=100*mark/(vals.length-1)+'%';tm('dot').style.top=(y-18)/147*100+'%';
      for(const k of ['x1','x2'])tm('cross').setAttribute(k,x);
    };
    const svgEl=pane.querySelector('.tm-curve');
-   svgEl.onpointermove=svgEl.onpointerdown=e=>{const box=svgEl.getBoundingClientRect();probe(Math.round(((e.clientX-box.left)/box.width*642-50)/564*(vals.length-1)))};
+   svgEl.onpointermove=svgEl.onpointerdown=e=>{const box=svgEl.getBoundingClientRect();probe(Math.round((e.clientX-box.left)/Math.max(1,box.width)*(vals.length-1)))};
    tm('range').oninput=e=>probe(+e.target.value);probe(mark);
-   tm('base').oninput=e=>{base=A.clamp(e.target.value,0,9999999999,0);forecast()};
+   tm('base').oninput=forecast;
    if(!whistle)tm('day').onchange=e=>{weekday=+e.target.value;forecast()};
-   if(!whistle)tm('duration').oninput=e=>{duration=A.clamp(e.target.value,0,168,0);forecast()};
+   if(!whistle)tm('duration').oninput=forecast;
    forecast();
  }
  const M=A.M;
@@ -2365,7 +2392,7 @@ function member(m) {
  optionsFor(m.config,cfg);
  ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
  ok(m.startEnergy===undefined||(Number.isFinite(m.startEnergy)&&m.startEnergy>=0&&m.startEnergy<=150));
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory,m.startEnergy);
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,A.memberNameLimit),m.inventory,m.startEnergy);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -2437,8 +2464,15 @@ function preview(s){
    const m=data.m,t=team(),free=t.members.length<10,now=free&&A.line().idx.length<5;
    const active=m.config.subskills.map(id=>id&&E.subskills.find(x=>x.id===id)?.name).filter(Boolean);
    dialog('导入伙伴',card(m)+'<p>'+esc(active.join(' · ')||'未选择副技能')+'</p><div class="ts-block"><label for="ts-target">加入「'+A.nameHtml(t)+'」</label>'+
-   '<select id="ts-target">'+(now?opt('on','加入当前时段','on'):'')+(free?opt('bench','加入候补',now?'on':'bench'):'')+opt('new','新建队伍并加入',free?'':'new')+
-   t.members.map((h,i)=>A.nameOpt(i,h,'','替换 '+(i+1)+' · ')).join('')+'</select></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
+   '<select id="ts-target" aria-describedby="ts-replaced">'+(now?opt('on','加入当前时段','on'):'')+(free?opt('bench','加入候补',now?'on':'bench'):'')+opt('new','新建队伍并加入',free?'':'new')+
+   t.members.map((h,i)=>A.nameOpt(i,h,'','替换 '+(i+1)+' · ')).join('')+'</select><div id="ts-replaced" role="status" hidden></div></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
+   const target=el('target'),outgoing=el('replaced');
+   const showReplacement=()=>{
+     const i=target.value,old=/^\d+$/.test(i)&&t.members[+i];
+     outgoing.hidden=!old;
+     outgoing.innerHTML=old?'<strong>替换 '+(+i+1)+'</strong>'+card(old):'';
+   };
+   target.onchange=showReplacement;showReplacement();
    el('add').onclick=()=>{
      const value=el('target').value;
      if(value==='new'){close();A.create({name:m.name+' 的队伍',env:t.env,members:[m]},'已加入新队伍');return}
@@ -2515,12 +2549,18 @@ const integer=s=>{
  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v))return NaN;
  const n=Number(v.replaceAll(',',''));return Number.isSafeInteger(n)?n:NaN;
 };
-const tidy=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s#·.]/g,'');
+const tidy=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s#·.()・-]/g,'');
 const species=ENCOUNTER_CATALOG.map(p=>{
  const h=dex.get(String(p.id));
  const num=p.dexNumber||p.dex||h?.number||p.id;
- return {p,num,keys:[num,p.name,h?.name,h?.traditional,h?.english].map(tidy)};
+ return {p,num,keys:[p.name,h?.name,h?.traditional,h?.english,...(h?.aliases||[])].map(tidy)};
 });
+function matchSpecies(x,query){
+ const number=query.replace(/^no(?=\d)/,'');
+ if(/^\d+$/.test(number))return Number(number)===Number(x.num)||Number(number)===Number(x.p.id);
+ // The language may change after this module was loaded.
+ return x.keys.some(k=>k.includes(query))||tidy(window.AtlasLocale?.t(x.p.name)).includes(query);
+}
 // Match the night finder: each row uses the power corresponding to a score of 100.
 // Outside its own range a series has no estimate, even if others continue.
 function nearest(rows,power){
@@ -2550,7 +2590,7 @@ function open(){
  let state=null,list=[],limit=8;
  function draw(){
    const query=tidy(at('search').value),source=at('source').value;
-   const filtered=list.filter(x=>(!source||x.src===source)&&(query?x.keys.some(k=>k.includes(query)):x.row?.[1]>0));
+   const filtered=list.filter(x=>(!source||x.src===source)&&(query?matchSpecies(x,query):x.row?.[1]>0));
    const note=at('results');
    note.textContent=!state?'':state.type==='balanced'?'选择具体的睡眠类型，即可查看相遇概率。':
     !filtered.length?(query?'本岛和当前睡眠类型下没有匹配记录。':'暂无非零相遇记录，可更换睡眠类型或能量。'):

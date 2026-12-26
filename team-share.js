@@ -61,7 +61,7 @@ function member(m) {
  optionsFor(m.config,cfg);
  ok(m.inventory===undefined||['normal','full','infinite'].includes(m.inventory));
  ok(m.startEnergy===undefined||(Number.isFinite(m.startEnergy)&&m.startEnergy>=0&&m.startEnergy<=150));
- const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,30),m.inventory,m.startEnergy);
+ const a=A.newMember(p.id,{...cfg,...m.config},undefined,m.name==null?p.name:words(m.name,A.memberNameLimit),m.inventory,m.startEnergy);
  ok(E.evaluate(p,a.config));
  for(const k of Object.keys(m.config))ok(same(m.config[k],a.config[k]));
  return a;
@@ -133,8 +133,15 @@ function preview(s){
    const m=data.m,t=team(),free=t.members.length<10,now=free&&A.line().idx.length<5;
    const active=m.config.subskills.map(id=>id&&E.subskills.find(x=>x.id===id)?.name).filter(Boolean);
    dialog('导入伙伴',card(m)+'<p>'+esc(active.join(' · ')||'未选择副技能')+'</p><div class="ts-block"><label for="ts-target">加入「'+A.nameHtml(t)+'」</label>'+
-   '<select id="ts-target">'+(now?opt('on','加入当前时段','on'):'')+(free?opt('bench','加入候补',now?'on':'bench'):'')+opt('new','新建队伍并加入',free?'':'new')+
-   t.members.map((h,i)=>A.nameOpt(i,h,'','替换 '+(i+1)+' · ')).join('')+'</select></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
+   '<select id="ts-target" aria-describedby="ts-replaced">'+(now?opt('on','加入当前时段','on'):'')+(free?opt('bench','加入候补',now?'on':'bench'):'')+opt('new','新建队伍并加入',free?'':'new')+
+   t.members.map((h,i)=>A.nameOpt(i,h,'','替换 '+(i+1)+' · ')).join('')+'</select><div id="ts-replaced" role="status" hidden></div></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
+   const target=el('target'),outgoing=el('replaced');
+   const showReplacement=()=>{
+     const i=target.value,old=/^\d+$/.test(i)&&t.members[+i];
+     outgoing.hidden=!old;
+     outgoing.innerHTML=old?'<strong>替换 '+(+i+1)+'</strong>'+card(old):'';
+   };
+   target.onchange=showReplacement;showReplacement();
    el('add').onclick=()=>{
      const value=el('target').value;
      if(value==='new'){close();A.create({name:m.name+' 的队伍',env:t.env,members:[m]},'已加入新队伍');return}

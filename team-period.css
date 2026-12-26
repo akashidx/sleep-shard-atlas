@@ -61,6 +61,32 @@
 #team .tp-menu strong { overflow-wrap: anywhere; }
 #team .tm-name { min-height: 40px; }
 #team .tm-chart input[type=range] { min-height: 40px; touch-action: pan-y; }
+#team .tm-chart { container-type:inline-size; }
+#team #tm-pane :is(#tm-base,#tm-duration)[aria-invalid=true] { border-color:#b4464d;background:#fff4f5; }
+#team #tm-pane :has(input[aria-invalid=true]) + #tm-projection { color:#96313b;background:#fff4f5; }
+#team .tp-plot { position:relative;margin:18px 7px 25px 56px;height:clamp(145px,23vw,207px);font:650 11px/1.3 var(--serif);color:var(--tm-sub);font-variant-numeric:tabular-nums; }
+#team .tp-plot .tm-curve { height:100%;overflow:visible; }
+#team .tp-plot :is(path,polyline,line) { vector-effect:non-scaling-stroke; }
+#team .tp-plot :is(span,i) { position:absolute;pointer-events:none;white-space:nowrap; }
+#team .tp-y { right:calc(100% + 7px);transform:translateY(50%); }
+#team .tp-x { top:calc(100% + 6px);transform:translateX(-50%); }
+#team .tp-x.tp-start { transform:none; }
+#team .tp-x.tp-end { transform:translateX(-100%); }
+#team #tm-dot { width:10px;height:10px;border-radius:50%;background:#3157d2;border:2px solid white;transform:translate(-50%,-50%); }
+@container (max-width:660px) {
+ #team .tp-plot .tp-minor { display:none; }
+}
+#team #tm-pane .tm-name span,#team #tm-pane .tm-bars span { min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35; }
+#team #tm-pane .tm-name img { flex:none; }
+#team #tm-pane .tm-scroll :is(td,th):first-child { white-space:normal;overflow-wrap:anywhere;min-width:112px;max-width:190px; }
+@media(max-width:620px) {
+ #team #tm-pane .tm-bars>div { grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px; }
+ #team #tm-pane .tm-bars i { grid-column:1/-1;grid-row:2;height:6px; }
+ #team #tm-pane .tm-bars em { height:6px; }
+ #team #tm-pane .tm-scroll :is(td,th):first-child { max-width:40vw;padding-inline:6px; }
+ #team #tm-pane .tm-opts:has(#tm-metric) { display:grid;grid-template-columns:minmax(0,1fr);width:100%; }
+ #team #tm-pane :is(#tm-metric,#tm-who) { width:100%; }
+}
 @media(max-width: 720px) {
   #team .tp-hero { gap: 10px; }
   #team .tp-controls { gap: 5px; }
