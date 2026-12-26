@@ -24,6 +24,12 @@
   const eligible=(day,slot,now)=>day<now.day||day===now.day&&slot<=now.slot;
   const amount=n=>Number.isSafeInteger(n)&&n>0&&n<=999999999;
   const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=70;
+  // Browsers expose an incomplete number such as "1e" as an empty value.
+  // Remember that distinction when the user leaves and reopens the draft.
+  function energyStatus(input,invalidDraft=false){
+    const hasEnergy=input.value!==''||input.validity.badInput||!!invalidDraft;
+    return {hasEnergy,badEnergy:hasEnergy&&!amount(input.valueAsNumber)};
+  }
   const validDay=day=>day>='1900-01-01'&&day<='9998-12-31';
   function dayFromKey(key){
     if(typeof key!=='string'||!/^\d{4}-\d\d-\d\d\/[012]$/.test(key)||!validDay(key.slice(0,10)))throw new RangeError('Invalid slot');
@@ -152,7 +158,7 @@
   }
   let today=()=>null;
   const api=Object.freeze({storageKey,mixed,clock,shift,monday,slotKey,eligible,amount,validLevel,empty,decode,today:()=>today(),
-    change,openStore,weekOf,groupWeeks,prep,nextOpen,mount});
+    change,openStore,weekOf,groupWeeks,prep,nextOpen,energyStatus,mount});
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(host)host.AtlasMealJournal=api;
 
@@ -175,6 +181,7 @@
       return el;
     };
     const levelFor=id=>store.state.levels[id]||1;
+    const temporary='更改仅在本页有效。离开前请下载副本。';
     const line=(label,n)=>{const row=elem('div');row.append(elem('span',label),elem('strong',n));return row;};
     const warning={blocked:'此浏览器无法保存。当前记录仅在本页有效，离开前请下载副本。',
       unreadable:'旧记录无法读取，原文件未改动。新记录仅在本页有效，请下载副本。',
@@ -198,7 +205,7 @@
         '<div class="mj-editor" id="mj-editor" tabindex="-1">'+
           '<div class="mj-caption"><strong id="mj-head"></strong><small id="mj-hours"></small></div>'+
           '<div id="mj-shortcuts"></div>'+
-          '<div id="mj-pick"><label><span>选择食谱</span><select id="mj-recipe"></select></label>'+
+          '<div id="mj-pick"><label><span>选择食谱</span><span class="dish-picker"><span id="mj-choice" aria-hidden="true"></span><select id="mj-recipe"></select></span></label>'+
           '<label><span>食谱等级</span><input id="mj-level" type="number" inputmode="numeric" min="1" max="70" step="1"></label></div>'+
           '<label id="mj-usual"><input id="mj-remember" type="checkbox"><span>下次记餐和试算沿用此等级</span></label>'+
           '<div class="mj-energy">'+
@@ -208,7 +215,7 @@
           '<p id="mj-error" role="alert"></p>'+
           '<div class="mj-actions"><button type="button" id="mj-done"></button><button type="button" id="mj-later">记为待做</button></div>'+
           '<div class="mj-links"><button type="button" id="mj-discard">放弃修改</button><button type="button" id="mj-remove">移除此餐</button><button type="button" id="mj-back">返回原处</button></div>'+
-          '<div id="mj-feedback"><span role="status"></span><button type="button" id="mj-undo">撤销上一步</button></div>'+
+          '<div id="mj-feedback"><span role="status"></span><button type="button" id="mj-copy" hidden>下载记录副本</button><button type="button" id="mj-undo">撤销上一步</button></div>'+
         '</div><div id="mj-stock"></div></div>'+
         '<details id="mj-plan" class="mj-fold"><summary><span>清单与待做缺口</span><b></b></summary><div></div></details>'+
         '<details id="mj-history" class="mj-fold"><summary><span>历史与菜系趋势</span><b></b></summary><div></div></details>'+
@@ -324,12 +331,12 @@
       const fixed=(drafts.get(selected())||fromRecord(row)).fixed;
       const snapshot=fixed&&fixed.id===r?.id&&fixed.level===lv;
       const estimate=snapshot?fixed.energy:r?.id>0&&validLevel(lv)?host.AtlasMealTrial.strength(r,lv):null;
-      const hasEnergy=energy.value!==''||energy.validity.badInput;
+      const {hasEnergy,badEnergy}=energyStatus(energy,drafts.get(selected())?.invalidEnergy);
       const allowed=eligible(selection.day,selection.slot,now);
       return {r,row,lv,estimate,hasEnergy,allowed,fromTrial:snapshot&&fixed.mode==='trial',
         mode:hasEnergy?'actual':snapshot?fixed.mode:'base',
         badLevel:!!r&&(!validLevel(lv)||level.validity.badInput),
-        badEnergy:hasEnergy&&!amount(energy.valueAsNumber)};
+        badEnergy};
     }
     function fillGaps(target,missing){
       const tags=elem('div',null,'mj-foods');
@@ -378,6 +385,7 @@
         }
       }
       const mixed=r?.id<0;
+      get('choice').textContent=r?.name||'请选择一道料理';
       level.disabled=!r||mixed;
       level.parentElement.hidden=!!mixed;
       get('estimate').hidden=!!mixed;
@@ -404,6 +412,7 @@
       get('remove').hidden=!row;
       get('back').hidden=!back?.isConnected;
       const feedback=get('feedback').firstElementChild;
+      get('copy').hidden=lastMessage!==temporary;
       feedback.textContent=lastMessage;
       if(!lastMessage&&undo&&selected()!==slotKey(undo.pos.day,undo.pos.slot))
         feedback.append(undo.pos.day+' · ',elem('span',slots[undo.pos.slot]));
@@ -549,7 +558,7 @@
       store.write(state);
       weeks=groupWeeks(state,byId);
       recentMeals=null;
-      lastMessage=message;
+      lastMessage=store.failure?temporary:message;
       refresh();
       announce();
     }
@@ -568,7 +577,7 @@
       const state=change(store.state,key,row,remember.checked,now,byId);
       undo={state:store.state,pos:{...selection}};
       drafts.delete(key);
-      commit(state,mode===null?'已移除此餐。':mode==='planned'?'待做餐已保存。':'已记入本周。');
+      commit(state,mode===null?'已移除此餐。':mode==='planned'?'待做餐已保存。':'已记录此餐。');
       moveFocus(get('undo'));
     }
     function undoChange(){
@@ -601,7 +610,8 @@
     for(const input of [level,energy,remember])input.oninput=()=>{
       const key=selected();
       const draft=drafts.get(key)||fromRecord(store.state.entries[key]);
-      drafts.set(key,{...draft,level:level.value,value:energy.value,remember:remember.checked});
+      drafts.set(key,{...draft,level:level.value,value:energy.value,remember:remember.checked,
+        invalidEnergy:input===energy?energy.validity.badInput:draft.invalidEnergy});
       lastMessage='';
       drawEditor();
       drawWeek();
@@ -625,7 +635,7 @@
       panel.open=false;
       moveFocus(back);back=null;
     };
-    get('download').onclick=()=>{
+    get('copy').onclick=get('download').onclick=()=>{
       const link=elem('a');
       link.href=URL.createObjectURL(new Blob([JSON.stringify(store.state)],{type:'application/json'}));
       link.download='meal-journal-'+clock().day+'.json';

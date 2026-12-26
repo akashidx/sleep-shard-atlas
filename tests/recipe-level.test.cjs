@@ -9,6 +9,20 @@ const trial=require(path.join(root,'meal-trial.js')),model=require(path.join(roo
 const {cap,milestones,forecast,gaps,nextCost}=model;
 const {recipes}=KitchenData,apple=recipes.find(r=>r.id===1001);
 
+test('实操示例只使用经验确定的下一级，不返回模糊区间或失效结果',()=>{
+  const pick=opts=>model.nextExample(forecast(apple,opts),apple.name);
+  assert.equal(model.nextExample(null,apple.name),null);
+  assert.equal(pick({level:70,target:70}),null);
+  assert.equal(pick({level:40,target:40}),null);
+  assert.equal(pick({level:40,target:60}),null);
+  const exact=forecast(apple,{level:40,target:60,remaining:3456,critical:3});
+  const example=model.nextExample(exact,apple.name);
+  assert.deepEqual(example,{level:40,name:apple.name,remaining:3456,strength:exact.start.strength});
+  example.remaining=1;
+  assert.equal(exact.rows[1].min,3456);
+  assert.equal(pick({level:1,target:2}).remaining,1080);
+});
+
 test('食谱升级 · 与单餐共用 1–70 级能量，全部配方逐级对比普通、大成功与填锅',()=>{
   assert.equal(AtlasRecipeLevel,model);
   assert.equal(cap,70);

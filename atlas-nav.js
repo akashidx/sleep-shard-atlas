@@ -102,7 +102,7 @@
       || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
     return {view, anchor, panel, hash}
   }
-  function route(first = false, fromHistory = false) {
+  function route(first = false, fromHistory = false, trial = false) {
     const key = history.state?.sleepAtlasEntry || newKey()
     if (!history.state?.sleepAtlasEntry) {
       try { history.replaceState({...history.state,sleepAtlasEntry:key},'') } catch {}
@@ -179,12 +179,17 @@
         if (changed) window.dispatchEvent(new Event('resize'))
         const article=view==='learn'&&hash.startsWith('learn?topic=')?get('learn').querySelector('.lg-article'):null
         const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
-        if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
+        if (previousY===undefined && focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
         } else if (article){
-          article.scrollIntoView({block:'start',behavior:'instant'})
-          article.querySelector('h2')?.focus({preventScroll:true})
+          const demo=trial&&article.querySelector('.lg-demo')
+          const title=demo?demo.querySelector('h3'):article.querySelector('h2')
+          if(demo)title.tabIndex=-1
+          const fits=demo&&demo.getBoundingClientRect().bottom-article.getBoundingClientRect().top+128<=innerHeight
+          const section=demo&&!fits?demo:article
+          section.scrollIntoView({block:'start',behavior:'instant'})
+          title?.focus({preventScroll:true})
         } else if ((panel||hash==='today-notes') && focusAnchor){
           const target=focusAnchor.querySelector('summary')||focusAnchor
           if(target.getClientRects().length){
@@ -248,7 +253,10 @@
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
     }
     event.preventDefault()
-    route()
+    const target=history.state?.sleepAtlasEntry
+    const resume=window.AtlasLearn?.followLink?.(a,activeEntry,target)
+    if(resume&&positions.has(resume))positions.set(target,positions.get(resume))
+    route(false,!!resume,a.hasAttribute('data-try'))
   })
   const onHistory = () => { if (activeURL !== location.href || history.state?.sleepAtlasEntry && history.state.sleepAtlasEntry!==activeEntry) route(false,true) }
   window.addEventListener('popstate',onHistory)

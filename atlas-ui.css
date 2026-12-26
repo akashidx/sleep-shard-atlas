@@ -3526,6 +3526,35 @@ body.field-guide #kitchen {
   #rl-needs>span {display:flex;flex-wrap:wrap}
 }
 
+/* Let recipe names wrap while keeping the native picker and keyboard controls. */
+#kitchen :is(#meal-journal,#recipe-level) .dish-picker {display:block;min-width:0}
+#kitchen :is(#meal-journal,#recipe-level) .dish-picker > span {display:none}
+@media (forced-colors:none) {
+  #kitchen :is(#meal-journal,#recipe-level) .dish-picker {
+    position:relative;display:grid;grid-template-columns:minmax(0,1fr) 9px;align-items:center;gap:10px;
+    min-height:44px;padding:9px 13px 9px 10px;box-sizing:border-box;border:1px solid #c5d4ed;border-radius:11px;
+    background:white;color:#173251;font-size:16px;line-height:1.35;font-weight:600
+  }
+  #kitchen :is(#meal-journal,#recipe-level) .dish-picker > span {display:block;overflow-wrap:anywhere}
+  #kitchen :is(#meal-journal,#recipe-level) .dish-picker::after {
+    content:"";box-sizing:border-box;width:9px;height:9px;border-right:2px solid #50698c;
+    border-bottom:2px solid #50698c;transform:translateY(-2px) rotate(45deg)
+  }
+  #kitchen :is(#meal-journal,#recipe-level) .dish-picker:focus-within {outline:3px solid #7faaf6;outline-offset:2px}
+  #kitchen :is(#meal-journal,#recipe-level) .dish-picker > select {
+    position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;min-height:0;z-index:1
+  }
+}
+#meal-journal #mj-feedback:has(#mj-copy:not([hidden])) {
+  padding:10px;margin-top:8px;border-radius:10px;background:#fff3dc;color:#7d4109
+}
+#meal-journal #mj-feedback #mj-copy {color:inherit;font-weight:700}
+@container (max-width:375px) {
+  #meal-journal #mj-editor .mj-energy {grid-template-columns:minmax(0,1fr)}
+  #meal-journal #mj-editor #mj-estimate {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  #meal-journal #mj-estimate strong {min-height:34px}
+}
+
 /* dex.css */
 #dex, #dex-sheet {
   --dex-ink: #18294b;
@@ -6301,6 +6330,36 @@ body:has(#tm-modal[open]){overflow:hidden}
   #team .tp-menu { grid-template-columns: 100%; gap: 5px; }
   #team .tp-menu > div { grid-template-columns: 1fr auto; padding: 9px 12px; }
   #team .tp-menu span { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+}
+
+/* Meal schedule: keep the native selector usable with long localized names. */
+#team .tk-status { display:grid;gap:7px;margin-top:9px;font-size:14px;color:var(--tm-sub); }
+#team .tk-status:empty,#team #tk-stock-status:empty { display:none; }
+#team .tk-status b { font-size:16px;color:var(--tm-ink); }
+#team .tk-gaps { display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;padding:8px 12px;background:#fff6e6;color:#764509;border-radius:12px; }
+#team .tk-gaps button { min-height:40px;font-size:13px;border-color:#f4d3a7;color:#814500; }
+#team .tk-table { table-layout:fixed; }
+#team .tk-table thead th:first-child { width:65px;min-width:0; }
+#team .tk-table :is(td,th) { text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere; }
+#team .tk-table th[scope=row],#team .tk-table tbody th { width:65px;min-width:0; }
+#lab #team .tk-table .tk-picker { display:block;position:relative;text-align:left;background:#fff;border:1px solid var(--tm-border);border-radius:10px;overflow-wrap:anywhere;white-space:normal;padding:10px 28px 10px 10px;min-height:44px;font-size:14px;color:var(--tm-ink);line-height:1.5; }
+#lab #team .tk-table .tk-picker::after { content:'';position:absolute;width:7px;height:7px;right:11px;top:calc(50% - 6px);border:solid #526b99;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none; }
+#lab #team .tk-table .tk-picker select { position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer; }
+#team .tk-table .tk-picker:focus-within { outline:3px solid #5273dd;outline-offset:1px; }
+#team .tk-table td.tk-attention small { color:#824914; }
+#team .tk-table .tk-needs summary { display:list-item;min-height:32px;cursor:pointer; }
+#team .tk-table .tk-needs .tm-food { flex-wrap:wrap; }
+#team #tk-options :is(input,select) { scroll-margin-block:72px; }
+#team #tk-stock-status { color:var(--tm-sub);font-size:14px; }
+#team .tk-body input[aria-invalid=true] { border-color:#b4464d;background:#fff4f5; }
+#team .tk-body .tm-fields:has(input[aria-invalid=true]) + .tm-live { color:#96313b;background:#fff4f5; }
+@media (max-width:680px) {
+ #team .tk-body .tm-scroll:has(.tk-table) { max-height:none;overflow:visible; }
+ #team .tk-gaps button { width:100%; }
+ #team .tm-switch:has([data-tm=culinary]) { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%; }
+ #team .tm-switch [data-tm=culinary] { min-height:42px;overflow-wrap:anywhere; }
+ #team .tk-table .tk-needs summary { min-height:40px;padding-block:9px; }
+ #team #tk-days button { font-size:13px; }
 }
 
 /* team-vitality.css */
@@ -10287,6 +10346,21 @@ body:has(#scan-dialog[open]){overflow:hidden}
  #learn .lg-article{scroll-margin-top:74px}
  #lg-help h2{font-size:19px}
 }
+
+/* Keep tool trials separate from the walkthrough and from the actual plan. */
+#lg-help .lg-live a[data-try] {color:#fff;background:#08715f;justify-content:center;margin-top:11px;padding:8px 12px;border-radius:10px;line-height:1.4;min-height:44px}
+#learn a.lg-resume {display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:14px;color:#244da9;min-height:40px;margin:-4px 0 10px;padding:6px 12px 6px 9px;background:white;border:1px solid #c1d2fa;border-radius:11px}
+#learn .lg-seed {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:13px;border-left:3px solid #229886;padding:2px 0 2px 12px;font-size:14px;color:#095e50}
+#learn .lg-seed button {font-size:13px;font-weight:800;border:1px solid #85c7ba;padding:7px 10px;min-height:38px;border-radius:10px;background:#fff}
+#learn .lg-demo {scroll-margin-block:105px 70px}
+@media(hover:hover){
+ #learn a.lg-resume:hover{background:#e5ecff}
+ #learn .lg-seed button:hover{background:#d3f1eb}
+ #lg-help .lg-live a[data-try]:hover{background:#005643}
+}
+
+#learn .lg-math {font-size:16px;line-height:1.55;color:#085e52;font-weight:820;margin-top:12px;padding-top:10px;border-top:1px solid #abdace;font-variant-numeric:tabular-nums}
+#learn :is(.lg-index,.lg-chapters,.lg-follow,.lg-actions) a {scroll-margin-block:105px 96px}
 
 /* atlas-world.css */
 /* Shared surfaces for navigation, language selection, and the two box locations. */

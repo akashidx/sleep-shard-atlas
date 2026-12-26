@@ -58,6 +58,14 @@
       let lo=0,hi=points.length-1;while(lo<hi){const m=(lo+hi)>>1;if(points[m]<p)lo=m+1;else hi=m;}
       return lo>0 && p-points[lo-1]<=points[lo]-p?lo-1:lo;
     }
+    // The guide uses the same island and rounded sample that the user sees.
+    // A pending request, missing row or invalid value is not a 0% chance.
+    window.AtlasEncounterExample=()=>{
+      if(idx<0||!points?.length||input.getAttribute('aria-invalid')==='true')return null;
+      const active=current(),power=points[idx],chance=active?.at.get(power)?.[1];
+      if(!hasNum(chance))return null;
+      return {name:entry.name,island:active.island,power,source:source(active),chance:Number(chance.toFixed(2))};
+    };
     function updateMarker(){
       if(!marker||!frame)return;marker.group.setAttribute('visibility',idx<0?'hidden':'visible');if(idx<0)return;
       const p=points[idx],x=frame.x(p);marker.line.setAttribute('x1',x);marker.line.setAttribute('x2',x);

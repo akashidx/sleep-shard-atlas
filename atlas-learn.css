@@ -241,3 +241,18 @@
  #learn .lg-article{scroll-margin-top:74px}
  #lg-help h2{font-size:19px}
 }
+
+/* Keep tool trials separate from the walkthrough and from the actual plan. */
+#lg-help .lg-live a[data-try] {color:#fff;background:#08715f;justify-content:center;margin-top:11px;padding:8px 12px;border-radius:10px;line-height:1.4;min-height:44px}
+#learn a.lg-resume {display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:14px;color:#244da9;min-height:40px;margin:-4px 0 10px;padding:6px 12px 6px 9px;background:white;border:1px solid #c1d2fa;border-radius:11px}
+#learn .lg-seed {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:13px;border-left:3px solid #229886;padding:2px 0 2px 12px;font-size:14px;color:#095e50}
+#learn .lg-seed button {font-size:13px;font-weight:800;border:1px solid #85c7ba;padding:7px 10px;min-height:38px;border-radius:10px;background:#fff}
+#learn .lg-demo {scroll-margin-block:105px 70px}
+@media(hover:hover){
+ #learn a.lg-resume:hover{background:#e5ecff}
+ #learn .lg-seed button:hover{background:#d3f1eb}
+ #lg-help .lg-live a[data-try]:hover{background:#005643}
+}
+
+#learn .lg-math {font-size:16px;line-height:1.55;color:#085e52;font-weight:820;margin-top:12px;padding-top:10px;border-top:1px solid #abdace;font-variant-numeric:tabular-nums}
+#learn :is(.lg-index,.lg-chapters,.lg-follow,.lg-actions) a {scroll-margin-block:105px 96px}

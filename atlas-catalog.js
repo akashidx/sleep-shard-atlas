@@ -931,7 +931,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const start=rows[0],end=rows[rows.length-1];
     return {rows,start,end,gain:end.strength-start.strength};
   }
-  const api=Object.freeze({cap,milestones,nextCost,gaps,forecast,mount});
+  function nextExample(results,name){
+    const next=results?.rows?.[1];
+    if(!next||next.min!==next.max)return null;
+    return {remaining:next.min,strength:results.start.strength,name,level:results.start.level};
+  }
+  const api=Object.freeze({cap,milestones,nextCost,gaps,forecast,nextExample,mount});
   if(host)host.AtlasRecipeLevel=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 
@@ -946,7 +951,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       '<path d="M4 19h16M5 15v-3m5 3V9m5 6v-2m5 2V6M4 8l6-5 5 5 5-5m-4 0h4v4"/></svg>'+
       '<strong>食谱升级</strong><span>经验与烹饪次数</span></summary>'+
       '<div id="rl-content"><div class="rl-board">'+
-      '<section class="rl-form"><div class="rl-dish"><span id="rl-picture"></span><label><span>选择食谱</span><select id="rl-recipe"></select></label></div>'+
+      '<section class="rl-form"><div class="rl-dish"><span id="rl-picture"></span><label><span>选择食谱</span><span class="dish-picker"><span id="rl-choice" aria-hidden="true"></span><select id="rl-recipe"></select></span></label></div>'+
         '<div class="rl-pair"><label><span>当前食谱等级</span><input id="rl-level" type="number" inputmode="numeric" min="1" max="70" step="1"></label>'+
         '<label><span>目标食谱等级</span><input id="rl-target" type="number" inputmode="numeric" min="1" max="70" step="1" value="70"></label></div>'+
         '<div id="rl-stops" role="group" aria-label="快速选择目标"></div>'+
@@ -1022,6 +1027,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
     function pick(n=levelFor?.(+picker.value)||1){
       level.value=n;xp.value='';
+      get('choice').textContent=recipe().name;
       get('picture').replaceChildren(icon(+picker.value));
       if(!validate(target)||+target.value<=n)target.value=String(cap);
     }
@@ -1129,7 +1135,8 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       hint.textContent=!levelOK?'':closed?'已达当前食谱等级上限。':
         blank&&remaining?'进度留空按刚升到当前等级算。可填料理结算时显示的剩余经验。':
         remaining?'填写升到下一级还差的经验。':'仅填进入本级后累积的经验。';
-      scenario.textContent=+area.value===0&&+mult.value===1&&+filler.value===0&&critical.value==='1'?
+      scenario.textContent=invalid.some(box=>box.closest('details')===get('boosts'))?'请检查标红数值':
+        +area.value===0&&+mult.value===1&&+filler.value===0&&critical.value==='1'?
         '普通成功':'+'+fmt(+area.value)+'% · ×'+fmt(+mult.value)+' · +'+fmt(+filler.value)+' · ×'+critical.value;
       const bad=invalid[0];
       alert.replaceChildren();
@@ -1138,7 +1145,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         results=null;
         if(bad?.closest('details')===get('boosts'))get('boosts').open=true;
         const input=bad||xp;
-        alert.append(elem('span',bad===target&&goal<lv?'目标不能低于当前食谱等级。':'请检查标红数值'),
+        const label=input.closest('label').querySelector('span');
+        const message=input.validity.stepMismatch?'请填写整数。':bad===target&&goal<lv?'目标不能低于当前食谱等级。':'请检查标红数值';
+        alert.append(elem('b',host.AtlasLocale?.source?.(label)??label.textContent),' · ',elem('span',message),
           ' · '+fmt(+input.min)+' – '+fmt(+input.max));
         return;
       }
@@ -1181,7 +1190,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       source=null;back.hidden=true;panel.open=false;
       restore?.();
     };
-    return {choose};
+    function example(){
+      return panel.open&&results?nextExample(results,recipe().name):null;
+    }
+    return {choose,example};
   }
 })(typeof window==='object'?window:null);
 
@@ -1213,6 +1225,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const eligible=(day,slot,now)=>day<now.day||day===now.day&&slot<=now.slot;
   const amount=n=>Number.isSafeInteger(n)&&n>0&&n<=999999999;
   const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=70;
+  // Browsers expose an incomplete number such as "1e" as an empty value.
+  // Remember that distinction when the user leaves and reopens the draft.
+  function energyStatus(input,invalidDraft=false){
+    const hasEnergy=input.value!==''||input.validity.badInput||!!invalidDraft;
+    return {hasEnergy,badEnergy:hasEnergy&&!amount(input.valueAsNumber)};
+  }
   const validDay=day=>day>='1900-01-01'&&day<='9998-12-31';
   function dayFromKey(key){
     if(typeof key!=='string'||!/^\d{4}-\d\d-\d\d\/[012]$/.test(key)||!validDay(key.slice(0,10)))throw new RangeError('Invalid slot');
@@ -1341,7 +1359,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   }
   let today=()=>null;
   const api=Object.freeze({storageKey,mixed,clock,shift,monday,slotKey,eligible,amount,validLevel,empty,decode,today:()=>today(),
-    change,openStore,weekOf,groupWeeks,prep,nextOpen,mount});
+    change,openStore,weekOf,groupWeeks,prep,nextOpen,energyStatus,mount});
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(host)host.AtlasMealJournal=api;
 
@@ -1364,6 +1382,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       return el;
     };
     const levelFor=id=>store.state.levels[id]||1;
+    const temporary='更改仅在本页有效。离开前请下载副本。';
     const line=(label,n)=>{const row=elem('div');row.append(elem('span',label),elem('strong',n));return row;};
     const warning={blocked:'此浏览器无法保存。当前记录仅在本页有效，离开前请下载副本。',
       unreadable:'旧记录无法读取，原文件未改动。新记录仅在本页有效，请下载副本。',
@@ -1387,7 +1406,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         '<div class="mj-editor" id="mj-editor" tabindex="-1">'+
           '<div class="mj-caption"><strong id="mj-head"></strong><small id="mj-hours"></small></div>'+
           '<div id="mj-shortcuts"></div>'+
-          '<div id="mj-pick"><label><span>选择食谱</span><select id="mj-recipe"></select></label>'+
+          '<div id="mj-pick"><label><span>选择食谱</span><span class="dish-picker"><span id="mj-choice" aria-hidden="true"></span><select id="mj-recipe"></select></span></label>'+
           '<label><span>食谱等级</span><input id="mj-level" type="number" inputmode="numeric" min="1" max="70" step="1"></label></div>'+
           '<label id="mj-usual"><input id="mj-remember" type="checkbox"><span>下次记餐和试算沿用此等级</span></label>'+
           '<div class="mj-energy">'+
@@ -1397,7 +1416,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
           '<p id="mj-error" role="alert"></p>'+
           '<div class="mj-actions"><button type="button" id="mj-done"></button><button type="button" id="mj-later">记为待做</button></div>'+
           '<div class="mj-links"><button type="button" id="mj-discard">放弃修改</button><button type="button" id="mj-remove">移除此餐</button><button type="button" id="mj-back">返回原处</button></div>'+
-          '<div id="mj-feedback"><span role="status"></span><button type="button" id="mj-undo">撤销上一步</button></div>'+
+          '<div id="mj-feedback"><span role="status"></span><button type="button" id="mj-copy" hidden>下载记录副本</button><button type="button" id="mj-undo">撤销上一步</button></div>'+
         '</div><div id="mj-stock"></div></div>'+
         '<details id="mj-plan" class="mj-fold"><summary><span>清单与待做缺口</span><b></b></summary><div></div></details>'+
         '<details id="mj-history" class="mj-fold"><summary><span>历史与菜系趋势</span><b></b></summary><div></div></details>'+
@@ -1513,12 +1532,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       const fixed=(drafts.get(selected())||fromRecord(row)).fixed;
       const snapshot=fixed&&fixed.id===r?.id&&fixed.level===lv;
       const estimate=snapshot?fixed.energy:r?.id>0&&validLevel(lv)?host.AtlasMealTrial.strength(r,lv):null;
-      const hasEnergy=energy.value!==''||energy.validity.badInput;
+      const {hasEnergy,badEnergy}=energyStatus(energy,drafts.get(selected())?.invalidEnergy);
       const allowed=eligible(selection.day,selection.slot,now);
       return {r,row,lv,estimate,hasEnergy,allowed,fromTrial:snapshot&&fixed.mode==='trial',
         mode:hasEnergy?'actual':snapshot?fixed.mode:'base',
         badLevel:!!r&&(!validLevel(lv)||level.validity.badInput),
-        badEnergy:hasEnergy&&!amount(energy.valueAsNumber)};
+        badEnergy};
     }
     function fillGaps(target,missing){
       const tags=elem('div',null,'mj-foods');
@@ -1567,6 +1586,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         }
       }
       const mixed=r?.id<0;
+      get('choice').textContent=r?.name||'请选择一道料理';
       level.disabled=!r||mixed;
       level.parentElement.hidden=!!mixed;
       get('estimate').hidden=!!mixed;
@@ -1593,6 +1613,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       get('remove').hidden=!row;
       get('back').hidden=!back?.isConnected;
       const feedback=get('feedback').firstElementChild;
+      get('copy').hidden=lastMessage!==temporary;
       feedback.textContent=lastMessage;
       if(!lastMessage&&undo&&selected()!==slotKey(undo.pos.day,undo.pos.slot))
         feedback.append(undo.pos.day+' · ',elem('span',slots[undo.pos.slot]));
@@ -1738,7 +1759,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       store.write(state);
       weeks=groupWeeks(state,byId);
       recentMeals=null;
-      lastMessage=message;
+      lastMessage=store.failure?temporary:message;
       refresh();
       announce();
     }
@@ -1757,7 +1778,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       const state=change(store.state,key,row,remember.checked,now,byId);
       undo={state:store.state,pos:{...selection}};
       drafts.delete(key);
-      commit(state,mode===null?'已移除此餐。':mode==='planned'?'待做餐已保存。':'已记入本周。');
+      commit(state,mode===null?'已移除此餐。':mode==='planned'?'待做餐已保存。':'已记录此餐。');
       moveFocus(get('undo'));
     }
     function undoChange(){
@@ -1790,7 +1811,8 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     for(const input of [level,energy,remember])input.oninput=()=>{
       const key=selected();
       const draft=drafts.get(key)||fromRecord(store.state.entries[key]);
-      drafts.set(key,{...draft,level:level.value,value:energy.value,remember:remember.checked});
+      drafts.set(key,{...draft,level:level.value,value:energy.value,remember:remember.checked,
+        invalidEnergy:input===energy?energy.validity.badInput:draft.invalidEnergy});
       lastMessage='';
       drawEditor();
       drawWeek();
@@ -1814,7 +1836,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       panel.open=false;
       moveFocus(back);back=null;
     };
-    get('download').onclick=()=>{
+    get('copy').onclick=get('download').onclick=()=>{
       const link=elem('a');
       link.href=URL.createObjectURL(new Blob([JSON.stringify(store.state)],{type:'application/json'}));
       link.download='meal-journal-'+clock().day+'.json';
@@ -1837,7 +1859,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
 (function initKitchen() {
   'use strict';
   if (typeof document==='undefined' && typeof module==='object' && module.exports) {
-    module.exports={nextServing};
+    module.exports={nextServing,stockExample};
     return;
   }
   const root = document.getElementById('kitchen');
@@ -2245,6 +2267,25 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     if(resume)get('cards').querySelectorAll('.rl-open')[resume.letter==='B'?1:0]?.focus();
   }
 
+  // One ingredient at a time. Keep the other dishes' demand fixed while
+  // trying a different number of servings of its biggest consumer.
+  function stockExample(plan,byId,inventory,foods){
+    const rows=new Map();
+    for(const [id,count] of plan){
+      const recipe=byId.get(id);
+      for(const [key,amount] of recipe.ingredients){
+        const row=rows.get(key)||{food:foods[key],stock:inventory[key]||0,required:0,largest:0};
+        const n=amount*count;
+        if(!Number.isSafeInteger(row.required+n))return null;
+        row.required+=n;
+        if(n>row.largest)Object.assign(row,{name:recipe.name,count,amount,largest:n});
+        row.gap=Math.max(0,row.required-row.stock);
+        rows.set(key,row);
+      }
+    }
+    const best=[...rows.values()].sort((a,b)=>b.gap-a.gap||b.required-a.required)[0];
+    return best?{...best,other:best.required-best.largest}:null;
+  }
   // Reserve the existing plan first. A new serving can only use its remainder.
   function nextServing(recipe,inventory,needed) {
     let available=Infinity, shortage=0, missingTypes=0, lastMissing;
@@ -2534,6 +2575,11 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     launch.onclick=()=>AtlasRestock.open('备餐清单 · '+fmt(portions)+' 份', AtlasRestock.shortage(needed,inventory));
     el('gap').textContent = totalGap ? '还缺 '+fmt(totalGap)+' 个食材' : '所需食材已备齐';
   }
+  window.AtlasKitchenExample=()=>({
+    stock:el('stock-error').textContent||el('items').querySelector('input:invalid,[aria-invalid=true]')
+      ?null:stockExample(plan,byId,inventory,foods),
+    recipe:recipeLevel?.example()
+  });
   function changeQuantity(recipe,n) {
     if (!fits(n,recipe)) return;
     if (n) plan.set(recipe.id,n);

@@ -14,6 +14,16 @@ const key='2026-12-27/2';
 const sample=(id=1001,mode='actual',energy=500,level=1)=>({id,level,mode,energy});
 const apply=(state,at=key,row=sample(),remember=true,now=pos())=>J.change(state,at,row,remember,now,byId);
 
+test('实录输入未完成，离开并恢复草稿后不会退回试算模式',()=>{
+  const field=(value,badInput=false)=>({value,validity:{badInput},valueAsNumber:value?Number(value):NaN});
+  const invalid={hasEnergy:true,badEnergy:true};
+  assert.deepEqual(J.energyStatus(field('',true)),invalid);
+  assert.deepEqual(J.energyStatus(field(''),true),invalid);
+  for(const s of ['-1','0','1.7','1000000000'])assert.deepEqual(J.energyStatus(field(s)),invalid);
+  assert.deepEqual(J.energyStatus(field('')),{hasEnergy:false,badEnergy:false});
+  assert.deepEqual(J.energyStatus(field('999999999')),{hasEnergy:true,badEnergy:false});
+});
+
 test('本地凌晨四时换日，午夜仍属前一日晚餐，周一四时才开始下一周',()=>{
   assert.equal(window.AtlasMealJournal,J);
   assert.equal(J.today(),null);

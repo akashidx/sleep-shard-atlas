@@ -119,7 +119,12 @@
      if(plain)mealCount++;
      const selected=menu.get(c.choices[i]);
      const reason=selected&&!r?(disabled?'当前模式不使用食谱':c.type&&selected.type!==c.type?'非本周类别':selected.size>cap(i)?'锅容量不足':'食材不足'):'';
-     slots.push({i,r,items,missing,plain,chance,expected,mult,rate,filled,reason,capacity:cap(i),title:'周'+days[Math.floor(i/3)]+' · '+times[i%3]});
+     const slot={i,r,items,missing,plain,chance,expected,mult,rate,filled,reason,capacity:cap(i),title:'周'+days[Math.floor(i/3)]+' · '+times[i%3]};
+     // A skipped lock has spent nothing. Show its deficit at this meal only.
+     // Do not charge it to the weekly external supplies of cooked dishes.
+     if(reason==='食材不足')slot.unmet=selected.ingredients.map(([k,n])=>
+       [k,n-Math.floor(bag[k-1]+1e-8)]).filter(([,n])=>n>0);
+     slots.push(slot);
    }
    return {slots,coverage,mean,base,mealCount,used,short,extraStock,left:bag,room,stock,rawSpent,cap,area};
  }
@@ -138,5 +143,9 @@
    }
    return samples.sort();
  }
- window.TeamMeals={plan,normalize,bonuses,modeLabels,distribution,menu,keys,days,times};
+ function lockSchedule(c,plan){
+   // Keep explicit selections, including a temporarily unavailable recipe.
+   return plan.slots.map(x=>c.choices[x.i]||x.r?.id||(x.filled?0:-1));
+ }
+ window.TeamMeals={plan,normalize,bonuses,modeLabels,distribution,menu,keys,days,times,lockSchedule};
 })();

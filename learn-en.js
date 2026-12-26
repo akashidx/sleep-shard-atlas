@@ -25,6 +25,7 @@
       train: 'Budget Candy and Dream Shards for one helper',
       collect: 'Claim mission and event rewards before deadlines'
     },
+    live: {sample: 'Sample', shared: 'Other dishes stay the same. Add up the amounts needed for all dishes, then subtract the stock in your bag.', surplus: 'EXP carried over', use: 'Try these numbers', back: 'Back to tool', source: 'From your tool', apply: 'Restore my numbers', other: 'Other dishes need', gap: 'Largest shortage', ready: 'All ingredients ready', hint: 'Trying different values here won’t change the original tool.'},
     follow: 'Related questions', restoreExample: 'Reset example', enough: 'Enough to befriend', rateHint: 'Enter a percentage from 0 to 100 with up to two decimal places.',
     choices: { biscuit: { 1: 'Poké Biscuit +1', 3: 'Bonus Biscuit +3' }, appetite: { 1: 'Normal', 3: 'Hungry ×3' } },
     exercises: {

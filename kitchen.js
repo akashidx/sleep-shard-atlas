@@ -1,7 +1,7 @@
 (function initKitchen() {
   'use strict';
   if (typeof document==='undefined' && typeof module==='object' && module.exports) {
-    module.exports={nextServing};
+    module.exports={nextServing,stockExample};
     return;
   }
   const root = document.getElementById('kitchen');
@@ -409,6 +409,25 @@
     if(resume)get('cards').querySelectorAll('.rl-open')[resume.letter==='B'?1:0]?.focus();
   }
 
+  // One ingredient at a time. Keep the other dishes' demand fixed while
+  // trying a different number of servings of its biggest consumer.
+  function stockExample(plan,byId,inventory,foods){
+    const rows=new Map();
+    for(const [id,count] of plan){
+      const recipe=byId.get(id);
+      for(const [key,amount] of recipe.ingredients){
+        const row=rows.get(key)||{food:foods[key],stock:inventory[key]||0,required:0,largest:0};
+        const n=amount*count;
+        if(!Number.isSafeInteger(row.required+n))return null;
+        row.required+=n;
+        if(n>row.largest)Object.assign(row,{name:recipe.name,count,amount,largest:n});
+        row.gap=Math.max(0,row.required-row.stock);
+        rows.set(key,row);
+      }
+    }
+    const best=[...rows.values()].sort((a,b)=>b.gap-a.gap||b.required-a.required)[0];
+    return best?{...best,other:best.required-best.largest}:null;
+  }
   // Reserve the existing plan first. A new serving can only use its remainder.
   function nextServing(recipe,inventory,needed) {
     let available=Infinity, shortage=0, missingTypes=0, lastMissing;
@@ -698,6 +717,11 @@
     launch.onclick=()=>AtlasRestock.open('备餐清单 · '+fmt(portions)+' 份', AtlasRestock.shortage(needed,inventory));
     el('gap').textContent = totalGap ? '还缺 '+fmt(totalGap)+' 个食材' : '所需食材已备齐';
   }
+  window.AtlasKitchenExample=()=>({
+    stock:el('stock-error').textContent||el('items').querySelector('input:invalid,[aria-invalid=true]')
+      ?null:stockExample(plan,byId,inventory,foods),
+    recipe:recipeLevel?.example()
+  });
   function changeQuantity(recipe,n) {
     if (!fits(n,recipe)) return;
     if (n) plan.set(recipe.id,n);

@@ -184,6 +184,7 @@
       train: '选一位伙伴，预算糖果和梦之碎片',
       collect: '周末检查并领取任务和活动奖励'
     },
+    live: {sample: '采样点', shared: '其他料理用量不变。先合计所有料理的需求，再扣掉背包里的数量。', surplus: '升级后结余', use: '带入这组数字试算', back: '返回原工具', source: '原始数据', apply: '重新代入', other: '其他料理另需', gap: '清单中缺口最大', ready: '清单已备齐', hint: '试算不会改动原工具的数据。'},
     follow: '接着看', restoreExample: '还原例子', enough: '足够结交', rateHint: '输入 0 到 100 的百分数，最多两位小数。',
     choices: { biscuit: { 1: '宝可饼干 +1', 3: '奖励饼干 +3' }, appetite: { 1: '普通', 3: '饥饿 ×3' } },
     exercises: {

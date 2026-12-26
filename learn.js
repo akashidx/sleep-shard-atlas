@@ -42,7 +42,7 @@
   const validStep = (key, index, value) => isRate(key, index)
     ? Number.isFinite(value) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
     : Number.isInteger(value);
-  function calculate(key, values) {
+  function calculate(key, values, other = 0) {
     const limits = exercises[key];
     if (!Object.hasOwn(exercises, key) || !Array.isArray(values) || limits.length !== values.length ||
         limits.some(([, min, max, choice], i) => !validStep(key, i, values[i]) || values[i] < min || values[i] > max ||
@@ -54,7 +54,8 @@
     if (key === 'snack') return Math.max(0, a - b * c);
     if (key === 'stamina') return Math.max(0, a - Math.floor(b / 10));
     if (key === 'recipe') return Math.ceil(a / b);
-    if (key === 'stock') return Math.max(0, a * b - c);
+    if (key === 'stock') return other>=0 && Number.isSafeInteger(other) && Number.isSafeInteger(a*b+other)
+      ? Math.max(0, a*b+other-c) : null;
     return a <= b ? a * 100 / b : null;
   }
   const norm = text => text.normalize('NFKC').toLowerCase().replace(/[\s·/.,，。?？!！、-]+/g, '');
@@ -146,6 +147,48 @@
   // Keep searches in this tab only, scoped to their navigation entry.
   const queries=new Map();
   const entry=()=>w.history.state?.sleepAtlasEntry;
+  // The guide gets a throwaway copy, never the tool's state. Nothing from
+  // the user's plan is encoded into a URL, a storage key or a history entry.
+  const visits=new Map(), launches=new WeakMap();
+  function followLink(a,from,to){
+    const prior=visits.get(from);
+    if(prior&&a.hasAttribute('data-resume-tool')&&prior.hash===a.hash)return prior.from;
+    if(!to||to===from)return;
+    const launch=launches.get(a);
+    if(launch)visits.set(to,{...launch,from,values:new Map()});
+    else if(prior&&a.hasAttribute('data-topic'))visits.set(to,prior);
+    if(visits.size>120)visits.delete(visits.keys().next().value);
+  }
+  const asTerm=s=>esc(w.AtlasLocale?.t(s)||s);
+  function sampleLabel(sample,copy,fmt){
+    const s=sample.detail;
+    if(!s)return esc(copy.live.source);
+    if(sample.key==='chance')return asTerm(s.name)+' · '+asTerm(s.island)+'<br>'+esc(copy.live.sample)+' '+fmt.format(s.power)+' · '+asTerm(s.source);
+    if(sample.key==='recipe')return asTerm(s.name)+' · Lv.'+s.level;
+    return asTerm(s.food)+' · '+asTerm(s.name)+(s.other?
+      '<br>'+esc(copy.live.other)+' '+fmt.format(s.other):'');
+  }
+  function formula(key,values,value,other,fmt,copy){
+    const [a,b,c]=values.map(x=>fmt.format(+x));
+    if(key==='stock'){
+      const demand=a+' × '+b+(other?' + '+fmt.format(other):'');
+      return demand+(value? ' − '+c+' = '+fmt.format(value):' ≤ '+c+' → 0');
+    }
+    if(key==='recipe'){
+      return a+' ÷ '+b+' → '+fmt.format(value)+' · '+copy.exercises.recipe.at(-2)+
+        ' · '+copy.live.surplus+' '+fmt.format(value*values[1]-values[0]);
+    }
+    if(key==='power')return a+' × '+b+' = '+fmt.format(value);
+    if(key==='chance'){
+      const p=values[0]<100 && value>99.99?'>'+fmt.format(99.99):fmt.format(value);
+      const exponent='⁰¹²³⁴⁵⁶⁷'[+values[1]];
+      return '1 − (1 − '+a+'%)'+exponent+' ≈ '+p+'%';
+    }
+    if(key==='ranking'){
+      return a+' ÷ '+b+' ≈ '+copy.top.replace('{n}',value<0.01?'<'+fmt.format(.01):fmt.format(value));
+    }
+    return '';
+  }
   let active;
   function mount() {
     const host = w.document?.getElementById('learn');
@@ -164,6 +207,7 @@
     const checks = Object.fromEntries(routineKeys.map(name => [name, readChecks(name)]));
     const practice = key => esc(copy.practice[key]);
     let selected = topicFromHash(w.location.hash);
+    let visit=visits.get(entry());
     const get = selector => host.querySelector(selector);
     const local = key => esc(copy[key]);
     host.setAttribute('translate', 'no');
@@ -267,13 +311,20 @@
         el.classList.toggle('lg-done', done);
       });
     }
+    function sampleFor(key){
+      return key&&visit?.sample?.key===key?visit.sample:null;
+    }
     function exerciseHTML(key) {
       if (!key) return '';
       const labels = copy.exercises[key];
+      const sample=sampleFor(key);
+      const saved=sample?visit.values.get(key)||sample.values:practiceValues.get(key);
       return '<div class="lg-demo"><div class="lg-example-title"><h3>' + icon('math') + local('mini') +
-        '</h3><button type="button" data-example-reset>' + local('restoreExample') + '</button></div><div class="lg-form">' +
+        '</h3><button type="button" data-example-reset>' + local('restoreExample') + '</button></div>' +
+        (sample?'<div class="lg-seed"><strong>'+(visit.defaults?esc(copy.live.hint):sampleLabel(sample,copy,formatter))+'</strong>'+
+          '<button type="button" data-reapply>'+esc(copy.live.apply)+'</button></div>':'')+'<div class="lg-form">' +
         exercises[key].map(([initial, min, max, choice], i) => {
-          const value = practiceValues.get(key)?.[i] ?? String(initial);
+          const value = saved?.[i] ?? String(initial);
           const control = choice ? '<select data-number>' + [min, max].map(n => '<option value="' + n + '"' +
             (value === String(n) ? ' selected' : '') + '>' + esc(copy.choices[choice][n]) + '</option>').join('') + '</select>'
             : '<input data-number type="number" ' + (isRate(key, i) ? 'inputmode="decimal" step="0.01"' : 'inputmode="numeric" step="1"') +
@@ -281,7 +332,9 @@
           return '<label>' + esc(labels[i]) + control + '</label>';
         }).join('') +
         '<div><span>' + esc(labels.at(-2)) + '</span><output aria-live="polite"></output></div></div>' +
-        '<small>' + esc(labels.at(-1)) + '</small></div>';
+        (sample&&!visit.defaults?'<div class="lg-math"></div>':'')+
+        '<small>' + esc(sample?.detail?.other&&!visit.defaults?copy.live.shared:labels.at(-1)) + '</small>' +
+        (sample&&!visit.defaults?'<small>'+esc(copy.live.hint)+'</small>':'')+'</div>';
     }
     function compute() {
       const key = selected.exercise;
@@ -292,8 +345,14 @@
         node.setAttribute('aria-invalid', String(!validStep(key, i, value) || !node.validity.valid));
         return value;
       });
-      practiceValues.set(key, controls.map(node => node.value));
-      const result = calculate(key, values);
+      const sample=sampleFor(key);
+      (sample?visit.values:practiceValues).set(key, controls.map(node => node.value));
+      const result = calculate(key, values, sample&&!visit.defaults?sample.detail?.other:0);
+      const math=get('.lg-math');
+      if(math){
+        math.hidden=result==null;
+        math.textContent=result==null?'':formula(key,values,result,sample.detail?.other,formatter,copy);
+      }
       const out = get('.lg-demo output');
       out.classList.toggle('lg-invalid', result == null);
       const number = formatter.format(result);
@@ -319,14 +378,18 @@
       get('.lg-index > div').innerHTML = data.sections[section].map(([key]) =>
         '<a data-topic href="' + href(byId.get(key)) + '"' + (key === id ? ' aria-current="page"' : '') +
         '><span data-read="' + key + '"></span>' + esc(copy.content[key][0]) + '</a>').join('');
-      article.innerHTML = '<header><div class="lg-kicker">' + esc(copy.categories[section]) +
+      const back=style=>visit?'<a class="'+style+'" data-resume-tool href="'+esc(visit.hash)+'">'+icon('prev')+
+        esc(copy.live.back)+(copy.tools[visit.tool]?' · '+esc(copy.tools[visit.tool]):'')+'</a>':'';
+      const live=sampleFor(exercise),resume=visit&&(live||visit.hash==='#'+tool);
+      const hint='<aside><h3>' + icon('tip') + local('tip') + '</h3><p>' + esc(tip) + '</p></aside>';
+      article.innerHTML = '<header>'+back('lg-resume')+'<div class="lg-kicker">' + esc(copy.categories[section]) +
         ' <span>·</span> ' + two(position + 1) + ' / ' + topics.length + '</div>' +
         '<h2 tabindex="-1">' + esc(title) + '</h2></header><div class="lg-body">' +
         '<p class="lg-answer">' + esc(summary) + '</p><p>' + esc(body) + '</p>' +
-        '<aside><h3>' + icon('tip') + local('tip') + '</h3><p>' + esc(tip) + '</p></aside>' +
-        exerciseHTML(exercise) +
-        '<div class="lg-actions"><a href="#' + tool + '">' + local('open') + ' ' + esc(copy.tools[tool]) + icon('next') +
-        '</a><button type="button" class="lg-mark"></button></div>' +
+        (live?'':hint) + exerciseHTML(exercise) +
+        '<div class="lg-actions">'+(resume?back('lg-return'):
+          '<a href="#' + tool + '">' + local('open') + ' ' + esc(copy.tools[tool]) + icon('next') + '</a>') +
+        '<button type="button" class="lg-mark"></button></div>' + (live?hint:'') +
         (follow[id] ? '<nav class="lg-follow" aria-label="' + local('follow') + '"><h3>' + local('follow') + '</h3>' +
           follow[id].map(key => '<a data-topic href="' + href(byId.get(key)) + '">' + esc(copy.content[key][0]) +
             icon('next') + '</a>').join('') + '</nav>' : '') +
@@ -368,7 +431,8 @@
         search.value=query;
         find();
       }
-      if(target!==selected){
+      if(target!==selected||visit!==visits.get(entry())){
+        visit=visits.get(entry());
         selected=target;
         render();
       }
@@ -399,8 +463,17 @@
         return;
       }
       if (event.target.closest('[data-clear]')) { reset(); search.focus(); return; }
-      if (event.target.closest('[data-example-reset]') && selected.exercise) {
-        article.querySelectorAll('[data-number]').forEach((node, i) => { node.value = exercises[selected.exercise][i][0]; });
+      const reload=event.target.closest('[data-reapply]');
+      if ((reload || event.target.closest('[data-example-reset]')) && selected.exercise) {
+        const key=selected.exercise;
+        if(sampleFor(key)){
+          visit.defaults=!reload;
+          visit.values.set(key,reload?visit.sample.values:exercises[key].map(def=>String(def[0])));
+          render();
+          get(reload?'[data-reapply]':'[data-example-reset]').focus({preventScroll:true});
+          return;
+        }
+        article.querySelectorAll('[data-number]').forEach((node,i)=>{node.value=exercises[key][i][0];});
         compute();
         return;
       }
@@ -473,23 +546,58 @@
     dex: 'evolution branch shiny special friendship skills types ingredients', kitchen: 'stock meals meal-plan recipes recipe-xp ingredients pot preview',
     experience: 'experience batch-plan invest-plan ledger-plan boost-plan shards evolution nap', 'xp-plan-panel': 'experience sleep bedtime nap boost-plan shards'
   };
-  function example(tool) {
-    if (tool === 'rating') {
+  const focusTopics={
+    'recipe-level':'recipe-xp','meal-journal':'meal-plan','meal-stock-trial':'preview',
+    'xp-budget':'batch-plan','xi-load':'invest-plan','xp-q-mix':'boost-plan',
+    'tm-builder':'build-team','sb-goals':'style-plan','rt-odds':'subskills',
+    friendship:'biscuits',ledger:'ledger-plan'
+  };
+  function examples(tool){
+    const samples=new Map();
+    function add(topic,values,detail){
+      const key=byId.get(topic).exercise;
+      const result=calculate(key,values,detail?.other);
+      if(result!=null)samples.set(topic,{key,values:values.map(String),detail,result});
+    }
+    if(tool==='rating'){
       const state=w.AtlasGradeView?.current;
       const row=state?.ranks?.[state.r.metricKey];
-      if (row?.rank && row.samples && row.ties !== row.samples && !row.estimated) return ['ranking',row.rank,row.samples];
+      if(row?.rank && row.samples && row.ties!==row.samples && !row.estimated)add('ranking',[row.rank,row.samples]);
     }
-    if (tool === 'finder') {
+    if(tool==='finder'){
       const n=id=>Number(w.document.getElementById('finder-'+id).value.replace(/[,，\s]/g,''));
       const energy=n('strength'),score=n('score');
-      if(energy>0 && score>0 && calculate('power',[energy,score])!=null) return ['power',energy,score];
+      if(energy>0&&score>0)add('power',[energy,score]);
     }
+    if(tool==='encounter'){
+      const sample=w.AtlasEncounterExample?.();
+      if(sample)add('encounters',[sample.chance,3],sample);
+    }
+    if(tool==='kitchen'){
+      const {stock,recipe}=w.AtlasKitchenExample?.()||{};
+      if(stock)add('stock',[stock.amount,stock.count,stock.stock],stock);
+      if(recipe)add('recipe-xp',[recipe.remaining,recipe.strength],recipe);
+    }
+    return samples;
   }
   // Read the active result without touching the tool's inputs or the read list.
   function help(tool,notes) {
     const ids=(related[tool]||'start').split(' ').filter(id=>byId.has(id));
     const lang=w.AtlasLocale.lang,copy=edition(lang),text=key=>esc(w.AtlasLocale.t(key,'shell'));
-    const numbers=example(tool);
+    const samples=examples(tool);
+    const hash=/^#[\w/-]+$/.test(w.location.hash)?w.location.hash:'#'+tool;
+    const visible=Object.keys(focusTopics).find(id=>{
+      const panel=w.document.getElementById(id);
+      if(!panel?.open)return false;
+      const rect=panel.getBoundingClientRect();
+      return rect.width>0&&rect.top<w.innerHeight*.5&&rect.bottom>w.innerHeight*.4;
+    });
+    const panel=visible||hash.slice(1);
+    const topic=focusTopics[panel];
+    if(topic&&byId.has(topic)&&w.document.getElementById(panel)?.open!==false){
+      if(ids.includes(topic))ids.splice(ids.indexOf(topic),1);
+      ids.unshift(topic);
+    }
     let dialog=w.document.getElementById('lg-help');
     if(!dialog){
       dialog=w.document.createElement('dialog');
@@ -501,15 +609,17 @@
       });
       w.document.body.appendChild(dialog);
     }
-    function result(key){
-      if(numbers?.[0]!==key)return '';
-      const [,a,b]=numbers;
+    function result(topic){
+      const sample=samples.get(topic);
+      if(!sample)return '';
+      const {key,values,detail,result:value}=sample;
       const fmt=new Intl.NumberFormat(lang,{maximumFractionDigits:2});
-      const value=calculate(key,[a,b]);
-      const answer=key==='power'?fmt.format(value):copy.top.replace('{n}',value<0.01?'&lt;'+fmt.format(.01):fmt.format(value));
-      return '<div class="lg-live"><b>'+text(key==='power'?'当前输入':'当前同种组合名次')+'</b>'+
-        '<strong>'+fmt.format(a)+(key==='power'?' × ':' ÷ ')+fmt.format(b)+(key==='power'?' = ':' ≈ ')+answer+'</strong>'+
-        '<small>'+esc(copy.exercises[key].at(-1))+'</small></div>';
+      const title=key==='stock'?esc(detail.gap?copy.live.gap:copy.live.ready)+' · '+sampleLabel(sample,copy,fmt)
+        : detail?sampleLabel(sample,copy,fmt):text(key==='ranking'?'当前同种组合名次':'当前输入');
+      const math=formula(key,values,value,detail?.other,fmt,copy);
+      return '<div class="lg-live"><b>'+title+'</b><strong>'+esc(math)+'</strong>'+
+        '<small>'+esc(detail?.other?copy.live.shared:copy.exercises[key].at(-1))+'</small>'+
+        '<a href="#learn?topic='+topic+'" data-try="'+topic+'">'+icon('math')+esc(copy.live.use)+'</a></div>';
     }
     dialog.innerHTML='<div class="lg-help-wrap"><header><h2 id="lg-help-heading">'+text('看懂这页')+'</h2>'+
       '<button autofocus type="button" aria-label="'+text('返回工具')+'">×</button></header>'+
@@ -520,8 +630,11 @@
           result(key)+'<p>'+esc(body)+'</p><aside>'+esc(tip)+'</aside>'+
           '<a href="#learn?topic='+key+'">'+text('查看完整讲解')+icon('next')+'</a></div></details>';
       }).join('')+'</div><footer><a href="#learn">'+text('全部百科')+'</a><button type="button">'+text('返回工具')+'</button></footer></div>';
+    for(const a of dialog.querySelectorAll('a[href^="#learn"]')){
+      launches.set(a,{hash,tool,sample:samples.get(a.dataset.try)});
+    }
     dialog.showModal();
   }
-  w.AtlasLearn = { mount, help, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };
+  w.AtlasLearn = { mount, help, followLink, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };
   mount();
 })(window);

@@ -298,3 +298,39 @@ test('interactive examples use base scores, clamped ingredient deficits and unro
   assert.equal(api.calculate('ranking', [1, 0]), null);
   assert.equal(api.calculate('ranking', [NaN, 2]), null);
 });
+
+test('live meal examples reserve every other dish that uses the same ingredient',()=>{
+  const {stockExample}=require('../kitchen.js');
+  const mock={window:{}};
+  runInNewContext(read('kitchen-data.js'),mock);
+  const {recipes,foods}=mock.window.KitchenData;
+  const byId=new Map(recipes.map(r=>[r.id,r]));
+  const stock={5:3};
+  const plan=new Map([[1001,3],[2012,1]]);
+  const sample=stockExample(plan,byId,stock,foods);
+  assert.equal(sample.food,foods[5]);
+  assert.equal(sample.name,byId.get(1001).name);
+  assert.equal(sample.other,8);
+  assert.equal(sample.required,29);
+  assert.equal(sample.gap,26);
+  assert.equal(api.calculate('stock',[sample.amount,sample.count,sample.stock],sample.other),26);
+  assert.equal(api.calculate('stock',[7,2,3],sample.other),19);
+  assert.equal(api.calculate('stock',[7,3,100],sample.other),0);
+  assert.equal(api.calculate('stock',[7,3,3],-1),null);
+  assert.equal(api.calculate('stock',[7,3,3],Number.MAX_SAFE_INTEGER),null);
+  assert.equal(stockExample(new Map(),byId,stock,foods),null);
+  assert.equal(stockExample(plan,byId,{5:29},foods).gap,0);
+  assert.equal(stockExample(new Map([[1007,1]]),byId,{9:10},foods).food,foods[5]);
+  assert.deepEqual(stock,{5:3});
+  assert.deepEqual([...plan],[[1001,3],[2012,1]]);
+});
+
+test('live arithmetic is available in each language and follows the current form limits',()=>{
+  for(const [lang,copy] of Object.entries(editions)){
+    assert.deepEqual(Object.keys(copy.live),Object.keys(editions['zh-Hans'].live),lang);
+    assert.ok(Object.values(copy.live).every(s=>typeof s==='string'&&s.trim()));
+  }
+  assert.ok(Math.abs(api.calculate('chance',[35.35,3])-72.98)<.005);
+  assert.equal(api.calculate('stock',[7,22,0],1),null);
+  assert.equal(api.calculate('stock',[7,1,100000]),null);
+});

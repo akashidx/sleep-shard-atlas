@@ -86,7 +86,12 @@
     const start=rows[0],end=rows[rows.length-1];
     return {rows,start,end,gain:end.strength-start.strength};
   }
-  const api=Object.freeze({cap,milestones,nextCost,gaps,forecast,mount});
+  function nextExample(results,name){
+    const next=results?.rows?.[1];
+    if(!next||next.min!==next.max)return null;
+    return {remaining:next.min,strength:results.start.strength,name,level:results.start.level};
+  }
+  const api=Object.freeze({cap,milestones,nextCost,gaps,forecast,nextExample,mount});
   if(host)host.AtlasRecipeLevel=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 
@@ -101,7 +106,7 @@
       '<path d="M4 19h16M5 15v-3m5 3V9m5 6v-2m5 2V6M4 8l6-5 5 5 5-5m-4 0h4v4"/></svg>'+
       '<strong>食谱升级</strong><span>经验与烹饪次数</span></summary>'+
       '<div id="rl-content"><div class="rl-board">'+
-      '<section class="rl-form"><div class="rl-dish"><span id="rl-picture"></span><label><span>选择食谱</span><select id="rl-recipe"></select></label></div>'+
+      '<section class="rl-form"><div class="rl-dish"><span id="rl-picture"></span><label><span>选择食谱</span><span class="dish-picker"><span id="rl-choice" aria-hidden="true"></span><select id="rl-recipe"></select></span></label></div>'+
         '<div class="rl-pair"><label><span>当前食谱等级</span><input id="rl-level" type="number" inputmode="numeric" min="1" max="70" step="1"></label>'+
         '<label><span>目标食谱等级</span><input id="rl-target" type="number" inputmode="numeric" min="1" max="70" step="1" value="70"></label></div>'+
         '<div id="rl-stops" role="group" aria-label="快速选择目标"></div>'+
@@ -177,6 +182,7 @@
     }
     function pick(n=levelFor?.(+picker.value)||1){
       level.value=n;xp.value='';
+      get('choice').textContent=recipe().name;
       get('picture').replaceChildren(icon(+picker.value));
       if(!validate(target)||+target.value<=n)target.value=String(cap);
     }
@@ -284,7 +290,8 @@
       hint.textContent=!levelOK?'':closed?'已达当前食谱等级上限。':
         blank&&remaining?'进度留空按刚升到当前等级算。可填料理结算时显示的剩余经验。':
         remaining?'填写升到下一级还差的经验。':'仅填进入本级后累积的经验。';
-      scenario.textContent=+area.value===0&&+mult.value===1&&+filler.value===0&&critical.value==='1'?
+      scenario.textContent=invalid.some(box=>box.closest('details')===get('boosts'))?'请检查标红数值':
+        +area.value===0&&+mult.value===1&&+filler.value===0&&critical.value==='1'?
         '普通成功':'+'+fmt(+area.value)+'% · ×'+fmt(+mult.value)+' · +'+fmt(+filler.value)+' · ×'+critical.value;
       const bad=invalid[0];
       alert.replaceChildren();
@@ -293,7 +300,9 @@
         results=null;
         if(bad?.closest('details')===get('boosts'))get('boosts').open=true;
         const input=bad||xp;
-        alert.append(elem('span',bad===target&&goal<lv?'目标不能低于当前食谱等级。':'请检查标红数值'),
+        const label=input.closest('label').querySelector('span');
+        const message=input.validity.stepMismatch?'请填写整数。':bad===target&&goal<lv?'目标不能低于当前食谱等级。':'请检查标红数值';
+        alert.append(elem('b',host.AtlasLocale?.source?.(label)??label.textContent),' · ',elem('span',message),
           ' · '+fmt(+input.min)+' – '+fmt(+input.max));
         return;
       }
@@ -336,6 +345,9 @@
       source=null;back.hidden=true;panel.open=false;
       restore?.();
     };
-    return {choose};
+    function example(){
+      return panel.open&&results?nextExample(results,recipe().name):null;
+    }
+    return {choose,example};
   }
 })(typeof window==='object'?window:null);
