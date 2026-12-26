@@ -1,0 +1,1107 @@
+{
+  "眠岛手记": [
+    "Sleep Atlas",
+    "ねむり島手帖",
+    "수면섬 수첩"
+  ],
+  "睡眠收益": [
+    "Rewards",
+    "睡眠報酬",
+    "수면 보상"
+  ],
+  "收益": [
+    "Rewards",
+    "報酬",
+    "보상"
+  ],
+  "相遇概率": [
+    "Encounters",
+    "出会い",
+    "만남 확률"
+  ],
+  "相遇": [
+    "Find",
+    "出会い",
+    "만남"
+  ],
+  "评级与配队": [
+    "Teams",
+    "評価・編成",
+    "평가와 편성"
+  ],
+  "评级": [
+    "Rate",
+    "評価",
+    "평가"
+  ],
+  "宝可梦评级": [
+    "Pokémon ratings",
+    "ポケモン評価",
+    "포켓몬 평가"
+  ],
+  "个体评级": [
+    "Rate a helper",
+    "個体評価",
+    "개체 평가"
+  ],
+  "活动日历": [
+    "Calendar",
+    "カレンダー",
+    "달력"
+  ],
+  "日历": [
+    "Events",
+    "予定",
+    "달력"
+  ],
+  "道具礼包": [
+    "Shop",
+    "ショップ",
+    "상점"
+  ],
+  "道具与礼包": [
+    "Items & bundles",
+    "どうぐ・パック",
+    "도구와 팩"
+  ],
+  "礼包": [
+    "Shop",
+    "パック",
+    "상점"
+  ],
+  "宝可梦图鉴": [
+    "Pokédex",
+    "図鑑",
+    "도감"
+  ],
+  "图鉴": [
+    "Dex",
+    "図鑑",
+    "도감"
+  ],
+  "料理规划": [
+    "Meals",
+    "料理",
+    "요리"
+  ],
+  "料理": [
+    "Meals",
+    "料理",
+    "요리"
+  ],
+  "经验计算器": [
+    "EXP",
+    "育成",
+    "육성"
+  ],
+  "培养": [
+    "EXP",
+    "育成",
+    "육성"
+  ],
+  "新手百科": [
+    "Guide",
+    "入門ガイド",
+    "초보 가이드"
+  ],
+  "百科": [
+    "Guide",
+    "入門",
+    "가이드"
+  ],
+  "全部工具": [
+    "All tools",
+    "すべてのツール",
+    "모든 도구"
+  ],
+  "全部": [
+    "All",
+    "すべて",
+    "전체"
+  ],
+  "主要功能": [
+    "Tools",
+    "主な機能",
+    "주요 기능"
+  ],
+  "跳到页面导航": [
+    "Skip to navigation",
+    "ナビに移動",
+    "메뉴로 이동"
+  ],
+  "登录": [
+    "Sign in",
+    "ログイン",
+    "로그인"
+  ],
+  "账号": [
+    "Account",
+    "アカウント",
+    "계정"
+  ],
+  "我的盒子": [
+    "My box",
+    "ボックス",
+    "내 박스"
+  ],
+  "账号与盒子": [
+    "Account & box",
+    "アカウントとボックス",
+    "계정과 박스"
+  ],
+  "查看我的盒子": [
+    "Open my box",
+    "ボックスを開く",
+    "내 박스 열기"
+  ],
+  "使用 ChatGPT 登录": [
+    "Sign in with ChatGPT",
+    "ChatGPT でログイン",
+    "ChatGPT로 로그인"
+  ],
+  "合并本机伙伴（": [
+    "Merge local helpers (",
+    "端末の仲間を統合（",
+    "기기 도우미 합치기 ("
+  ],
+  "重新读取云端": [
+    "Reload cloud box",
+    "クラウドから再読込",
+    "클라우드 다시 불러오기"
+  ],
+  "导出当前盒子": [
+    "Export current box",
+    "今のボックスを書き出す",
+    "현재 박스 내보내기"
+  ],
+  "切换到本机盒子": [
+    "Use device box",
+    "端末のボックスに切替",
+    "기기 박스로 전환"
+  ],
+  "刷新登录状态": [
+    "Check sign-in status",
+    "ログイン状態を確認",
+    "로그인 상태 새로고침"
+  ],
+  "退出登录": [
+    "Sign out",
+    "ログアウト",
+    "로그아웃"
+  ],
+  "另一台设备已更新盒子。当前修改还在此页，可先导出备份，再读取云端版本。": [
+    "Another device saved changes. Export this page’s copy before reloading the cloud box.",
+    "他の端末で更新されました。このページの内容を保存してからクラウドを再読込してください。",
+    "다른 기기에서 변경됐습니다. 현재 박스를 내보낸 뒤 클라우드 박스를 다시 불러오세요."
+  ],
+  "连接中断，修改尚未同步。请保持页面打开并重试，或先导出备份。": [
+    "Connection lost. Keep this page open and retry, or export a backup.",
+    "接続が切れました。未同期の変更があります。ページを開いたまま再試行するか、バックアップを保存してください。",
+    "연결이 끊겼습니다. 페이지를 닫지 말고 다시 시도하거나 백업을 내보내세요."
+  ],
+  "暂时无法读取云端盒子。请重试，或切换到本机盒子。": [
+    "Cloud box unavailable. Retry or use your device box.",
+    "クラウドを読み込めません。再試行するか端末のボックスを使ってください。",
+    "클라우드 박스를 불러올 수 없습니다. 다시 시도하거나 기기 박스를 사용하세요."
+  ],
+  "登录已变化，请刷新页面后重新登录。": [
+    "Your session changed. Refresh the page and sign in again.",
+    "ログイン状態が変わりました。更新して再度ログインしてください。",
+    "로그인 상태가 변경됐습니다. 새로고침 후 다시 로그인하세요."
+  ],
+  "超出云端容量，请先导出备份，再减少伙伴数量。": [
+    "Cloud storage is full. Export a backup before removing helpers.",
+    "クラウドの容量を超えています。保存してから仲間を減らしてください。",
+    "클라우드 용량을 초과했습니다. 먼저 백업한 뒤 도우미 수를 줄이세요."
+  ],
+  "无法同步此版本的盒子。请先导出备份，刷新后核对。": [
+    "This version could not sync. Export a backup, refresh and check your box.",
+    "同期できません。バックアップ後にページを更新し、ボックスをご確認ください。",
+    "동기화할 수 없습니다. 백업하고 새로고침한 뒤 박스를 확인하세요."
+  ],
+  "云端盒子": [
+    "Cloud box",
+    "クラウドボックス",
+    "클라우드 박스"
+  ],
+  "本机盒子": [
+    "Device box",
+    "端末のボックス",
+    "기기 박스"
+  ],
+  "连接失败": [
+    "Connection failed",
+    "接続失敗",
+    "연결 실패"
+  ],
+  "已同步": [
+    "Synced",
+    "同期済み",
+    "동기화 완료"
+  ],
+  "新云端盒子": [
+    "New cloud box",
+    "新しいクラウドボックス",
+    "새 클라우드 박스"
+  ],
+  "仅保存在此浏览器": [
+    "Saved in this browser only",
+    "このブラウザだけに保存",
+    "이 브라우저에만 저장됨"
+  ],
+  "正在连接…": [
+    "Connecting…",
+    "接続中…",
+    "연결 중…"
+  ],
+  "正在同步…": [
+    "Syncing…",
+    "同期中…",
+    "동기화 중…"
+  ],
+  "正在读取…": [
+    "Loading…",
+    "読込中…",
+    "불러오는 중…"
+  ],
+  "正在检查登录状态…": [
+    "Checking sign-in…",
+    "ログイン確認中…",
+    "로그인 확인 중…"
+  ],
+  "当前使用账号专属盒子。保存、改名和移除会同步到云端。截图和本机队伍不会上传。": [
+    "Saves, renames and removals sync to your private box. Screenshots and local teams stay on this device.",
+    "このアカウントのボックスを使用中です。保存・名前変更・削除が同期されます。画像と端末のチームは送信しません。",
+    "계정 박스의 저장, 이름 변경, 삭제가 동기화됩니다. 스크린샷과 기기 팀은 업로드되지 않습니다."
+  ],
+  "登录后可在不同设备查看自己的伙伴。本机盒子独立保留，只有确认合并后才会上传。": [
+    "Sign in to see your helpers on other devices. Your local box stays separate until you confirm a merge.",
+    "ログインすると他の端末でも仲間を確認できます。端末のボックスは保持され、統合を承認した場合だけ送信されます。",
+    "로그인하면 다른 기기에서도 도우미를 볼 수 있습니다. 기기 박스는 따로 보관되며 병합에 동의해야 업로드됩니다."
+  ],
+  "登录会前往主站。本机数据仍留在这里，可先在我的盒子导出，再到主站导入。": [
+    "Sign-in opens the main site. Your box stays here. Export it from My box, then import it on the main site.",
+    "ログインは本サイトで行います。端末のデータはここに残ります。ボックスを書き出して本サイトで読み込んでください。",
+    "로그인 시 본 사이트로 이동합니다. 기기 박스는 이곳에 남습니다. 내 박스에서 내보낸 뒤 본 사이트에서 가져오세요."
+  ],
+  "查看详情": [
+    "Details",
+    "詳細",
+    "자세히"
+  ],
+  "登录同步": [
+    "Sign in to sync",
+    "ログインして同期",
+    "로그인 후 동기화"
+  ],
+  "管理": [
+    "Manage",
+    "管理",
+    "관리"
+  ],
+  "同步冲突": [
+    "Sync conflict",
+    "同期の競合",
+    "동기화 충돌"
+  ],
+  "登录已变化": [
+    "Session changed",
+    "再ログイン",
+    "계정 변경됨"
+  ],
+  "未同步": [
+    "Not synced",
+    "未同期",
+    "미동기화"
+  ],
+  "首次保存会把当前伙伴的昵称和配置上传到你的私人云端盒子，以后对云端盒子的更改将自动同步。确认启用？": [
+    "Upload helper names and settings to your private cloud box and sync future changes automatically?",
+    "仲間の名前と設定を専用のクラウドボックスに保存し、今後の変更を自動同期しますか？",
+    "도우미의 별명과 설정을 개인 클라우드 박스에 업로드하고 이후 변경을 자동 동기화할까요?"
+  ],
+  "重新读取会放弃本页未同步的修改，建议先导出备份。继续吗？": [
+    "Reloading discards unsynced changes. Export a backup first. Continue?",
+    "未同期の変更が失われます。先にバックアップをおすすめします。続けますか？",
+    "다시 불러오면 동기화되지 않은 변경이 사라집니다. 먼저 백업하세요. 계속할까요?"
+  ],
+  "将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。": [
+    "Merge local names and settings into this account? Both versions of edited helpers and the original local box will be kept. Future cloud edits will sync.",
+    "端末の名前と設定を統合しますか？異なる版の仲間は両方残し、端末の元データも保持します。今後のクラウドの変更は同期されます。",
+    "기기 박스의 별명과 설정을 이 계정에 합칠까요? 다른 버전과 기기 원본을 모두 보존합니다. 이후 클라우드 변경이 동기화됩니다."
+  ],
+  "本机伙伴都已在云端。": [
+    "All local helpers are already synced.",
+    "端末の仲間はすべて保存済みです。",
+    "모든 기기 도우미가 동기화되어 있습니다."
+  ],
+  "无法读取本机盒子，请先核对本机备份。": [
+    "Device box unavailable. Check your local backup.",
+    "端末のボックスを読めません。バックアップを確認してください。",
+    "기기 박스를 읽을 수 없습니다. 백업을 확인하세요."
+  ],
+  "查看": [
+    "View",
+    "見る",
+    "보기"
+  ],
+  "更新": [
+    "Updates",
+    "更新",
+    "업데이트"
+  ],
+  "更新公告": [
+    "What’s new",
+    "更新情報",
+    "업데이트 소식"
+  ],
+  "全站搜索": [
+    "Search",
+    "サイト内検索",
+    "전체 검색"
+  ],
+  "全站搜索（Ctrl + K）": [
+    "Search (Ctrl + K)",
+    "サイト内検索（Ctrl + K）",
+    "전체 검색 (Ctrl + K)"
+  ],
+  "数据说明": [
+    "Methods",
+    "データ解説",
+    "데이터 설명"
+  ],
+  "当前页面的数据说明": [
+    "How this tool works",
+    "このツールのデータ解説",
+    "현재 도구 설명"
+  ],
+  "切换语言": [
+    "Language",
+    "言語を切り替え",
+    "언어 전환"
+  ],
+  "关闭": [
+    "Close",
+    "閉じる",
+    "닫기"
+  ],
+  "取消": [
+    "Cancel",
+    "キャンセル",
+    "취소"
+  ],
+  "重试": [
+    "Retry",
+    "再試行",
+    "재시도"
+  ],
+  "请重试。": [
+    "Please retry.",
+    "再度お試しください。",
+    "다시 시도하세요."
+  ],
+  "资料下载失败": [
+    "Download failed",
+    "ダウンロード失敗",
+    "다운로드 실패"
+  ],
+  "资料初始化失败": [
+    "Could not start this tool",
+    "初期化に失敗しました",
+    "초기화 실패"
+  ],
+  "正在加载资料…": [
+    "Loading data…",
+    "データを読込中…",
+    "자료 불러오는 중…"
+  ],
+  "加载时间较长，可继续等候或重试。": [
+    "Taking longer than usual. Wait or retry.",
+    "時間がかかっています。お待ちいただくか再試行してください。",
+    "시간이 걸리고 있습니다. 기다리거나 다시 시도하세요."
+  ],
+  "正在加载": [
+    "Loading",
+    "読込中",
+    "불러오는 중"
+  ],
+  "加载时间较长，可切换其他工具。": [
+    "Still loading. You can open another tool.",
+    "読込中です。他のツールを開けます。",
+    "불러오는 동안 다른 도구를 열 수 있습니다."
+  ],
+  "暂时无法加载，请重试或切换工具。": [
+    "Unable to load. Retry or choose another tool.",
+    "読み込めません。再試行するか別のツールを選んでください。",
+    "불러올 수 없습니다. 다시 시도하거나 다른 도구를 선택하세요."
+  ],
+  "资料就绪后打开搜索…": [
+    "Preparing search…",
+    "検索を準備中…",
+    "검색 준비 중…"
+  ],
+  "样式加载失败，请重试。": [
+    "Styles could not load. Please retry.",
+    "スタイルを読めません。再試行してください。",
+    "스타일을 불러오지 못했습니다. 다시 시도하세요."
+  ],
+  "宝可梦出现率": [
+    "Spawn rates",
+    "出現確率",
+    "출현 확률"
+  ],
+  "睡眠研究地图奖励": [
+    "Research rewards by area",
+    "フィールド別の報酬",
+    "필드별 리서치 보상"
+  ],
+  "抽取睡姿": [
+    "Simulate sleep styles",
+    "寝顔シミュレーション",
+    "잠자는 모습 시뮬레이션"
+  ],
+  "计算说明": [
+    "How it works",
+    "計算方法",
+    "계산 방법"
+  ],
+  "查看更多": [
+    "Show more",
+    "さらに表示",
+    "더 보기"
+  ],
+  "全图鉴": [
+    "All species",
+    "全図鑑",
+    "전체 도감"
+  ],
+  "全能": [
+    "All-round",
+    "オール",
+    "올라운드"
+  ],
+  "存档迁移": [
+    "Move local data",
+    "データの移行",
+    "기기 데이터 이전"
+  ],
+  "换设备或切换主站、镜像时，可用一个文件迁移下列四类记录。计算设置和其他草稿仍留在原浏览器。": [
+    "Transfer these four types of records with one file. Calculator settings and other drafts stay in this browser.",
+    "4種類の記録を1ファイルで移行できます。計算設定やその他の下書きは元のブラウザに残ります。",
+    "네 가지 기록을 한 파일로 옮길 수 있습니다. 계산 설정과 다른 초안은 기존 브라우저에 남습니다."
+  ],
+  "本机已保存": [
+    "Saved on this device",
+    "この端末の保存内容",
+    "이 기기에 저장됨"
+  ],
+  "下载备份": [
+    "Download backup",
+    "バックアップを保存",
+    "백업 다운로드"
+  ],
+  "确认合并并刷新": [
+    "Merge & reload",
+    "統合して再読込",
+    "병합 후 새로고침"
+  ],
+  "选择备份文件": [
+    "Select backup",
+    "ファイルを選択",
+    "백업 선택"
+  ],
+  "备份本机队伍与收藏": [
+    "Back up local teams and favorites",
+    "端末のチームとお気に入りを保存",
+    "기기 팀 및 즐겨찾기 백업"
+  ],
+  "关闭加载提示": [
+    "Dismiss loading notice",
+    "読込通知を閉じる",
+    "로딩 안내 닫기"
+  ],
+  "关闭更新公告": [
+    "Close updates",
+    "更新情報を閉じる",
+    "업데이트 닫기"
+  ],
+  "前往工具": [
+    "Open tool",
+    "ツールを開く",
+    "도구로 이동"
+  ],
+  "关闭补货助手": [
+    "Close restock planner",
+    "補充アシストを閉じる",
+    "재료 보충 도우미 닫기"
+  ],
+  "伙伴来源": [
+    "Helper pool",
+    "候補の範囲",
+    "도우미 출처"
+  ],
+  "图鉴等级": [
+    "Helper level",
+    "図鑑のレベル",
+    "도감 레벨"
+  ],
+  "预计采集天数": [
+    "Days to gather",
+    "収集日数",
+    "예상 수집 일수"
+  ],
+  "预计补足比例": [
+    "Estimated coverage",
+    "予想充足率",
+    "예상 충족률"
+  ],
+  "优先采集的食材": [
+    "Priority ingredients",
+    "優先する食材",
+    "우선 수집할 식재료"
+  ],
+  "关闭存档迁移": [
+    "Close transfer",
+    "データ移行を閉じる",
+    "이전 닫기"
+  ],
+  "关闭搜索": [
+    "Close search",
+    "検索を閉じる",
+    "검색 닫기"
+  ],
+  "搜索宝可梦、道具、活动或工具": [
+    "Find Pokémon, items, events or tools",
+    "ポケモン・どうぐ・イベント・ツールを検索",
+    "포켓몬, 도구, 이벤트, 기능 검색"
+  ],
+  "搜索宝可梦、料理、道具、活动或工具": [
+    "Pokémon, recipes, items, events, tools…",
+    "ポケモン・料理・どうぐ・イベント・ツール",
+    "포켓몬, 요리, 도구, 이벤트, 기능 검색"
+  ],
+  "筛选搜索范围": [
+    "Search category",
+    "検索範囲",
+    "검색 범위"
+  ],
+  "强度排行": [
+    "Rankings",
+    "強さランキング",
+    "강함 순위"
+  ],
+  "队伍分析": [
+    "Team analysis",
+    "チーム分析",
+    "팀 분석"
+  ],
+  "培养预览": [
+    "Growth preview",
+    "育成プレビュー",
+    "육성 미리보기"
+  ],
+  "地图奖励": [
+    "Area rewards",
+    "フィールド報酬",
+    "필드 보상"
+  ],
+  "多目标选岛": [
+    "Find an area for several Pokémon",
+    "複数のポケモンから島を選ぶ",
+    "여러 포켓몬으로 섬 찾기"
+  ],
+  "补货助手": [
+    "Restock planner",
+    "食材補充",
+    "재료 보충"
+  ],
+  "单晚速查": [
+    "One night",
+    "一晩の目安",
+    "하룻밤 계산"
+  ],
+  "八岛对比": [
+    "Compare areas",
+    "フィールド比較",
+    "필드 비교"
+  ],
+  "一周规划": [
+    "Week planner",
+    "週間計画",
+    "주간 계획"
+  ],
+  "睡姿解锁": [
+    "Sleep styles",
+    "寝顔の解放",
+    "잠자는 모습 해금"
+  ],
+  "宝可梦强度排行": [
+    "Pokémon rankings",
+    "ポケモンの強さランキング",
+    "포켓몬 강함 순위"
+  ],
+  "树果图鉴": [
+    "Berry list",
+    "きのみ図鑑",
+    "나무열매 도감"
+  ],
+  "食材图鉴": [
+    "Ingredient list",
+    "食材図鑑",
+    "식재료 도감"
+  ],
+  "培养计划": [
+    "Growth plan",
+    "育成計画",
+    "육성 계획"
+  ],
+  "工具": [
+    "Tools",
+    "ツール",
+    "기능"
+  ],
+  "食材料理": [
+    "Food",
+    "食材・料理",
+    "요리"
+  ],
+  "活动商店": [
+    "Events",
+    "催し・店",
+    "이벤트"
+  ],
+  "没有匹配结果": [
+    "No matches",
+    "一致する結果はありません",
+    "일치하는 결과 없음"
+  ],
+  "试试图鉴编号、简称，或用空格分开关键词。": [
+    "Try a Pokédex number or name, or separate keywords with spaces.",
+    "図鑑番号や略称を使うか、キーワードをスペースで区切ってください。",
+    "도감 번호나 약칭을 쓰거나 검색어를 띄어쓰기로 구분해 보세요."
+  ],
+  "试试在全部分类中搜索。": [
+    "Try searching all categories.",
+    "すべての分類で検索してください。",
+    "전체에서 검색해 보세요."
+  ],
+  "清空搜索": [
+    "Clear search",
+    "検索をクリア",
+    "검색 지우기"
+  ],
+  "查看全部分类": [
+    "All categories",
+    "すべての分類",
+    "전체 분류"
+  ],
+  "常用工具": [
+    "Quick access",
+    "よく使うツール",
+    "자주 쓰는 기능"
+  ],
+  "条结果": [
+    "results",
+    "件",
+    "건"
+  ],
+  "查看更多（还有": [
+    "Show more (",
+    "さらに表示（残り",
+    "더 보기 (남은 수"
+  ],
+  "盒中伙伴": [
+    "Box helpers",
+    "ボックスの仲間",
+    "박스 도우미"
+  ],
+  "队伍": [
+    "Teams",
+    "チーム",
+    "팀"
+  ],
+  "已收集睡姿": [
+    "Recorded sleep styles",
+    "登録済みの寝顔",
+    "등록한 잠자는 모습"
+  ],
+  "相遇收藏": [
+    "Encounter favorites",
+    "出会いのお気に入り",
+    "만남 즐겨찾기"
+  ],
+  "格式无效": [
+    "Invalid format",
+    "形式が無効です",
+    "잘못된 형식"
+  ],
+  "暂不可读": [
+    "Unreadable",
+    "読込不可",
+    "읽기 불가"
+  ],
+  "暂不可读的分类不会导出或被更改。请检查存档或浏览器存储权限。": [
+    "Unreadable sections are skipped and left unchanged. Check the data and storage permissions.",
+    "読めない分類は出力も変更もしません。データとブラウザの保存権限を確認してください。",
+    "읽을 수 없는 분류는 내보내거나 변경하지 않습니다. 저장 데이터와 브라우저 권한을 확인하세요."
+  ],
+  "仅在本机处理。备份含伙伴昵称和队名，请自行保管。": [
+    "Processed on this device. Keep the file safe. It includes nicknames and team names.",
+    "端末内で処理します。ニックネームとチーム名を含むため大切に保管してください。",
+    "기기에서만 처리합니다. 별명과 팀 이름이 포함되므로 안전하게 보관하세요."
+  ],
+  "暂无可导出的记录。": [
+    "Nothing to export yet.",
+    "出力する記録がありません。",
+    "내보낼 기록이 없습니다."
+  ],
+  "已请求下载。未包含": [
+    "Download started. Excluded",
+    "ダウンロード開始。対象外",
+    "다운로드를 시작했습니다. 제외"
+  ],
+  "已请求下载，请核对文件后再更换设备。": [
+    "Download started. Check the file before switching devices.",
+    "ダウンロードを開始しました。機種変更前にファイルをご確認ください。",
+    "다운로드를 시작했습니다. 기기를 바꾸기 전에 파일을 확인하세요."
+  ],
+  "记录已在本机，无需重复导入。": [
+    "These records are already saved here.",
+    "すでに保存済みです。",
+    "이미 저장된 기록입니다."
+  ],
+  "将要新增": [
+    "New records",
+    "新しく追加",
+    "추가할 기록"
+  ],
+  "只新增记录，保留本机数据。确认后将重新载入页面，请先保存正在编辑的内容。": [
+    "Only new records will be added. Save your edits before confirming, as the page will reload.",
+    "新規記録だけを追加します。ページを再読込するため、先に編集中の内容を保存してください。",
+    "새 기록만 추가합니다. 확인 후 새로고침하므로 먼저 편집 내용을 저장하세요."
+  ],
+  "未导入。请检查本机存档，选择从这里导出的 JSON 备份（不超过 12 MB）。单独的盒子文件请在「我的盒子」中导入。": [
+    "Import failed. Choose a JSON backup from this tool (up to 12 MB). Import box-only files in My box.",
+    "このツールの JSON バックアップ（12 MB まで）を選んでください。ボックス単体はボックス画面で読み込んでください。",
+    "가져오지 못했습니다. 이 도구에서 받은 12 MB 이하의 JSON 파일을 선택하세요. 박스 파일은 내 박스에서 가져오세요."
+  ],
+  "预览后本机记录有变化，请重新选择文件核对。": [
+    "Local data changed. Select the file again to review.",
+    "端末の記録が変わりました。再度ファイルを選択してください。",
+    "기기 기록이 변경되었습니다. 파일을 다시 선택하세요."
+  ],
+  "写入失败，未更改记录。请检查存储权限与剩余空间。": [
+    "Save failed. Records are unchanged. Check permissions and free space.",
+    "保存できません。記録は変更されていません。権限と空き容量をご確認ください。",
+    "저장하지 못했습니다. 변경된 기록은 없습니다. 권한과 여유 공간을 확인하세요."
+  ],
+  "部分写入失败，请刷新后核对各分类。": [
+    "Some saves failed. Refresh and check each category.",
+    "一部保存できませんでした。更新して各分類をご確認ください。",
+    "일부 기록이 저장되지 않았습니다. 새로고침 후 각 분류를 확인하세요."
+  ],
+  "导入完成，正在重新载入。": [
+    "Imported. Reloading…",
+    "読込完了。再読込中…",
+    "가져오기 완료. 새로고침 중…"
+  ],
+  "置顶本页": [
+    "Pin tool",
+    "固定する",
+    "도구 고정"
+  ],
+  "取消置顶": [
+    "Unpin",
+    "固定を解除",
+    "고정 해제"
+  ],
+  "置顶工具": [
+    "Pinned tools",
+    "固定したツール",
+    "고정한 도구"
+  ],
+  "置顶仅在本次浏览时有效。": [
+    "Pins will last for this visit only.",
+    "固定は今回のみ有効です。",
+    "고정은 현재 세션에서만 유지됩니다."
+  ],
+  "从第一晚到第一支队伍": [
+    "From your first night to your first team",
+    "最初の夜からチーム作りまで",
+    "첫날 밤부터 첫 팀까지"
+  ],
+  "从睡眠研究开始，学会选岛、挑选伙伴和准备料理。试着算一次睡意之力，读完可直接打开对应工具。": [
+    "Learn to research sleep, pick an area, find helpers and cook. Practice calculating Drowsy Power, then open the matching tool.",
+    "睡眠リサーチから、島選び、仲間選び、料理までを解説。ねむけパワーを計算して、関連ツールを試せます。",
+    "수면 리서치, 섬과 도우미 선택, 요리를 배워 보세요. 졸음파워를 계산하고 관련 도구도 바로 열 수 있어요."
+  ],
+  "在不同设备上查看伙伴": [
+    "Take your box across devices",
+    "仲間を別の端末でも確認",
+    "다른 기기에서 도우미 확인"
+  ],
+  "在主站登录 ChatGPT 后即可使用云端盒子。原有本机伙伴由你决定是否合并，游客仍可直接使用本机盒子。": [
+    "Sign in with ChatGPT on the main site for a cloud box. Merge local helpers only if you choose. Guests can still use their device box.",
+    "本サイトで ChatGPT にログインするとクラウドボックスが使えます。端末の仲間の統合は任意です。ゲストも端末のボックスを利用できます。",
+    "본 사이트에서 ChatGPT로 로그인하면 클라우드 박스를 쓸 수 있습니다. 기기 도우미 병합은 선택 사항이며 비회원도 기기 박스를 쓸 수 있습니다."
+  ],
+  "切换语言，分享评价": [
+    "Share in your language",
+    "言語を選んで評価をシェア",
+    "내 언어로 평가 공유"
+  ],
+  "点顶部的地球图标切换语言。个体和队伍分享图跟随当前语言，评级参数保持不变。": [
+    "Use the globe to change languages. Individual and team images follow your language, keeping your rating settings intact.",
+    "地球のアイコンで言語を選べます。評価設定は変えず、個体とチームの共有画像にも反映します。",
+    "상단 지구본으로 언어를 바꾸세요. 평가 설정은 유지되고 개체와 팀 공유 이미지에도 반영됩니다."
+  ],
+  "把常用工具放在手边": [
+    "Keep your tools handy",
+    "よく使うツールを固定",
+    "자주 쓰는 도구 고정"
+  ],
+  "点放大镜搜索伙伴、活动和百科问题，也能把正在使用的工具置顶，方便下次打开。": [
+    "Use the magnifying glass to find helpers, events and guide topics. Pin the current tool for quick access next time.",
+    "虫眼鏡で仲間やイベント、ガイドの質問を検索。今のツールを固定すれば次回もすぐ開けます。",
+    "돋보기에서 도우미, 이벤트, 가이드를 검색하세요. 현재 도구를 고정하면 다음에 바로 열 수 있습니다."
+  ],
+  "评级采用本站规则，模拟结果基于公开资料和社区模型。实际游戏结果会有波动。": [
+    "Ratings use our own criteria. Simulations use public data and community models. Actual results vary.",
+    "評価は当サイト独自の基準です。公開資料とコミュニティのモデルによる推計は実際の結果と異なる場合があります。",
+    "평가는 이 사이트의 기준을 따릅니다. 공개 자료와 커뮤니티 모델로 계산한 예상치는 실제 결과와 다를 수 있습니다."
+  ],
+  "打开新手百科": [
+    "Browse the guide",
+    "入門ガイドを開く",
+    "초보 가이드 열기"
+  ],
+  "玩家工具": [
+    "Fan tools",
+    "プレイヤー向けツール",
+    "팬 도구"
+  ],
+  "资料与图标": [
+    "Data & artwork",
+    "資料と画像",
+    "자료와 이미지"
+  ],
+  "宝睡计算器": [
+    "PokéSleepCalc",
+    "PokéSleepCalc",
+    "PokéSleepCalc"
+  ],
+  "资料": [
+    "Data",
+    "データ",
+    "자료"
+  ],
+  "回到页首": [
+    "Back to top",
+    "上に戻る",
+    "맨 위로"
+  ],
+  "访问统计设置": [
+    "Analytics settings",
+    "アクセス統計の設定",
+    "방문 통계 설정"
+  ],
+  "匿名访问统计": [
+    "Anonymous analytics",
+    "匿名アクセス統計",
+    "익명 방문 통계"
+  ],
+  "本网站用每日更换的随机编号，统计访客数、浏览量和最近 5 分钟活跃人数。计数服务不保存 IP、浏览记录或宝可梦配置。主站和镜像分别统计，设置仅适用于当前站点和浏览器。": [
+    "A daily random ID counts visits, page views and visitors active in the past five minutes. The counter does not retain IP addresses, browsing history or Pokémon settings. The main site and mirror count separately. Your choice applies to this site and browser.",
+    "毎日変わるランダムな識別子で訪問者数、閲覧数、直近5分の利用者数を集計します。集計サービスはIP、閲覧履歴、ポケモン設定を保存しません。本サイトとミラーで集計は別です。この設定は現在のサイトとブラウザのみに適用されます。",
+    "매일 바뀌는 임의 ID로 방문자, 조회수, 최근 5분 활성 사용자 수를 집계합니다. 집계 서비스에는 IP, 방문 기록, 포켓몬 설정을 저장하지 않습니다. 본 사이트와 미러는 따로 집계하며 이 설정은 현재 사이트와 브라우저에만 적용됩니다."
+  ],
+  "参与匿名统计": [
+    "Allow anonymous analytics",
+    "匿名統計に参加",
+    "익명 통계 참여"
+  ],
+  "浏览器已请求停止跟踪，本页不参与统计。": [
+    "Your browser requests no tracking. Analytics are off.",
+    "ブラウザの設定により統計は無効です。",
+    "브라우저의 추적 거부 요청으로 통계가 꺼져 있습니다."
+  ],
+  "已开启": [
+    "On",
+    "オン",
+    "켜짐"
+  ],
+  "已关闭": [
+    "Off",
+    "オフ",
+    "꺼짐"
+  ],
+  "仅对当前页面有效": [
+    "for this page only",
+    "このページのみ",
+    "현재 페이지에만 적용"
+  ],
+  "重新打开页面后生效": [
+    "takes effect next time you open the page",
+    "次回から有効",
+    "다음 페이지 열기부터 적용"
+  ],
+  "你已登录。当前仅在本机保存，切回云端后可手动合并。": [
+    "You’re signed in. Changes stay on this device. Switch to the cloud to merge them.",
+    "ログイン中です。今はこの端末だけに保存されます。クラウドに戻ると手動で統合できます。",
+    "로그인한 상태예요. 지금은 이 기기에만 저장하며, 클라우드로 전환한 후 직접 합칠 수 있어요."
+  ],
+  "切换到云端盒子": [
+    "Switch to cloud box",
+    "クラウドボックスに切り替え",
+    "클라우드 박스로 전환"
+  ],
+  "全尺寸": [
+    "All sizes",
+    "全サイズ",
+    "모든 크기"
+  ],
+  "橘色": [
+    "Orange",
+    "オレンジ",
+    "오렌지"
+  ],
+  "紫色": [
+    "Purple",
+    "パープル",
+    "보라"
+  ],
+  "将新伙伴的昵称和配置上传至私人云端盒子？之后的修改会自动同步到其他设备。": [
+    "Upload the new helpers’ nicknames and builds to your private cloud box? Future changes will sync across devices.",
+    "新しい仲間のニックネームと設定を専用のクラウドボックスにアップロードしますか？以後の変更はほかの端末にも同期されます。",
+    "새 도우미의 닉네임과 설정을 개인 클라우드 박스에 올릴까요? 이후 변경 사항은 다른 기기에도 자동으로 동기화돼요."
+  ],
+  "已移除伙伴": [
+    "Helper removed",
+    "仲間を外しました",
+    "도우미를 제외했어요"
+  ],
+  "昵称、宝可梦或技能": [
+    "Nickname, Pokémon or skill",
+    "ニックネーム・ポケモン・スキル",
+    "닉네임, 포켓몬 또는 스킬"
+  ],
+  "按专长筛选": [
+    "Filter by specialty",
+    "得意なもので絞り込む",
+    "특기별로 보기"
+  ],
+  "所有专长": [
+    "All specialties",
+    "すべての得意",
+    "모든 특기"
+  ],
+  "只看异色": [
+    "Shiny only",
+    "色違いのみ",
+    "색이 다른 포켓몬만"
+  ],
+  "重置筛选": [
+    "Clear filters",
+    "絞り込みを解除",
+    "필터 초기화"
+  ],
+  "正在计算同种排名": [
+    "Calculating ranks within each species…",
+    "同種内の順位を計算中…",
+    "같은 종 내 순위 계산 중…"
+  ],
+  "计算进度": [
+    "Calculation progress",
+    "計算の進み具合",
+    "계산 진행률"
+  ],
+  "眠岛伙伴": [
+    "Sleep Atlas Box",
+    "ねむり島ボックス",
+    "수면섬 박스"
+  ],
+  "原始存档": [
+    "Original backup",
+    "元のバックアップ",
+    "원본 백업"
+  ],
+  "备餐原存档": [
+    "Meal plan backup",
+    "料理計画の元データ",
+    "식사 계획 원본"
+  ],
+  "原始记录": [
+    "Original records",
+    "元の記録",
+    "원본 기록"
+  ],
+  "培养计划原存档": [
+    "Training plan backup",
+    "育成計画の元データ",
+    "육성 계획 원본"
+  ],
+  "队伍原存档": [
+    "Original team data",
+    "元のチームデータ",
+    "팀 원본"
+  ],
+  "队伍备份": [
+    "Team backup",
+    "チームバックアップ",
+    "팀 백업"
+  ],
+  "收藏与队伍": [
+    "Collection and teams",
+    "コレクションとチーム",
+    "컬렉션 및 팀"
+  ],
+  "保留双方的修改": [
+    "Keep both versions",
+    "両方の変更を残す",
+    "두 버전 모두 유지"
+  ],
+  "读取失败，两个版本均未改动。请重试。": [
+    "Couldn’t read the box. Both versions are unchanged. Try again.",
+    "読み込みに失敗しました。どちらの内容も変わっていません。もう一度お試しください。",
+    "박스를 불러오지 못했어요. 두 버전 모두 그대로예요. 다시 시도해 주세요."
+  ],
+  "保留云端的全部伙伴，并加上本页新增或改动的伙伴。同一只的不同版本将分开保留。本页未同步的移除操作不会执行。确认合并？": [
+    "Keep all cloud helpers and add new or edited helpers from this tab? Different versions of the same helper will be kept separately. Removals pending in this tab will be ignored.",
+    "クラウドの仲間をすべて残し、このページで追加・変更した仲間を加えます。同じ仲間の異なる設定は別々に残し、未同期の削除は反映しません。統合しますか？",
+    "클라우드에 있는 모든 도우미를 유지하고 이 탭에서 추가하거나 수정한 도우미를 더할까요? 같은 도우미의 다른 버전은 따로 보관하며, 아직 동기화되지 않은 삭제 사항은 반영하지 않아요."
+  ],
+  "另一台设备已更新盒子。可以保留双方的修改，也可以先导出备份，再读取云端版本。": [
+    "Another device updated the box. Keep both versions or export a backup before reloading the cloud copy.",
+    "別の端末でボックスが更新されました。両方の変更を残すか、バックアップを保存してからクラウドを再読み込みしてください。",
+    "다른 기기에서 박스를 업데이트했어요. 두 버전을 모두 유지하거나 백업을 내보낸 뒤 클라우드에서 다시 불러오세요."
+  ],
+  "跳到主要内容": [
+    "Skip to content",
+    "本文へ移動",
+    "본문으로 이동"
+  ],
+  "1 条结果": [
+    "1 result",
+    "1 件",
+    "1건"
+  ],
+  "钻/件": [
+    "diamonds each",
+    "ダイヤ/個",
+    "다이아/개"
+  ],
+  "云端盒子仍有未同步的修改，请先解决同步问题，再导入本机备份。": [
+    "Your cloud box has unsynced changes. Resolve the sync issue before importing a local backup.",
+    "クラウドボックスに未同期の変更があります。同期の問題を解決してから端末のバックアップを読み込んでください。",
+    "클라우드 박스에 동기화되지 않은 변경 사항이 있어요. 동기화 문제를 해결한 후 기기 백업을 불러오세요."
+  ],
+  "登录已变化。为保护隐私，已关闭原账号的盒子。未同步的修改不会转到其他账号，请刷新页面重新登录。": [
+    "Your session changed. The previous box was closed for privacy. Unsynced changes won’t transfer to another account. Reload to sign in again.",
+    "ログイン状態が変わったため、以前のボックスを閉じました。未同期の変更は別のアカウントには引き継がれません。再読み込みしてログインしてください。",
+    "로그인 상태가 바뀌어 이전 계정의 박스를 닫았어요. 동기화되지 않은 변경 사항은 다른 계정으로 이전되지 않아요. 새로고침 후 다시 로그인해 주세요."
+  ],
+  "估价": [
+    "Estimated",
+    "推定",
+    "추정"
+  ]
+}

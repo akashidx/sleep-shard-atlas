@@ -84,7 +84,7 @@
 #shop .sh-items li{padding:5px 6px;border-radius:10px;background:#f4f7fc;color:#354d71;font-size:13px;line-height:1.4;font-weight:670}
 #shop .sh-items .sh-unit{flex:1}
 #shop .sh-unit b,#calendar .sh-unit b{white-space:nowrap;font-weight:820}
-#shop .sh-extra{font-size:12px;font-weight:700;color:#667997;display:flex;align-items:center;margin:11px 0 6px;gap:9px}
+#shop .sh-extra{font-size:12px;font-weight:700;color:#566986;display:flex;align-items:center;margin:11px 0 6px;gap:9px}
 #shop .sh-extra:after{content:"";height:1px;flex:1;background:#ebeff7}
 #shop .sh-extra+ul li{background:#f8f9fc;color:#546888}
 #shop .sh-cards:not(:has(details[open])){align-items:stretch}
@@ -193,4 +193,34 @@
  #shop .sh-item>.sh-icon{--icon-w:31px}
  #shop .sh-items ul{grid-template-columns:repeat(2,minmax(0,1fr))}
  #shop .sh-group .sh-item{font-size:14px;padding:10px 8px;gap:6px}
+}
+
+/* A page-only budget for a single copy of each offer. */
+#shop #sh-budget {
+ display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;
+ margin-top:12px;padding-top:11px;border-top:1px solid #e1e8f7;
+ font-weight:680;color:#304e80;font-size:14px;
+}
+#shop #sh-budget[hidden],#shop #sh-budget-note[hidden]{display:none}
+#shop #sh-budget label {display:inline-flex;align-items:center;gap:8px}
+#shop #sh-diamonds {
+ max-width:140px;width:100%;min-width:0;padding:7px 11px;min-height:42px;border:1px solid #cad8f4;
+ background:white;font-size:16px;font-weight:650;color:#1c3666;border-radius:11px;
+}
+#shop #sh-within {appearance:auto;accent-color:#3259c8}
+#shop #sh-diamonds[aria-invalid=true] {border-color:#ba3a4e}
+#shop #sh-budget-note {font-size:13px;font-weight:520;color:#495f85;line-height:1.6;flex-basis:100%}
+#shop #sh-diamonds[aria-invalid=true]~#sh-budget-note {color:#a82e42}
+#shop #sh-budget .sh-toggle:has(:disabled) {color:#657796;cursor:default}
+#shop .sh-balance {
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;
+ font-size:13px;font-weight:650;line-height:1.5;padding:7px 10px;margin-top:9px;
+ background:#e7f8f4;color:#066f59;border-radius:9px;
+}
+#shop .sh-balance.sh-short{color:#b03145;background:#fff0f2}
+#shop .sh-balance b {font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:560px){
+ #shop #sh-budget {display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 9px;font-size:13px}
+ #shop #sh-diamonds {max-width:none}
+ #shop #sh-budget :is(.sh-toggle,p){grid-column:1/-1}
 }

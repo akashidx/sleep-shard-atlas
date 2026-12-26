@@ -62,7 +62,7 @@
 #calendar .ca-date{display:flex;justify-content:space-between;align-items:center;padding:0 7px;height:39px;width:100%;border-radius:0}
 #calendar .ca-cell:nth-child(6),#calendar .ca-cell:nth-child(7){background-color:#f9fbff;color:#4264bf}
 #calendar .ca-cell:nth-child(7){border-right:none}
-#calendar .ca-cell.ca-dim{color:#98a6be;background:#fbfcfe}
+#calendar .ca-cell.ca-dim{color:#596b88;background:#fbfcfe}
 #calendar .ca-cell span{width:28px;height:28px;display:grid;place-items:center;border-radius:10px}
 #calendar .ca-cell.ca-today span{background:#365dd4;color:#fff}
 #calendar .ca-cell.ca-pick{background:#f1f5ff;box-shadow:inset 0 0 0 2px #6589f2}
@@ -361,3 +361,35 @@ body:has(#cal-dialog[open]){overflow:hidden}
 #calendar #cal-prediction[hidden]{display:none}
 #calendar #cal-prediction:before{content:"";width:18px;height:9px;flex:none;border:1px dashed #8768cd;border-radius:3px;background:#f3f0ff}
 @media(max-width:650px){#calendar #cal-prediction{font-size:13px;padding:0 10px 10px}}
+
+/* Keep personal schedules separate from the published monthly source. */
+#calendar #cal-shortcuts{--tint:#f0f5ff;--symbol:#3054bd;flex-wrap:wrap}
+#calendar #cal-shortcuts[hidden],#calendar #cal-agenda-tip[hidden]{display:none}
+#calendar #cal-watch-count{font-size:12px;min-width:21px;border-radius:8px;background:#dfe9ff;color:#2950ae;padding:1px 5px;text-align:center}
+#calendar #cal-shortcuts button[aria-pressed=true] small{background:white}
+#calendar #cal-agenda-tip{padding:12px 18px;font-size:13px;line-height:1.6;color:#506587;border-bottom:1px solid var(--cal-line)}
+#calendar .ca-tracked .ca-desc small {display:block;font-size:12px;color:#4d6488;overflow-wrap:anywhere}
+#calendar .ca-tracked .ca-desc i{display:inline-block;background:var(--back);margin:0;padding:2px 7px;border-radius:7px;color:var(--inkbar)}
+#calendar #cal-list .ca-empty{grid-column:1/-1}
+#calendar .ca-watch{
+ display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:7px 12px;
+ color:#2b4eb7;background:#fff;border:1px solid #cbd9fc;border-radius:12px;font-size:14px;font-weight:750;
+ touch-action:manipulation;
+}
+#calendar .ca-watch svg{width:17px;height:17px}
+#calendar .ca-watch[aria-pressed=true]{background:#e7f8f2;color:#006f5c;border-color:#b6e8d8}
+#calendar .ca-watch[aria-pressed=true] svg{fill:currentColor}
+#calendar .ca-watch-note{flex-basis:100%;font-size:13px;color:#475d82;order:1}
+#calendar .ca-watch-note:empty{display:none}
+#calendar :is(.ca-watch,#cal-shortcuts button):focus-visible{outline:3px solid #4266d8;outline-offset:2px}
+@media(max-width:650px){
+ #calendar #cal-shortcuts{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;order:2}
+ #calendar #cal-shortcuts button{white-space:normal}
+ #calendar #cal-agenda-tip{padding:10px 12px}
+}
+@media(max-width:490px){
+ html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-bonus-filters{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+ html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-bonus-filters button{white-space:normal}
+ html:is([lang=en],[lang=ja],[lang=ko]) #calendar .ap-controls #cal-regular{width:100%;justify-content:center;order:3}
+}

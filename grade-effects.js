@@ -304,18 +304,56 @@ function supported(){
  return window.AtlasGradeGlyphs && typeof DOMMatrix==='function' &&
   typeof Path2D==='function' && typeof Path2D.prototype.addPath==='function';
 }
+// The custom Chinese outlines cover only the original glyphs. Build the
+// localized lettering from measured glyphs, keeping the light on the strokes.
+const translation=label=>window.AtlasShareLocale?.t(label)||label;
+function typeset(g,word,i,x,y,w,h,phase=-1,small=false){
+ const rogue=i>=4&&i<=6,champion=i===7;
+ const p=champion?{ink:'#201049',dark:'#7b351f',mid:'#ffa831',light:'#fff8bd',pale:'#fff',hot:'#ffdd85'}:
+    rogue?{ink:'#160b17',dark:'#64081c',mid:i===4?'#ce152a':'#e13621',light:i===4?'#ffad7b':'#ffda65',pale:'#fff7c8',hot:i===6?'#ffe182':'#ff856c'}:palettes[i];
+ g.save();
+ g.textBaseline='alphabetic';g.textAlign='left';g.lineJoin='round';
+ const latin=/^[A-Za-z]/.test(word);
+ g.font=(latin?'italic 950 ':'900 ')+'120px '+(latin?'"Arial Black","Segoe UI","Arial",':'')+window.AtlasShareLocale.font;
+ const m=g.measureText(word);
+ const asc=m.actualBoundingBoxAscent||94,desc=m.actualBoundingBoxDescent||14;
+ const left=m.actualBoundingBoxLeft||0,length=(m.actualBoundingBoxRight||m.width)+left;
+ const max=Math.min(h/(asc+desc),w/(length+25)*(latin?1.22:1.08));
+ const sx=Math.min(max,w/(length+25)),sy=max;
+ g.translate(x+sx*12,y-(asc+desc)*sy/2);g.scale(sx,sy);
+ const grad=g.createLinearGradient(0,0,0,asc+desc);
+ const tones=rogue?[p.pale,p.light,p.mid,'#8b0617','#20121b',p.mid,p.light]:
+    [p.pale,p.light,champion?'#fff':p.hot,p.mid,champion?'#ed8523':p.dark,p.hot,p.pale];
+ [0,.21,.449,.46,.62,.89,1].forEach((pos,n)=>grad.addColorStop(pos,tones[n]));
+ const edge=(width,colour,dy=0)=>{
+   g.lineWidth=width;g.strokeStyle=colour;g.strokeText(word,left,asc+dy);
+ };
+ edge(16,p.ink,4);edge(12,p.dark,3);edge(9,p.hot);edge(6,p.ink);
+ g.fillStyle=grad;g.fillText(word,left,asc);
+ if(champion||i===6||phase>=0){
+   const at=(phase<0 ? .32 : phase*1.4-.2)*length;
+   const shine=g.createLinearGradient(at-46,0,at+34,28);
+   [[0,'#ffffff00'],[.45,'#fff1a7a0'],[.52,'#fff'],[.69,'#fff0d055'],[1,'#ffffff00']].forEach(([k,v])=>shine.addColorStop(k,v));
+   g.fillStyle=shine;g.fillText(word,left,asc);
+ }
+ if(!small){
+   g.lineWidth=1.4;g.strokeStyle='#fff6d28c';g.strokeText(word,left,asc);
+ }
+ g.restore();
+}
 // Draw into a separate transparent surface, so an older browser can safely
 // fall back to the ordinary label without disturbing the rest of the report.
 function share(g,label,available){
- const i=labels.indexOf(label);
- if(i<0||!supported())return false;
+ const i=labels.indexOf(label),word=translation(label),localized=label!==word;
+ if(i<0||(!localized&&!supported()))return false;
  try{
   const canvas=document.createElement('canvas');
   const scale=g.getTransform().a;
   canvas.width=600*scale;canvas.height=158*scale;
   const ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);
-  paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:i===7?109:i>=4?103:85);
+  if(localized)typeset(ctx,word,i,8,79,available-4,i===7?94:77);
+  else paint(ctx,label,i,13,i===3?87:79,available-4,i===3?73:i===7?109:i>=4?103:85);
   g.drawImage(canvas,55,210,600,158);
   return true;
  }catch{return false}
@@ -323,24 +361,32 @@ function share(g,label,available){
 let lastGrade='';
 function decorate(host,label){
  const i=labels.indexOf(label),node=host.firstChild;
+ const word=translation(label),localized=label!==word;
  const changed=lastGrade!==label;
  lastGrade=label;
- if(i<0||!supported()||node?.nodeType!==3||!node.data.startsWith(label))return;
+ if(i<0||(!localized&&!supported())||node?.nodeType!==3||!node.data.startsWith(label))return;
  try{
   const wrap=document.createElement('span'),text=document.createElement('span');
   const canvas=document.createElement('canvas');
   wrap.className='rt-lettering';
-  text.textContent=label;
+  text.textContent=word;
+  if(window.AtlasShareLocale){
+    wrap.setAttribute('data-no-translate','');
+    wrap.setAttribute('data-grade',label);
+    wrap.setAttribute('lang',window.AtlasShareLocale.lang);
+  }
   canvas.setAttribute('aria-hidden','true');
   // Reserve just the stroke width and the overhang for the ingredient script.
-  const width=i>=4?metrics(label.length,i,true).span*.185:17*(label.length+(i>=2?1.80:1.10)),height=31;
+  const width=localized?Math.min(158,18+word.length*(/^[A-Za-z]/.test(word)?10:17)):
+    i>=4?metrics(label.length,i,true).span*.185:17*(label.length+(i>=2?1.80:1.10)),height=31;
   canvas.width=Math.ceil(width*3);canvas.height=height*3;
   wrap.style.width=(width/17)+'em';
   const ctx=canvas.getContext('2d');
   ctx.scale(3,3);
   const draw=(phase=-1)=>{
    ctx.clearRect(0,0,width+1,height);
-   paint(ctx,label,i,0,height/2,width,19,phase,true);
+   if(localized)typeset(ctx,word,i,0,height/2,width,18,phase,true);
+   else paint(ctx,label,i,0,height/2,width,19,phase,true);
   };
   draw();
   wrap.append(text,canvas);
@@ -357,5 +403,18 @@ function decorate(host,label){
   }
  }catch{/* Keep the text and the jump control usable without canvas. */}
 }
+if(typeof document!=='undefined')document.addEventListener?.('atlas:translated',()=>{
+ const locale=window.AtlasShareLocale;
+ if(!locale)return;
+ for(const wrap of document.querySelectorAll('.rt-lettering[data-grade]')){
+   if(wrap.lang===locale.lang)continue;
+   const host=wrap.parentNode,label=wrap.getAttribute('data-grade');
+   if(!host||host.firstChild!==wrap)continue;
+   const source=document.createTextNode(label);
+   wrap.replaceWith(source);
+   decorate(host,label);
+   if(source.isConnected)source.data=translation(label);
+ }
+});
 window.AtlasGradeEffects={decorate,share};
 })();

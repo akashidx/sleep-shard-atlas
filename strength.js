@@ -176,7 +176,7 @@ function boot(){
    const context=engine.maps?.[cfg.map]?.name||(cfg.favorite?'喜好树果':'普通树果');
    const subtitle=boxMode?'我的盒子 · 各自等级和环境':('Lv.'+level+(level>70?'（推算）':'')+' · '+condition+(cfg.map||cfg.favorite?' · '+context:'')+(cfg.bonus?' · 场地 +'+Number(cfg.bonus)+'%':''));
    const explanation=({skillRate:'每次有效帮忙的技能发动概率，未计保底。',effectiveSkillRate:'考虑保底机制后的长期平均发动率。',skillEnergy:'辅助效果未直接折算为能量。',skills:'已考虑收取间隔、蓄积上限与满包。',foodRate:'每次有效帮忙获得食材的概率。'})[measure];
-   const filters=['role','stage','map','target'].filter(k=>by(k).selectedIndex>0).map(k=>by(k).selectedOptions[0].text);
+   const filters=['role','stage','map','target'].filter(k=>by(k).selectedIndex>0).map(k=>window.AtlasLocale?.source?.(by(k).selectedOptions[0])??by(k).selectedOptions[0].text);
    by('filter').textContent=filters.length?'筛选 '+filters.length:'筛选';
    by('context').textContent=[durationName(),subtitle,...filters].join(' · ')+(noProc(measure)?'。帮手哨不触发技能，全员并列。':duration()===3?'。帮手哨不触发技能。':explanation?'。'+explanation:'');
    by('status').textContent='';
@@ -210,7 +210,7 @@ function boot(){
  function search(){
    page=0;
    const q=by('query').value.toLowerCase().trim().replace(/^#0*/,'');
-   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,...(p.aliases||[]),p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
+   shown=q?data.filter(({p,out,saved})=>[p.id,p.name,p.english,p.traditional,window.AtlasLocale?.t(p.name),...(p.aliases||[]),p.number,p.number===390?'小火猴':p.number===778?'谜拟丘 迷拟q 迷拟丘':'',p.skill,out.skillName,p.fruit,saved?.name].join(' ').toLowerCase().includes(q)):data;
    by('count').textContent=axisTitle()+'　'+(q?shown.length+' / ':'')+data.length+' 只';
    by('empty').hidden=!!shown.length;
    by('empty').textContent=boxMode&&!window.getAtlasHelpers?.()?.length?'盒子里还没有宝可梦。先在评级区保存个体，再来比较。':'没有符合条件的宝可梦，请调整筛选条件。';
@@ -310,6 +310,7 @@ function boot(){
      return;
    }
    if(b.dataset.action==='team'){
+     if(window.AtlasBoot&&!AtlasBoot.has('squads')){AtlasBoot.run('squads',()=>b.click());return}
      const ok=window.addTeamMember?.(r.p.id,r.saved?.config||r.c,r.saved?.uid);
      by('status').textContent=ok?'已将'+(r.saved?.name||r.p.name)+'加入队伍。':'';
      if(ok){b.textContent='已入队';setTimeout(()=>{b.textContent='入队'},1800);}

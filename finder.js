@@ -6,7 +6,8 @@
   const text = (id,t) => { get(id).textContent=t; };
   const sets = {balanced:{shards:DATA,research:RESEARCH,combined:COMBINED},dozing:DOZING,snoozing:SNOOZING,slumbering:SLUMBERING};
   const thresholds = {"1": [[0, 3], [965232, 4], [2073695, 5], [4626380, 6], [8331417, 7], [19563553, 8]], "2": [[0, 3], [1574330, 4], [3511234, 5], [7162381, 6], [13488264, 7], [30491710, 8]], "3": [[0, 3], [1829448, 4], [4626380, 5], [9935824, 6], [19563553, 7], [43706487, 8]], "4": [[0, 3], [2821380, 4], [7162381, 5], [15469184, 6], [28772756, 7], [65693395, 8]], "5": [[0, 3], [3153520, 4], [7730435, 5], [16659808, 6], [30491710, 7], [68664245, 8]], "6": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "7": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "10001": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "10002": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]]};
-  const names = [...f('island').options].map(o=>o.textContent);
+  const source=o=>window.AtlasLocale?.source?.(o)??o.textContent;
+  const names = [...f('island').options].map(source);
   const keys = ['shards','research','combined'];
   const controls = ['island','strength','score','type','incense','event'].map(f);
   const storeKey = 'atlas-night-v1';
@@ -90,7 +91,7 @@
     const {island,power,type}=model;
     const list=get('night-friends');
     list.replaceChildren();
-    const sleep=f('type').selectedOptions[0].text;
+    const sleep=source(f('type').selectedOptions[0]);
     if(type==='balanced'){
       text('night-friends-note','请选择具体的睡眠类型，查看本岛相遇概率。没有特征时暂无对应的概率表。');
       return;
@@ -144,6 +145,42 @@
     }
     text('night-friends-note',candidates.length?'按最近采样点排序，≈ 为模拟估算。':'当前条件下暂无可展示的非零相遇数据。');
   }
+  function visitorBands(map,score,strength){
+    const power=score*strength;
+    return thresholds[map].map(([required,visitors],i,all)=>{
+      const minimum=Math.ceil(required/score);
+      return {visitors,required,minimum,gap:Math.max(0,minimum-strength),
+        current:power>=required && (!all[i+1]||power<all[i+1][0])};
+    });
+  }
+  function showBands(){
+    const {map,score,energy}=model;
+    const rows=visitorBands(map,score,energy);
+    const current=rows.findIndex(r=>r.current),next=rows[current+1];
+    f('steps').hidden=false;
+    f('visitors').textContent=rows[current].visitors+' / '+rows.at(-1).visitors;
+    const goal=f('goal');
+    goal.replaceChildren(next?'下一档还需能量':'已达本岛基础只数上限');
+    if(next){
+      const difference=document.createElement('b');
+      difference.textContent=' +'+fmt(next.gap);
+      goal.append(difference);
+    }
+    f('bands').replaceChildren(...rows.map(row=>{
+      const tr=document.createElement('tr');
+      if(row.current)tr.setAttribute('aria-current','true');
+      for(const [i,v] of [row.visitors,row.required,row.minimum].entries()){
+        const cell=document.createElement(i?'td':'th');
+        if(!i)cell.scope='row';
+        cell.textContent=fmt(v);
+        if(!i&&row.current){
+          const tag=document.createElement('small');tag.textContent='当前';cell.append(tag);
+        }
+        tr.append(cell);
+      }
+      return tr;
+    }));
+  }
   function split() {
     if(!model)return;
     const {island,energy,score,map}=model;
@@ -180,7 +217,7 @@
     const valid=validScore && Number.isSafeInteger(power);
     text('finder-power',valid?fmt(power):'—');
     text('finder-equiv',valid?fmt(power/100):'—');
-    const mod=[bonus.incense==='none'?'':f('incense').selectedOptions[0].text,bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
+    const mod=[bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
     text('night-modifiers',mod);
     try {
       if(!Number.isFinite(energy))throw Error('请输入非负整数能量。');
@@ -191,13 +228,14 @@
       f('badge').textContent=result.interpolated?'插值估算':'原始采样点';
       f('detail').textContent='';
       sections.forEach(s=>s.hidden=false);
+      showBands();
       renderRanks();
       progress();
       friends();
       split();
       persist();
     } catch(e) {
-      model=null;
+      model=null;f('steps').hidden=true;
       f('detail').textContent=e.message;
       f('badge').textContent='';
       keys.forEach(k=>f(k).textContent='—');

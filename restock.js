@@ -20,6 +20,20 @@
     }
     return {remaining,supplied,total,missing};
   }
+  // Use the slowest ingredient, not a total that could mask an unmet ingredient.
+  function coverageTime(gaps,picks) {
+    const daily=project(gaps,picks,1).supplied;
+    let longest=0, bottleneck=null;
+    const uncovered=[];
+    for (const [id,n] of Object.entries(gaps)) {
+      if (!(n>0)) continue;
+      if (!(daily[id]>0)) { uncovered.push(id);continue; }
+      const duration=n/daily[id];
+      if (duration>longest) {longest=duration;bottleneck=id;}
+    }
+    return uncovered.length ? {days:null,bottleneck:null,uncovered} :
+      {days:Math.ceil(longest),bottleneck,uncovered};
+  }
   // Each addition is scored against only the still-missing quantities. Compare all
   // legal ingredient slots, then collapse to one alternative per helper.
   function choices(pool, remaining, used, days, focus='') {
@@ -75,6 +89,7 @@
     return pool;
   }
   function open(title, gaps) {
+    if(!window.getAtlasHelpers&&window.AtlasBoot)return AtlasBoot.run('tools',()=>open(title,gaps));
     const dialog=document.getElementById('supply-dialog');
     if(!Object.keys(gaps).length||dialog.open)return;
     const foods=window.KitchenData.foods, art=window.AtlasArt;
@@ -88,6 +103,20 @@
       return el;
     };
     const decimal=n=>n>0&&n<.05?'<0.1':n.toLocaleString('zh-CN',{maximumFractionDigits:1});
+    const timing=$('timing') || node('div','su-timing');
+    timing.id='supply-timing';
+    $('gaps').after(timing);
+    function helperName(h,control,index) {
+      const name=node('strong','',h.species);
+      if (h.name!==h.species) {
+        const nickname=node('span','',h.name);
+        nickname.setAttribute('translate','no');
+        nickname.id='supply-nickname-'+index;
+        control.setAttribute('aria-describedby',nickname.id);
+        name.append(' · ',nickname);
+      }
+      return name;
+    }
     function pic(key,src,alt) {
       const img=node('img',key);img.alt=alt;img.src=src;img.decoding='async';return img;
     }
@@ -112,7 +141,7 @@
     function update(moveFocus=false) {
       const {remaining,supplied,missing,total}=project(gaps,picks,days);
       const used=new Set(picks.map(h=>h.key));
-      $('summary').textContent=days+' 天后预计'+(missing>0?'还缺 '+decimal(missing)+' 个':'可补齐');
+      $('summary').textContent=days+' 天 · '+(missing>0?'预计还缺 '+decimal(missing)+' 个':'预计可补齐');
       $('bar').max=total;$('bar').value=total-missing;
       $('amount').textContent='原缺 '+decimal(total)+' 个';
       const list=$('gaps');
@@ -125,18 +154,27 @@
         row.append(food,node('span','',decimal(n)),node('span','',decimal(supplied[key])),lack);
         list.append(row);
       }
+      timing.hidden=!picks.length;
+      if (picks.length) {
+        const eta=coverageTime(gaps,picks);
+        if (eta.uncovered.length) {
+          timing.replaceChildren(node('strong','','目前没人采集'),node('span','',eta.uncovered.map(k=>foods[k]).join('、')));
+        } else {
+          timing.replaceChildren(node('strong','','按日均量预计补齐'),node('b','',decimal(eta.days)+' 天'),
+            node('span','','最晚备齐'),node('span','',foods[eta.bottleneck]));
+        }
+      }
       $('size').textContent=picks.length+' / 5';
       $('clear').disabled=!picks.length;
       const sel=$('chosen');sel.replaceChildren();
       for(const h of picks) {
-        const name=h.name===h.species?h.name:h.species+' · '+h.name;
         const row=node('div','su-picked');
         const remove=btn('su-remove','−',()=>{
           picks=picks.filter(m=>m.key!==h.key);focus='';count=6;update(true);
-        },'移除'+name+'，Lv.'+h.level+'，食材 '+h.pattern);
-        remove.title='移除'+name+' · Lv.'+h.level+' '+h.pattern;
+        },'移除'+h.species+'，Lv.'+h.level+'，食材 '+h.pattern);
+        remove.title='移除'+h.species+' · Lv.'+h.level+' '+h.pattern;
         const info=node('div','su-body');
-        info.append(node('strong','',name),node('small','','Lv.'+h.level+' '+h.pattern));
+        info.append(helperName(h,remove,'chosen-'+sel.childElementCount),node('small','','Lv.'+h.level+' '+h.pattern));
         const qty=node('div','su-qty');
         for(const [key,n] of Object.entries(h.qty))if(gaps[key]&&n>0) {
           const v=node('span','',decimal(n));
@@ -148,13 +186,14 @@
         sel.append(row);
       }
       $('nothing').hidden=!!picks.length;
-      if(picks.length===5||!missing)focus='';
+      if(picks.length===5||!missing||!remaining[focus])focus='';
       const results=choices(pool,remaining,used,days,focus);
       const area=$('candidates');
       $('target').value=focus;
+      for (const option of $('target').options) if (option.value) option.disabled=!remaining[option.value];
       $('target').disabled=picks.length===5||!missing;
       const full=picks.length>=5;
-      const note=full&&missing?'选择已满。点击上方头像移除一只，再试其他组合。':
+      const note=full&&missing?'已选满五只。点减号移除一只，再试其他组合。':
         !missing?'已覆盖本次食材缺口。试排不会更改队伍或背包。':
         results.length?'':$('source').value==='box'?'盒中暂无可补该缺口的伙伴，可以切换到图鉴。':'没有其他可补该缺口的伙伴，试试调整等级或天数。';
       $('status').textContent=note;
@@ -164,9 +203,9 @@
         const chosen=btn('su-candidate','',()=>{
           if(picks.length>=5||picks.some(v=>v.key===h.key))return;
           picks.push(h);focus='';count=6;update(true);
-        },'选择'+h.name+'，Lv.'+h.level+'，食材 '+h.pattern+'，预计补足 '+decimal(h.fill)+' 个');
+        },'选择'+h.species+'，Lv.'+h.level+'，食材 '+h.pattern+'，预计补足 '+decimal(h.fill)+' 个');
         const body=node('span','su-body');
-        body.append(node('strong','',h.name),node('small','',(h.species!==h.name?h.species+' · ':'')+'Lv.'+h.level+' '+h.pattern));
+        body.append(helperName(h,chosen,'candidate-'+area.childElementCount),node('small','','Lv.'+h.level+' '+h.pattern));
         const qty=node('span','su-qty');
         for(const [key,n] of Object.entries(h.qty)) {
           if(!(n>0))continue;
@@ -205,5 +244,5 @@
     dialog.showModal();
     dialog.scrollTop=0;
   }
-  window.AtlasRestock={shortage,project,choices,suggest,population,open};
+  window.AtlasRestock={shortage,project,coverageTime,choices,suggest,population,open};
 })();

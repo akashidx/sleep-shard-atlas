@@ -9,10 +9,42 @@
    if(!mons.has(String(id)))return;
    window.openRating(String(id),config,uid);
    nav[0].click();
+   // A WebKit modal can keep its focus trap until the next layout.
+   requestAnimationFrame(()=>{
+     if(!$('rating').hidden&&!document.querySelector('dialog[open]'))
+       $('rating').querySelector('.rt-form')?.focus({preventScroll:true});
+   });
  };
  const key='sleep-atlas.helpers.v1', picked=new Set(), cache=new Map();
  let items=[], limit=24, align=true;
  const unique=()=>window.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+ // A helper edited independently on both devices gets a separate stable id.
+ function alternate(uid,signature){
+   let h=2166136261;
+   for(let i=0;i<signature.length;i++)h=Math.imul(h^signature.charCodeAt(i),16777619);
+   return uid.slice(0,52)+'-'+(h>>>0).toString(36);
+ }
+ window.AtlasAlternateHelperId=alternate;
+ function additions(previous,updates){
+   const known=new Map(previous.map(row=>[row.uid,row])),add=[];
+   const signature=row=>JSON.stringify([row.id,row.name,row.config]);
+   for(const row of updates){
+     let uid=row.uid;
+     const existing=known.get(uid);
+     if(existing){
+       const incoming=signature(row);
+       if(signature(existing)===incoming)continue;
+       uid=alternate(uid,incoming);
+       if(known.has(uid)){
+         if(signature(known.get(uid))===incoming)continue;
+         throw Error('conflict');
+       }
+     }
+     const saved=uid===row.uid?row:{...row,uid};
+     add.push(saved);known.set(uid,saved);
+   }
+   return add;
+ }
  const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigits:d}):'—';
  function make(tag,txt,cls){
    const n=document.createElement(tag);
@@ -54,7 +86,7 @@
  }
  el('original').onclick=()=>{
    const link=make('a'),url=URL.createObjectURL(new Blob([damaged||rescue],{type:'application/json'}));
-   link.href=url;link.download='眠岛伙伴-原始存档.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   link.href=url;link.download=(window.AtlasLocale?.filename?.('眠岛伙伴-原始存档')||'眠岛伙伴-原始存档')+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  function read(){
    let raw;
@@ -78,9 +110,12 @@
    }
    recovery();
  }
- read();
- function save(list){
-   try{
+ const account=window.AtlasAccount;
+ if(!account?.remote)read();
+ function save(list,consent=false){
+   if(account?.remote){
+     if(!account.save(list,consent))return false;
+   }else try{
      if(blocked||localStorage.getItem(key)!==snapshot){
        message('本机存档不可用或已在另一窗口更改，请刷新核对后再保存。');return false;
      }
@@ -108,7 +143,7 @@
    return row.uid;
  };
  addEventListener('storage',e=>{
-   if(e.key!==key&&e.key!==null)return;
+   if(account?.remote||(e.key!==key&&e.key!==null))return;
    read();
    window.detachRating?.();
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
@@ -128,7 +163,7 @@
  function compare(){
    const dest=el('comparison'),sel=items.filter(x=>picked.has(x.uid));
    dest.hidden=!sel.length;el('clear').hidden=!sel.length;
-   if(!sel.length)return;
+   if(!sel.length){dest.replaceChildren();return}
    const head=make('div',null,'lb-between'),label=make('label'),toggle=make('input');
    toggle.type='checkbox';toggle.checked=align;toggle.onchange=()=>{align=toggle.checked;compare()};
    const current=window.getRating?.();
@@ -143,6 +178,7 @@
    tr.append(make('th','每日表现'));
    for(const {h,cfg} of rows){
      const cell=make('th'),button=action(h.name,()=>window.visitRating(h.id,h.config,h.uid));
+     if(h.name!==mons.get(h.id).name)button.dataset.noTranslate='';
      cell.append(photo(h.id),button,make('small','Lv.'+cfg.level));tr.append(cell);
    }
    for(const [text,k,d] of [['同种百分位','percentile',1],['综合能量','total',0],['技能率 %','skillRate',2],['食材能量','foodEnergy',0],['食材率 %','foodRate',2],['树果能量','berryEnergy',0],['食材数量','foodCount',1],['技能触发','skills',2],['帮忙次数','helps',1]]){
@@ -167,8 +203,9 @@
    const p=mons.get(h.id),v=result(h),c=h.config,article=make('article',null,'lb-card');
    const header=make('div',null,'lb-head'),body=make('div'),rating=(c.hours===24&&v.graduation)||AtlasGraduation.evaluate(p,c),grade=make('b',rating.grade);
    body.append(make('strong',h.name),make('small',(h.name===p.name?'':p.name+' · ')+'Lv.'+c.level+' · '+(names.get(c.nature)||'中性')));
+   if(h.name!==p.name)body.firstElementChild.dataset.noTranslate='';
    header.append(photo(h.id),body,grade);
-   const desc=make('p',c.subskills.map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
+   const desc=make('p',c.subskills.filter(id=>id&&id!=='none').map(id=>skills.get(id)).filter(Boolean).join(' · ')||'未选择副技能');
    const detail=make('div',v.valid?v.metricLabel+' · 同种'+(v.percentile==null?'并列':' '+fmt(v.percentile,1)+'%')+'　·　日能量 '+fmt(v.total):v.reason,'lb-stat');
    const row=make('div',null,'lb-row');
    const check=action(picked.has(h.uid)?'已对比':'对比',()=>{
@@ -188,49 +225,89 @@
      const before=items;
      if(save(items.filter(t=>t!==h))){
        window.detachRating?.(h.uid);
-       message('已移除「'+h.name+'」。',()=>save(before));
+       message('已移除伙伴',()=>save(before));
      }
    }));
    article.append(header,desc,detail,row);return article;
  }
- let boxDirty=true;
+ let boxDirty=true,renderStamp=0;
+ const giveTime=()=>window.scheduler?.yield?.()||new Promise(resolve=>setTimeout(resolve,0));
+ function resetFilters(){
+   limit=24;el('query').value='';el('role').value='';el('shiny').checked=false;
+ }
  const refreshBox=new MutationObserver(()=>{
    if(boxDirty&&!$('box').closest('[hidden]')) render();
  });
  for(const panel of [$('box'),$('lab')])refreshBox.observe(panel,{attributes:true,attributeFilter:['hidden']});
- function render(){
+ async function render(){
+   const stamp=++renderStamp;
+   const status=el('progress'),progress=status.querySelector('progress');
+   status.hidden=true;el('filters').hidden=!items.length;
    el('count').textContent=items.length;el('controls').hidden=!items.length;el('export').disabled=!items.length;
    for(const k of picked)if(!items.some(t=>t.uid===k))picked.delete(k);
    // A saved box can contain hundreds of builds. Other tabs need only its count.
    if($('box').closest('[hidden]')){boxDirty=true;return}
    boxDirty=false;
    const grid=el('grid');grid.replaceChildren();
-   const q=el('query').value.trim().toLowerCase(),order=el('order').value;
-   const shown=items.filter(t=>(t.name+mons.get(t.id).name+mons.get(t.id).english).toLowerCase().includes(q));
+   const q=el('query').value.trim().normalize('NFKC').toLowerCase(),order=el('order').value;
+   const role=el('role').value,shiny=el('shiny').checked;
+   el('reset-filters').hidden=!q&&!role&&!shiny;
+   const shown=items.filter(t=>{
+     const p=mons.get(t.id);
+     if((role&&role!==p.specialty)||(shiny&&!t.config.shiny))return false;
+     if(!q)return true;
+     const fields=[p.name,p.skill,names.get(t.config.nature),...t.config.subskills.filter(Boolean).map(id=>skills.get(id))].filter(Boolean);
+     return [t.name,p.english,p.traditional,p.number,...fields,...fields.map(n=>window.AtlasLocale?.t(n))].some(v=>String(v||'').normalize('NFKC').toLowerCase().includes(q));
+   });
+   el('matched').textContent=shown.length+' / '+items.length;
+   el('more').hidden=true;
+   const cancelled=()=>{
+     if(renderStamp!==stamp)return true;
+     if(!$('box').closest('[hidden]'))return false;
+     boxDirty=true;return true;
+   };
+   let start=performance.now();
    if(order!=='recent'){
      // Ordinary output metrics don't require enumerating same-species combinations.
-     const values=new Map(shown.map(item=>{
+     const values=new Map();
+     for(const item of shown){
        const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24});
-       return [item,score[order]??-1];
-     }));
+       values.set(item,score[order]??-1);
+       if(performance.now()-start>=12){
+         if(order==='percentile'){
+           progress.max=shown.length;progress.value=values.size;status.hidden=false;
+         }
+         await giveTime();if(cancelled())return;
+         start=performance.now();
+       }
+     }
+     status.hidden=true;
      shown.sort((a,b)=>values.get(b)-values.get(a));
    }
-   for(const t of shown.slice(0,limit))grid.append(card(t));
+   for(const t of shown.slice(0,limit)){
+     grid.append(card(t));
+     if(performance.now()-start>=12){
+       await giveTime();if(cancelled())return;
+       start=performance.now();
+     }
+   }
    el('more').hidden=shown.length<=limit;
    if(!shown.length){
      const blank=make('div',null,'lb-empty');
-     if(items.length)blank.append('没有找到这只伙伴。',action('清除搜索',()=>{el('query').value='';render()}));
+     if(items.length)blank.append('没有找到这只伙伴。',action('重置筛选',()=>{resetFilters();render()}));
      else blank.append(photo('133'),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
      grid.append(blank);
    }
    compare();rerun();
  }
  el('save').onclick=()=>{
-   const x=getRating();el('query').value='';el('order').value='recent';
+   const x=getRating();resetFilters();el('order').value='recent';
    const uid=saveAtlasHelper(x.id,x.config);
    if(uid)message('已作为新个体存入盒子。',()=>save(items.filter(t=>t.uid!==uid)));
  };
- el('query').oninput=el('order').onchange=()=>{limit=24;render()};
+ el('query').oninput=el('order').onchange=el('role').onchange=el('shiny').onchange=()=>{limit=24;render()};
+ el('reset-filters').onclick=()=>{resetFilters();render();el('query').focus()};
+ document.addEventListener('atlas:translated',()=>{if(el('query').value)render()});
  el('clear').onclick=()=>{picked.clear();render()};
  el('more').onclick=()=>{limit+=24;render()};
  el('rank').onclick=()=>{
@@ -238,7 +315,7 @@
  };
  el('export').onclick=()=>{
    const a=make('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,helpers:items},null,2)],{type:'application/json'}));
-   a.href=url;a.download='眠岛伙伴-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   a.href=url;a.download=(window.AtlasLocale?.filename?.('眠岛伙伴')||'眠岛伙伴')+'-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  };
  el('import').onclick=()=>el('file').click();
  el('file').onchange=async event=>{
@@ -246,22 +323,48 @@
    try{
      if(f.size>6*1024*1024)throw Error();
      const data=JSON.parse(await f.text());if(data.version!==1)throw Error();
-     const records=sanitize(data.helpers),before=items,known=new Map(items.map(h=>[h.uid,h])),extras=[];
-     for(const record of records){
-       const existing=known.get(record.uid);
-       if(existing&&existing.id===record.id&&existing.name===record.name&&JSON.stringify(existing.config)===JSON.stringify(record.config))continue;
-       if(existing)record.uid=unique();
-       extras.push(record);
-     }
+     const before=items,extras=additions(before,sanitize(data.helpers));
      if(!extras.length){message('没有需要新增的个体。');return}
-     el('query').value='';
-     if(save([...extras,...items]))message('已导入 '+extras.length+' 只伙伴，原有记录已保留。',()=>{window.detachRating?.();save(before)});
+     if(account?.remote&&!confirm(window.AtlasLocale.t('将新伙伴的昵称和配置上传至私人云端盒子？之后的修改会自动同步到其他设备。')))return;
+     resetFilters();
+     if(save([...extras,...items],true))message('已导入 '+extras.length+' 只伙伴，原有记录已保留。',()=>{window.detachRating?.();save(before)});
    }catch{message('无法导入。请选择从眠岛手记导出的盒子 JSON 文件。')}
  };
  document.addEventListener('atlas:rating',()=>{
    if(!picked.size)return;
    if($('box').closest('[hidden]'))boxDirty=true;
    else compare();
+ });
+ function resetView(){
+   picked.clear();cache.clear();resetFilters();el('grid').replaceChildren();
+   el('comparison').replaceChildren();el('comparison').hidden=true;
+   message('');window.detachRating?.();render();
+   document.dispatchEvent(new Event('atlas:box'));
+ }
+ account?.attach({
+   parse:sanitize,
+   deviceItems:()=>sanitize(JSON.parse(localStorage.getItem(key)||'[]')),
+   device(){items=[];read();resetView()},
+   replace(list){items=list;resetView()},
+   keepBoth(remote,updates){return [...additions(remote,updates),...remote]},
+   combine(previous,incoming){
+     // Match each saved record once. Twin helpers count separately, and
+     // merging a second time must not multiply divergent versions of a UID.
+     const all=[...previous],keys=new Set(previous.map(r=>r.uid));
+     const signature=r=>JSON.stringify([r.id,r.name,r.config]);
+     const left=new Map();
+     for(const row of previous){
+       const key=signature(row);
+       left.set(key,(left.get(key)||0)+1);
+     }
+     for(const r of incoming){
+       const key=signature(r), remaining=left.get(key)||0;
+       if(remaining){left.set(key,remaining-1);continue}
+       const row=keys.has(r.uid)?{...r,uid:unique()}:r;
+       keys.add(row.uid);all.push(row);
+     }
+     return all;
+   }
  });
  render();
 })();

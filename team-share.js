@@ -96,8 +96,8 @@ function parse(text){
  ok(Array.isArray(teams)&&teams.length>0);
  return {teams:teams.map(unpack)};
 }
-const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div><b>'+esc(m.name)+'</b><small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+(m.startEnergy==null?'':' · 起始活力 '+m.startEnergy+'%')+'</small></div></div>';
-const row=t=>'<div class="ts-team"><div><b>'+esc(t.name)+'</b><small>'+esc(E.maps[t.env.map]?.name||'自选喜好')+' · '+t.members.length+' 只 · '+t.sessions.length+' 个时段</small></div><div>'+t.members.map(m=>img(m.id,36)).join('')+'</div></div>';
+const card=m=>'<div class="ts-member">'+img(m.id,44)+'<div>'+A.nameHtml(m,'b')+'<small>Lv.'+m.config.level+' · '+esc(dex.get(m.id).name)+' · '+esc(E.natures.find(x=>x.id===m.config.nature)?.name)+(m.startEnergy==null?'':' · 起始活力 '+m.startEnergy+'%')+'</small></div></div>';
+const row=t=>'<div class="ts-team"><div>'+A.nameHtml(t,'b')+'<small>'+esc(E.maps[t.env.map]?.name||'自选喜好')+' · '+t.members.length+' 只 · '+t.sessions.length+' 个时段</small></div><div>'+t.members.map(m=>img(m.id,36)).join('')+'</div></div>';
 const action=(id,label,primary)=>btn('ts'+id,label,'',primary?'tm-primary':'');
 const alert='<p id="ts-alert" class="ts-alert" role="status"></p>';
 function dialog(title,html){modal(title,'<div class="ts-wrap">'+html+alert+'</div>')}
@@ -132,9 +132,9 @@ function preview(s){
  if(data.m){
    const m=data.m,t=team(),free=t.members.length<10,now=free&&A.line().idx.length<5;
    const active=m.config.subskills.map(id=>id&&E.subskills.find(x=>x.id===id)?.name).filter(Boolean);
-   dialog('导入伙伴',card(m)+'<p>'+esc(active.join(' · ')||'未选择副技能')+'</p><div class="ts-block"><label for="ts-target">加入「'+esc(t.name)+'」</label>'+
+   dialog('导入伙伴',card(m)+'<p>'+esc(active.join(' · ')||'未选择副技能')+'</p><div class="ts-block"><label for="ts-target">加入「'+A.nameHtml(t)+'」</label>'+
    '<select id="ts-target">'+(now?opt('on','加入当前时段','on'):'')+(free?opt('bench','加入候补',now?'on':'bench'):'')+opt('new','新建队伍并加入',free?'':'new')+
-   t.members.map((h,i)=>opt(i,'替换 '+(i+1)+' · '+h.name,'')).join('')+'</select></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
+   t.members.map((h,i)=>A.nameOpt(i,h,'','替换 '+(i+1)+' · ')).join('')+'</select></div><div class="tm-opts tm-foot">'+action('Return','返回')+'<button id="ts-add" class="tm-primary">确认加入</button></div>');
    el('add').onclick=()=>{
      const value=el('target').value;
      if(value==='new'){close();A.create({name:m.name+' 的队伍',env:t.env,members:[m]},'已加入新队伍');return}
@@ -150,7 +150,7 @@ function preview(s){
 }
 function download(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
- a.download=name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
+ a.download=(window.AtlasLocale?.filename?.(name)||name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 function share(m){

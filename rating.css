@@ -33,6 +33,7 @@
 #rating #rt-evolution button{padding:5px 9px 5px 5px;gap:4px}
 #rating #rt-evolution img{width:26px;height:26px}
 #rating .rt-unit{display:flex;align-items:center;gap:3px;background:var(--rt-bg);border-radius:10px;border:1px solid var(--rt-line);padding:0 7px;color:var(--rt-blue)}
+#rating .rt-unit>span{flex:none;white-space:nowrap}
 #rating .rt-unit input{padding:0;background:none;border:none;max-width:49px;font-size:16px}
 #rating #rt-presets{display:flex;gap:5px;margin-left:auto}
 #rating #rt-presets button{padding:6px 10px}
@@ -341,7 +342,7 @@
 #lab #rating .rt-sub.rt-filled[data-rarity="金"]:not(.rt-locked) select{background-color:#fff7de;border-color:#f1d390;color:#81570c}
 #lab #rating .rt-sub.rt-filled[data-rarity="蓝"]:not(.rt-locked) select{background-color:#eff5ff;border-color:#c5d8ff;color:#2953b0}
 #lab #rating .rt-sub.rt-locked select{background-color:#f6f8fc;color:#61738e}
-#lab #rating .rt-sub.rt-locked>span{color:#6a7890}
+#lab #rating .rt-sub.rt-locked>span{color:#566782}
 #lab #rating #rt-grid button[aria-pressed=true]{color:#254fbf;border-color:#80a5ff;background:#ecf2ff}
 #lab #rating #rt-close{width:42px;height:42px;background:#f1f5fc;flex:none}
 

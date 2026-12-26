@@ -5,6 +5,21 @@
   const dialog=$('dialog'),img=$('img'),save=$('save'),send=$('send');
   document.body.append(dialog);
   const V=AtlasGradeView,{num,labels}=V;
+  const locale=window.AtlasShareLocale;
+  const tr=locale?.t||(s=>s);
+  let language,localized,english,fonts;
+  const nameOf=p=>locale?.name(p)||p.name;
+  const teamName=t=>locale?.teamName(t)||t.name;
+  const counted=(value,unit)=>tr(unit)?value+' '+tr(unit):String(value);
+  const periodTitle=(period,label)=>tr(period)+(localized?' · ':'')+tr(label);
+  function setLanguage(){
+    language=locale?.lang||'zh-Hans';
+    localized=language!=='zh-Hans';
+    english=language==='en';
+    fonts=locale?.font||'"Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+    locale?.dialog(dialog);
+  }
+  setLanguage();
   const palette={
     dusk:{bg:['#101c4b','#343d85','#7074b6','#ebb7b4'],paper:'#fafbff',ink:'#1c2b53',quiet:'#566788',tint:'#edf1fc',blue:'#364f9d',accent:'#ffda87',sea:'#202e64',mist:'#b4c9ff',star:'#fff1bc',rule:'#d9e0f0'},
     dawn:{bg:['#114457','#247375','#68b9ab','#ffe59f'],paper:'#fffdf5',ink:'#173e43',quiet:'#506f70',tint:'#eaf4ed',blue:'#186861',accent:'#ffe19a',sea:'#145658',mist:'#b9f1df',star:'#fff6c4',rule:'#d4e9dd'}
@@ -80,7 +95,11 @@
     }
     function text(s,x,y,size,color=c.ink,weight=700,width=1000,align='left'){
       g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;
-      g.font=weight+' '+size+'px "Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      g.font=weight+' '+size+'px '+fonts;
+      if(localized){
+        const measured=g.measureText(s).width;
+        if(measured>width)g.font=weight+' '+Math.max(size*.78,size*width/measured)+'px '+fonts;
+      }
       g.fillText(String(s),x,y,width);
     }
     const center=(s,x,y,size,col,weight,w)=>text(s,x,y,size,col,weight,w,'center');
@@ -144,9 +163,11 @@
       g.save();if(solo)g.translate(8,-12);
       g.beginPath();g.arc(78,65,22,Math.PI*.34,Math.PI*1.61);g.bezierCurveTo(62,69,86,78,100,71);fill(c.accent);
       star(93,55,11);
-      text('眠岛手记',118,66,29,'#fff',780);
-      if(solo)text(' /   '+tag,251,67,23,'#e4edff',720,184);
-      else text('S L E E P   A T L A S',257,68,18,c.mist,800);
+      const brand=tr('眠岛手记');
+      text(brand,118,66,29,'#fff',780,185);
+      const next=localized?130+Math.min(185,g.measureText(brand).width):251;
+      if(solo)text(' /   '+tag,next,67,23,'#e4edff',720,445-next);
+      else if(!english)text('S L E E P   A T L A S',next+6,68,18,c.mist,800,450-next);
       g.restore();
       if(!solo){
         right(tag,1017,65,23,'#fff',650,430);
@@ -193,7 +214,7 @@
       ctx.text(value,left+size+6,midY+1,font,c.ink,800,step-size-16);
     });
   }
-  const rankName=key=>key==='skills'?'技能发动数':labels[key];
+  const rankName=key=>tr(key==='skills'?'技能发动数':labels[key]);
   function headline(ctx,c,d){
     const {rect,center,gradient}=ctx;
     const keys=Object.keys(d.ranks),pair=keys.length>1;
@@ -206,14 +227,14 @@
     rect(33,466,1014,69,shade);
     for(const x of divide)rect(x,409,2,84,c.rule);
     const triggers=d.primary==='skills';
-    center(d.period+(triggers?'技能发动次数':'总能量'),positions[0],y,27,c.quiet,680,pair?296:397);
-    center(triggers?num(d.skillCount,2)+' 次':num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
+    center(periodTitle(d.period,triggers?'技能发动次数':'总能量'),positions[0],y,27,c.quiet,680,pair?296:397);
+    center(triggers?counted(num(d.skillCount,2),'次'):num(d.r.total),positions[0],y+59,pair?53:62,c.blue,900,pair?296:397);
     keys.forEach((key,index)=>{
       const row=d.ranks[key],x=positions[index+1];
-      const title=rankName(key)+(d.tier?' · 同种档位':' · 同种排名');
+      const title=rankName(key)+' · '+tr(d.tier?'同种档位':'同种排名');
       center(title,x,y,26,c.quiet,680,pair?286:405);
       if(row.rank==null){
-        center('全体并列',x,y+58,38,c.ink,800);
+        center(tr('全体并列'),x,y+58,38,c.ink,800,286);
         return;
       }
       // Match the chosen ranking method. The editor's percentile splits ties.
@@ -224,33 +245,33 @@
       // Keep tiny ranks and near misses at the title and colour boundaries unambiguous.
       const threshold=pct===.5&&!d.tier&&d.g?.strongest?.some(r=>r.key===key);
       if((pct===0||threshold||pct===10||pct===20)&&rank*100>pct*total)pct+=.01;
-      const label=(row.estimated?'≈':'')+'前'+num(pct,2)+'%';
+      const label=(row.estimated?'≈':'')+tr('前')+num(pct,2)+'%';
       center(label,x,y+59,pair?48:57,color,900,pair?285:420);
     });
   }
   function profile(ctx,c,d){
     const {center,right,text,rect,g}=ctx;
     const {nature,skills,c:cfg,r}=d;
-    text('性格',80,591,28,c.quiet,650);
-    text(nature.id==='neutral'&&!AtlasEval.neutralOnly(d.p)?'未指定':nature.name,168,590,38,c.ink,840,189);
-    const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:'技能发动数',E:'经验获取'};
+    text(tr('性格'),80,591,28,c.quiet,650,localized?100:82);
+    text(tr(nature.id==='neutral'&&!AtlasEval.neutralOnly(d.p)?'未指定':nature.name),localized?194:168,590,38,c.ink,840,189);
+    const traits={H:'帮忙速度',V:'活力回复',F:'食材发现率',S:localized?'技能发动率':'技能发动数',E:'经验获取'};
     if(nature.up){
       for(const [x,up] of [[403,true],[716,false]]){
         const key=up?nature.up:nature.down;
         const ink=up?'#137461':'#b4483d';
         rect(x,563,282,55,up?'#dff5ec':'#fbeae5',28);
-        center((up?'↑  ':'↓  ')+traits[key],x+141,591,28,ink,750);
+        center((up?'↑  ':'↓  ')+tr(traits[key]),x+141,591,28,ink,750,251);
       }
-    }else right('能力无加减',997,590,28,c.quiet,650);
+    }else right(tr('能力无加减'),997,590,28,c.quiet,650,560);
     rect(79,646,922,2,c.rule);
-    text('副技能',80,699,33,c.ink,820);
-    right('主技能   '+r.skillSummary,998,700,26,c.quiet,640,726);
+    text(tr('副技能'),80,699,33,c.ink,820,173);
+    right(tr('主技能')+'   '+(locale?.summary(r)||r.skillSummary),998,700,26,c.quiet,640,726);
     skills.forEach((s,i)=>{
       const x=79+i*187,lv=AtlasEval.levels[i],locked=lv>cfg.level;
       const [bg,ink]=locked||!s.id?['#edf0f5','#728199']:s.rarity==='金'?['#ffefc5','#845217']:s.rarity==='蓝'?['#e2ecff','#284f9b']:['#e9e9f6','#525786'];
       rect(x,738,174,126,bg,22);
       const name=s.name;
-      const lines=name.length<=5?[name]:[name.slice(0,4),name.slice(4)];
+      const lines=locale?.lines(name)||(name.length<=5?[name]:[name.slice(0,4),name.slice(4)]);
       const mid=x+87;
       if(locked){
         g.save();g.translate(mid-49,766);g.strokeStyle=ink;g.lineWidth=2.5;
@@ -264,28 +285,30 @@
     const {text,right,rect,star}=ctx;
     const {c:cfg,r,normal}=d;
     const hb=cfg.hb+Number(r.active.includes('helperBonus'));
-    text(r.fullBag?'全天满包对比':'能力加成',80,927,33,c.ink,830);
+    const split=r.fullBag?302:240;
+    text(tr(r.fullBag?'全天满包对比':'能力加成'),80,927,33,c.ink,830,split-96);
     const note=cfg.hours===3?'帮手哨不发动技能':r.fullBag?'发动数按无限持有，未计入满包能量':'发动数按无限持有';
-    text(note,r.fullBag?302:240,928,23,c.quiet,630,510);
+    text(tr(note),split,928,23,c.quiet,630,(hb?819:998)-split);
     if(hb){
       star(849,927,13,'#e7a432');
-      right('金帮 '+hb+' 层',998,928,27,c.quiet,700,124);
+      const helper=localized?tr('金帮')+(locale.lang==='zh-Hant'?' '+hb+' 層':' ×'+hb):'金帮 '+hb+' 层';
+      right(helper,998,928,27,c.quiet,700,124);
     }
     const change=normal?.total?100*(r.total/normal.total-1):0;
     const fullDelta=Math.abs(change)<.005?'0%':V.delta(change,Math.abs(change)<.05?2:1);
     const rows=r.fullBag?[
       ['正常收取能量',num(normal.total)],['满包能量变化',fullDelta],
-      ['多收树果',num(r.berryCount-normal.berryCount,1)+' 颗'],['少收食材',num(normal.foodCount,1)+' 份'],
-      ['每次帮忙',r.berryQty+' 颗'],['每颗能量',num(r.unitBerry,2)],
-      ['帮忙次数',num(r.helps,1)],['正常收取树果',num(normal.berryCount,1)+' 颗']
+      ['多收树果',counted(num(r.berryCount-normal.berryCount,1),'颗')],['少收食材',counted(num(normal.foodCount,1),'份')],
+      ['每次帮忙',counted(r.berryQty,'颗')],['每颗能量',num(r.unitBerry,2)],
+      ['帮忙次数',num(r.helps,1)],['正常收取树果',counted(num(normal.berryCount,1),'颗')]
     ]:d.bonuses;
     rect(539,970,2,177,c.rule);
     rows.forEach(([label,value],i)=>{
       const x=i<4?82:589,y=985+(i%4)*50;
       if(/^[+-]0%$/.test(value))value='0%';
       const ink=value[0]==='-'?'#ba5145':value[0]==='+'?c.blue:c.ink;
-      text(label,x,y,27,c.quiet,640,207);
-      right(value,x+409,y,33,ink,820,198);
+      text(tr(label),x,y,27,c.quiet,640,localized?235:207);
+      right(value,x+409,y,33,ink,820,localized?164:198);
     });
   }
   function outputs(ctx,c,d,{foods,icons}){
@@ -297,6 +320,14 @@
     const cells=[['采集树果',num(r.berryCount,1),'颗'],['采集食材',quantity(r.foodCount),'份'],other];
     cells.forEach(([label,value,unit],i)=>{
       const x=[224,540,856][i];
+      if(localized){
+        // Keep long words legible on a narrow card by stacking label and value.
+        const top=foods.length?1208:y-28;
+        if(i)rect(x-159,top-5,2,foods.length?55:76,c.rule);
+        center(tr(label),x,top,foods.length?23:26,c.quiet,660,278);
+        center(counted(value,unit),x,top+(foods.length?37:55),foods.length?34:46,c.ink,850,278);
+        return;
+      }
       if(i)rect(x-159,y-(foods.length?19:38),2,foods.length?38:76,c.rule);
       const sz=foods.length?36:46,w=foods.length?(unit?125:158):217;
       g.font='850 '+sz+'px "Nunito","Segoe UI",sans-serif';
@@ -314,18 +345,22 @@
     const {text,center,rect,star,faceIn,backdrop,gradient}=ctx;
     const hero=art.images[0];
     backdrop('No. '+String(p.number).padStart(3,'0'),true);
-    const name=p.name+(cfg.shiny?' ✦':'');
-    text(name,67,141,Math.min(64,556/name.length),'#fff',850,556);
-    text('Lv.'+cfg.level+'   ·   '+p.type+'系   ·   '+kind,71,204,29,'#edf2ff',660,570);
-    const message=g.pending?(g.warning||'待补全个体信息'):'';
+    const species=nameOf(p),shiny=cfg.shiny?' ✦':'',name=species+shiny;
+    const variant=localized&&name.length>15&&species.match(/^(.+?)\s*[（(](.+)[)）]$/);
+    if(variant){
+      text(variant[1]+shiny,67,128,54,'#fff',850,556);
+      text(variant[2].replace(/\)\s*\(/g,' · '),71,173,26,c.star,710,556);
+    }else text(name,67,141,localized?64:Math.min(64,556/name.length),'#fff',850,556);
+    text('Lv.'+cfg.level+'   ·   '+tr(p.type+'系')+'   ·   '+tr(kind),71,variant?211:204,variant?26:29,'#edf2ff',660,570);
+    const message=g.pending?tr(g.warning||'待补全个体信息'):'';
     const available=provisional?442:570;
-    const font=Math.min(message?66:78,available/Math.max(1,g.grade.length));
+    const font=localized?(message?61:74):Math.min(message?66:78,available/Math.max(1,g.grade.length));
     const gradeY=message?267:290;
     if(message || !window.AtlasGradeEffects?.share(ctx.g,g.grade,available)){
-      text(g.grade,65,gradeY,font,c.accent,900,available);
+      text(tr(g.grade),65,gradeY,font,c.accent,900,available);
     }
     if(message)text(message,70,326,24,'#fff',650,608);
-    if(provisional){rect(523,gradeY-23,95,46,'#fff2c031',14);center('试算',570,gradeY+1,25,'#fff8cc',700);}
+    if(provisional){rect(523,gradeY-23,95,46,'#fff2c031',14);center(tr('试算'),570,gradeY+1,25,'#fff8cc',700,86);}
     faceIn(hero,827,183,134,gradient(850,70,797,350,['#fffce8','#ffe5aa']),true,true);
     star(706,93,23);star(980,222,16);star(704,297,12);
     headline(ctx,c,d);
@@ -339,13 +374,13 @@
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
     const whistle=id==='whistle',totals=data.totals;
     const colours=['#809ff1','#57caab','#ffbb50'];
-    backdrop('队伍分析    /    '+label+'  '+hours+'h');
+    backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h');
     // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
-    const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'grapheme'}):null;
+    const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(locale?.lang||'zh',{granularity:'grapheme'}):null;
     function teamLabel(value,x,y,size,minSize,color,weight,width){
       const units=segmenter?Array.from(segmenter.segment(value),s=>s.segment):Array.from(value);
       const g=ctx.g;
-      const setFont=()=>g.font=weight+' '+size+'px "Nunito","Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      const setFont=()=>g.font=weight+' '+size+'px '+fonts;
       setFont();
       const natural=g.measureText(value).width;
       if(natural>width){
@@ -358,22 +393,22 @@
       }
       text(value,x,y,size,color,weight,width);
     }
-    teamLabel(t.name,60,152,56,38,'#fff',840,560);
-    text('上场伙伴  ·  '+rows.length+' 只',66,212,28,'#f1f6ff',630,590);
+    teamLabel(teamName(t),60,152,56,38,'#fff',840,560);
+    text(tr('上场伙伴')+'  ·  '+rows.length+(localized?'':' 只'),66,212,28,'#f1f6ff',630,590);
     text(num(total),59,313,99,c.accent,900,562);
-    text(label+'预计能量',67,392,30,'#fff',720,500);
+    text(periodTitle(label,'预计能量'),67,392,30,'#fff',720,500);
     let offset=74;
     for(let i=0;i<3;i++){
       const w=total?parts[i]/total*932:0;
       if(w>0)rect(offset,488,Math.max(2,w-Math.min(w*.12,4)),17,colours[i],8);
       offset+=w;
     }
-    const counts=[num(totals.berryCount*n,1)+' 颗',cooked?num(v.mealCount,1)+' 餐':quantity(totals.foodCount*n)+' 份',num(totals.skills*n,2)+' 次'];
+    const counts=[counted(num(totals.berryCount*n,1),'颗'),cooked?counted(num(v.mealCount,1),'餐'):counted(quantity(totals.foodCount*n),'份'),counted(num(totals.skills*n,2),'次')];
     for(let i=0;i<3;i++){
       const x=81+i*318;
       dot(x+10,540,10,colours[i]);
-      text(['树果',cooked?'料理':'食材','技能'][i],x+30,540,26,c.quiet,670);
-      right(counts[i],x+280,540,26,c.blue,780,185);
+      text(tr(['树果',cooked?'料理':'食材','技能'][i]),x+30,540,26,c.quiet,670,localized?135:64);
+      right(counts[i],x+280,540,26,c.blue,780,localized?105:185);
       text(num(parts[i]),x,585,42,c.ink,820,280);
       if(i)rect(x-21,527,2,75,c.rule);
     }
@@ -383,20 +418,21 @@
     layouts[hero.length].forEach(([x,y,r],i)=>faceIn(images[(i+1)%hero.length],x,y,r,jewels[i],i===hero.length-1));
     star(676,258,17);star(990,110,15);
     rect(73,620,934,2,c.rule);
-    text('成员贡献',77,655,29,c.ink,800);
-    ['树果 / 颗','食材 / 份','技能 / 次','能量贡献'].forEach((l,i)=>right(l,[534,671,801,995][i],655,24,c.quiet,690));
+    text(tr('成员贡献'),77,655,29,c.ink,800,317);
+    ['树果 / 颗','食材 / 份','技能 / 次','能量贡献'].forEach((l,i)=>right(tr(l),[534,671,801,995][i],655,24,c.quiet,690,i===3?168:120));
     const foodRows=Math.ceil(foods.length/5);
     const foodTop=foods.length?1254-foodRows*56:1196;
     const rowHeight=(foodTop-696)/Math.max(5,rows.length);
     const dense=rowHeight<64;
-    if(!rows.length)center('还没有上场的伙伴',540,927,33,c.quiet,680);
+    if(!rows.length)center(tr('还没有上场的伙伴'),540,927,33,c.quiet,680);
     rows.forEach(({r,h,s},k)=>{
       const y=686+k*rowHeight,mid=y+(rowHeight-3)*.5;
       rect(67,y,946,rowHeight-3,k%2?c.paper:c.tint,15);
       faceIn(images[k],119,mid,Math.min(38,rowHeight*.39),jewels[k%5]);
       const flag=whistle?'':r.inventory==='full'?'满包':r.inventory==='infinite'?'无限':'';
-      teamLabel(h.name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?136:234);
-      text('Lv.'+h.config.level+(dense?'':' · '+r.p.specialty)+(flag?' · '+flag:''),dense?299:165,dense?mid:mid+16,dense?18:21,c.quiet,630,dense?103:230);
+      const name=!h.name||h.name===r.p.name?nameOf(r.p):h.name;
+      teamLabel(name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?136:234);
+      text('Lv.'+h.config.level+(dense?'':' · '+tr(r.p.specialty))+(flag?' · '+tr(flag):''),dense?299:165,dense?mid:mid+16,dense?18:21,c.quiet,630,dense?103:230);
       right(num(r.berryCount*n,1),534,mid,dense?23:27,c.ink,700,120);
       right(num(r.foodCount*n,1),671,mid,dense?23:27,c.ink,700,118);
       right(num(r.skills*n,2),801,mid,dense?23:27,c.ink,700,109);
@@ -404,13 +440,16 @@
     });
     const totalScore=scores.reduce((a,b)=>a+b,0);
     rect(66,foodTop,948,1307-foodTop,c.tint,22);
-    text('食材产出',87,foodTop+30,27,c.ink,800);
-    right((totals.skillFoodCount>0?'含技能获取  ·  ':'')+foods.length+' 种  ·  '+quantity(totals.foodCount*n)+' 份',987,foodTop+30,24,c.blue,720,675);
+    text(tr('食材产出'),87,foodTop+30,27,c.ink,800,210);
+    const types=english&&foods.length===1?'type':tr('种');
+    const totalFood=quantity(totals.foodCount*n);
+    right((totals.skillFoodCount>0?tr('含技能获取')+'  ·  ':'')+foods.length+' '+types+'  ·  '+(english?totalFood+' total':counted(totalFood,'份')),987,foodTop+30,24,c.blue,720,675);
     if(foods.length)foodGrid(ctx,c,foods,icons,foodTop+80);
-    else center('该时段无食材产出',540,foodTop+78,25,c.quiet,650);
-    const message=whistle?'当前时段  ·  帮忙 3 小时  ·  不发动技能，忽略背包上限':
-      (cooked?(id==='day'?'按排程日均料理，依原料贡献分摊':'按料理排程计算，依原料贡献分摊'):'按食材原料计算能量')+'  ·  '+t.sessions.length+' 个上场时段'+
-      (Math.abs(totalScore-total)>1?'  ·  未分摊 '+num(total-totalScore):'');
+    else center(tr('该时段无食材产出'),540,foodTop+78,25,c.quiet,650);
+    const shifts=english&&t.sessions.length===1?'shift':tr('个上场时段');
+    const message=whistle?tr('当前时段  ·  帮忙 3 小时  ·  不发动技能，忽略背包上限'):
+      tr(cooked?(id==='day'?'按排程日均料理，依原料贡献分摊':'按料理排程计算，依原料贡献分摊'):'按食材原料计算能量')+'  ·  '+t.sessions.length+' '+shifts+
+      (Math.abs(totalScore-total)>1?'  ·  '+tr('未分摊')+' '+num(total-totalScore):'');
     center(message,540,1340,23,c.quiet,650,928);
   }
   // Resolve images before allocating a high-resolution canvas. Missing assets
@@ -445,7 +484,7 @@
     save.hidden=false;
     $('note').textContent='';
     img.style.visibility='hidden';
-    busy.textContent=task.team?'正在绘制队伍图…':'正在绘制评价图…';busy.hidden=false;
+    busy.textContent=tr(task.team?'正在绘制队伍图…':'正在绘制评价图…');busy.hidden=false;
     save.setAttribute('aria-disabled','true');save.removeAttribute('href');
     send.hidden=true;
     for(const b of $('styles').children)b.setAttribute('aria-pressed',String(b.dataset.theme===theme));
@@ -461,12 +500,15 @@
       }
       if(request!==id)return;
       release();
-      const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+(task.payload.primary==='skills'?'-技能发动次数':'')+'.png';
+      const fileName=task.title.replace(/[\/\\:*?"<>|]/g,'-')+(task.payload.primary==='skills'?'-'+tr('技能发动次数'):'')+'.png';
       url=URL.createObjectURL(blob);const d=task.payload,counts=task.team?d.v.data.totals:d.r,n=task.team?d.v.n:1;
-      img.alt=task.title+'。'+$('conditions').textContent+'。预计能量 '+num(task.team?d.v.total:d.r.total)+'，树果 '+num(counts.berryCount*n,1)+' 颗，食材 '+num(counts.foodCount*n,1)+' 份，发动技能 '+num(task.team?counts.skills*n:d.skillCount,2)+' 次。';img.src=url;img.hidden=false;img.style.visibility='';
+      img.alt=[task.title,$('conditions').textContent,tr('预计能量')+' '+num(task.team?d.v.total:d.r.total),
+        tr('树果')+' '+counted(num(counts.berryCount*n,1),'颗'),tr('食材')+' '+counted(num(counts.foodCount*n,1),'份'),
+        tr('技能发动数')+' '+counted(num(task.team?counts.skills*n:d.skillCount,2),'次')].join(' · ');
+      img.src=url;img.hidden=false;img.style.visibility='';
       save.href=url;save.download=fileName;save.removeAttribute('aria-disabled');
       busy.hidden=true;
-      $('note').textContent=1080*scale+' × '+1440*scale+'  ·  手机可长按图片保存';
+      $('note').textContent=1080*scale+' × '+1440*scale+'  ·  '+tr('手机可长按图片保存');
       if(typeof File!=='undefined'&&navigator.share&&navigator.canShare){
         try{file=new File([blob],fileName,{type:'image/png'});send.hidden=!navigator.canShare({files:[file]})}catch{}
       }
@@ -476,19 +518,19 @@
       save.hidden=true;
       $('retry').hidden=false;
       const missing=err instanceof MissingArt;
-      busy.textContent=missing?err.message+'未能加载':'图片生成失败';
-      $('note').textContent=missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。';
+      busy.textContent=tr(missing?err.message+'未能加载':'图片生成失败');
+      $('note').textContent=tr(missing?'请检查网络后重试，当前设置已保留。':'当前设置已保留，请重试。');
     }
   }
   const primaryPickers=[$('primary-total'),$('primary-skills')];
   const rankPickers=[$('rank-1'),$('rank-2')];
   function showRankPickers(d){
     const {options,slots}=d.ranking;
-    $('rank-label').textContent=d.tier?'同种档位':'同种排名';
+    $('rank-label').textContent=tr(d.tier?'同种档位':'同种排名');
     rankPickers.forEach((select,i)=>{
       const other=slots[1-i];
       select.replaceChildren(...['',...options].map(key=>{
-        const option=new Option(key?rankName(key):'不显示',key);
+        const option=new Option(key?rankName(key):tr('不显示'),key);
         // Keep at least one metric and prevent duplicate columns.
         option.disabled=key===other;
         return option;
@@ -498,8 +540,11 @@
   }
   function present(task){
     active=task;
-    $('heading').textContent=task.team?'分享队伍分析':'分享个体评价';
+    $('heading').textContent=tr(task.team?'分享队伍分析':'分享个体评价');
     const d=task.payload;
+    task.title=task.team?
+      [tr('眠岛手记'),teamName(d.t),tr(d.v.label)+(english||language==='ko'?' ':'')+tr('分析')].join('-'):
+      [tr('眠岛手记'),nameOf(d.p),'Lv.'+d.c.level,tr(d.g.grade),tr(d.period)].join('-')+(d.r.fullBag?'-'+tr('全天满包'):'');
     $('primary').hidden=!!task.team||d.c.hours===3;
     if(!$('primary').hidden)for(const button of primaryPickers){
       button.setAttribute('aria-pressed',String(button.value===d.primary));
@@ -509,7 +554,7 @@
     const showBag=!task.team&&AtlasEval.canFullBag(d.p)&&d.c.hours!==3;
     $('bag').hidden=!showBag;
     $('bag').setAttribute('aria-pressed',String(showBag&&d.r.fullBag));
-    const conditions=task.team?d.v.label+' · '+d.t.name:d.period+(d.c.hours===3?' · 不发动技能':' · 发动数按无限持有');
+    const conditions=task.team?tr(d.v.label)+' · '+teamName(d.t):tr(d.period)+' · '+tr(d.c.hours===3?'不发动技能':'发动数按无限持有');
     $('conditions').textContent=conditions;
     if(!dialog.open)dialog.showModal();
     draw();
@@ -528,13 +573,13 @@
   send.onclick=async()=>{
     if(!file)return;
     try{await navigator.share({files:[file],title:active.title})}catch(e){
-      if(e.name!=='AbortError')$('note').textContent='此设备无法直接分享，请先下载图片。';
+      if(e.name!=='AbortError')$('note').textContent=tr('此设备无法直接分享，请先下载图片。');
     }
   };
   function solo(source,fullBag=source.c.fullBag,selection,primary='total'){
     const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
     d.primary=primary==='skills'&&d.c.hours!==3?'skills':'total';
-    present({source,title:'眠岛手记-'+d.p.name+'-Lv.'+d.c.level+'-'+d.g.grade+'-'+d.period+(d.r.fullBag?'-全天满包':''),payload:d});
+    present({source,payload:d});
   }
   for(const button of primaryPickers)button.onclick=()=>{
     if(!active?.source||active.payload.c.hours===3||button.value===active.payload.primary)return;
@@ -546,8 +591,13 @@
   $('bag').onclick=()=>{
     if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots,active.payload.primary);
   };
+  document.addEventListener?.('atlas:translated',()=>{
+    if(!locale||language===locale.lang)return;
+    setLanguage();
+    if(dialog.open&&active)present(active);
+  });
   window.AtlasGradeArt={
     open:solo,
-    team:(t,v)=>present({team:true,title:'眠岛手记-'+t.name+'-'+v.label+'分析',payload:{t,v}})
+    team:(t,v)=>present({team:true,payload:{t,v}})
   };
 })();

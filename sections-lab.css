@@ -187,3 +187,15 @@
   #lab #team #tm-tabs button {font-size:12px}
   #lab #team .tm-lineup>.tm-row .tm-opts button {padding-inline:3px}
 }
+
+#lab #box #lb-filters{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 var(--lab-pad) 12px;color:#425b81;font-size:14px;font-weight:700}
+#lab #box #lb-filters :is(select,button){width:auto;min-height:36px;font:inherit;color:#355686;border:1px solid #cfddfb;background:#fff;border-radius:10px;padding:5px 10px}
+#lab #box #lb-filters label{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+#lab #box #lb-shiny{width:17px;height:17px;min-height:0;accent-color:#345ac5}
+#lab #box #lb-matched{margin-left:auto;color:#435eb9;white-space:nowrap;font-variant-numeric:tabular-nums}
+#lab #box #lb-progress{display:grid;gap:10px;padding:18px;border-radius:14px;background:#eaf1ff;color:#1f47ac;font-size:14px;font-weight:750}
+#lab #box #lb-progress progress{width:100%;accent-color:#3158c2}
+@media(max-width:520px){
+ #lab #box #lb-filters{margin-inline:2px;gap:4px 10px;font-size:13px}
+ #lab #box #lb-filters :is(select,button){padding-inline:7px}
+}

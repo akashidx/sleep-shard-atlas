@@ -54,6 +54,38 @@
 .tm-vacant b{font-size:24px;line-height:1.5;color:var(--tm-accent);width:36px;border-radius:50%;background:#e7eeff}
 #team #tm-environment{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--tm-sub);font-size:13px}
 #team #tm-environment button{font-size:14px;text-align:left;border:0;min-height:0;padding:0;color:#405785}
+#team #tm-environment .tm-checkup{
+ flex:1 0 100%;min-width:0;display:flex;gap:18px;align-items:start;
+ border-top:1px solid var(--tm-border);padding-top:12px;margin-top:3px;
+}
+#team .tm-checkup h4{
+ display:flex;gap:7px;align-items:center;margin:12px 0;color:var(--tm-accent);
+ font-size:14px;line-height:1.35;font-weight:800;
+}
+.tm-checkup h4 svg{width:20px;height:20px;flex:none}
+.tm-checkup>div{flex:1;min-width:0;display:grid;gap:5px}
+#team #tm-environment .tm-checkup button{
+ display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,.72fr);
+ gap:4px 14px;align-items:center;min-height:44px;padding:9px 14px;line-height:1.4;
+ border-radius:10px;background:#f3f7ff;color:#40547c;font-size:14px;font-weight:550;
+ overflow-wrap:anywhere;white-space:normal;
+}
+#team #tm-environment .tm-checkup button:is(:hover,:focus-visible){background:#e4eeff;color:#163980}
+.tm-check-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;color:#182f5e;font-variant-numeric:tabular-nums}
+.tm-check-value b{font-weight:800}
+.tm-check-value time{color:#456193}
+#team .tm-checkup button strong{
+ display:flex;justify-self:end;align-items:center;gap:8px;
+ color:var(--tm-accent);text-align:end;font-size:13px;font-weight:780;
+}
+.tm-checkup button strong:after{content:"";width:6px;height:6px;flex:none;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg)}
+@media(max-width:880px){
+ #team #tm-environment .tm-checkup{display:block;padding-top:8px}
+ #team .tm-checkup h4{margin:0 0 8px}
+ #team #tm-environment .tm-checkup button{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);padding:10px 11px;font-size:13px;gap:2px 10px}
+ #team .tm-checkup button strong{grid-column:2;grid-row:1/span 2}
+ .tm-check-value{grid-column:1}
+}
 #tm-sessions:not(:empty){margin-top:12px}
 #team #tm-tabs{display:flex;align-items:stretch;border-bottom:1px solid var(--tm-border);gap:18px;overflow:auto}
 #team #tm-tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;white-space:nowrap;padding:0 6px 13px;color:var(--tm-sub);font-size:16px;background:transparent}
@@ -79,6 +111,19 @@
 #team .tm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr));gap:12px;margin:12px 0}
 #team :is(label,.tm-label){display:grid;gap:6px;color:var(--tm-sub);font-size:14px;font-weight:700;min-width:0}
 #team .tm-fields :is(select,input:not([type=checkbox])){width:100%}
+#team #tm-content .tm-fields label:has(#te-bag,#te-nature,#te-skillId){grid-column:1/-1}
+@media(max-width:550px){
+ #team #tm-content .tm-fields label:has(#te-map,#te-inventory,#te-dynamicEnergy,[id^="te-fav"],[id^="te-food"],[id^="te-sub"]){grid-column:1/-1}
+}
+#team .tk-table .tk-needs{margin:4px 0 0;border:0;padding:0;text-align:left;white-space:normal}
+#team .tk-table .tk-needs summary{font-size:13px;padding:4px 0;margin:0;line-height:1.45}
+.tk-needs>div{display:flex;gap:4px;flex-wrap:wrap}
+.tk-needs .tm-food{font-size:13px;min-width:0;overflow-wrap:anywhere}
+@media(max-width:925px){
+ #lab #team .tk-table td{grid-template-columns:minmax(0,1fr);white-space:normal;gap:3px}
+ #lab #team .tk-table td small{grid-column:1}
+ #lab #team .tk-table td::before{font-size:13px;color:#40547c;margin:0 0 2px}
+}
 #team .tm-check{display:flex;gap:7px;align-items:center}
 .tm-live{display:flex;flex-wrap:wrap;align-items:baseline;background:#eaf2ff;color:#244497;border-radius:12px;font-size:14px;gap:6px;padding:14px;margin:14px 0}
 .tm-live b{font-size:17px}

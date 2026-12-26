@@ -27,6 +27,13 @@
      },'已更新料理设定');
    };
  }
+ function mealNeeds(missing){
+   if(!missing.length)return '';
+   const amounts={};
+   // Extra filler can use the same ingredient as the recipe itself.
+   for(const [food,n] of missing)amounts[food]=(amounts[food]||0)+n;
+   return '<details class="tk-needs"><summary>需补货</summary><div>'+foodList(amounts)+'</div></details>';
+ }
  function schedule(c,p){
    const choices=[...p.coverage].sort((a,b)=>a.size-b.size);
    return `<div class="tm-row">${btn('autofill','重新推荐')}${btn('freeze','锁定本周菜单')}${btn('pack','送到料理规划')}</div>
@@ -34,10 +41,17 @@
    <div class="tm-scroll"><table class="tk-table"><thead><tr><th>周</th><th>早餐</th><th>午餐</th><th>晚餐</th></tr></thead><tbody>${M.days.map((d,i)=>'<tr class="'+(focusDay===i?'tk-today':'')+'"><th>'+d+'</th>'+p.slots.slice(i*3,i*3+3).map(x=>{
       const chosen=M.menu.get(c.choices[x.i]);
       const title=x.r?.name||(x.filled?'散装填充':chosen?.name||'未安排');
-      return `<td data-time="${M.times[x.i%3]}餐"><select aria-label="${x.title}餐" data-meal="${x.i}">${opt(0,'自动 · '+title,c.choices[x.i])}${opt(-1,'跳过',c.choices[x.i])}${choices.map(r=>opt(r.id,r.name+' · '+r.size,c.choices[x.i])).join('')}</select><small>${x.reason|| (x.plain?f(x.expected)+' 能量 · '+f(x.chance*100,1)+'% 大成功':'—')}${x.missing.length?' · 需补货':''}</small></td>`;
+      return `<td data-time="${M.times[x.i%3]}餐"><select aria-label="${x.title}餐" data-meal="${x.i}">${opt(0,'自动 · '+title,c.choices[x.i])}${opt(-1,'跳过',c.choices[x.i])}${choices.map(r=>opt(r.id,r.name+' · '+r.size,c.choices[x.i])).join('')}</select><small>${x.reason|| (x.plain?f(x.expected)+' 能量 · '+f(x.chance*100,1)+'% 大成功':'—')}</small>${mealNeeds(x.missing)}</td>`;
     }).join('')+'</tr>').join('')}</tbody></table></div>
     <p>自动排程会为后续餐次保留食材。手动指定某餐即可锁定，缺食材时可在设定中开启补货。当前食材供给方式为「${M.modeLabels[c.mode]}」。</p>`;
  }
+ A.focusMeal=i=>{
+   section='schedule';focusDay=Math.floor(i/3);A.go('cook');
+   const target=tm('pane').querySelector('[data-meal="'+i+'"]');
+   const needs=target?.parentElement.querySelector('.tk-needs');
+   if(needs)needs.open=true;
+   return target;
+ };
  function render(){
    const t=team(),c=t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
    const shortage=Object.fromEntries(p.short.map((n,i)=>[i+1,n]).filter(([,n])=>n>0));
@@ -62,11 +76,11 @@
    }
    if(section==='crit'){
      const slots=p.slots.slice(from),dist=M.distribution({slots},a,c.extra);
-     html+=`<div class="tm-fields"><label>下一餐<select id="tk-from">${p.slots.map(x=>opt(x.i,x.title+'餐',from)).join('')}</select></label><label>已有料理能量<input id="tk-banked" type="number" value="${banked}" min="0"></label><label>本周料理目标能量<input type="number" id="tk-goal" value="${goal}" min="0"></label></div><div class="tm-live"><b id="tk-chance"></b><span>剩余 ${slots.length} 餐 · 有效 ${slots.filter(x=>x.plain).length} 餐</span></div>`;
+     html+=`<div class="tm-fields"><label>下一餐<select id="tk-from">${p.slots.map(x=>opt(x.i,x.title+'餐',from)).join('')}</select></label><label>已有料理能量<input id="tk-banked" type="number" value="${banked}" min="0"></label><label>本周料理目标能量<input type="number" id="tk-goal" value="${goal}" min="0"></label></div><div class="tm-live"><b id="tk-chance"></b><span>剩余餐次 ${slots.length}</span><span>有效餐次 ${slots.filter(x=>x.plain).length}</span></div>`;
      html+=`<p>基础锅 ${c.cap}，活动 ×${c.potMult}，露营 ×${t.env.camp?1.5:1}，技能日增 ${f(a.pot,1)} 格。每周总容量 ${c.bottomless?'不限':f(p.slots.reduce((s,x)=>s+x.capacity,0))}。</p><p>技能预计每天增加 ${f(a.crit,1)} 个百分点。大成功后清空额外加成。按剩余菜单模拟 4,096 次，沿用设定里的起始加成。</p>
        <div class="tm-metrics">${stats('剩余能量 P10',f(dist[409]))}${stats('中位 · P50',f(dist[2048]))}${stats('偏高 · P90',f(dist[3686]))}${stats('平均增益',dist[4095]?'×'+f(dist.reduce((s,x)=>s+x,0)/4096/slots.reduce((s,x)=>s+x.plain,0),2):'—')}</div>
        <h4>整周大成功率</h4><p>${[['全周',p.slots],['平日',p.slots.slice(0,18)],['周日',p.slots.slice(18)]].map(([title,list])=>{const used=list.filter(x=>x.plain);return title+' '+(used.length?f(used.reduce((s,x)=>s+x.chance,0)*100/used.length,1)+'%':'—')}).join('　')}　预计 ${f(p.slots.reduce((s,x)=>s+x.chance,0),2)} 次</p>`;
-     html+=A.table(['餐次','能量','大成功率','期望能量','填充'],p.slots.map(x=>[x.title,f(x.plain),f(x.chance*100,2)+'%',f(x.expected),x.filled]));
+     html+=A.table(['餐次','能量','大成功率','期望能量','填充'],p.slots.map(x=>[x.title+'餐',f(x.plain),f(x.chance*100,2)+'%',f(x.expected),x.filled]));
      A.distribution=dist;
    }
    tm('pane').innerHTML=html+'</div>';
@@ -86,6 +100,6 @@
    const ids=A.plan.slots.filter(x=>x.r).map(x=>x.r.id);
    if(!ids.length)return A.toast('还没有可同步的食谱。');
    modal('同步备餐清单',`<p>用这 ${ids.length} 餐替换「料理规划」原有的备餐清单。保留背包和锅量，不计散装填充。</p><div class="tm-opts">${btn('close','取消')}${btn('yespack','替换清单','','tm-primary')}</div>`);
- },yespack:()=>{close();const saved=window.applyTeamPlan(A.plan.slots.filter(x=>x.r).map(x=>x.r.id));A.toast(saved?'已送到料理规划。':'清单已在本页更新，本地保存失败。')}});
+ },yespack:()=>{close();const ids=A.plan.slots.filter(x=>x.r).map(x=>x.r.id);AtlasBoot.run('catalog',()=>{const saved=window.applyTeamPlan(ids);A.toast(saved?'已送到料理规划。':'清单已在本页更新，本地保存失败。')})}});
  A.views.cook=render;
 })();

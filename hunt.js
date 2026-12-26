@@ -23,6 +23,17 @@
   tag.id='hunt-origin';
   tag.className='ec-source-chip';
   get('title').append(tag);
+  const compare=document.createElement('a');
+  compare.id='hunt-compare';
+  compare.href='#enc-multi';
+  compare.textContent='带入目标和夜晚，比较各岛一周概率 →';
+  compare.addEventListener('click',event=>{
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    document.getElementById('enc-multi')?.dispatchEvent(new CustomEvent('atlas:compare-week',{
+      detail:{id:species.value,excluded:[...excluded],powers:powers.slice()}
+    }));
+  });
+  get('total').after(compare);
   const huntKey='sleep-atlas.hunt.v1';
   function saveTarget() {
     try {
@@ -89,7 +100,7 @@
       } else {gaps++;btn.title='睡意之力无效或超出已收录范围';}
       btn.lastElementChild.textContent=caption;
     });
-    get('label').textContent=nights?'选中 '+nights+' 晚，至少遇到一次'+entry.name+'的概率'+(curve.simulated?'（模拟）':''):gaps===buttons.length?'本周暂无可计算的夜晚':'请选择要计入的夜晚';
+    get('label').textContent=nights?entry.name+' · '+nights+' 晚 · 至少遇到一次的概率'+(curve.simulated?'（模拟）':''):gaps===buttons.length?'本周暂无可计算的夜晚':'请选择要计入的夜晚';
     const rounded=(100*(1-miss)).toFixed(2);
     get('value').textContent=!nights?'—':miss>0&&rounded==='100.00'?'>99.99%':rounded+'%';
     get('explain').textContent='沿用上方每日睡意之力（含好眠日倍率），按「'+island.value+'」和「'+entry.sleep+'」估算。点击日期可排除或重新计入。';

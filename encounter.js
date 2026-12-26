@@ -12,6 +12,11 @@
     const palette=name=>colors[base.indexOf(name)]||'#775899',ex=name=>/EX$/i.test(name);
     const parse=v=>{const s=v.trim().normalize('NFKC');if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s))return null;const n=Number(s.replace(/,/g,''));return Number.isSafeInteger(n)?n:null;};
     const compact = n => {
+      if (window.AtlasLocale?.lang==='en') {
+        if (n>=1e9 && n%1e6===0) return n/1e9+'B';
+        if (n>=1e6 && n%1e3===0) return n/1e6+'M';
+        if (n>=1e3 && n%100===0) return n/1e3+'K';
+      }
       if (n >= 1e8 && n % 1e6 === 0) return n / 1e8 + '亿';
       if (n >= 1e4 && n % 1e4 === 0) return fmt(n / 1e4) + '万';
       return fmt(n);
@@ -85,8 +90,8 @@
         item.tr.dataset.best = !!row && best > 0 && row[1] === best;
         item.a.textContent = row ? row[1].toFixed(2) + '%' : '—';
         item.a.style.setProperty('--chance', (row?.[1] || 0) + '%');
-        item.b.textContent = count(row);
-        item.c.textContent = row && hasNum(row[3]) ? fmt(row[3] * 100) + ' 颗' : '—';
+        item.b.textContent = row && hasNum(row[2]) ? fmt(row[2] * 100) : '—';
+        item.c.textContent = row && hasNum(row[3]) ? fmt(row[3] * 100) : '—';
       }
       if(idx<0){plot.removeAttribute('aria-valuenow');plot.setAttribute('aria-valuetext','尚未选中采样点');}
       else{plot.setAttribute('aria-valuenow',idx+1);plot.setAttribute('aria-valuetext','睡意之力 '+fmt(p)+'，'+series.map(s=>s.island+' '+(s.at.has(p)?pc(s.at.get(p)[1]):'暂无数据')).join('，'));}
@@ -122,7 +127,16 @@
       yt.forEach(v=>{const y=sy(v);node('line',{x1:left,x2:w-right,y1:y,y2:y,stroke:'#e2ddec','stroke-dasharray':v?'3 4':'none'},g);node('text',{x:left-7,y:y+4,'text-anchor':'end'},g,fmt(v)+'%');});
       const target=w<480?3:w<900?5:7,raw=(b-a)/(target-1)||1,mag=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(v=>v*mag>=raw)||10)*mag;
       const label=(p,anchor)=>{const x=sx(p);node('line',{x1:x,x2:x,y1:top,y2:bottom,stroke:'#eae5ef','stroke-dasharray':'3 5'},g);node('text',{x,y:bottom+17,'text-anchor':anchor},g,compact(p));};
-      label(a,'start');for(let p=(Math.floor(a/step)+1)*step;p<b;p+=step)if(sx(p)-left>55 && w-right-sx(p)>68)label(p,'middle');if(b>a)label(b,'end');
+      label(a,'start');
+      let middle=false;
+      for(let p=(Math.floor(a/step)+1)*step;p<b;p+=step) {
+        if(sx(p)-left>55 && w-right-sx(p)>68) {label(p,'middle');middle=true;}
+      }
+      if (!middle && dx>170 && points.length>2) {
+        const mid=points[binary((a+b)/2)];
+        if (sx(mid)-left>68 && w-right-sx(mid)>68) label(mid,'middle');
+      }
+      if (b>a) label(b,'end');
       node('text',{x:(left+w-right)/2,y:h-7,'text-anchor':'middle','font-weight':'600'},g,'睡意之力');
       const ordered=series.filter(s=>s!==current());if(current())ordered.push(current());
       ordered.forEach(s=>{
@@ -235,7 +249,12 @@
     function pick(e){
       if(!frame)return;const r=plot.getBoundingClientRect(),t=Math.max(0,Math.min(1,(e.clientX-r.left-frame.left)/(frame.right-frame.left)));selectAt(binary(points[0]+t*(points.at(-1)-points[0])));
     }
-    plot.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)pick(e);});plot.addEventListener('pointerdown',pick);
+    // WebKit can fire a stationary move after scrolling a focused chart into
+    // view. It must not replace the sample just chosen with the keyboard.
+    plot.addEventListener('pointermove',e=>{
+      if(e.buttons || (e.pointerType==='mouse' && (e.movementX!==0||e.movementY!==0)))pick(e);
+    });
+    plot.addEventListener('pointerdown',pick);
     plot.addEventListener('keydown',e=>{const k={ArrowLeft:idx-1,ArrowDown:idx-1,ArrowRight:idx+1,ArrowUp:idx+1,Home:0,End:points.length-1,PageUp:idx+10,PageDown:idx-10};if(Object.hasOwn(k,e.key)){e.preventDefault();selectAt(k[e.key]);}});
     species.addEventListener('change',changeSpecies);island.addEventListener('change',selectIsland);el('peak').addEventListener('click',()=>{if(current())selectAt(binary(current().peak));});
     input.addEventListener('input',refreshInput);input.addEventListener('blur',()=>{const n=parse(input.value);if(n!==null)input.value=fmt(n);});
@@ -264,6 +283,7 @@
       }
     }
     if('ResizeObserver' in window)new ResizeObserver(render).observe(plot);else window.addEventListener('resize',render);
+    document.addEventListener('atlas:translated',render);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
@@ -304,7 +324,7 @@
       const n=term.replace(/^(?:#|no\.?|全国图鉴(?:编号)?|图鉴(?:编号)?|编号)/,'');
       if(/^\d+$/.test(n)){const wanted=Number(n);return wanted===Number(dex(p))||wanted===Number(p.id);}
       const info=data.get(String(p.id));
-      const words=[p.name,info?.name,info?.traditional,info?.english];
+      const words=[p.name,info?.name,info?.traditional,info?.english,window.AtlasLocale?.t(p.name),window.AtlasLocale?.t(info?.name)];
       if(Number(p.id)===7006)words.push('阿罗拉六尾','阿罗拉的六尾','六尾阿罗拉','alolanvulpix','vulpix');
       return words.some(s=>norm(s).includes(term));
     }
@@ -344,6 +364,39 @@
       // optionally, the marginal probability of the one species the user chose.
       return ranked.sort((a,b) => b.score - a.score || b.coverage - a.coverage);
     }
+
+    // Use the same nearest point and checks as a single search. Each column is
+    // a separate sleep-type scenario, never a probability across species.
+    function compareWeek(targets, islands, nights, priority, inPool) {
+      if (!targets.length || !nights.length || nights.some(n=>!Number.isSafeInteger(n.power)||n.power<0)) return [];
+      const focus = targets.length === 1 ? 0 : targets.findIndex(p => String(p.id) === priority);
+      const nightly = nights.map(n=>new Map(compareIslands(targets,islands,n.power,priority,inPool)
+        .map(row=>[row.island,row.cells])));
+      function aggregate(island,index) {
+        const samples=nightly.map(day=>day.get(island)[index]);
+        const valid=samples.filter(c=>c.kind==='value');
+        if (!valid.length) return samples[0];
+        const simulated=valid[0].simulated;
+        if (valid.length!==nights.length) {
+          // A partial week is not comparable with a full one. Never turn
+          // missing/out-of-range nights into either 0% or a shortened week.
+          return {kind:'partial',simulated,count:valid.length,total:nights.length};
+        }
+        let miss=1,best=0;
+        for (const [i,sample] of samples.entries()) {
+          miss*=1-sample.chance/100;
+          if (sample.chance>samples[best].chance) best=i;
+        }
+        const chance=samples.length===1 ? samples[0].chance : 100*(1-miss);
+        return {kind:'value',chance,simulated,check:valid.some(c=>c.check),
+          best:{day:nights[best].day,power:nights[best].power,sample:samples[best].power,chance:samples[best].chance},
+          roundedUp:miss>0 && chance.toFixed(2)==='100.00'};
+      }
+      return islands.map(island=>{
+        const cells=targets.map((_,i)=>aggregate(island,i));
+        return {island,cells,coverage:cells.filter(c=>c.chance>0).length,score:cells[focus]?.chance??0};
+      }).sort((a,b)=>b.score-a.score || b.coverage-a.coverage);
+    }
     // END MULTI TARGET MODEL
 
     function installComparison() {
@@ -356,8 +409,9 @@
       const islands = Array.from(islandFilter.options,o=>o.value).filter(Boolean);
       const selected = new Set(), limit = 4;
       const fmt = n => n.toLocaleString('en-US');
-      const compact = n => n >= 1e8 && n % 1e6 === 0 ? n / 1e8 + '亿' :
-        n >= 1e4 && n % 1e4 === 0 ? n / 1e4 + '万' : fmt(n);
+      const compact = n => window.AtlasLocale?.lang==='en' ?
+        n>=1e6 && n%1e3===0 ? n/1e6+'M' : n>=1e3 && n%100===0 ? n/1e3+'K' : fmt(n) :
+        n>=1e8 && n%1e6===0 ? n/1e8+'亿' : n>=1e4 && n%1e4===0 ? n/1e4+'万' : fmt(n);
       const make = (tag,caption) => {
         const elem = document.createElement(tag);
         if (tag === 'button') elem.type = 'button';
@@ -374,6 +428,106 @@
         return img;
       }
       let initialized = false, onlySaved = false, power = null, lastDraw = '', frame, revision=0;
+      const days=Array.from('一二三四五六日',d=>'周'+d);
+      const omitted=new Set();
+      let weekly=false, weekPowers=[], pendingWeek=false, weekFailed=false, queuedTarget='';
+      const modes=make('div'), single=make('button','单次查询'), week=make('button','按周计划');
+      modes.className='em-modes';
+      modes.setAttribute('role','group');
+      modes.setAttribute('aria-label','选岛比较方式');
+      single.id='em-single';week.id='em-week';
+      single.setAttribute('aria-pressed','true');week.setAttribute('aria-pressed','false');
+      modes.append(single,week);
+      const controls=make('div'), nightsBar=make('div'), caption=make('p'), editWeek=make('a','修改周计划 ›');
+      controls.id='em-calendar';controls.hidden=true;
+      nightsBar.id='em-nights';
+      nightsBar.setAttribute('role','group');
+      nightsBar.setAttribute('aria-label','计入概率的夜晚');
+      editWeek.href='#weekly';editWeek.hidden=true;
+      field('tonight').after(editWeek);
+      controls.append(nightsBar,caption);
+      const weekNote=make('p','同一组睡意之力用于所有岛屿。每列都假设各晚为目标睡眠类型，按最近采样点、各晚独立估算，不计活动出场率提升与熏香。缺少任一选中夜晚的采样时，只显示可用晚数，不参与排序。');
+      weekNote.id='em-week-note';weekNote.hidden=true;
+      field('note').before(weekNote);
+      panel.querySelector('summary').after(modes);
+      field('basis').parentElement.after(controls);
+      const dayButtons=days.map((day,i)=>{
+        const b=make('button');
+        b.append(make('span',day),make('b'));
+        b.addEventListener('click',()=>{
+          if (omitted.has(i)) omitted.delete(i);else omitted.add(i);
+          lastDraw='';draw();
+        });
+        nightsBar.append(b);
+        return b;
+      });
+      const allNights=make('button','全选');
+      allNights.id='em-all-nights';
+      allNights.setAttribute('aria-label','计入所有有效夜晚');
+      allNights.addEventListener('click',()=>{omitted.clear();lastDraw='';draw();});
+      nightsBar.append(allNights);
+      const usable=p=>Number.isSafeInteger(p)&&p>=0;
+      function showWeek(){
+        const active=[];
+        let invalid=0;
+        dayButtons.forEach((button,day)=>{
+          const power=weekPowers[day], valid=usable(power), include=valid&&!omitted.has(day);
+          button.disabled=!valid;
+          button.setAttribute('aria-pressed',String(include));
+          button.lastChild.textContent=valid?compact(power):'—';
+          button.title=days[day]+' · '+(valid?'睡意之力 '+fmt(power):'无效的睡意之力');
+          button.setAttribute('aria-label',button.title);
+          if (include) active.push({day,power});
+          if (!valid) invalid++;
+        });
+        allNights.disabled=active.length+invalid===days.length;
+        caption.textContent='按周计划的每日睡意之力选岛。点日期可排除或恢复，不修改周计划。'+
+          (invalid && weekPowers.length?' '+invalid+' 晚无效，未计入。':'');
+        return active;
+      }
+      function loadWeek(){
+        if (pendingWeek || weekPowers.length) return;
+        pendingWeek=true;weekFailed=false;
+        AtlasBoot.need('rewards').then(()=>document.dispatchEvent(new Event('atlas:request-week-powers')))
+          .catch(()=>{weekFailed=true;})
+          .finally(()=>{
+            pendingWeek=false;
+            if (!weekPowers.length) weekFailed=true;
+            if (weekly) {lastDraw='';draw();}
+          });
+      }
+      function setMode(useWeek) {
+        weekly=useWeek;
+        if (!weekly) queuedTarget='';
+        single.setAttribute('aria-pressed',String(!weekly));
+        week.setAttribute('aria-pressed',String(weekly));
+        controls.hidden=editWeek.hidden=!weekly;
+        field('tonight').hidden=weekly;
+        field('import').hidden=true;
+        if (weekly) loadWeek();
+        candidates();
+        lastDraw='';draw();
+      }
+      single.addEventListener('click',()=>setMode(false));
+      week.addEventListener('click',()=>setMode(true));
+      document.addEventListener('atlas:week-powers',e=>{
+        if (!Array.isArray(e.detail)) return;
+        weekPowers=e.detail.slice(0,7);weekFailed=false;
+        if (weekly) {lastDraw='';draw();}
+      });
+      panel.addEventListener('atlas:compare-week',e=>{
+        const {id,excluded,powers}=e.detail;
+        if (!byId.has(id)) return;
+        panel.open=true;
+        initialized=true;
+        omitted.clear();excluded.forEach(day=>omitted.add(day));
+        if (powers.length) weekPowers=powers.slice();
+        if (selected.size<limit) selected.add(id);
+        queuedTarget=selected.has(id)?'':id;
+        refresh();
+        if (selected.size>1 && selected.has(id)) order.value=id;
+        setMode(true);
+      });
       // Call an island absent only if both the dex and regular style pool agree.
       let pools;
       function inPool(p, name) {
@@ -395,9 +549,14 @@
         if (!panel.open) return;
         const full = selected.size >= limit;
         const searching = !!search.value.trim();
-        const entry = byId.get(select.value);
-        current.hidden = full || !entry || selected.has(select.value);
-        if (!current.hidden) current.textContent = '＋ 当前 · ' + entry.name;
+        const candidate=queuedTarget||select.value;
+        const entry=byId.get(candidate);
+        current.hidden = full || !entry || selected.has(candidate);
+        if (!current.hidden) current.textContent = (queuedTarget?'＋ 周计划目标 · ':'＋ 当前 · ') + entry.name;
+        if (queuedTarget) {
+          field('import').textContent='已选满四种。移除一个目标后，再加入周计划的宝可梦。';
+          field('import').hidden=!full;
+        }
         search.parentElement.hidden = full;
         stars.setAttribute('aria-pressed',String(onlySaved));
         choices.hidden = full || !(searching || onlySaved);
@@ -424,8 +583,10 @@
         else {
           if (selected.size >= limit || !byId.has(id)) return;
           selected.add(id);
+          if (id===queuedTarget) queuedTarget='';
           search.value = '';
           onlySaved = false;
+          if (weekly) field('import').hidden=true;
         }
         refresh();
       }
@@ -433,7 +594,7 @@
         const previous = order.value;
         order.replaceChildren(new Option('优先覆盖种数',''));
         if (selected.size > 1) {
-          for (const id of selected) order.add(new Option('优先'+byId.get(id).name,id));
+          for (const id of selected) order.add(new Option('优先 '+byId.get(id).name,id));
           if (selected.has(previous)) order.value = previous;
         }
         order.hidden = selected.size < 2;
@@ -442,12 +603,20 @@
         lastDraw = '';
         draw();
       }
-      function inspect(id,name) {
+      function inspect(id,name,nightPower) {
         const curve = byId.get(id).series.find(s=>s.island === name);
         if (!curve) return;
         if (islandFilter.value && islandFilter.value !== name) islandFilter.value = '';
         if (!sourceMatch(curve)) sourceFilter.value = '';
         panel.open = false;
+        if (nightPower!=null) {
+          if (unit.value!=='power') {
+            unit.value='power';
+            unit.dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          input.value=fmt(Number(nightPower));
+          input.dispatchEvent(new Event('input',{bubbles:true}));
+        }
         selectCard(id);
         island.value = name;
         island.dispatchEvent(new Event('change',{bubbles:true}));
@@ -457,21 +626,32 @@
 
       function draw() {
         if (!panel.open) return;
-        const key = [power,order.value,unit.value].join('/');
+        const key = [weekly?'week':power,order.value,unit.value].join('/');
         if (lastDraw === key) return;
         lastDraw = key;
         const targets = Array.from(selected,id => byId.get(id));
         const seq=++revision;
-        const missing=[...new Set(targets.map(p=>AtlasBoot.sleep[p.sleep]))].filter(type=>!AtlasBoot.has(type));
-        const ranked = missing.length?[]:compareIslands(targets,islands,power,order.value,inPool);
+        const nights=weekly?showWeek():[];
+        const noBasis=weekly ? !nights.length : power===null;
+        const missing=noBasis?[]:[...new Set(targets.map(p=>AtlasBoot.sleep[p.sleep]))].filter(type=>!AtlasBoot.has(type));
+        const ranked = missing.length || noBasis ? [] : weekly ?
+          compareWeek(targets,islands,nights,order.value,inPool) :
+          compareIslands(targets,islands,power,order.value,inPool);
         const grid = field('islands'), note = field('note'), result = field('result');
-        field('basis').textContent = power === null ? '请在上方输入有效的非负整数' :
+        field('basis').textContent = weekly ? '计入 '+nights.length+' / 7 晚' : power === null ? '请在上方输入有效的非负整数' :
           '睡意之力 ' + fmt(power) + (unit.value==='energy' ? ' · 100 分' : '');
         panel.style.setProperty('--em-size',targets.length || 1);
         picks.replaceChildren();
         grid.replaceChildren();
         note.hidden = !ranked.length;
+        weekNote.hidden=!weekly||!ranked.length;
         field('hint').hidden = !ranked.length;
+        if (targets.length) {
+          const axis=make('span','目标 / 睡眠类型');
+          axis.className='em-axis';
+          axis.append(make('small',weekly?'选中各晚至少遇一次':'采样睡意之力'));
+          picks.append(axis);
+        }
         for (const [i,p] of targets.entries()) {
           const btn = make('button');
           btn.dataset.remove = p.id;
@@ -479,9 +659,20 @@
           const samples = new Set(ranked.map(r=>r.cells[i].power).filter(Number.isFinite));
           const x = make('span','×');
           x.setAttribute('aria-hidden','true');
-          btn.append(x,icon(p),make('b',p.name.replace(/（(.+?)(?:的样子)?）/,'·$1')),make('small',p.sleep));
+          btn.append(x,icon(p),make('b',p.name),make('small',p.sleep));
           if (samples.size) btn.append(make('small',samples.size===1 ? compact([...samples][0]) : '各岛不同'));
           picks.append(btn);
+        }
+        if (weekly && !weekPowers.length) {
+          if (weekFailed) {
+            const retry=make('button','重试');retry.onclick=()=>setMode(true);
+            result.replaceChildren('周计划加载失败，',retry);
+          } else result.textContent='正在读取周计划…';
+          return;
+        }
+        if (weekly && !nights.length) {
+          result.textContent=weekPowers.some(usable)?'请选择要计入的夜晚':'本周暂无可计算的夜晚';
+          return;
         }
         if(missing.length){
           result.textContent='正在加载所选目标的相遇曲线…';
@@ -503,10 +694,20 @@
         const checked = ranked.some(r => r.cells.some(c=>c.check));
         const leading = ties.length > 1 ? ties.length+' 岛并列' : top.island;
         const requested = byId.get(order.value);
+        const focus=targets.length===1?0:targets.indexOf(requested);
+        const topCell=top.cells[focus];
+        const origins=new Set(ties.flatMap(row=>focus<0?row.cells:[row.cells[focus]])
+          .filter(c=>c.chance>0).map(c=>c.simulated));
+        const provenance=origins.size>1?'混合':origins.has(true)?'模拟估计':'原表';
+        const percent=cell=>cell.roundedUp?'>99.99%':(cell.chance?cell.chance.toFixed(2):'0')+'%';
         result.textContent = top.coverage ? (requested && !top.score ? requested.name+'暂无非零概率，改按覆盖排序' :
-          leading + (targets.length === 1 ? ' · 最高 '+top.score.toFixed(2)+'%' : ' · 覆盖 '+top.coverage+'/'+targets.length+' 种')) :
+          leading + (topCell ? ' · '+(requested?requested.name+' ':'最高 ')+percent(topCell) : '') +
+          (targets.length>1?' · 覆盖 '+top.coverage+'/'+targets.length+' 种':'')+' · '+provenance) :
+          weekly ? (hasSample?'选中夜晚的完整样本均为 0%':'没有覆盖全部选中夜晚的数据。可减少计入的夜晚。') :
           hasSample ? '当前采样点未见非零概率' : '该睡意之力暂无可比数据';
-        field('hint').textContent = '每列按对应睡眠类型查最近的睡意之力采样点。覆盖仅计概率大于 0 的目标。点概率看曲线。' +
+        field('hint').textContent = (weekly ?
+          '每列独立估算选中夜晚至少遇到一次的概率。覆盖仅计数据完整且至少一晚概率大于 0 的目标。点概率查看机会最高的一晚，并列取较早一晚。' :
+          '每列按对应睡眠类型查最近的睡意之力采样点。覆盖仅计概率大于 0 的目标。点概率看曲线。') +
           (checked ? ' * 原表概率与预计只数不一致。' : '');
         const maxima = targets.map((_,i) => Math.max(...ranked.map(r=>r.cells[i].chance || 0)));
         for (const row of ranked) {
@@ -523,20 +724,32 @@
             cell.dataset.kind = c.kind;
             cell.append(icon(target));
             if (valid) {
-              const pc = (c.chance ? c.chance.toFixed(2) : '0')+'%'+(c.check ? '*' : '');
+              const pc = percent(c)+(c.check ? '*' : '');
               cell.dataset.target = target.id;
               cell.dataset.island = row.island;
               cell.dataset.high = c.chance > 0 && c.chance === maxima[i];
-              cell.title = target.name+' · '+row.island+' · '+target.sleep+' · 采样睡意之力 '+fmt(c.power);
-              cell.setAttribute('aria-label',cell.title+'，'+(c.simulated?'模拟':'原表')+' '+pc+'，查看曲线');
+              const best=c.best;
+              cell.title = target.name+' · '+row.island+' · '+target.sleep+' · '+pc+
+                (best?' · 单晚最高 '+days[best.day]+' '+percent(best):'')+
+                ' · 采样睡意之力 '+fmt(best?best.sample:c.power);
+              cell.setAttribute('aria-label',cell.title+'，'+(c.simulated?'模拟':'原表')+'，查看曲线');
               cell.append(make('b',pc));
+              if (best) {
+                cell.dataset.nightPower=best.power;
+                if (best.chance>0) {
+                  const peak=make('small',days[best.day]+' ');
+                  peak.append(make('span',percent(best)));
+                  cell.append(peak);
+                }
+              }
             } else {
-              const reason = c.kind==='absent' ? '不可出' : c.kind==='range' ? '超范围' : '无数据';
+              const reason = c.kind==='partial' ? '仅有 '+c.count+'/'+c.total+' 晚' :
+                c.kind==='absent' ? '不可出' : c.kind==='range' ? '超范围' : '无数据';
               cell.append(make('small',reason));
               cell.setAttribute('aria-label',target.name+' · '+row.island+' · '+reason);
             }
             if (c.simulated !== undefined) {
-              const origin = make('small',c.simulated?'模拟':'原表');
+              const origin = make('small',c.simulated?'模拟值':'原表');
               origin.className = 'ec-source-chip';
               origin.dataset.simulated = c.simulated;
               cell.append(origin);
@@ -549,7 +762,7 @@
 
       panel.addEventListener('atlas:compare-power',e=>{
         power = e.detail;
-        field('import').hidden = true;
+        if (!weekly) field('import').hidden = true;
         if (!initialized) {
           initialized = true;
           edit(select.value);
@@ -559,6 +772,7 @@
         }
       });
       panel.addEventListener('toggle',candidates);
+      document.addEventListener('atlas:translated',()=>{lastDraw='';candidates();draw();});
       if (panel.open) panel.dispatchEvent(new Event('toggle'));
       select.addEventListener('change',candidates);
       star.addEventListener('click',candidates);
@@ -575,13 +789,13 @@
         }
       });
       stars.addEventListener('click',()=>{onlySaved=!onlySaved;candidates();});
-      current.addEventListener('click',()=>edit(select.value));
+      current.addEventListener('click',()=>edit(queuedTarget||select.value));
       order.addEventListener('change',draw);
       panel.addEventListener('click',e=>{
         const button = e.target.closest('button');
         if (!button) return;
         const {add,remove,target,island} = button.dataset;
-        if (target) inspect(target,island);
+        if (target) inspect(target,island,button.dataset.nightPower);
         else if (add || remove) {
           edit(add || remove,!!remove);
           if (!e.detail) (search.parentElement.hidden ? picks.lastElementChild : search).focus({preventScroll:true});
@@ -635,7 +849,7 @@
           const entry=byId.get(id),filteredSeries=entry.series.filter(seriesMatch);
           const source=filteredSeries.every(s=>s.simulated)?'模拟':filteredSeries.some(s=>s.simulated)?'混合':'原表';
           const chip=card.querySelector('.ec-source-chip');
-          chip.textContent=source;
+          chip.textContent=source==='模拟'?'模拟值':source;
           chip.dataset.simulated=String(source!=='原表');
           const desc=filteredSeries.map(s=>s.island+' '+(s.simulated?'模拟':'原表')).join('，');
           card.title=entry.name+' · '+desc;
@@ -671,7 +885,7 @@
       img.alt='';img.width=img.height=42;img.loading='lazy';img.decoding='async';if(avatar(p))img.src=avatar(p);
       const caption=document.createElement('span'),number=document.createElement('small'),name=document.createElement('strong');
       caption.className='fg-gallery-caption';number.className='fg-gallery-code';number.textContent=code;
-      name.className='fg-gallery-name';name.textContent=p.name.replace(/（(.+?)(?:的样子)?）/,' · $1');
+      name.className='fg-gallery-name';name.textContent=p.name;
       const source=document.createElement('span');
       source.className='ec-source-chip';
       number.append(source);
@@ -746,6 +960,7 @@
     });
     clear.addEventListener('click',reset);
     function updateQuery(){expanded=false;filter();}
+    document.addEventListener('atlas:translated',()=>{if (query.value) filter();});
     query.addEventListener('input',updateQuery);
     query.addEventListener('search',updateQuery);
     query.addEventListener('keydown',e=>{

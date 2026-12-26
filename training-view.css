@@ -290,7 +290,7 @@
 .xq-types button{padding:9px 4px;gap:10px;font-size:16px;min-height:72px;border-radius:14px}
 .xq-types img{object-fit:contain;filter:drop-shadow(0 3px 3px #1743a416)}
 .xq-types span{text-align:left}
-.xq-types small{display:block;font-size:13px;font-weight:600;opacity:.82}
+.xq-types small{display:block;font-size:13px;font-weight:600;opacity:.96}
 .xq-row,.xq-line,.xq-remaining{display:grid;grid-template-columns:98px minmax(0,1fr);gap:10px;align-items:center}
 .xq-row>span,#experience .xq-grid label{font-size:15px;font-weight:650;color:#243a5b}
 .xq-row [data-xnature=down] svg{color:#4888de}

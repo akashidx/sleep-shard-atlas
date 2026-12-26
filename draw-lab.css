@@ -102,6 +102,18 @@
 #draw :is(.dr-main,.dr-preview,.dr-options>div,.dr-pose,.dr-cost){min-width:0}
 #draw label:not(.dr-toggle){display:grid;gap:7px;min-width:0}
 #draw .dr-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 10px}
+#draw .dr-main{container:draw-config / inline-size}
+/* The controls can be narrower on a desktop sidebar than on a phone. */
+@container draw-config (max-width:445px){
+  #draw .dr-fields>label:nth-child(-n+2){grid-column:1/-1}
+  #draw #draw-settings .dr-main .dr-fields{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+}
+@container draw-config (max-width:335px){
+  #draw .dr-fields>label{grid-column:1/-1}
+}
+@container draw-config (max-width:375px){
+  #draw:lang(ja) .dr-fields>label{grid-column:1/-1}
+}
 #draw .dr-fields :is(select,input){background-color:#f9fbff;border-color:#d4e0f4}
 #draw #draw-strength{color:#254bb7;font-weight:850;font-size:17px}
 #draw .dr-strip{margin:13px 0 5px}
@@ -145,7 +157,8 @@
 #draw .dr-preview>p{text-align:center;font-size:12px;text-wrap:balance}
 #draw .dr-aroma{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:9px;margin-top:15px;border-top:1px solid var(--dr-line);padding-top:14px}
 #draw .dr-aroma-label{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:15px}
-#draw label.dr-picker{grid-column:1/-1;display:flex;align-items:center;white-space:nowrap;font-size:13px}
+#draw label.dr-picker{grid-column:1/-1;display:flex;align-items:center;white-space:nowrap;font-size:13px;flex-wrap:wrap}
+#draw #draw-incense{flex:1 1 228px}
 #draw #draw-vessel{width:26px;height:26px;object-fit:contain}
 #draw #draw-occupied{color:#3252ad;background:#e9f0ff;border-radius:8px;padding:2px 10px;font-weight:800;font-size:13px}
 #draw label.dr-scent{padding:8px;gap:6px;min-height:60px;border:1px solid var(--dr-line);border-radius:12px;box-sizing:border-box;touch-action:manipulation;color:var(--dr-ink);background:#fbfcff;box-shadow:0 2px 0 #e2e8f6}
@@ -442,6 +455,7 @@
   #draw .dr-unlock .dr-cost small{display:inline;margin-left:8px}
 }
 @media(max-width:359px){
+  #draw .dr-filter{grid-template-columns:minmax(0,1fr)}
   #draw .dr-head .dr-sliders{width:28px;height:28px;padding:5px}
   #draw .dr-head h2{font-size:16px;gap:5px}
   #draw .dr-map{grid-template-columns:1fr 1fr}

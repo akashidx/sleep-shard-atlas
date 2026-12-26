@@ -15,7 +15,9 @@
   ];
   const int = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:0});
   const fixed = int;
+  const englishCompact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2});
   const short = value => {
+    if(window.AtlasLocale?.lang==='en')return englishCompact.format(value);
     if (value >= 100000000 && value % 100000000 === 0) return int.format(value / 100000000) + '亿';
     if (value >= 100000000 && value % 10000 === 0) return Math.floor(value / 100000000) + '亿' + (value % 100000000 / 10000) + '万';
     if (value >= 10000 && value % 10000 === 0) return int.format(value / 10000) + '万';
@@ -129,7 +131,7 @@
       let grid=svg('g',{},root);
       for(let v=0;v<=cap+ystep/100;v+=ystep){
         svg('line',{x1:l,x2:r,y1:y(v),y2:y(v),stroke:v===0?'#bccce5':'#dfe7f2','stroke-dasharray':v===0?'none':'3 4'},grid);
-        const tick=v&&cap>=10000 ? (v/10000)+'万' : int.format(v);
+        const tick=window.AtlasLocale?.lang==='en'?englishCompact.format(v):v&&cap>=10000 ? (v/10000)+'万' : int.format(v);
         svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},grid,tick);
       }
       const n=mini?3:Math.min(7,Math.max(4,Math.floor((r-l)/78)));
@@ -151,7 +153,7 @@
         svg('text',{x:x(v),y:b+18,'text-anchor':align},grid,short(v*100));
         svg('text',{x:x(v),y:b+35,'text-anchor':align,style:'fill:#7385a1'},grid,short(v));
       });
-      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<390?'睡意之力（上） · 满分能量（下）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
+      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<390?'睡意之力（上排） · 满分能量（下排）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
       names.forEach((_,i)=>{
         const points=rows.map(d=>x(d[0]).toFixed(2)+','+y(d[i+1]).toFixed(2)).join(' ');
         svg('polyline',{'data-series':i,display:hidden.has(i)?'none':'inline',points,fill:'none',stroke:colors[i],'stroke-width':i===7?2.5:(mini?1.8:2.25),'stroke-dasharray':i===7?'6 4':'none','stroke-linejoin':'round','stroke-linecap':'round'},root);
@@ -248,6 +250,7 @@
     const onSize=()=>{cancelAnimationFrame(resizeId);resizeId=requestAnimationFrame(draw);};
     if(window.ResizeObserver)new ResizeObserver(onSize).observe(chart);
     window.addEventListener('resize',onSize);
+    document.addEventListener('atlas:translated',onSize);
     document.addEventListener('fullscreenchange',onSize);
     const explore=byId('explore');
     if(explore&&window.MutationObserver)new MutationObserver(onSize).observe(explore,{attributes:true,attributeFilter:['class']});

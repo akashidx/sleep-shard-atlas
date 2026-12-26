@@ -4,6 +4,7 @@ const A=TeamUI,{f,esc,opt,dex}=A;
 const get=id=>document.getElementById(id);
 const at=k=>get('tn-'+k),finder=k=>get('finder-'+k);
 
+const source=o=>window.AtlasLocale?.source?.(o)??o.textContent;
 const maps=A.E.maps;
 const integer=s=>{
  const v=String(s).normalize('NFKC').trim();
@@ -34,7 +35,7 @@ function open(){
  const selected=maps[home]?home:+finder('island').value===8?10001:+finder('island').value;
  const type=finder('type').value,score=integer(finder('score').value);
  const options=Object.entries(maps).map(([k,v])=>opt(k,v.name,selected)).join('');
- const types=[...finder('type').options].map(o=>opt(o.value,o.textContent,type==='balanced'?'dozing':type)).join('');
+ const types=[...finder('type').options].map(o=>opt(o.value,source(o),type==='balanced'?'dozing':type)).join('');
  A.modal('今晚能遇见谁','<div class="tn-wrap"><div class="tn-form">'+
  '<label>研究岛屿<select id="tn-map">'+options+'</select></label><label>睡眠类型<select id="tn-type">'+types+'</select></label>'+
  field('energy','卡比兽能量',f(base),'placeholder="当前或目标能量"')+field('score','睡眠分数',score>0&&score<=100?score:100,'placeholder="1–100"')+
@@ -72,8 +73,8 @@ function open(){
  }
  function render(){
    const energy=integer(at('energy').value),score=integer(at('score').value),map=+at('map').value;
-   const island=maps[map].name,power=energy*score,type=at('type').value,sleep=at('type').selectedOptions[0].text;
-   const column=[...finder('island').options].find(o=>o.text===island)?.value;
+   const island=maps[map].name,power=energy*score,type=at('type').value,sleep=source(at('type').selectedOptions[0]);
+   const column=[...finder('island').options].find(o=>source(o)===island)?.value;
    const scoreOk=score>=1&&score<=100,valid=Number.isSafeInteger(power)&&scoreOk;
    at('score').setAttribute('aria-invalid',String(!scoreOk));at('energy').setAttribute('aria-invalid',String(!Number.isFinite(energy)||scoreOk&&!valid));
    state=valid?{energy,score,island,power,map,type,column}:null;
@@ -86,7 +87,7 @@ function open(){
    if(column)try{
      const r=WEEK_ENGINE.night(sets,type,+column,power,bonus);
      shards=r.shards.toLocaleString('zh-CN');research=r.research.toLocaleString('zh-CN');
-     basis=[r.interpolated?'收益为插值估算':'收益取自采样点',bonus.incense==='none'?'':finder('incense').selectedOptions[0].text,bonus.event===1?'':'碎片 ×'+bonus.event].filter(Boolean).join(' · ');
+     basis=[r.interpolated?'收益为插值估算':'收益取自采样点',bonus.incense==='none'?'':source(finder('incense').selectedOptions[0]),bonus.event===1?'':'碎片 ×'+bonus.event].filter(Boolean).join(' · ');
    }catch(e){basis=e.message}
    at('info').innerHTML=metric('睡意之力',f(power))+metric('梦之碎片',shards)+metric('研究 EXP',research);
    at('basis').textContent=basis;at('finder').hidden=!column;

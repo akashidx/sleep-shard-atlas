@@ -2,11 +2,59 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
+  const pinKey='atlas.pinned-tools.v1'
+  const labels={finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
+    encounter:'相遇概率',spawn:'宝可梦出现率',rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子',
+    calendar:'活动日历',shop:'道具与礼包',dex:'宝可梦图鉴',kitchen:'料理规划',experience:'经验计算器','xp-plan-panel':'培养计划',learn:'新手百科'}
+  let pins=[]
+  try{
+    const saved=JSON.parse(localStorage.getItem(pinKey)||'[]')
+    if(Array.isArray(saved))pins=[...new Set(saved.filter(id=>typeof id==='string'&&Object.hasOwn(labels,id)))]
+  }catch{}
+  function displayPins(host){
+    host.hidden=!pins.length
+    host.replaceChildren(...pins.map(id=>{
+      const link=document.createElement('a')
+      link.href='#'+id
+      link.textContent=labels[id]
+      return link
+    }))
+  }
+  const pin=get('pin-tool')
+  function updatePin(){
+    const id=document.body.dataset.tool
+    pin.hidden=!Object.hasOwn(labels,id)
+    pin.setAttribute('aria-pressed',String(pins.includes(id)))
+    pin.querySelector('span').textContent=pins.includes(id)?'取消置顶':'置顶本页'
+    displayPins(get('search-pins'))
+  }
+  pin.onclick=()=>{
+    const id=document.body.dataset.tool
+    if(!Object.hasOwn(labels,id))return
+    pins=pins.includes(id)?pins.filter(v=>v!==id):[id,...pins]
+    try{localStorage.setItem(pinKey,JSON.stringify(pins))}catch{get('pin-note').hidden=false}
+    updatePin()
+  }
+  get('search-pins').onclick=e=>{if(e.target.closest('a'))get('site-search').close()}
+  document.addEventListener('atlas:search-open',updatePin)
+  const menu=get('tools-menu')
+  get('tools-open').onclick=()=>{
+    get('tools-list').replaceChildren(...links.map(link=>link.cloneNode(true)))
+    displayPins(get('tools-pins'))
+    menu.showModal()
+  }
+  get('tools-close').onclick=()=>menu.close()
+  menu.addEventListener('click',e=>{if(e.target.closest('a')||e.target===menu)menu.close()})
+  function focusNavigation(){
+    const selected=get('atlas-navigation').querySelector('[aria-current="page"]')
+    const target=selected?.getClientRects().length?selected:get('tools-open')
+    target.focus({preventScroll:true})
+  }
   let current, activeURL='', activeEntry='', scheduled=0
   const positions = new Map()
   // File URLs can reject pushState. Plain fragment links remain fully functional there.
@@ -19,7 +67,7 @@
   function resolve() {
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
-    const anchor = /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
+    const anchor = /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
       || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
     return {view, anchor}
@@ -32,7 +80,7 @@
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','ga-dialog','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -79,6 +127,11 @@
       if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
+    document.body.dataset.tool=view==='lab'?get('lab').dataset.panel:
+      view==='rewards'?sub.slice(1):view==='experience'&&!get('xp-plan-panel').hidden?'xp-plan-panel':view
+    const extra = !['lab','rewards','spawn','encounter','learn'].includes(view)
+    get('atlas-navigation').classList.toggle('extra-active',extra)
+    get('tools-open').classList.toggle('is-here',extra)
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
@@ -98,7 +151,7 @@
         } else if (focusAnchor?.id==='rt-roadmap'){
           focusAnchor.scrollIntoView({block:'start',behavior:'instant'})
         } else if (anchor?.id === 'atlas-navigation') {
-          anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+          focusNavigation()
         } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
           get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
         } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
@@ -109,7 +162,7 @@
         if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
           const title = page.querySelector('h1,h2')
           if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
-        } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
+        } else if (changed && fromHistory && previousY!==undefined) focusNavigation()
         remember()
       })
     })
@@ -119,10 +172,20 @@
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
-    if (a.classList.contains('fg-skip')) {
-      event.preventDefault();get('atlas-navigation').querySelector('[aria-current=page]').focus({preventScroll:true});return
+    if(a.hash==='#site-search'){
+      event.preventDefault()
+      get('all-search').click()
+      return
     }
-    if (!get(a.hash.slice(1))) return
+    if (a.classList.contains('fg-skip')) {
+      event.preventDefault()
+      if(a.hash==='#top'){
+        get('top').focus({preventScroll:true})
+        window.scrollTo({top:0,behavior:'instant'})
+      }else focusNavigation()
+      return
+    }
+    if (!get(a.hash.slice(1)) && !a.hash.startsWith('#learn?')) return
     remember()
     if(a.hasAttribute('data-from-finder')){
       const read=k=>get('finder-'+k).value
@@ -162,5 +225,5 @@
     }
   }catch{}
   route(true)
-  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('tools',()=>{})
+  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('squads',()=>{})
 })()

@@ -148,9 +148,10 @@
         drawMoon();update();
       });
     });
+    const optionText=o=>window.AtlasLocale?.source?.(o)??o.textContent;
     function snapshot(calculation){
-      const island=el('island').selectedOptions[0].textContent;
-      const type=el('type').selectedOptions[0].textContent;
+      const island=optionText(el('island').selectedOptions[0]);
+      const type=optionText(el('type').selectedOptions[0]);
       return {
         values:capture(), result:calculation,
         label:shortDate(dates[0])+'–'+shortDate(dates[6])+' · '+island+' · '+type+' · 每日增长 '+fmt(el('gain').valueAsNumber,amount)+' · '+el('score').value+' 分'
@@ -245,7 +246,7 @@
         const custom=cfg.gain!==null||cfg.score!==null||cfg.type!==null;
         el(p+'edit').textContent=custom?'已自定义':'单日设置';
         const bonuses=[];
-        if(cfg.incense!=='none')bonuses.push(el(p+'incense').selectedOptions[0].textContent);
+        if(cfg.incense!=='none')bonuses.push(optionText(el(p+'incense').selectedOptions[0]));
         if(cfg.event>1)bonuses.push('活动 ×'+cfg.event);
         el(p+'bonus').textContent=bonuses.join('，');
         el(p+'energy').textContent=fmt(d.energy,integer);el(p+'power').textContent=fmt(d.power,integer);

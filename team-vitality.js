@@ -25,7 +25,7 @@
    const members=data.members.map(m=>{
      if(!data.members.some(x=>x!==m&&x.activeHours>0&&x.name===m.name))return m;
      const slot=order.indexOf(m.index);
-     return slot<0?m:{...m,name:'①②③④⑤⑥⑦⑧⑨⑩'[slot]+' '+m.name};
+     return slot<0?m:{...m,originalName:m.name,name:'①②③④⑤⑥⑦⑧⑨⑩'[slot]+' '+m.name};
    });
    const active=members.filter(m=>m.activeHours>0);
    const hasPulse=active.some(m=>m.skillName==='治愈波动（活力疗愈S）')||v.visits.some(e=>e.pulses>0);
@@ -120,7 +120,7 @@
     ${split}
     <div class="tv-targets">${active.map(m=>{
       const r=v.single[m.index];
-      return `<div style="--member:${color(m.index)}"><div>${img(m.id,29)}<b>${esc(m.name)}</b></div>
+      return `<div style="--member:${color(m.index)}"><div>${img(m.id,29)}${A.nameHtml(m,'b')}</div>
         <i><i style="width:${total?100*r.hits/total:0}%"></i></i>
         <strong>受疗 ${count(r.hits)} 次</strong><span>实回 ${f(r.received,1)} 点</span><small>没被选中 ${pct(r.missed*100)}</small></div>`;
     }).join('')}</div>
@@ -139,7 +139,7 @@
    const dynamic=env.dynamicEnergy;
    find('mode').innerHTML=dynamic?`<div class="tm-switch"><button type="button" data-trial="-1" aria-pressed="${trial<0}">平均走势</button><button type="button" data-trial="${trial<0?0:(trial+1)%v.preview}" aria-pressed="${trial>=0}">${trial<0?'模拟一天':'换一天 ↻'}</button></div>`:'<small>固定活力</small>';
    const options=[{index:-1,name:'全队'},...active];
-   find('roster').innerHTML=options.map(m=>`<button type="button" data-focus="${m.index}" style="--member:${color(m.index)}" aria-pressed="${who===m.index}">${m.index<0?'':img(m.id,25)}<span>${esc(m.name)}</span></button>`).join('');
+   find('roster').innerHTML=options.map(m=>`<button type="button" data-focus="${m.index}" style="--member:${color(m.index)}" aria-pressed="${who===m.index}">${m.index<0?'':img(m.id,25)}${m.index<0?'<span>全队</span>':A.nameHtml(m)}</button>`).join('');
    function path(k){
      let d='',open=false;
      for(const p of pts){
@@ -173,16 +173,16 @@
    </div>`;
    const high=focus?v.single[who].high:v.single.reduce((s,r)=>s+r.high,0)/active.length;
    const low=focus?v.single[who].low:v.single.reduce((s,r)=>s+r.low,0)/active.length;
-   find('range-note').textContent=(focus?focus.name:'出场伙伴人均')+' · 日均高于 80% 共 '+length(mins(high))+'，不高于 40% 共 '+length(mins(low));
+   find('range-note').innerHTML=(focus?A.nameHtml(focus):'出场伙伴人均')+' · 日均高于 80% 共 '+length(mins(high))+'，不高于 40% 共 '+length(mins(low));
    const history=find('history');
    const open=history.querySelector('details')?.open;
    const rows=trial<0?[]:v.visits.flatMap(q=>casts(q.logs[trial]).map(cast=>{
      const n=pts.findIndex(p=>p.t===q.t&&['collect','morning','bed'].includes(p.kind));
      const label=q.t===1440?'次晨 ':q.t===v.awake?'睡前 ':'';
-     const source=esc(members[cast.from].name);
+     const source=A.nameHtml(members[cast.from]);
      return `<button type="button" data-probe="${n}"><time>${label}${clock(q.t/60)}</time>
       <span>${source} · ${cast.pulse?'治愈波动':'单奶'}</span>
-      <span class="tv-recipients">${cast.targets.map(a=>`<span>→ ${esc(members[a.to].name)} <b>${pct(a.fromEnergy)} → ${pct(a.fromEnergy+a.gain)}${a.waste>0.01?' · 溢出 '+f(a.waste,1):''}</b></span>`).join('')}</span></button>`;
+      <span class="tv-recipients">${cast.targets.map(a=>`<span>→ ${A.nameHtml(members[a.to])} <b>${pct(a.fromEnergy)} → ${pct(a.fromEnergy+a.gain)}${a.waste>0.01?' · 溢出 '+f(a.waste,1):''}</b></span>`).join('')}</span></button>`;
    }));
    history.innerHTML=trial<0||!targetedAvailable(v)?'':`<details ${open?'open':''}><summary>单日样本 ${trial+1} · ${hasPulse?'单奶与治愈波动':'单奶记录'}（${rows.length} 次发动）</summary>
      ${rows.join('')||'<p>本次模拟没有这类回复，试试换一天。</p>'}</details>`;
@@ -213,12 +213,12 @@
      target.setAttribute('aria-valuetext',time+' '+label+' '+pct(e));
      find('read').innerHTML=`<b>${time}</b> <span>${label||'活力'}</span> <strong style="color:${ink}">${pct(e)}</strong>`;
      find('prev').disabled=!n;find('next').disabled=n===pts.length-1;
-     find('values').innerHTML=active.filter(m=>value(p,m.index)!=null).map(m=>`<span title="${esc(m.name)}">${img(m.id,23)}${pct(value(p,m.index))}</span>`).join('');
+     find('values').innerHTML=active.filter(m=>value(p,m.index)!=null).map(m=>`<span${A.nameLock(m)} title="${esc(m.name)}">${img(m.id,23)}${pct(value(p,m.index))}</span>`).join('');
      const event=v.visits.find(q=>q.t===p.t&&['bed','collect','morning'].includes(p.kind));
      let note=focus?'虚线为全队平均活力。':'轻点曲线或用左右箭头查看收取与回复。';
      if(event&&trial>=0){
        const list=casts(event.logs[trial]);
-       note=list.length?list.map(c=>`<span>${esc(members[c.from].name)}${c.pulse?' · 治愈波动':''} → ${c.targets.map(a=>`${esc(members[a.to].name)} <b>+${f(a.gain,1)}</b>`).join('、')}</span>`).join('<br>'):'本次收取未触发'+(hasPulse?'单奶或治愈波动':'单奶')+'。';
+       note=list.length?list.map(c=>`<span>${A.nameHtml(members[c.from])}${c.pulse?' · 治愈波动':''} → ${c.targets.map(a=>`${A.nameHtml(members[a.to])} <b>+${f(a.gain,1)}</b>`).join('、')}</span>`).join('<br>'):'本次收取未触发'+(hasPulse?'单奶或治愈波动':'单奶')+'。';
      }else if(event&&targetedAvailable(v)){
        note=hasPulse?'平均发动 '+count(event.singles+event.pulses)+' 次 · 受疗 '+count(event.singles+event.pulseHits)+' 人次':'平均单奶 '+count(event.singles)+' 次 · 模拟一天查看去向';
      }

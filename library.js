@@ -41,7 +41,7 @@
  }
  function download(value,title){
    const url=URL.createObjectURL(new Blob([value],{type:'application/json'}));
-   const a=build('a');a.href=url;a.download=title+'-'+new Date().toISOString().slice(0,10)+'.json';
+   const a=build('a');a.href=url;a.download=(window.AtlasLocale?.filename?.(title)||title)+'-'+new Date().toISOString().slice(0,10)+'.json';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
  let plan=null;
@@ -55,7 +55,7 @@
    }
  }
  function reset(){
-   plan=null;el('file').value='';
+   plan=null;el('file').value='';el('confirm').disabled=false;
    el('confirm').hidden=true;el('save').hidden=false;el('cancel').hidden=true;
    el('heading').textContent='本机已保存';
    const nums={};
@@ -85,12 +85,6 @@
    download(JSON.stringify({app:'sleep-atlas',version:1,created:new Date().toISOString(),data},null,2),'眠岛手记-收藏与队伍');
    note(skipped.length?'已请求下载。未包含 '+skipped.join('、'):'已请求下载，请核对文件后再更换设备。',skipped.length>0);
  };
- // A helper edited independently on both devices gets a separate stable id.
- function alternate(uid,signature){
-   let h=2166136261;
-   for(let i=0;i<signature.length;i++)h=Math.imul(h^signature.charCodeAt(i),16777619);
-   return uid.slice(0,52)+'-'+(h>>>0).toString(36);
- }
  function prepare(archive){
    check(archive?.app==='sleep-atlas'&&archive.version===1&&isRecord(archive.data));
    const entries=Object.keys(archive.data);
@@ -109,7 +103,7 @@
          const before=byId.get(record.uid);
          if(before){
            if(identity(before)===identity(record))continue;
-           const uid=alternate(record.uid,identity(record));
+           const uid=window.AtlasAlternateHelperId(record.uid,identity(record));
            mapping.set(record.uid,uid);record.uid=uid;
            if(byId.has(uid)){check(identity(byId.get(uid))===identity(record));continue}
          }
@@ -161,6 +155,10 @@
  };
  el('confirm').onclick=()=>{
    if(!plan)return;
+   if(window.AtlasAccount?.pending){
+     note('云端盒子仍有未同步的修改，请先解决同步问题，再导入本机备份。',true);
+     return;
+   }
    const done=[];
    try{
      for(const c of plan)if(localStorage.getItem(c.key)!==c.before){

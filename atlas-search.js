@@ -3,7 +3,11 @@
   const dialog = get('site-search');
   const input = get('global-query');
   const list = get('search-results');
+  const {articles,events,energy,shop,aliases={}}=window.AtlasLookups;
+  const catalog=fn=>window.AtlasBoot.run('catalog',fn);
+  const calendar=fn=>window.AtlasBoot.run('events',fn);
   const pages = [
+    ['learn','新手百科','萌新 基础 第一天 入门 基本概念 基本玩法 Guide Basics Anfänger Beginner 가이드 初心者'],
     ['rt-roadmap','培养预览','升级预览 养成建议 培养路线 糖果开销 碎片成本 产出提升'],
     ['spawn','宝可梦出现率','相遇概率 计算 分睡 活动 概率树 期望'],
     ['map-rewards','地图奖励','睡眠研究 地图收益 研究经验 梦之碎片 分睡 每周 糖果 活动物品 稀有度'],
@@ -30,46 +34,44 @@
     ['xp-plan-panel','培养计划','经验计算器 分步培养 寄放 午睡岛 多阶段 糖果']
   ];
   const entries = pages.map(([id, title, words]) => ({
-    title, words, hint:'工具', action:() => id==='library'?document.querySelector('[data-open-library]').click():id==='berries'?openDexResource('berry'):id==='ingredients'?openDexResource('food'):id==='dex'?openDexResource('pokemon'):go(id)
+    id, title, words, hint:'工具', action:() => id==='library'?document.querySelector('[data-open-library]').click():['berries','ingredients','dex'].includes(id)?catalog(()=>openDexResource(({berries:'berry',ingredients:'food',dex:'pokemon'})[id])):go(id)
   }));
   for (const p of window.AtlasDex) {
-    entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(AtlasGraduation.kind(p)==='energy'?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' ' + (p.aliases||[]).join(' ') + ' #' + String(p.number).padStart(3,'0'),
-      hint:'#'+String(p.number).padStart(3,'0')+' · '+p.type+' · '+(AtlasGraduation.kind(p)==='energy'?'能量':p.specialty), image:AtlasArt.pokemon[p.id], number:p.number,
+    entries.push({group:'dex',title:p.name, words:p.type+'系 '+p.specialty+'型 '+p.fruit+' '+p.sleep+' '+(energy.includes(p.id)?'能量型 ':'')+(p.number===390?'小火猴 ':p.number===778?'谜拟丘 迷拟q 迷拟丘 ':'')+p.english + ' ' + p.skill + ' ' + p.traditional + ' ' + (p.aliases||[]).join(' ') + ' #' + String(p.number).padStart(3,'0'),
+      hint:'#'+String(p.number).padStart(3,'0')+' · '+p.type+' · '+(energy.includes(p.id)?'能量':p.specialty), image:AtlasArt.pokemon[p.id], number:p.number,
       rate:()=>{const current=window.getRating?.();window.visitRating(p.id,current?.id===p.id?current.config:undefined);},
-      action:() => {window.openDexResource('pokemon');window.openAtlasDex(p.id);}});
+      action:()=>catalog(()=>{window.openDexResource('pokemon');window.openAtlasDex(p.id)})});
   }
   for(const [i,type] of ['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'].entries()){
     const fruit=AtlasDex.find(p=>p.type===type)?.fruit;
-    if(fruit)entries.push({group:"food",title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>openDexResource('berry',type)});
+    if(fruit)entries.push({group:"food",title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>catalog(()=>openDexResource('berry',type))});
   }
   const ingredientAliases={4:'土豆 马铃薯',7:'香肠 豆肉',8:'牛奶',9:'蜂蜜',12:'西红柿',19:'牛油果 鳄梨'};
   for(const [id,name] of Object.entries(KitchenData.foods)){
-    entries.push({group:'food',title:name, words:'食材 原料 '+(ingredientAliases[id]||''),hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>openDexResource('food',id)});
+    entries.push({group:'food',title:name, words:'食材 原料 '+(ingredientAliases[id]||''),hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>catalog(()=>openDexResource('food',id))});
   }
   for (const recipe of KitchenData.recipes) {
     const foods = recipe.ingredients.map(([id]) => KitchenData.foods[id]+' '+(ingredientAliases[id] || ''));
     entries.push({group:'food',title:recipe.name, words:'料理 食谱 '+foods.join(' '), hint:'料理 · ' + recipe.size + ' 个食材', image:AtlasArt.food[recipe.id],
-      action:() => {
-        go('kitchen');
-        window.openMealRecipe(recipe.id);
-      }});
+      action:()=>catalog(()=>{go('kitchen');window.openMealRecipe(recipe.id)})});
   }
-  for(const [page,list] of [['store',AtlasShopCatalog.items],['exchange',AtlasShopExchange.items]]){
+  for(const [page,list] of [['store',shop[0]],['exchange',shop[1]]]){
     const names=new Set();
     for(const item of list){
       if(names.has(item.name))continue;
       names.add(item.name);
       const label=page==='store'?'综合商店 · '+(item.override?'估价 ':'')+item.price/item.qty+' 钻/件':'睡眠点数兑换处';
-      entries.push({group:'event',title:item.name,image:window.AtlasShopArt[item.name]?.[0],words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>{go('shop');window.AtlasShop.show(page,item.name)}});
+      entries.push({group:'event',title:item.name,image:item.image,words:[label,...(item.aliases||[])].join(' '),hint:label,action:()=>calendar(()=>{go('shop');window.AtlasShop.show(page,item.name)})});
     }
   }
-  for(const item of [...window.AtlasCalendarPlan.rows].reverse()){
-    const pack=item.kind==='pack';
-    const date=item.start.slice(0,10);
-    const label=item.forecast|| (pack?'礼包':({event:'活动',gift:'赠礼',debut:'登场'}[item.kind]||'日历'));
-    const content=(item.packs||item.details||[]).map(s=>[s.name,s.title,s.price,...s.items].join(' ')).join(' ');
-    entries.push({group:'event',title:item.title,words:[date,item.end.slice(0,10),label,item.keywords,content,item.note].join(' '),hint:date+' · '+label,
-      action:()=>{go('calendar');window.openSleepEvent(item.id)}});
+  for(const [id,kind,title,date,end,forecast,content] of [...events].reverse()){
+    const label=forecast||({pack:'礼包',event:'活动',gift:'赠礼',debut:'登场'}[kind]||'日历');
+    entries.push({group:'event',title,words:[date,end,label,content].join(' '),hint:date+' · '+label,
+      action:()=>calendar(()=>{go('calendar');window.openSleepEvent(id)})});
+  }
+  for(const [id,editions] of articles){
+    entries.push({group:'guide',editions,title:editions['zh-Hans'][0],words:Object.values(editions).flat().join(' '),hint:'新手百科',
+      action:()=>go('learn?topic='+id)});
   }
   function go(id) {
     const anchor = document.createElement('a');
@@ -80,12 +82,29 @@
   }
   const clean = value => value.normalize('NFKC').toLowerCase().replace(/[，,。·.！「」：\-（）()、\/\s#]/g,'').replaceAll('薰','熏').replaceAll('機率','概率').replaceAll('机率','概率');
   const scopes=get('search-groups'), count=get('search-count');
-  const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动商店',tool:'工具'};
-  for(const it of entries){
-    it.group ||= 'tool';
-    it.titleKey=clean(it.title);
-    it.keys=it.titleKey+' '+clean(it.words);
+  const filters={all:'全部',dex:'宝可梦',food:'食材料理',event:'活动商店',tool:'工具',guide:'百科'};
+  const related={finder:['睡眠收益'],weekly:['一周收益预测'],rating:['评级与配队','宝可梦评级'],strength:['强度排行'],shop:['道具礼包'],box:['云端盒子']};
+  const scopesFor={sleep:'finder explore weekly styles map-rewards draw',dex:'dex kitchen ingredients berries',xp:'experience xp-plan-panel',encounter:'encounter spawn enc-multi',rating:'rating rt-roadmap strength box',team:'team',events:'calendar shop'};
+  function index(){
+    const title=(s,category)=>window.AtlasLocale?.t(s,category)||s;
+    for(const it of entries){
+      it.group ||= 'tool';
+      if(it.editions)it.title=(it.editions[window.AtlasLocale?.lang]||it.editions['zh-Hans'])[0];
+      const category=it.group==='tool'?Object.keys(scopesFor).find(k=>scopesFor[k].split(' ').includes(it.id)):'';
+      it.display=it.editions?.[window.AtlasLocale?.lang]?it.title:title(it.title,category);
+      it.titleKey=clean(it.display);
+      const labels=[it.title,...(it.group==='tool'&&it.title!=='补货助手'?related[it.id]||[]:[])];
+      it.altKeys=labels.flatMap(label=>aliases[label]||[label]).map(clean);
+      it.keys=[it.titleKey,clean(it.title),...it.altKeys,clean(it.words),clean(title(it.group==='event'?it.hint:it.words,category))].join(' ');
+    }
   }
+  index();
+  document.addEventListener('atlas:translated',()=>{index();if(dialog.open)render()});
+  const topics={finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
+    encounter:'encounters',spawn:'encounters',rating:'ranking',strength:'ranking',team:'team',box:'subskills',calendar:'events',
+    shop:'shop',dex:'evolution',kitchen:'stock',experience:'experience','xp-plan-panel':'experience',learn:'start'};
+  const lesson=get('search-lesson');
+  lesson.onclick=()=>dialog.close();
   let scope='all', shown=24, matches=[];
   const btn=(label,fn,cls)=>{
     const b=document.createElement('button');
@@ -99,12 +118,21 @@
   }
   function render(){
     const raw=input.value.normalize('NFKC').trim();
+    const id=topics[document.body.dataset.tool]||'start';
+    const entry=articles.find(([key])=>key===id);
+    get('search-quick').hidden=!!raw||scope!=='all';
+    if(entry){
+      lesson.href='#learn?topic='+id;
+      lesson.dataset.noTranslate='';
+      const text=(entry[1][window.AtlasLocale?.lang]||entry[1]['zh-Hans'])[0];
+      lesson.textContent=(window.AtlasLocale?.lang==='zh-Hant'?window.AtlasLocale.t(text):text)+' ↗';
+    }
     const parts=raw.split(/\s+/).map(clean).filter(Boolean);
     const term=parts.join('');
     // A year can match the calendar, while an explicit # always means a dex number.
     const dexNo=/^#\s*\d+$/.test(raw)||/^\d{1,3}$/.test(raw)||/^0\d+$/.test(raw);
     const available=entries.filter(e=>scope==='all'||e.group===scope);
-    const rank=e=>e.titleKey===term?0:e.titleKey.startsWith(term)?1:e.titleKey.includes(term)?2:e.group==='event'?4:3;
+    const rank=e=>e.titleKey===term||e.altKeys.includes(term)?0:e.titleKey.startsWith(term)?1:e.titleKey.includes(term)?2:e.group==='event'?4:3;
     matches=term?available.filter(e=>(dexNo||/^\d{4,}$/.test(raw))&&e.number===Number(term) ||
       !dexNo && parts.every(k=>e.keys.includes(k))):
       available.filter(e=>scope!=='all'||e.group==='tool');
@@ -145,7 +173,10 @@
       const copy=document.createElement('span');
       const caption=document.createElement('small');
       caption.textContent=item.hint;
-      copy.append(item.title);
+      const label=document.createElement('span');
+      label.dataset.noTranslate='';
+      label.textContent=item.display;
+      copy.append(label);
       if(item.group!=='tool')copy.append(caption);
       open.append(copy);
       row.append(open);
@@ -162,7 +193,9 @@
     if(prev)list.children[prev].querySelector('button').focus();
   }
   function open(){
-    input.value='';scope='all';render();
+    input.value='';scope='all';
+    document.dispatchEvent(new Event('atlas:search-open'));
+    render();
     dialog.showModal();input.focus();
   }
   get('all-search').addEventListener('click',open);

@@ -10,7 +10,7 @@
  const ratio=(v,base)=>base&&Math.abs(v/base)>=.0005?' ('+delta(v/base*100,1)+'%)':'';
  const slots=(t=team())=>t.sessions.map((s,i)=>({from:minutes(s.at),to:minutes(t.sessions[i+1]?.at??24)}));
  const duration=v=>[(v>=60?Math.floor(v/60)+' 小时':''),(v%60?v%60+' 分':'')].filter(Boolean).join(' ');
- const avatars=(t,ids,size=26)=>ids.map(i=>'<span title="'+esc(t.members[i].name)+'">'+(img(t.members[i].id,size)||esc(t.members[i].name.slice(0,1)))+'</span>').join('');
+ const avatars=(t,ids,size=26)=>ids.map(i=>'<span'+A.nameLock(t.members[i])+' title="'+esc(t.members[i].name)+'">'+(img(t.members[i].id,size)||esc(t.members[i].name.slice(0,1)))+'</span>').join('');
  function timeField(v){
    return `<label class="tc-at">开始时间<input required type="time" id="tc-time" value="${clock(v)}"></label>`;
  }
@@ -62,8 +62,8 @@
      <div class="tc-roster">${t.members.map((m,i)=>{
        const active=s.idx.includes(i);
        const mins=segments.reduce((a,g)=>a+(g.indices.includes(i)?minutes(g.end-g.start):0),0);
-       return `<button data-tm="tcPick" type="button" data-i="${i}" aria-pressed="${active}" title="${esc(m.name)} · ${mins?'每日出场 '+duration(mins):'全天候补'}">
-         ${img(m.id,42)}<span><b>${esc(m.name)}</b><small>Lv.${m.config.level} · ${active?'上场':'候补'}</small></span><i aria-hidden="true">${active?'✓':'＋'}</i>
+       return `<button data-tm="tcPick" type="button" data-i="${i}" aria-pressed="${active}" title="${mins?'每日出场 '+duration(mins):'全天候补'}">
+         ${img(m.id,42)}<span>${A.nameHtml(m,'b')}<small>Lv.${m.config.level} · ${active?'上场':'候补'}</small></span><i aria-hidden="true">${active?'✓':'＋'}</i>
        </button>`;
      }).join('')}</div>`;
  }
@@ -143,7 +143,7 @@
    const parts=selected.map(({at,idx},j)=>{
      const old=base[j]?.idx||base[0].idx;
      const enter=idx.filter(i=>!old.includes(i)),exit=old.filter(i=>!idx.includes(i));
-     const names=ids=>ids.map(i=>esc(t.members[i].name)).join('、');
+     const names=ids=>ids.map(i=>A.nameHtml(t.members[i])).join('、');
      return `<div><b>${clock(at)}–${clock(selected[j+1]?.at??24)}</b><div class="tc-icons">${avatars(t,idx)}</div>
         <small>${[exit.length?'换下 '+names(exit):'',enter.length?'上场 '+names(enter):''].filter(Boolean).join('，')||'保持阵容'}</small></div>`;
    }).join('');
@@ -172,7 +172,7 @@
    const list=A.teams.map(measure),base=list[A.index];
    list.sort((a,b)=>b[sort]-a[sort]||+b.self-+a.self);
    const best=list[0],second=list[1],winner=best.self?second:best;
-   const names=i=>esc(A.teams[i].name)+(A.teams.some((v,j)=>i!==j&&v.name===A.teams[i].name)?' #'+(i+1):'');
+   const names=i=>A.nameHtml(A.teams[i])+(A.teams.some((v,j)=>i!==j&&v.name===A.teams[i].name)?' #'+(i+1):'');
    const intro=`<div class="tm-opts tc-controls">${tabs('tcEnv',{same:'统一环境',own:'各自环境'},common?'same':'own')}
      <select id="tc-level" aria-label="对照等级">${[0,25,30,50,60,65,70,75,80,100].map(v=>A.opt(v,v?'统一 Lv.'+v:'实际等级',lv)).join('')}</select>
      <select id="tc-axis" aria-label="对照指标">${A.options(labels,sort)}</select>${btn('tcCopy','复制本队试改')}</div>`;
@@ -198,7 +198,7 @@
        <div class="tc-track"><div style="width:${w}%">${main}</div></div></div>
        ${q.self?'':btn('tcUse','切换',q.i)}</div>
        <details><summary>${esc(A.E.maps[t.env.map]?.name||'自选喜好')} · 区域 +${t.env.bonus}% · ${t.sessions.length} 段轮换</summary>
-       <div class="tc-diff">${info}</div><div class="tc-names">${ids.map(j=>'<span>'+esc(t.members[j].name)+' Lv.'+t.members[j].config.level+'</span>').join('')}</div></details>
+       <div class="tc-diff">${info}</div><div class="tc-names">${ids.map(j=>'<span>'+A.nameHtml(t.members[j])+' Lv.'+t.members[j].config.level+'</span>').join('')}</div></details>
      </article>`;
    }).join('');
    pane.innerHTML=intro+`<p>${A.periodView.id==='whistle'?'只比较各队当前时段的上场伙伴，没有对应时段时使用首发阵容':common?'沿用本队的岛屿、作息和料理条件，保留各队起床后的轮换间隔':'使用各队自己的岛屿、作息和料理条件'}。按${A.periodView.cooked?'料理排程':'原料能量'}计算，预览不改存档。</p>

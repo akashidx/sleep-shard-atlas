@@ -1,63 +1,302 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
+<link rel="stylesheet" href="./atlas-base.css?v=8f0852b88e13">
 <!-- boot -->
 <script>
-window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=523b5879fd71","draw":"./draw-lab.js?v=2cabe5052ab6","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=fd2aeb5696ff","rewards":"./atlas-rewards.js?v=def1a034d238","xp":"./atlas-xp.js?v=3ef0dbfd7d76","tools":"./atlas-tools.js?v=a5da43c26c82","events":"./atlas-events.js?v=70d484f2b978","matches":"./atlas-matches.js?v=ad90f0aaf18c","search":"./atlas-search.js?v=870630e4a140","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef"};
+window.AtlasSheets={"rewards":"./atlas-rewards.css?v=327832db95b0","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=905be2135537","catalog":"./atlas-catalog.css?v=8dbfddda5c01","tools":"./atlas-tools.css?v=d878be7137b9","squads":"./atlas-squads.css?v=86adf30d9dea","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=33e20df9768e","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=bec2fb9ef1e5"};
+window.AtlasModules={"index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=47a6d23e4cb1","stylebook":"./atlas-styles.js?v=02360d8fc557","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=dad6d8073118","catalog":"./atlas-catalog.js?v=211f56592722","scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=cbf5fd0dda4e","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=cf89478069dd","rewards":"./atlas-rewards.js?v=1042dc67333f","xp":"./atlas-xp.js?v=166b7df81576","tools":"./atlas-tools.js?v=cb4fafaf0626","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=179282abe18d","search":"./atlas-lookup.js?v=89f561296a27","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=c093e2649f93","learn-data":"./learn-data.js?v=74c52bb6b6a0","learn-en":"./learn-en.js?v=67ce03a492a6","learn-ja":"./learn-ja.js?v=c27d54228917","learn-ko":"./learn-ko.js?v=f6740529acec","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=df358a14bd4c","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-en":"./atlas-lang-en.js?v=e0026c465dbe","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-ja":"./atlas-lang-ja.js?v=3a5c54e8be31","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-ko":"./atlas-lang-ko.js?v=d0e3f9520e37"};
+(() => {
+ 'use strict';
+ const key='sleep-atlas.language.v1';
+ const codes={'zh-Hans':'简','zh-Hant':'繁',en:'EN',ja:'日',ko:'한'};
+ const langName={en:'English',ja:'日本語',ko:'한국어','zh-Hans':'简体中文','zh-Hant':'繁體中文'};
+ let lang='zh-Hans',marked='zh-Hans',turn=0,dict={},lists=new Map(),active=false;
+ try{const saved=localStorage.getItem(key);if(Object.hasOwn(codes,saved))marked=saved}catch{}
+ // Restore the selected language when returning from sign-in on the main
+ // site, even if the identity provider drops the fragment.
+ if(typeof location!=='undefined'&&typeof URL!=='undefined'){
+   const incoming=new URL(location.href);
+   if(incoming.searchParams.get('open')==='box'){
+     const requested=incoming.searchParams.get('lang');
+     if(Object.hasOwn(codes,requested)){
+       marked=requested;
+       try{localStorage.setItem(key,requested)}catch{}
+     }
+     incoming.searchParams.delete('open');incoming.searchParams.delete('lang');
+     if(!incoming.hash)incoming.hash='box';
+     try{history.replaceState(history.state,'',incoming.href)}catch{}
+   }
+ }
+ const catalogs=window.AtlasCatalogs=Object.create(null);
+ let archiveNeeded=false;
+ const expanded=new Set();
+ const notices={
+   'zh-Hans':['语言包暂时无法加载。','重试'],'zh-Hant':['暫時無法載入語言包。','重試'],
+   en:['Couldn’t load this language.','Retry'],ja:['言語データを読み込めませんでした。','再試行'],ko:['언어를 불러오지 못했어요.','다시 시도']
+ };
+ let failedLocale='',errorTimer;
+ function alertLanguage(code){
+   const root=document.getElementById('locale-error');if(!root)return;
+   clearTimeout(errorTimer);root.hidden=!code;
+   if(!code)return;
+   const retry=document.getElementById('locale-retry');
+   root.lang=code;
+   root.querySelector('span').textContent=notices[code][0];
+   retry.textContent=notices[code][1];
+   retry.onclick=()=>{alertLanguage('');change(code)};
+   errorTimer=setTimeout(()=>{root.hidden=true},10000);
+ }
+ const jobs=new Map(),cn=/[\u3400-\u9fff]/;
+ const skip='script,style,template,noscript,[data-no-translate],[translate="no"],[contenteditable],.rt-lettering';
+ const attrs=['aria-label','title','placeholder','aria-description','aria-valuetext','alt','data-time'];
+ const pairs=new WeakMap(),memo=new Map();
+ function load(code){
+   if(code==='zh-Hans'||catalogs[code])return Promise.resolve();
+   if(jobs.has(code))return jobs.get(code);
+   const promise=new Promise((ok,fail)=>{
+     const el=document.createElement('script');
+     el.src=window.AtlasModules['lang-'+code];el.fetchPriority='high';
+     const failed=()=>{clearTimeout(timer);el.remove();fail(Error(code))};
+     const timer=typeof setTimeout==='function'?setTimeout(failed,15000):null;
+     el.onload=()=>{
+       if(timer)clearTimeout(timer);
+       if(catalogs[code])ok();else failed();
+     };
+     el.onerror=failed;
+     document.head.appendChild(el);
+   });
+   jobs.set(code,promise);promise.catch(()=>jobs.delete(code));return promise;
+ }
+ async function expand(code){
+   if(!archiveNeeded||!['en','ja','ko'].includes(code)||expanded.has(code))return;
+   await load('history-'+code);
+   if(expanded.has(code))return;
+   Object.assign(catalogs[code],catalogs['history-'+code]);
+   expanded.add(code);
+   if(lang===code)select(code);
+ }
+ async function archive(){
+   archiveNeeded=true;
+   await ready;
+   await expand(lang);
+ }
+ function select(code){
+   lang=code;
+   document.documentElement.lang=code;
+   dict=catalogs[code]||{};
+   lists=new Map();memo.clear();
+   for(const k of Object.keys(dict)){
+     if(k==='$scopes')continue;
+     if(k.length===1&&code!=='zh-Hant'&&!/^[年月日时分秒天周次只颗个份级种层万亿点星枚晚人名项条倍组第总前共后至约无有和或与每剩未张步为按的距档道页起系缺均由钻折省款券号]$/.test(k))continue;
+     const start=k[0];if(!lists.has(start))lists.set(start,[]);
+     lists.get(start).push(k);
+   }
+   for(const list of lists.values())list.sort((a,b)=>b.length-a.length);
+ }
+ const space=(s,n)=>lang==='en'&&/[a-zA-Z0-9%)]$/.test(s)&&/^[a-zA-Z0-9(]/.test(n)?' ':'';
+ function parts(s,local){
+   let out='',last=0;
+   for(let i=0;i<s.length;){
+     const k=lists.get(s[i])?.find(k=>{
+       if(!s.startsWith(k,i))return false;
+       // A translated amount such as “×1” must not split ×10 or ×1.5.
+       if(/\d$/.test(k)&&/^(?:[.,]?\d)/.test(s.slice(i+k.length)))return false;
+       if(/^\d/.test(k)&&i>0&&/\d/.test(s[i-1]))return false;
+       return true;
+     });
+     if(!k){i++;continue}
+     const pre=s.slice(last,i),v=local?.[k]||dict[k];
+     if(pre)out+=space(out,pre)+pre;
+     out+=space(out,v)+v;last=i+=k.length;
+   }
+   if(last<s.length){const tail=s.slice(last);out+=space(out,tail)+tail}
+   return lang==='en'?out.replace(/，/g,', ').replace(/[。]/g,'. ').replace(/：/g,': ').replace(/（/g,' (').replace(/）/g,')').replace(/、/g,', ').replace(/ +/g,' ').trim():out;
+ }
+ function t(source,scope=''){
+   if(!source||typeof source!=='string'||lang==='zh-Hans'||!cn.test(source))return source;
+   const key=scope+'|'+source;
+   if(memo.has(key))return memo.get(key);
+   const trimmed=source.trim(),s=trimmed.replace(/\s+/g,' ');
+   const local=dict.$scopes?.[scope];
+   let v=local?.[s]||dict[s];
+   const numbered=s.match(/^(.+?) · (\d+) 号$/);
+   if(numbered&&lang==='en')v=t(numbered[1],scope)+' · No. '+numbered[2];
+   const target=scope&&s.match(/^给(.+)评级$/);
+   if(target&&lang!=='zh-Hant'){
+     const name=t(target[1]);
+     v=({en:'Rate '+name,ja:name+'を評価',ko:name+' 평가'})[lang];
+   }
+   if(v==null&&window.AtlasShareLocale){
+     const shared=window.AtlasShareLocale.t(s);
+     if(shared!==s)v=shared;
+   }
+   if(v==null)v=parts(s,local);
+   const result=source.replace(trimmed,()=>v);
+   if(memo.size>8000)memo.clear();
+   memo.set(key,result);return result;
+ }
+ // Never use translated option captions as keys in probability tables.
+ function source(el){
+   return Array.from(el.childNodes,n=>{
+     const saved=pairs.get(n)?.text;
+     return saved&&n.textContent===saved.after?saved.before:n.textContent;
+   }).join('');
+ }
+ function field(node,key,raw,set){
+   if(!raw)return;
+   const prior=pairs.get(node),old=prior?.[key];
+   if(!old&&!cn.test(raw))return;
+   const before=old&&old.after===raw?old.before:raw;
+   const parent=node.nodeType===3?node.parentElement:node;
+   const owner=parent.closest('#team,#tm-modal,[data-atlas-view],#dex-sheet,#supply-dialog')?.id;
+   const scope=({team:'team','tm-modal':'team',lab:'rating',experience:'xp',dex:'dex','dex-sheet':'dex','supply-dialog':'dex',kitchen:'dex',shop:'events',calendar:'events',rewards:'sleep',spawn:'encounter',encounter:'encounter'})[owner]||'shell';
+   const after=t(before,scope);
+   if(!prior)pairs.set(node,{[key]:{before,after}});
+   else prior[key]={before,after};
+   if(after!==raw)set(after);
+ }
+ function render(node){
+   if(node.nodeType===3){
+     const el=node.parentElement;
+     if(!el||el.tagName==='TEXTAREA'||(!cn.test(node.data)&&!pairs.has(node))||el.closest(skip))return;
+     if(el.tagName==='OPTION'&&!el.hasAttribute('value'))el.value=el.value;
+     field(node,'text',node.data,v=>{node.data=v});return;
+   }
+   if(node.nodeType!==1||node.closest(skip))return;
+   for(const k of attrs)if(node.hasAttribute(k))field(node,k,node.getAttribute(k),v=>node.setAttribute(k,v));
+ }
+ function walk(root){
+   if(root.nodeType===3){render(root);return}
+   if(root.nodeType!==1||root.closest(skip))return;
+   const walker=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode(n){
+     return n.nodeType===1&&n.matches(skip)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT;
+   }});
+   render(root);while(walker.nextNode())render(walker.currentNode);
+ }
+ const changes=new MutationObserver(rows=>{
+   const roots=new Set();
+   for(const m of rows){
+     if(m.type==='childList')for(const n of m.addedNodes)roots.add(n);
+     else if(m.target.isConnected)render(m.target);
+   }
+   for(const n of roots)if(n.isConnected&&!roots.has(n.parentNode))walk(n);
+ });
+ function repaint(){
+   changes.disconnect();
+   if(active||lang!=='zh-Hans'){
+     walk(document.body);walk(document.querySelector('title'));
+   }
+   active=lang!=='zh-Hans';
+   if(active)changes.observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:attrs});
+   const picker=document.getElementById('atlas-language');
+   picker.value=lang;picker.setAttribute('aria-label',t('切换语言')+' · '+langName[lang]);
+   document.getElementById('locale-code').textContent=codes[lang];
+   document.dispatchEvent(new Event('atlas:translated'));
+ }
+ async function change(code){
+   if(!Object.hasOwn(codes,code))return false;
+   const serial=++turn;
+   alertLanguage('');
+   const picker=document.getElementById('atlas-language');
+   picker?.setAttribute('aria-busy','true');
+   try{
+     await load(code);
+     if(window.AtlasBoot?.requested('learn')&&['en','ja','ko'].includes(code))await window.AtlasBoot.need('learn-'+code);
+     await expand(code);
+     if(serial!==turn)return false;
+     select(code);
+     try{localStorage.setItem(key,code)}catch{}
+     repaint();window.AtlasLearn?.mount();return true;
+   }catch{
+     if(serial!==turn)return false;
+     if(picker)picker.value=lang;
+     alertLanguage(code);
+     return false;
+   }finally{if(serial===turn)picker?.removeAttribute('aria-busy')}
+ }
+ const ready=load(marked).then(()=>{if(!turn)select(marked)}).catch(()=>{if(!turn){failedLocale=marked;select('zh-Hans')}});
+ window.AtlasLocale={get lang(){return lang},get initial(){return marked},ready,t,change,archive,source,
+   filename:label=>t(label).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_'),
+   matches:(s,q)=>[s,t(s)].some(v=>String(v||'').toLowerCase().includes(q.toLowerCase()))};
+ document.addEventListener('DOMContentLoaded',()=>{
+   document.getElementById('atlas-language').onchange=e=>change(e.target.value);
+   ready.then(()=>{
+     repaint();
+     if(failedLocale&&!turn)alertLanguage(failedLocale);
+   });
+ },{once:true});
+})();
+;
 // This small bootstrap and navigation are inline so another tool can be opened
 // even when the current download is stalled. Keep module URLs relative for Pages.
 (() => {
   'use strict';
   const urls = window.AtlasModules;
   const deps = {
-    core:['art'], xp:['art'], rewards:['core'], events:['core'],
-    tools:['core','xp'], search:['tools','events'],
-    dozing:['core'], snoozing:['core'], slumbering:['core'],
-    math:['core'], research:['math'], draw:['math'], matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
+    'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
+    core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    xp:['art','training'], rewards:['stylebook','index'], events:['core'],
+    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['engine'],
+    dozing:['index'], snoozing:['index'], slumbering:['index'],
+    math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
+  const styles=new Map();
+  function sheet(key){
+    const href=window.AtlasSheets?.[key];
+    if(!href)return;
+    if(styles.has(key))return styles.get(key);
+    const link=document.createElement('link');
+    link.rel='stylesheet';link.href=href;
+    const promise=new Promise((ok,fail)=>{
+      link.onload=()=>ok();
+      link.onerror=()=>{link.remove();styles.delete(key);fail(Error('样式加载失败'))};
+    });
+    styles.set(key,promise);
+    promise.catch(()=>{});
+    document.head.insertBefore(link,document.getElementById('atlas-frame'));
+    return promise;
+  }
   const fetched = new Set(), ready = new Set(), requests = new Map();
   const get = id => document.getElementById(id);
   const sleep = {'浅浅入眠':'dozing','安然入眠':'snoozing','深深入眠':'slumbering'};
   let current=0, action=0, retry, delayed, activePanel;
-  function preload(key, low=false) {
+  function preload(key) {
     if (fetched.has(key)) return;
-    if(!low)for (const dep of deps[key]||[]) preload(dep);
+    for (const dep of deps[key]||[]) preload(dep);
     fetched.add(key);
     if(!urls[key])return;
     const link=document.createElement('link');
     link.rel='preload';link.as='script';link.href=urls[key];
-    link.fetchPriority=low?'low':'high';
-    if(low){
-      link.onload=()=>setTimeout(warm,360);
-      link.onerror=()=>{fetched.delete(key);link.remove()};
-    }
+    link.fetchPriority='high';
+    link.onerror=()=>{fetched.delete(key);link.remove()};
     document.head.appendChild(link);
   }
-  // Warm one script at a time only after first use. Never execute an unopened
-  // calculator or compete for the first result on slow or metered connections.
-  const queue=['xp','tools','events','matches','dozing','snoozing','slumbering','rewards','core'];
-  function warm(){
-    const net=navigator.connection;
-    if(!queue.length||net?.saveData||/2g/.test(net?.effectiveType||''))return;
-    if(document.hidden||!get('atlas-loading').hidden||!get('start-status').hidden){
-      setTimeout(warm,1400);return;
-    }
-    while(queue.length&&fetched.has(queue[0]))queue.shift();
-    if(queue.length)preload(queue.shift(),true);
-  }
-  addEventListener('load',()=>setTimeout(warm,1100),{once:true});
+  // Warm only on intent. Unused tools should never compete for bandwidth.
   // Preload all dependencies at once. Fetch order never determines execution order.
-  const id=location.hash.slice(1).split('/')[0];
-  const direct = /^(team|box|rating|strength|lab|rt-|tm-|lb-|sr-)/.test(id)?'tools':
+  const id=location.hash.slice(1).split(/[/?]/)[0];
+  const direct = /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
     /^xp-/.test(id)?'xp':/^enc-|^hunt$/.test(id)||(!id && new URLSearchParams(location.search).has('pokemon'))?'matches':
     /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+  sheet(direct);
   preload(direct);
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
+    if(key==='learn'){
+      const early=document.readyState==='loading'?window.AtlasLocale.initial:window.AtlasLocale.lang;
+      if(['en','ja','ko'].includes(early))preload('learn-'+early);
+    }
     preload(key);
-    const job=Promise.all((deps[key]||[]).map(need)).then(()=>new Promise((ok,fail)=>{
+    const pending=(deps[key]||[]).map(need);
+    const css=sheet(key);if(css)pending.push(css);
+    if(key==='events')pending.push(window.AtlasLocale.archive());
+    if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
+      const code=window.AtlasLocale.lang;
+      if(['en','ja','ko'].includes(code))return need('learn-'+code);
+    }));
+    const job=Promise.all(pending).then(()=>new Promise((ok,fail)=>{
       if(!urls[key]){ready.add(key);ok();return}
       const script=document.createElement('script');
       script.src=urls[key];
@@ -121,7 +360,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
       activePanel.removeAttribute('aria-busy');
       activePanel.inert=false;
     }
-    const key=main(view==='rewards' ? sub?.slice(1) : view);
+    const key=view==='lab'&&get('lab').dataset.panel==='team'?'squads':main(view==='rewards' ? sub?.slice(1) : view);
     const panel=get(view==='rewards'?sub.slice(1):view==='lab'?get('lab').dataset.panel:view);
     activePanel=panel;
     const finish=()=>{
@@ -136,6 +375,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
         window.atlasDrawOptions=null;
         window.AtlasDrawPreset?.(opts);
       }
+      if(key==='learn')window.AtlasLearn?.mount();
       if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
@@ -178,8 +418,10 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
     },e=>{if(n===current)failed(e,()=>loadHunt(n))});
   }
   // These entry points are used by the sleep-style book and encounter calculator.
-  window.openAtlasDex=(...args)=>run('tools',()=>window.openAtlasDex(...args));
+  window.openAtlasQuickTrial=(...args)=>run('xp',()=>window.openAtlasQuickTrial(...args));
+  window.openAtlasDex=(...args)=>run('catalog',()=>window.openAtlasDex(...args));
   window.visitRating=(...args)=>run('tools',()=>window.visitRating(...args));
+  window.addTeamMember=(...args)=>run('squads',()=>window.addTeamMember(...args));
   // Native lazy loading can fetch multiple screens while a user switches tabs.
   function listPhotos(){
     const load=img=>{img.src=img.dataset.photo;delete img.dataset.photo};
@@ -197,16 +439,16 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
       }
     };
   }
-  window.AtlasBoot={route,run,need,sleep,listPhotos,has:key=>ready.has(key)};
+  window.AtlasBoot={route,run,need,sleep,listPhotos,requested:key=>requests.has(key),has:key=>ready.has(key)};
   function search(){run('search',()=>{if(!document.querySelector('dialog[open]'))get('all-search').click()},'资料就绪后打开搜索…')}
   document.addEventListener('click',e=>{
     const t=e.target.closest?.('button,a');
     if(!t)return;
     if(t.id==='start-retry'){const go=retry;clear();go?.();return}
     if(t.id==='start-dismiss'){action++;clear();return}
-    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('tools'))){
+    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('squads'))){
       e.preventDefault();e.stopImmediatePropagation();
-      if(t.id==='all-search')search();else run('tools',()=>t.click());
+      if(t.id==='all-search')search();else run('squads',()=>t.click());
     }
   },true);
   document.addEventListener('keydown',e=>{
@@ -218,7 +460,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
     const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search');
     if(!t)return;
     if(t.id==='all-search')preload('search');
-    else if(t.matches('#lab-nav a'))preload('tools');
+    else if(t.matches('#lab-nav a'))preload(t.hash==='#team'?'squads':'tools');
     else preload(main(t.hash.slice(1)));
   }
   document.addEventListener('pointerdown',hint,{passive:true,capture:true});
@@ -254,7 +496,7 @@ window.AtlasModules={"scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-mat
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-ui.css?v=a1b42a629327">
+<!-- /boot --><link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=55f1108643eb">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -282,24 +524,57 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <body class="field-guide">
 <noscript>请允许此网站运行 JavaScript，以使用计算器和查询工具。</noscript>
 <div id="start-status" role="status" hidden><span></span><button type="button" id="start-retry" hidden>重试</button><button type="button" id="start-dismiss" aria-label="关闭加载提示">×</button></div>
+<a class="fg-skip" href="#top">跳到主要内容</a>
 <a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
   <a class="isle-brand" href="#rewards"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
-  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a href="#shop" aria-label="道具与礼包"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="4.5" rx="1.3"/><path d="M4.5 12.5v8.7h15v-8.7M12 8v13M12 8C2 9 4 1 8 3q3 1 4 5c10 1 8-7 4-5q-3 1-4 5Z"/></svg><span>道具礼包</span><small>礼包</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a></nav>
+  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a href="#shop" aria-label="道具与礼包"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="4.5" rx="1.3"/><path d="M4.5 12.5v8.7h15v-8.7M12 8v13M12 8C2 9 4 1 8 3q3 1 4 5c10 1 8-7 4-5q-3 1-4 5Z"/></svg><span>道具礼包</span><small>礼包</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a><a href="#learn" aria-label="新手百科"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/><path d="m5 9 4 1m6 0 4-1"/></svg><span>新手百科</span><small>百科</small></a><button type="button" id="tools-open" aria-label="全部工具" aria-haspopup="dialog" aria-controls="tools-menu"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><small>全部</small></button></nav>
   <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
-    <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a></div>
+    <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a>
+    <label id="locale-control" title="切换语言"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg><span id="locale-code" data-no-translate>简</span>
+      <select id="atlas-language" aria-label="切换语言" data-no-translate>
+        <option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+        <option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option>
+      </select>
+    </label>
+    <button type="button" id="account-open" aria-haspopup="dialog" aria-controls="account-dialog"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.4A5.6 5.6 0 0 1 10 14h4a5.6 5.6 0 0 1 5.5 5.6V21"/></svg><span id="account-label">登录</span><i id="account-alert" hidden></i></button></div>
 </div></header>
+<div id="locale-error" role="alert" hidden data-no-translate><span></span><button type="button" id="locale-retry">重试</button></div>
+<dialog id="tools-menu" aria-labelledby="tools-title" class="atlas-account">
+  <header><h2 id="tools-title">全部工具</h2><button type="button" id="tools-close" aria-label="关闭">×</button></header>
+  <nav class="atlas-pins" id="tools-pins" hidden aria-label="置顶工具"></nav>
+  <div id="tools-list"></div>
+</dialog>
+<dialog id="account-dialog" aria-labelledby="account-heading" class="atlas-account">
+  <header><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a4 4 0 0 1-.7-7.9A6.7 6.7 0 0 1 18.6 9 4.5 4.5 0 0 1 18 18h-1"/><path d="m9 15 3-3 3 3m-3-3v9"/></svg><h2 id="account-heading">账号与盒子</h2><button type="button" id="account-close" aria-label="关闭">×</button></header>
+  <div class="account-body">
+    <div class="account-sync" role="status"><strong id="account-status"></strong> <span id="account-time"></span></div>
+    <p id="account-privacy"></p>
+    <div class="account-actions">
+      <a href="#box" id="account-go">查看我的盒子</a>
+      <a target="_top" id="account-login" class="account-primary" hidden>使用 ChatGPT 登录</a>
+      <button type="button" id="account-merge" class="account-primary" hidden>合并本机伙伴（<span id="account-count"></span>）</button>
+      <button type="button" id="account-retry" class="account-primary" hidden>重试</button>
+      <button type="button" id="account-resolve" class="account-primary" hidden>保留双方的修改</button>
+      <button type="button" id="account-refresh" hidden>重新读取云端</button>
+      <button type="button" id="account-backup" hidden>导出当前盒子</button>
+      <button type="button" id="account-device" hidden>切换到本机盒子</button>
+      <button type="button" id="account-reload" hidden>刷新登录状态</button>
+      <a target="_top" id="account-logout" hidden>退出登录</a>
+    </div>
+  </div>
+</dialog>
 <dialog id="release-dialog" aria-labelledby="release-title">
-  <div class="news-sky"><span>眠岛手记　 /　v19.1 更新公告</span><h2 id="release-title">今晚，怎么用熏香？</h2>
+  <div class="news-sky"><span>眠岛手记　 /　更新公告</span><h2 id="release-title">从第一晚到第一支队伍</h2>
     <button type="button" aria-label="关闭更新公告" id="release-close" autofocus>×</button></div>
   <div class="news-body">
-    <section><b aria-hidden="true">01</b><a href="#map-rewards"><h3>好眠日遇上佳节</h3><p>选一座岛，分别设置活动和睡意之力倍率。12 月 25 日在萌绿之岛或萌绿之岛 EX，可用佳节碎片 ×3 和睡意之力 ×1.5，再点幸运熏香，碎片变成 ×6。</p></a></section>
-    <section><b aria-hidden="true">02</b><a href="#spawn"><h3>试算三种熏香</h3><p>宝可梦熏香追加一只，幸运熏香让碎片翻倍，专注熏香让研究 EXP 翻倍。一睡和二睡可以分别选香，周计划还能指定使用日。</p></a></section>
-    <section><b aria-hidden="true">03</b><a href="#draw"><h3>把计算条件带去抽睡姿</h3><p>从相遇率或地图奖励选中一个能量点，直接试抽这一觉。新布局把条件和结果分开，手机上可以一键往返。</p></a></section>
-    <section><b aria-hidden="true">04</b><a href="#rating"><h3>个体评级换了新布局</h3><p>先看毕业判定，再切换同种排名指标。性格、副技能和计算设置的选中状态更加醒目。</p></a></section>
-    <p class="news-tip">实时计算采用公开资料与社区模型。未公开的抽选权重仍有不确定性，原有速查表保留，方便对照。</p>
+    <section><b aria-hidden="true">01</b><a href="#learn"><h3>新手百科</h3><p>从睡眠研究开始，学会选岛、挑选伙伴和准备料理。试着算一次睡意之力，读完可直接打开对应工具。</p></a></section>
+    <section><b aria-hidden="true">02</b><a href="#box"><h3>在不同设备上查看伙伴</h3><p>在主站登录 ChatGPT 后即可使用云端盒子。原有本机伙伴由你决定是否合并，游客仍可直接使用本机盒子。</p></a></section>
+    <section><b aria-hidden="true">03</b><a href="#rating"><h3>切换语言，分享评价</h3><p>点顶部的地球图标切换语言。个体和队伍分享图跟随当前语言，评级参数保持不变。</p></a></section>
+    <section><b aria-hidden="true">04</b><a href="#site-search"><h3>把常用工具放在手边</h3><p>点放大镜搜索伙伴、活动和百科问题，也能把正在使用的工具置顶，方便下次打开。</p></a></section>
+    <p class="news-tip">评级采用本站规则，模拟结果基于公开资料和社区模型。实际游戏结果会有波动。</p>
   </div>
-  <nav aria-label="前往工具"><a href="#map-rewards">查看地图奖励</a></nav></dialog>
+  <nav aria-label="前往工具"><a href="#learn">打开新手百科</a></nav></dialog>
 <dialog id="supply-dialog" aria-labelledby="supply-heading">
   <header>
     <div><h2 id="supply-heading">补货助手</h2><p id="supply-title"></p></div>
@@ -346,12 +621,18 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <dialog id="site-search"  aria-labelledby="atlas-search-label">
   <div class="search-header"><h2 id="atlas-search-label">全站搜索</h2><button type="button" id="search-close" aria-label="关闭搜索">×</button></div>
   <label><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><input autocomplete="off" id="global-query" placeholder="搜索宝可梦、道具、活动或工具" enterkeyhint="search" type="search" aria-label="搜索宝可梦、料理、道具、活动或工具" aria-controls="search-results"></label>
+  <div id="search-quick">
+    <div id="search-context"><button type="button" id="pin-tool" aria-pressed="false"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="m14 4 6 6m-5-5-7 6H5l8 8v-3l6-7m-10 6-6 6"/></svg><span>置顶本页</span></button><a id="search-lesson" href="#learn"></a></div>
+    <p id="pin-note" role="status" hidden>置顶仅在本次浏览时有效。</p>
+    <nav class="atlas-pins" id="search-pins" hidden aria-label="置顶工具"></nav>
+  </div>
   <div id="search-groups" role="group" aria-label="筛选搜索范围"></div>
   <p id="search-count" aria-live="polite" aria-atomic="true"></p>
   <div id="search-results"></div>
 </dialog>
-<main class="wrap" id="top">
+<main class="wrap" id="top" tabindex="-1">
 <div id="atlas-loading" role="status" hidden><span></span></div>
+<section id="learn" data-atlas-view="learn" hidden data-no-translate></section>
 <div id="rewards" data-atlas-view="rewards">
 <div class="night-banner nb-rewards"><div class="night-copy">
         <h1 id="fg-title">睡眠收益</h1><p>估算今晚的研究收获，看看哪座岛更适合你。</p><nav class="night-tabs" id="field-index" aria-label="睡眠收益工具"><a href="#finder"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="3"/><path d="M8 7h8m-8 5h.5m3.5 0h.5m3.5 0h.5M8 16h.5m3.5 0h.5m3.5 0h.5"/></svg><span>单晚速查</span></a><a href="#explore"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg><span>八岛对比</span></a><a href="#weekly"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m-5 3h1m3 0h1"/></svg><span>一周规划</span></a><a href="#styles"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 16a4.5 4.5 0 1 1 4.5-4.5M9.5 7a4 4 0 0 1 6-2.8M7 18a4 4 0 1 1-.7-7.8"/><path d="M6 11h4l-4 4h4m4-4h4l-4 4h4"/></svg><span>睡姿解锁</span></a><a href="#map-rewards"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15"/></svg><span>地图奖励</span></a><a href="#draw"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4a9 9 0 1 0 7 9 7 7 0 0 1-7-9Zm5-2v6m-3-3h6"/></svg><span>抽取睡姿</span></a></nav></div></div><section id="finder" aria-labelledby="finder-title">
@@ -383,7 +664,22 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       <div><dt>研究 EXP</dt><dd id="finder-research">—</dd></div>
       <div><dt>碎片 ＋ 研究 EXP</dt><dd id="finder-combined">—</dd></div>
     </dl>
-    <p id="finder-detail" role="status"></p></section>
+    <p id="finder-detail" role="status"></p>
+    <details id="finder-steps" hidden>
+      <summary>
+        <span>基础研究只数</span>
+        <strong id="finder-visitors"></strong>
+        <span id="finder-goal"></span>
+      </summary>
+      <div class="finder-step-body">
+        <table>
+          <thead><tr><th scope="col">只数</th><th scope="col">所需睡意之力</th><th scope="col">所需卡比兽能量</th></tr></thead>
+          <tbody id="finder-bands"></tbody>
+        </table>
+        <p>按本次睡眠分数倒推，能量向上取整。不含熏香或好露营券增加的宝可梦。</p>
+        <a href="#learn?topic=power">了解睡意之力的计算方法</a>
+      </div>
+    </details></section>
   </div>
   <div class="night-columns">
     <section class="panel ranks">
@@ -410,10 +706,10 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     </div>
   </div>
   <section class="panel split-sleep">
-    <div class="tool-heading"><h2>一次睡满，还是分两次睡？</h2><span id="split-basis"></span></div>
+    <div class="tool-heading"><h2 id="split-title">一次睡满，还是分两次睡？</h2><span id="split-basis"></span></div>
     <p>两次都按上方能量和睡眠类型估算。拖动滑块分配总分，比较基础研究只数和收益。此处按无熏香、无活动加成计算。</p>
     <div id="split-controls"><label for="first-score">第一觉 <b id="split-first"></b></label><input id="first-score" type="range" value="30" min="1" max="99"><span>第二觉 <b id="split-second"></b></span></div>
-    <div id="split-data"></div>
+    <div id="split-data" tabindex="0" role="region" aria-labelledby="split-title"></div>
     <p id="split-summary"></p>
   </section>
 </section>
@@ -689,10 +985,10 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     </svg>
   </div>
   <nav id="lab-nav" aria-label="评级工具">
-    <a href="#rating" aria-current="location"><svg viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg>个体评级</a>
-    <a href="#strength"><svg viewBox="0 0 24 24"><path d="M4 19v-8h5m0 8V4h6v15m0-10h5v10M3 20h18"/></svg>强度排行</a>
-    <a href="#team"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1a5.5 5.5 0 0111 0v1M4 7a2.5 2.5 0 000 5m16-5a2.5 2.5 0 010 5M2 19v-1q0-3 3-3m17 4v-1q0-3-3-3"/></svg>队伍分析</a>
-    <a href="#box"><svg viewBox="0 0 24 24"><path d="M3 9l3-5h12l3 5v10H3ZM3 9h18M9 13h6"/></svg>我的盒子<span id="lb-count">0</span></a>
+    <a href="#rating" aria-current="location"><svg viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span class="lab-nav-full">个体评级</span><span class="lab-nav-short" lang="en" data-no-translate>Rate</span></a>
+    <a href="#strength"><svg viewBox="0 0 24 24"><path d="M4 19v-8h5m0 8V4h6v15m0-10h5v10M3 20h18"/></svg><span class="lab-nav-full">强度排行</span><span class="lab-nav-short" lang="en" data-no-translate>Ranks</span></a>
+    <a href="#team"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M6.5 20v-1a5.5 5.5 0 0111 0v1M4 7a2.5 2.5 0 000 5m16-5a2.5 2.5 0 010 5M2 19v-1q0-3 3-3m17 4v-1q0-3-3-3"/></svg><span class="lab-nav-full">队伍分析</span><span class="lab-nav-short" lang="en" data-no-translate>Team</span></a>
+    <a href="#box"><svg viewBox="0 0 24 24"><path d="M3 9l3-5h12l3 5v10H3ZM3 9h18M9 13h6"/></svg><span class="lab-nav-full">我的盒子</span><span class="lab-nav-short" lang="en" data-no-translate>Box</span><span id="lb-count">0</span></a>
   </nav>
   <section id="rating" aria-label="宝可梦个体评级">
   <div class="rt-layout">
@@ -943,17 +1239,27 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         <button id="lb-import" type="button">导入</button><input type="file" id="lb-file" accept="application/json,.json" hidden>
       </div>
     </div>
-    <p>伙伴保存在当前浏览器。<button type="button" class="lib-link" data-open-library aria-haspopup="dialog">一起备份队伍与收藏 →</button></p>
+    <p><button type="button" class="lib-link" data-open-library aria-haspopup="dialog">备份本机队伍与收藏 →</button></p>
+    <div id="account-bar"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a4 4 0 0 1-.7-7.9A6.7 6.7 0 0 1 18.6 9 4.5 4.5 0 0 1 18 18h-1"/><path d="m9 15 3-3 3 3m-3-3v9"/></svg><div><strong id="account-where">本机盒子</strong><span id="account-notice" role="status"></span></div><button type="button" id="account-details">管理</button></div>
     <div hidden id="lb-rescue" role="status"><span></span><button type="button" id="lb-original">下载原始存档</button></div>
     </div>
     <div id="lb-feedback" role="status" hidden></div>
     <div id="lb-controls" class="lb-between" hidden>
-      <div class="lb-row"><input id="lb-query" type="search" placeholder="搜索昵称或宝可梦" aria-label="搜索我的盒子">
+      <div class="lb-row"><input id="lb-query" type="search" placeholder="昵称、宝可梦或技能" aria-label="搜索我的盒子">
         <select id="lb-order" aria-label="盒子排序" name="atlas-lb-order"><option value="recent">最近添加</option><option value="percentile">同种百分位</option><option value="total">综合能量</option><option value="foodCount">食材数量</option><option value="skills">技能触发</option></select>
       </div>
       <div class="lb-row"><button id="lb-clear" type="button" hidden>清空对比</button><a id="lb-rank" href="#strength">给盒中伙伴排行 ↑</a></div>
     </div>
+    <div id="lb-filters" hidden>
+      <select id="lb-role" aria-label="按专长筛选">
+        <option value="">所有专长</option><option value="树果">树果型</option><option value="食材">食材型</option>
+        <option value="技能">技能型</option><option value="全能">全能型</option>
+      </select>
+      <label><input id="lb-shiny" type="checkbox">只看异色</label>
+      <span id="lb-matched"></span><button type="button" id="lb-reset-filters" hidden>重置筛选</button>
+    </div>
     <div id="lb-comparison" hidden></div>
+    <div id="lb-progress" role="status" hidden><span>正在计算同种排名</span><progress max="1" value="0" aria-label="计算进度"></progress></div>
     <div id="lb-grid"></div>
     <button type="button" id="lb-more" hidden>加载更多</button>
   </section>
@@ -1384,15 +1690,311 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <a class="fg-back" href="#rewards">回到页首 <svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></a></footer>
 <!-- navigation -->
 <script>
+// Only a signed-in session on the primary site can ever enable network writes.
+// No credentials or cloud snapshots are stored in the browser.
+(() => {
+ 'use strict';
+ const main='https://sleep-shard-atlas.brainy-coot-5188.chatgpt.site';
+ const hosted=location.origin===main || (['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('previewBox'));
+ const $=name=>document.getElementById('account-'+name);
+ const t=s=>window.AtlasLocale?.t(s)||s;
+ const dialog=$('dialog'), trigger=$('open');
+ function link(action){
+   const returnTo='/?open=box&lang='+encodeURIComponent(window.AtlasLocale?.lang||'zh-Hans')+'#box';
+   return (hosted?'':main)+'/'+action+'-with-chatgpt?return_to='+encodeURIComponent(returnTo);
+ }
+ // draw() already translates these nodes, including Japanese text that
+ // shares characters with shorter Chinese glossary entries.
+ for(const key of ['open','heading','status','time','notice','where','privacy','reload','details','alert']){
+   $(key).dataset.noTranslate='';
+ }
+ let mode=hosted?'checking':'local', tag='', rev=0, at=0, store, current=null, baseline=[];
+ let signedDevice=false, queued, sending=false, reading=false, warning='', localCount=0, generation=0;
+ const errors={
+   conflict:'另一台设备已更新盒子。可以保留双方的修改，也可以先导出备份，再读取云端版本。',
+   offline:'连接中断，修改尚未同步。请保持页面打开并重试，或先导出备份。',
+   read:'暂时无法读取云端盒子。请重试，或切换到本机盒子。',
+   expired:'登录已变化。为保护隐私，已关闭原账号的盒子。未同步的修改不会转到其他账号，请刷新页面重新登录。',
+   limit:'超出云端容量，请先导出备份，再减少伙伴数量。',
+   invalid:'无法同步此版本的盒子。请先导出备份，刷新后核对。'
+ };
+ function draw(){
+   const checking=mode==='checking', signed=mode==='cloud', guest=mode==='local', busy=checking||reading||sending||signed&&!current&&!warning;
+   trigger.dataset.state=warning?'warning':signed?'cloud':'local';
+   const title=signed?'云端盒子':checking?'正在连接…':guest?'本机盒子':'连接失败';
+   const state=errors[warning]||(sending?'正在同步…':reading||signed&&!current?'正在读取…':signed&&at?'已同步':signed?'新云端盒子':checking?'正在检查登录状态…':guest?'仅保存在此浏览器':'请重试');
+   $('label').textContent=t(signed||signedDevice?'我的盒子':checking?'账号':'登录');
+   trigger.setAttribute('aria-label',t('账号与盒子')+' · '+t(state));
+   $('heading').textContent=t(title);
+   $('status').textContent=t(state);
+   $('notice').textContent=t(state);
+   $('bar').dataset.state=trigger.dataset.state;
+   $('where').textContent=t(title);
+   $('time').textContent=signed&&at?new Date(at).toLocaleString(window.AtlasLocale?.lang||'zh-Hans',{dateStyle:'medium',timeStyle:'short'}):'';
+   $('privacy').textContent=t(signed?'当前使用账号专属盒子。保存、改名和移除会同步到云端。截图和本机队伍不会上传。':
+     signedDevice?'你已登录。当前仅在本机保存，切回云端后可手动合并。':hosted?'登录后可在不同设备查看自己的伙伴。本机盒子独立保留，只有确认合并后才会上传。':
+     '登录会前往主站。本机数据仍留在这里，可先在我的盒子导出，再到主站导入。');
+   $('login').href=link('signin');
+   $('logout').href=link('signout');
+   $('login').hidden=!guest||signedDevice;
+   $('logout').hidden=!(signed||signedDevice)||!!queued||sending;
+   $('go').hidden=checking;
+   $('merge').hidden=!signed||busy||!!warning||!localCount;
+   $('count').textContent=String(localCount);
+   $('retry').hidden=!warning||busy||warning==='conflict'||warning==='expired';
+   $('resolve').hidden=!signed||busy||warning!=='conflict'||!queued;
+   $('refresh').hidden=!signed||busy||warning==='expired';
+   $('device').hidden=!(mode==='failed'||signed&&!queued&&!sending&&!reading);
+   $('reload').hidden=warning!=='expired'&&!(guest&&hosted);
+   $('reload').textContent=t(signedDevice?'切换到云端盒子':'刷新登录状态');
+   $('backup').hidden=!store||!signed||!current?.length;
+   $('details').textContent=t(warning?'查看详情':guest&&!signedDevice?'登录同步':'管理');
+   $('open').title=t(title)+' · '+t(state);
+   $('alert').hidden=!warning;
+   $('alert').textContent=t(warning==='conflict'?'同步冲突':warning==='expired'?'登录已变化':'未同步');
+ }
+ async function api(path,payload){
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   try{
+     const headers={'X-Atlas-Client':'box-v1'};
+     if(tag)headers['X-Atlas-Session']=tag;
+     if(payload)headers['Content-Type']='application/json';
+     const r=await fetch('/api/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,
+       headers,method:payload?'PUT':'GET',body:payload?JSON.stringify(payload):undefined});
+     if(!r.ok)throw Object.assign(Error('box'),{status:r.status});
+     return await r.json();
+   }finally{clearTimeout(timer)}
+ }
+ function local(stillSigned=false){
+   signedDevice=stillSigned;
+   generation++;
+   mode='local';tag='';rev=0;at=0;current=null;baseline=[];queued=null;warning='';reading=false;
+   store?.device();draw();
+ }
+ function apply(data){
+   if(!Number.isSafeInteger(data.revision)||!Array.isArray(data.items))throw Error('shape');
+   const items=store.parse(data.items);
+   current=baseline=items;rev=data.revision;at=data.updatedAt;warning='';
+   store.replace(items);
+ }
+ function expired(){
+   generation++;reading=false;signedDevice=false;tag='';warning='expired';
+   // A different account must never see a previous user's list.
+   queued=null;current=null;baseline=[];at=rev=0;mode='failed';store?.replace([]);draw();
+ }
+ async function load(force=false){
+   if(mode!=='cloud'||!store||sending||reading||!tag||(!force&&queued))return;
+   const version=generation;
+   const original=current;
+   reading=true;draw();
+   try{
+     const data=await api('box'+(!force&&rev?'?revision='+rev:''));
+     if(version!==generation||current!==original||sending)return;
+     if(!data.unchanged){apply(data);queued=null}
+     warning='';
+   }catch(e){
+     if(version!==generation||current!==original)return;
+     if(e.status===401)expired();
+     else warning=queued?'offline':'read';
+   }finally{if(version===generation){reading=false;draw()}}
+ }
+ async function check(){
+   if(!hosted)return;
+   mode='checking';signedDevice=false;warning='';draw();
+   const version=++generation;
+   try{
+     const result=await api('session');
+     if(version!==generation)return;
+     if(result.signedIn===false){local();return}
+     if(!result.signedIn||!result.tag)throw Error('session');
+     tag=result.tag;mode='cloud';draw();
+     if(dialog.open&&!store)window.AtlasBoot.run('tools',draw);
+     else await load();
+   }catch{if(version===generation){mode='failed';warning='read';draw()}}
+ }
+ async function flush(){
+   if(!queued||sending||mode!=='cloud'||!tag||warning==='conflict')return;
+   const version=generation;
+   sending=true;warning='';draw();
+   try{
+     while(queued){
+       const items=queued;
+       const result=await api('box',{items,revision:rev,consent:rev===0});
+       if(version!==generation)return;
+       if(result.revision!==rev+1)throw Error('revision');
+       baseline=items;rev=result.revision;at=result.updatedAt;
+       if(queued===items)queued=null;
+     }
+   }catch(e){
+     if(version!==generation)return;
+     if(e.status===401)expired();
+     else warning=({409:'conflict',413:'limit',400:'invalid'})[e.status]||'offline';
+   }finally{sending=false;draw()}
+ }
+ async function resolve(){
+   if(mode!=='cloud'||!queued||warning!=='conflict'||sending||reading)return;
+   if(!confirm(t('保留云端的全部伙伴，并加上本页新增或改动的伙伴。同一只的不同版本将分开保留。本页未同步的移除操作不会执行。确认合并？')))return;
+   const version=generation;
+   let failed=false;
+   reading=true;draw();
+   try{
+     const data=await api('box');
+     if(version!==generation)return;
+     if(!Number.isSafeInteger(data.revision)||data.revision<1)throw Error('revision');
+     const remote=store.parse(data.items);
+     const fingerprint=row=>JSON.stringify([row.id,row.name,row.config]);
+     const prior=new Map(baseline.map(row=>[row.uid,fingerprint(row)]));
+     const updates=queued.filter(row=>prior.get(row.uid)!==fingerprint(row));
+     const merged=store.keepBoth(remote,updates);
+     baseline=remote;rev=data.revision;at=data.updatedAt;
+     warning='';current=merged;queued=merged.length>remote.length?merged:null;
+     store.replace(merged);
+     if(queued)await flush();
+   }catch(e){
+     if(version!==generation)return;
+     if(e.status===401)expired();
+     else failed=true;
+   }finally{
+     if(version===generation){
+       reading=false;draw();
+       if(failed)$('status').textContent=t('读取失败，两个版本均未改动。请重试。');
+     }
+   }
+ }
+ function open(){
+   if(store&&mode==='cloud'){
+     try{localCount=store.deviceItems().length}catch{localCount=0}
+     draw();
+   }
+   if(!dialog.open)dialog.showModal();
+   if(!store&&mode==='cloud')window.AtlasBoot.run('tools',draw);
+ }
+ function save(items,consented=false){
+   if(mode!=='cloud'||!current||warning==='conflict'||warning==='read'||warning==='expired'){
+     open();return false;
+   }
+   if(!rev&&!queued&&!consented&&!confirm(t('首次保存会把当前伙伴的昵称和配置上传到你的私人云端盒子，以后对云端盒子的更改将自动同步。确认启用？')))return false;
+   current=items;queued=items;flush();return true;
+ }
+ window.AtlasAccount={
+   get remote(){return mode!=='local'},
+   get pending(){return !!queued||sending},
+   attach(adapter){
+     store=adapter;
+     try{localCount=store.deviceItems().length}catch{localCount=0}
+     if(mode==='cloud')load();
+     draw();
+   },save,open
+ };
+ trigger.onclick=$('details').onclick=open;
+ $('close').onclick=()=>dialog.close();
+ $('go').onclick=()=>dialog.close();
+ $('device').onclick=()=>{if(!queued&&!sending){local(mode==='cloud');dialog.close()}};
+ $('backup').onclick=()=>document.getElementById('lb-export').click();
+ $('retry').onclick=()=>mode==='failed'?check():queued?flush():load(true);
+ $('reload').onclick=()=>location.reload();
+ $('resolve').onclick=resolve;
+ $('refresh').onclick=()=>{
+   if(queued&&!confirm(t('重新读取会放弃本页未同步的修改，建议先导出备份。继续吗？')))return;
+   load(true);
+ };
+ $('merge').onclick=()=>{
+   if(!store||!current||reading||sending||warning)return;
+   if(!confirm(t('将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。')))return;
+   try{
+     const next=store.combine(current,store.deviceItems());
+     if(next.length===current.length){$('status').textContent=t('本机伙伴都已在云端。');return}
+     if(save(next,true)){store.replace(next);dialog.close()}
+   }catch{$('status').textContent=t('无法读取本机盒子，请先核对本机备份。')}
+ };
+ addEventListener('beforeunload',e=>{if(queued||sending){e.preventDefault();e.returnValue=true}});
+ addEventListener('pageshow',e=>{if(e.persisted&&hosted&&!queued)location.reload()});
+ addEventListener('online',()=>{
+   if(mode!=='cloud')return;
+   if(queued&&warning==='offline')flush();
+   else if(!queued&&warning==='read')load(true);
+ });
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden||!hosted)return;
+   if(mode==='local'){
+     // A second tab may have signed in. Keep this tab on-device until the
+     // user explicitly opens the account box. Never merge on focus.
+     const version=generation;
+     api('session').then(result=>{
+       if(generation!==version||mode!=='local'||typeof result.signedIn!=='boolean')return;
+       signedDevice=result.signedIn;draw();
+     }).catch(()=>{});
+     return;
+   }
+   if(mode!=='cloud')return;
+   if(!warning&&!queued&&!sending&&store&&!reading){load();return}
+   // Never refresh over an unresolved edit. Only re-check the owner.
+   const version=generation;
+   api('session').then(result=>{
+     if(generation===version&&(!result.signedIn||result.tag!==tag))expired();
+   }).catch(()=>{});
+ });
+ document.addEventListener('atlas:translated',draw);
+ draw();if(hosted)check();
+})();
+;
 (() => {
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
+  const pinKey='atlas.pinned-tools.v1'
+  const labels={finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
+    encounter:'相遇概率',spawn:'宝可梦出现率',rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子',
+    calendar:'活动日历',shop:'道具与礼包',dex:'宝可梦图鉴',kitchen:'料理规划',experience:'经验计算器','xp-plan-panel':'培养计划',learn:'新手百科'}
+  let pins=[]
+  try{
+    const saved=JSON.parse(localStorage.getItem(pinKey)||'[]')
+    if(Array.isArray(saved))pins=[...new Set(saved.filter(id=>typeof id==='string'&&Object.hasOwn(labels,id)))]
+  }catch{}
+  function displayPins(host){
+    host.hidden=!pins.length
+    host.replaceChildren(...pins.map(id=>{
+      const link=document.createElement('a')
+      link.href='#'+id
+      link.textContent=labels[id]
+      return link
+    }))
+  }
+  const pin=get('pin-tool')
+  function updatePin(){
+    const id=document.body.dataset.tool
+    pin.hidden=!Object.hasOwn(labels,id)
+    pin.setAttribute('aria-pressed',String(pins.includes(id)))
+    pin.querySelector('span').textContent=pins.includes(id)?'取消置顶':'置顶本页'
+    displayPins(get('search-pins'))
+  }
+  pin.onclick=()=>{
+    const id=document.body.dataset.tool
+    if(!Object.hasOwn(labels,id))return
+    pins=pins.includes(id)?pins.filter(v=>v!==id):[id,...pins]
+    try{localStorage.setItem(pinKey,JSON.stringify(pins))}catch{get('pin-note').hidden=false}
+    updatePin()
+  }
+  get('search-pins').onclick=e=>{if(e.target.closest('a'))get('site-search').close()}
+  document.addEventListener('atlas:search-open',updatePin)
+  const menu=get('tools-menu')
+  get('tools-open').onclick=()=>{
+    get('tools-list').replaceChildren(...links.map(link=>link.cloneNode(true)))
+    displayPins(get('tools-pins'))
+    menu.showModal()
+  }
+  get('tools-close').onclick=()=>menu.close()
+  menu.addEventListener('click',e=>{if(e.target.closest('a')||e.target===menu)menu.close()})
+  function focusNavigation(){
+    const selected=get('atlas-navigation').querySelector('[aria-current="page"]')
+    const target=selected?.getClientRects().length?selected:get('tools-open')
+    target.focus({preventScroll:true})
+  }
   let current, activeURL='', activeEntry='', scheduled=0
   const positions = new Map()
   // File URLs can reject pushState. Plain fragment links remain fully functional there.
@@ -1405,7 +2007,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   function resolve() {
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
-    const anchor = /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
+    const anchor = /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
       || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
     return {view, anchor}
@@ -1418,7 +2020,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','ga-dialog','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -1465,6 +2067,11 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
+    document.body.dataset.tool=view==='lab'?get('lab').dataset.panel:
+      view==='rewards'?sub.slice(1):view==='experience'&&!get('xp-plan-panel').hidden?'xp-plan-panel':view
+    const extra = !['lab','rewards','spawn','encounter','learn'].includes(view)
+    get('atlas-navigation').classList.toggle('extra-active',extra)
+    get('tools-open').classList.toggle('is-here',extra)
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
@@ -1484,7 +2091,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         } else if (focusAnchor?.id==='rt-roadmap'){
           focusAnchor.scrollIntoView({block:'start',behavior:'instant'})
         } else if (anchor?.id === 'atlas-navigation') {
-          anchor.querySelector('[aria-current="page"]').focus({preventScroll:true})
+          focusNavigation()
         } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
           get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
         } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
@@ -1495,7 +2102,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
           const title = page.querySelector('h1,h2')
           if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
-        } else if (changed && fromHistory && previousY!==undefined) links.find(a=>a.hash==='#'+view)?.focus({preventScroll:true})
+        } else if (changed && fromHistory && previousY!==undefined) focusNavigation()
         remember()
       })
     })
@@ -1505,10 +2112,20 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
-    if (a.classList.contains('fg-skip')) {
-      event.preventDefault();get('atlas-navigation').querySelector('[aria-current=page]').focus({preventScroll:true});return
+    if(a.hash==='#site-search'){
+      event.preventDefault()
+      get('all-search').click()
+      return
     }
-    if (!get(a.hash.slice(1))) return
+    if (a.classList.contains('fg-skip')) {
+      event.preventDefault()
+      if(a.hash==='#top'){
+        get('top').focus({preventScroll:true})
+        window.scrollTo({top:0,behavior:'instant'})
+      }else focusNavigation()
+      return
+    }
+    if (!get(a.hash.slice(1)) && !a.hash.startsWith('#learn?')) return
     remember()
     if(a.hasAttribute('data-from-finder')){
       const read=k=>get('finder-'+k).value
@@ -1548,7 +2165,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     }
   }catch{}
   route(true)
-  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('tools',()=>{})
+  if(new URLSearchParams(location.search).has('squad'))AtlasBoot.run('squads',()=>{})
 })()
 
 </script>

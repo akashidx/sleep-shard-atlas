@@ -4,55 +4,70 @@
   'use strict';
   const urls = window.AtlasModules;
   const deps = {
-    core:['art'], xp:['art'], rewards:['core'], events:['core'],
-    tools:['core','xp'], search:['tools','events'],
-    dozing:['core'], snoozing:['core'], slumbering:['core'],
-    math:['core'], research:['math'], draw:['math'], matches:['core'], night:['matches','rewards','dozing','snoozing','slumbering']
+    'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
+    core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    xp:['art','training'], rewards:['stylebook','index'], events:['core'],
+    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['engine'],
+    dozing:['index'], snoozing:['index'], slumbering:['index'],
+    math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'tools',kitchen:'tools',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
+  const styles=new Map();
+  function sheet(key){
+    const href=window.AtlasSheets?.[key];
+    if(!href)return;
+    if(styles.has(key))return styles.get(key);
+    const link=document.createElement('link');
+    link.rel='stylesheet';link.href=href;
+    const promise=new Promise((ok,fail)=>{
+      link.onload=()=>ok();
+      link.onerror=()=>{link.remove();styles.delete(key);fail(Error('样式加载失败'))};
+    });
+    styles.set(key,promise);
+    promise.catch(()=>{});
+    document.head.insertBefore(link,document.getElementById('atlas-frame'));
+    return promise;
+  }
   const fetched = new Set(), ready = new Set(), requests = new Map();
   const get = id => document.getElementById(id);
   const sleep = {'浅浅入眠':'dozing','安然入眠':'snoozing','深深入眠':'slumbering'};
   let current=0, action=0, retry, delayed, activePanel;
-  function preload(key, low=false) {
+  function preload(key) {
     if (fetched.has(key)) return;
-    if(!low)for (const dep of deps[key]||[]) preload(dep);
+    for (const dep of deps[key]||[]) preload(dep);
     fetched.add(key);
     if(!urls[key])return;
     const link=document.createElement('link');
     link.rel='preload';link.as='script';link.href=urls[key];
-    link.fetchPriority=low?'low':'high';
-    if(low){
-      link.onload=()=>setTimeout(warm,360);
-      link.onerror=()=>{fetched.delete(key);link.remove()};
-    }
+    link.fetchPriority='high';
+    link.onerror=()=>{fetched.delete(key);link.remove()};
     document.head.appendChild(link);
   }
-  // Warm one script at a time only after first use. Never execute an unopened
-  // calculator or compete for the first result on slow or metered connections.
-  const queue=['xp','tools','events','matches','dozing','snoozing','slumbering','rewards','core'];
-  function warm(){
-    const net=navigator.connection;
-    if(!queue.length||net?.saveData||/2g/.test(net?.effectiveType||''))return;
-    if(document.hidden||!get('atlas-loading').hidden||!get('start-status').hidden){
-      setTimeout(warm,1400);return;
-    }
-    while(queue.length&&fetched.has(queue[0]))queue.shift();
-    if(queue.length)preload(queue.shift(),true);
-  }
-  addEventListener('load',()=>setTimeout(warm,1100),{once:true});
+  // Warm only on intent. Unused tools should never compete for bandwidth.
   // Preload all dependencies at once. Fetch order never determines execution order.
-  const id=location.hash.slice(1).split('/')[0];
-  const direct = /^(team|box|rating|strength|lab|rt-|tm-|lb-|sr-)/.test(id)?'tools':
+  const id=location.hash.slice(1).split(/[/?]/)[0];
+  const direct = /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
     /^xp-/.test(id)?'xp':/^enc-|^hunt$/.test(id)||(!id && new URLSearchParams(location.search).has('pokemon'))?'matches':
     /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+  sheet(direct);
   preload(direct);
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
+    if(key==='learn'){
+      const early=document.readyState==='loading'?window.AtlasLocale.initial:window.AtlasLocale.lang;
+      if(['en','ja','ko'].includes(early))preload('learn-'+early);
+    }
     preload(key);
-    const job=Promise.all((deps[key]||[]).map(need)).then(()=>new Promise((ok,fail)=>{
+    const pending=(deps[key]||[]).map(need);
+    const css=sheet(key);if(css)pending.push(css);
+    if(key==='events')pending.push(window.AtlasLocale.archive());
+    if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
+      const code=window.AtlasLocale.lang;
+      if(['en','ja','ko'].includes(code))return need('learn-'+code);
+    }));
+    const job=Promise.all(pending).then(()=>new Promise((ok,fail)=>{
       if(!urls[key]){ready.add(key);ok();return}
       const script=document.createElement('script');
       script.src=urls[key];
@@ -116,7 +131,7 @@
       activePanel.removeAttribute('aria-busy');
       activePanel.inert=false;
     }
-    const key=main(view==='rewards' ? sub?.slice(1) : view);
+    const key=view==='lab'&&get('lab').dataset.panel==='team'?'squads':main(view==='rewards' ? sub?.slice(1) : view);
     const panel=get(view==='rewards'?sub.slice(1):view==='lab'?get('lab').dataset.panel:view);
     activePanel=panel;
     const finish=()=>{
@@ -131,6 +146,7 @@
         window.atlasDrawOptions=null;
         window.AtlasDrawPreset?.(opts);
       }
+      if(key==='learn')window.AtlasLearn?.mount();
       if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
@@ -173,8 +189,10 @@
     },e=>{if(n===current)failed(e,()=>loadHunt(n))});
   }
   // These entry points are used by the sleep-style book and encounter calculator.
-  window.openAtlasDex=(...args)=>run('tools',()=>window.openAtlasDex(...args));
+  window.openAtlasQuickTrial=(...args)=>run('xp',()=>window.openAtlasQuickTrial(...args));
+  window.openAtlasDex=(...args)=>run('catalog',()=>window.openAtlasDex(...args));
   window.visitRating=(...args)=>run('tools',()=>window.visitRating(...args));
+  window.addTeamMember=(...args)=>run('squads',()=>window.addTeamMember(...args));
   // Native lazy loading can fetch multiple screens while a user switches tabs.
   function listPhotos(){
     const load=img=>{img.src=img.dataset.photo;delete img.dataset.photo};
@@ -192,16 +210,16 @@
       }
     };
   }
-  window.AtlasBoot={route,run,need,sleep,listPhotos,has:key=>ready.has(key)};
+  window.AtlasBoot={route,run,need,sleep,listPhotos,requested:key=>requests.has(key),has:key=>ready.has(key)};
   function search(){run('search',()=>{if(!document.querySelector('dialog[open]'))get('all-search').click()},'资料就绪后打开搜索…')}
   document.addEventListener('click',e=>{
     const t=e.target.closest?.('button,a');
     if(!t)return;
     if(t.id==='start-retry'){const go=retry;clear();go?.();return}
     if(t.id==='start-dismiss'){action++;clear();return}
-    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('tools'))){
+    if((t.id==='all-search'&&!ready.has('search'))||(t.hasAttribute('data-open-library')&&!ready.has('squads'))){
       e.preventDefault();e.stopImmediatePropagation();
-      if(t.id==='all-search')search();else run('tools',()=>t.click());
+      if(t.id==='all-search')search();else run('squads',()=>t.click());
     }
   },true);
   document.addEventListener('keydown',e=>{
@@ -213,7 +231,7 @@
     const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search');
     if(!t)return;
     if(t.id==='all-search')preload('search');
-    else if(t.matches('#lab-nav a'))preload('tools');
+    else if(t.matches('#lab-nav a'))preload(t.hash==='#team'?'squads':'tools');
     else preload(main(t.hash.slice(1)));
   }
   document.addEventListener('pointerdown',hint,{passive:true,capture:true});

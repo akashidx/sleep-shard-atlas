@@ -1,0 +1,1582 @@
+{
+  "睡眠收益": [
+    "Sleep rewards",
+    "睡眠報酬",
+    "수면 보상"
+  ],
+  "估算今晚的研究收获，看看哪座岛更适合你。": [
+    "Estimate tonight’s research rewards and compare islands.",
+    "今夜のリサーチ報酬を試算して、自分に合う島を探しましょう。",
+    "오늘 밤 리서치 보상을 예상하고 내게 맞는 섬을 찾아보세요."
+  ],
+  "单晚速查": [
+    "One night",
+    "一晩の試算",
+    "하룻밤 계산"
+  ],
+  "八岛对比": [
+    "Compare",
+    "8島比較",
+    "8개 섬 비교"
+  ],
+  "一周规划": [
+    "Weekly planner",
+    "週間プラン",
+    "주간 계획"
+  ],
+  "睡姿解锁": [
+    "Styles",
+    "寝顔解放",
+    "잠자는 모습"
+  ],
+  "地图奖励": [
+    "Island rewards",
+    "島別の報酬",
+    "섬별 보상"
+  ],
+  "抽取睡姿": [
+    "Simulate",
+    "寝顔を抽選",
+    "모습 추첨"
+  ],
+  "研究条件": [
+    "Research settings",
+    "リサーチ条件",
+    "리서치 조건"
+  ],
+  "熏香与加成": [
+    "Incense & bonuses",
+    "おこうとボーナス",
+    "향로와 보너스"
+  ],
+  "研究岛屿": [
+    "Research area",
+    "リサーチフィールド",
+    "리서치 필드"
+  ],
+  "卡比兽能量": [
+    "Snorlax Strength",
+    "カビゴンのエナジー",
+    "잠만보 에너지"
+  ],
+  "使用熏香": [
+    "Use incense",
+    "おこうを使う",
+    "향로 사용"
+  ],
+  "不用熏香": [
+    "No incense",
+    "おこうなし",
+    "향로 없음"
+  ],
+  "幸运 ＋ 专注": [
+    "Luck + Focus",
+    "こううん＋しゅうちゅう",
+    "행운 + 집중"
+  ],
+  "活动碎片倍率": [
+    "Event Shard rate",
+    "イベントのかけら倍率",
+    "이벤트 조각 배율"
+  ],
+  "幸运熏香使碎片翻倍，专注熏香使研究 EXP 翻倍。活动倍率仅作用于碎片。": [
+    "Luck Incense doubles Dream Shards and Focus Incense doubles Research EXP. The event multiplier applies only to Shards.",
+    "こううんのおこうでゆめのかけら、しゅうちゅうのおこうでリサーチEXPが2倍になります。イベント倍率はかけらだけに適用します。",
+    "행운의향로는 꿈의조각을, 집중의향로는 리서치 EXP를 두 배로 늘려요. 이벤트 배율은 조각에만 적용돼요."
+  ],
+  "单晚收益": [
+    "Nightly rewards",
+    "一晩の報酬",
+    "하룻밤 보상"
+  ],
+  "带入地图奖励": [
+    "Use in island rewards",
+    "島別の報酬に反映",
+    "섬별 보상에 적용"
+  ],
+  "100 分等效能量": [
+    "Strength at score 100",
+    "100点換算エナジー",
+    "100점 환산 에너지"
+  ],
+  "研究 EXP": [
+    "Research EXP",
+    "リサーチEXP",
+    "리서치 EXP"
+  ],
+  "碎片 ＋ 研究 EXP": [
+    "Shards + Research EXP",
+    "かけら＋リサーチEXP",
+    "조각 + 리서치 EXP"
+  ],
+  "各岛收益排名": [
+    "Rewards by island",
+    "島別報酬ランキング",
+    "섬별 보상 순위"
+  ],
+  "两项合计": [
+    "Combined value",
+    "2項目の合計",
+    "두 항목 합계"
+  ],
+  "查看八岛收益曲线": [
+    "See curves for all 8 islands",
+    "8島の報酬グラフを見る",
+    "8개 섬 보상 곡선 보기"
+  ],
+  "当前段位": [
+    "Current rating",
+    "現在の評価",
+    "현재 평가"
+  ],
+  "查看本岛睡姿": [
+    "See this island’s styles",
+    "この島の寝顔を見る",
+    "이 섬의 잠자는 모습 보기"
+  ],
+  "今晚可能遇见": [
+    "Possible visitors tonight",
+    "今夜出会えるかもしれない仲間",
+    "오늘 밤 만날 수 있는 포켓몬"
+  ],
+  "查概率": [
+    "Check odds",
+    "確率を見る",
+    "확률 보기"
+  ],
+  "一次睡满，还是分两次睡？": [
+    "One session or split sleep?",
+    "一度に眠る？ 2回に分ける？",
+    "한 번에 잘까요, 두 번 나눠 잘까요?"
+  ],
+  "两次都按上方能量和睡眠类型估算。拖动滑块分配总分，比较基础研究只数和收益。此处按无熏香、无活动加成计算。": [
+    "Both sessions use the Strength and sleep type above. Split the score with the slider to compare base visitor counts and rewards without incense or event bonuses.",
+    "2回とも上のエナジーと睡眠タイプで試算します。スライダーで点数を分け、基本の出現数と報酬を比較します。おこうとイベントの効果は除きます。",
+    "두 번 모두 위의 에너지와 수면 타입으로 계산해요. 슬라이더로 점수를 나눠 기본 출현 수와 보상을 비교해 보세요. 향로와 이벤트 보너스는 제외해요."
+  ],
+  "第一觉": [
+    "First sleep",
+    "1回目の睡眠",
+    "첫 수면"
+  ],
+  "第二觉": [
+    "Second sleep",
+    "2回目の睡眠",
+    "두 번째 수면"
+  ],
+  "八岛收益对比": [
+    "Rewards across 8 islands",
+    "8島の報酬比較",
+    "8개 섬 보상 비교"
+  ],
+  "点击图例可隐藏或显示岛屿，轻触曲线可切换采样点。": [
+    "Select a legend entry to toggle an island. Tap a curve to change the sample point.",
+    "凡例で島を表示・非表示にできます。曲線をタップすると参照点を変更できます。",
+    "범례를 눌러 섬을 숨기거나 표시하고 곡선을 눌러 표본 지점을 바꾸세요."
+  ],
+  "趋势图": [
+    "Chart",
+    "グラフ",
+    "그래프"
+  ],
+  "数据表": [
+    "Table",
+    "データ表",
+    "데이터 표"
+  ],
+  "放大图表": [
+    "Expand chart",
+    "グラフを拡大",
+    "그래프 확대"
+  ],
+  "收益指标": [
+    "Reward metric",
+    "報酬の指標",
+    "보상 지표"
+  ],
+  "梦之碎片 ＋ 研究 EXP": [
+    "Dream Shards + Research EXP",
+    "ゆめのかけら＋リサーチEXP",
+    "꿈의조각 + 리서치 EXP"
+  ],
+  "按左右方向键可逐档查看。虚线代表 EX 岛。": [
+    "Use left and right arrows to step through points. Dashed lines mark EX areas.",
+    "左右の矢印キーで1点ずつ移動できます。破線はEXの島です。",
+    "좌우 방향키로 한 칸씩 이동할 수 있어요. 점선은 EX 섬이에요."
+  ],
+  "当前采样点": [
+    "Selected sample",
+    "選択中の点",
+    "선택한 표본"
+  ],
+  "（100 分）": [
+    "(score 100)",
+    "（100点）",
+    "(100점)"
+  ],
+  "梦之碎片期望值": [
+    "Expected Dream Shards",
+    "ゆめのかけらの期待値",
+    "예상 꿈의조각"
+  ],
+  "按睡意之力排列。选择一个采样点，即可在趋势图中查看。": [
+    "Sorted by Drowsy Power. Choose a sample point to view it on the chart.",
+    "ねむけパワー順です。点を選ぶとグラフでも確認できます。",
+    "졸음 파워순이에요. 표본을 선택하면 그래프에서 확인할 수 있어요."
+  ],
+  "一周收益预测": [
+    "Weekly reward forecast",
+    "週間報酬の予測",
+    "주간 보상 예측"
+  ],
+  "保存为对照": [
+    "Save baseline",
+    "比較用に保存",
+    "비교용 저장"
+  ],
+  "交换方案": [
+    "Swap plans",
+    "プランを入れ替え",
+    "계획 맞바꾸기"
+  ],
+  "清除对照": [
+    "Clear baseline",
+    "比較を解除",
+    "비교 초기화"
+  ],
+  "周一初始能量": [
+    "Starting Strength on Monday",
+    "月曜の初期エナジー",
+    "월요일 시작 에너지"
+  ],
+  "每日能量增长": [
+    "Daily Strength gain",
+    "1日のエナジー増加量",
+    "하루 에너지 증가량"
+  ],
+  "一周合计": [
+    "Weekly total",
+    "週間合計",
+    "주간 합계"
+  ],
+  "碎片 ＋ EXP": [
+    "Shards + EXP",
+    "かけら＋EXP",
+    "조각 + EXP"
+  ],
+  "每日梦之碎片": [
+    "Daily Dream Shards",
+    "毎日のゆめのかけら",
+    "날짜별 꿈의조각"
+  ],
+  "当前": [
+    "Current",
+    "現在",
+    "현재"
+  ],
+  "对照": [
+    "Baseline",
+    "比較用",
+    "비교"
+  ],
+  "每日安排": [
+    "Daily schedule",
+    "日別の予定",
+    "일별 일정"
+  ],
+  "每晚一次，睡前能量含当日增长": [
+    "One session per night. Bedtime Strength includes that day’s gain.",
+    "毎晩1回。就寝時のエナジーには当日の増加分を含みます。",
+    "매일 밤 한 번씩 자며 취침 시 에너지에 당일 증가량을 포함해요."
+  ],
+  "一周能遇到它吗？": [
+    "Will you meet your target this week?",
+    "今週出会える確率は？",
+    "이번 주에 만날 수 있을까요?"
+  ],
+  "计算方法与熏香说明": [
+    "How estimates and incense work",
+    "計算方法とおこうの効果",
+    "계산 방법과 향로 효과"
+  ],
+  "睡前能量与取样": [
+    "Bedtime Strength and sampling",
+    "就寝時のエナジーと参照点",
+    "취침 시 에너지와 표본"
+  ],
+  "周一从初始能量加上当天增长开始，之后逐日累加。睡意之力按睡前能量 × 当日睡眠分数 × 好眠日倍率计算，四舍五入至整数。好眠日按游戏当地时间凌晨 4 点换日。满月前后两晚各 ×1.5，满月当晚周一 ×4、周二 ×3、周三 ×2.5，其他日期 ×2。额外睡眠点数和帮手睡眠 EXP 不计入研究 EXP。按同一睡意之力查询本岛与本睡眠类型的导出数据，采样点之间作线性插值，超出范围当天不估算。": [
+    "Monday starts with initial Strength plus Monday’s gain. Each following day adds its own gain. Drowsy Power is bedtime Strength × Sleep Score × Good Sleep Day multiplier, rounded to the nearest integer. The day changes at 4 a.m. local game time. The nights before and after a full moon give ×1.5. The full moon gives ×4 on Monday, ×3 on Tuesday, ×2.5 on Wednesday and ×2 on other days. Extra sleep points and helper Sleep EXP are separate from Research EXP. The calculation uses exported values for that area and sleep type at the same Drowsy Power. It interpolates linearly between samples and skips dates outside the data range.",
+    "月曜は初期エナジーにその日の増加分を加え、翌日以降も日ごとに加算します。ねむけパワーは就寝時のエナジー×睡眠スコア×グッドスリープデー倍率を四捨五入した整数です。ゲーム内の現地時間で午前4時に日付が替わります。満月の前後の夜は各1.5倍、満月の夜は月曜4倍、火曜3倍、水曜2.5倍、ほかは2倍です。追加のスリープポイントと仲間の睡眠EXPはリサーチEXPから除きます。島と睡眠タイプごとの出力データで同じねむけパワーを参照し、点の間は線形補間します。範囲外の日は試算しません。",
+    "월요일에는 초기 에너지에 당일 증가량을 더하고 이후에는 하루씩 누적해요. 졸음 파워는 취침 시 에너지 × 수면 스코어 × 굿 슬립 데이 배율을 정수로 반올림해요. 게임 현지 시각 오전 4시에 날짜가 바뀌어요. 보름달 전날과 다음 날 밤은 각각 1.5배, 보름달 당일은 월요일 4배, 화요일 3배, 수요일 2.5배, 그 외에는 2배예요. 추가 수면 포인트와 도우미의 수면 EXP는 리서치 EXP에서 제외해요. 해당 섬과 수면 타입 자료에서 같은 졸음 파워의 값을 찾아 지점 사이는 선형 보간하고 범위 밖 날짜는 추정하지 않아요."
+  ],
+  "熏香与活动": [
+    "Incense & events",
+    "おこうとイベント",
+    "향로와 이벤트"
+  ],
+  "使梦之碎片翻倍，": [
+    " doubles Dream Shards, and ",
+    "でゆめのかけらが2倍、",
+    "는 꿈의조각을 두 배로,"
+  ],
+  "使研究 EXP 翻倍。只有当天和所选岛屿适用时，才填写活动的碎片倍率。": [
+    " doubles Research EXP. Set the event Shard multiplier only for eligible dates and islands.",
+    "でリサーチEXPが2倍になります。イベントのかけら倍率は対象の日と島だけに設定します。",
+    "는 리서치 EXP를 두 배로 늘려요. 해당 날짜와 섬에서만 이벤트 조각 배율을 입력하세요."
+  ],
+  "活动碎片倍率可与幸运熏香相乘": [
+    "The event multiplier stacks multiplicatively with Luck Incense",
+    "イベント倍率とこううんのおこうの倍率は掛け合わせます",
+    "이벤트 배율과 행운의향로 효과를 곱해요"
+  ],
+  "合计与取整": [
+    "Totals & rounding",
+    "合計と丸め方",
+    "합계와 반올림"
+  ],
+  "「碎片 ＋ 研究 EXP」保留导出合计值，并按对应项目计入加成。每日三项收益分别四舍五入至整数，周合计加总七天的显示值。两项单独取整后的和与合计值有时会相差 1。合计用于比较两项收益，实际经验和碎片的结算以游戏为准。": [
+    "Shards + Research EXP uses the exported combined value and adds each applicable bonus. All three daily metrics are rounded separately. The weekly total sums seven displayed values. Rounding can make the two separate values add up to one more or less than the displayed combined value. Use this total for comparison. Actual rewards are determined in the game.",
+    "「かけら＋リサーチEXP」は出力された合計値に各項目のボーナスを加えます。1日の3項目をそれぞれ四捨五入し、週間合計には7日分の表示値を足します。丸め方により個別の値を足した結果と合計に1の差が出ることがあります。合計は比較用です。実際の報酬はゲーム内で確認してください。",
+    "‘조각 + 리서치 EXP’는 원본 합계에 항목별 보너스를 더해요. 하루 세 지표는 따로 반올림하며 주간 합계는 표시된 7일분을 더해요. 개별 값을 더한 결과와 합계가 1만큼 다를 수 있어요. 합계는 비교용이고 실제 보상은 게임에서 확인하세요."
+  ],
+  "按卡比兽能量查看段位门槛。实际遇到的睡姿还取决于睡眠类型与睡意之力。": [
+    "Check rating requirements by Snorlax Strength. Actual encounters also depend on sleep type and Drowsy Power.",
+    "カビゴンのエナジーで評価条件を確認できます。出会える寝顔には睡眠タイプとねむけパワーも関係します。",
+    "잠만보 에너지로 평가 기준을 확인하세요. 실제로 만나는 잠자는 모습은 수면 타입과 졸음 파워의 영향도 받아요."
+  ],
+  "数据说明": [
+    "About the data",
+    "データについて",
+    "데이터 안내"
+  ],
+  "当前卡比兽能量": [
+    "Current Snorlax Strength",
+    "現在のカビゴンのエナジー",
+    "현재 잠만보 에너지"
+  ],
+  "查看下一段": [
+    "See next rating",
+    "次の評価を見る",
+    "다음 평가 보기"
+  ],
+  "全部收集状态": [
+    "Any collection status",
+    "すべての収集状況",
+    "전체 수집 상태"
+  ],
+  "只看未收集": [
+    "Unseen only",
+    "未発見のみ",
+    "미수집만"
+  ],
+  "只看已收集": [
+    "Discovered only",
+    "発見済みのみ",
+    "수집만"
+  ],
+  "浏览器无法保存记录，勾选仅在本次浏览时有效。": [
+    "This browser cannot save progress. Checks will last only for this visit.",
+    "このブラウザーでは記録を保存できません。チェックは今回の閲覧中のみ有効です。",
+    "브라우저에 저장할 수 없어 이번 방문 동안만 체크가 유지돼요."
+  ],
+  "全部睡眠类型": [
+    "All sleep types",
+    "すべての睡眠タイプ",
+    "모든 수면 타입"
+  ],
+  "全部星级": [
+    "All stars",
+    "すべての星",
+    "모든 별 등급"
+  ],
+  "1 星": [
+    "1 star",
+    "星1",
+    "별 1개"
+  ],
+  "2 星": [
+    "2 stars",
+    "星2",
+    "별 2개"
+  ],
+  "3 星": [
+    "3 stars",
+    "星3",
+    "별 3개"
+  ],
+  "4 星": [
+    "4 stars",
+    "星4",
+    "별 4개"
+  ],
+  "最接近当前能量": [
+    "Closest to current Strength",
+    "今のエナジーに近い順",
+    "현재 에너지와 가까운 순"
+  ],
+  "门槛从低到高": [
+    "Lowest threshold first",
+    "必要なエナジーが少ない順",
+    "해금 기준 낮은 순"
+  ],
+  "梦之碎片最多": [
+    "Most Dream Shards",
+    "ゆめのかけらが多い順",
+    "꿈의조각 많은 순"
+  ],
+  "研究 EXP 最多": [
+    "Most Research EXP",
+    "リサーチEXPが多い順",
+    "리서치 EXP 많은 순"
+  ],
+  "糖果最多": [
+    "Most Candy",
+    "アメが多い順",
+    "사탕 많은 순"
+  ],
+  "全部": [
+    "All",
+    "すべて",
+    "전체"
+  ],
+  "已解锁": [
+    "Unlocked",
+    "解放済み",
+    "해금"
+  ],
+  "待解锁": [
+    "Locked",
+    "未解放",
+    "미해금"
+  ],
+  "清除筛选": [
+    "Clear filters",
+    "絞り込みを解除",
+    "필터 초기화"
+  ],
+  "解锁段位与能量": [
+    "Rating & Strength needed",
+    "必要な評価とエナジー",
+    "해금 평가와 에너지"
+  ],
+  "收集状态": [
+    "Collection status",
+    "収集状況",
+    "수집 상태"
+  ],
+  "上一页": [
+    "Previous page",
+    "前のページ",
+    "이전 페이지"
+  ],
+  "下一页": [
+    "Next page",
+    "次のページ",
+    "다음 페이지"
+  ],
+  "解锁条件与数据来源": [
+    "Unlock conditions & sources",
+    "解放条件と参考資料",
+    "해금 조건 및 출처"
+  ],
+  "勾选已收集的睡姿后，各岛上的同一睡姿会同步标记。收集进度按当前岛屿的全部睡姿统计，记录保存在此浏览器中。": [
+    "Mark a sleep style as discovered to check that same style across islands. Progress is measured against all styles on the selected island and saved in this browser.",
+    "発見済みの寝顔にチェックを入れるとほかの島の同じ寝顔にも反映されます。進捗は選んだ島の全寝顔を基準に集計し、このブラウザーに保存します。",
+    "수집한 모습을 체크하면 다른 섬의 같은 모습에도 반영돼요. 진행도는 현재 섬의 전체 잠자는 모습을 기준으로 계산하고 이 브라우저에 저장해요."
+  ],
+  "“已解锁”表示当前岛屿的卡比兽段位达到该睡姿的门槛。每条奖励对应研究该睡姿一次的基础值。选择段位可以查看达到该段位所需的最低能量。": [
+    "Unlocked means Snorlax has reached the required rating on this island. Each reward is the base value for studying that style once. Select a rating to see the minimum Strength required.",
+    "解放済みは、この島で必要なカビゴンの評価に達したことを表します。報酬はその寝顔を1回リサーチしたときの基本値です。評価を選ぶと必要な最低エナジーを確認できます。",
+    "해금은 현재 섬의 잠만보 평가가 해당 모습의 조건을 충족했다는 뜻이에요. 보상은 그 모습을 한 번 조사할 때의 기본값이에요. 평가를 고르면 필요한 최소 에너지를 확인할 수 있어요."
+  ],
+  "本表按各岛常规段位记录整理，未计入临时活动和仅限活动的形态。部分特殊睡姿还需满足其他条件。萌绿之岛 EX 原表重复的木守宫四星记录已按": [
+    "These regular area ratings exclude limited events and event-only forms. Some styles have extra conditions. We checked the duplicate four-star Treecko entry on Greengrass Isle EX against the ",
+    "各島の通常評価に基づく表で、期間限定イベントや限定の姿は除きます。一部の寝顔には追加条件があります。ワカクサ本島EXで重複したキモリの星4は",
+    "각 섬의 일반 평가를 기준으로 하며 기간 한정 이벤트와 전용 모습은 제외해요. 일부 모습에는 추가 조건이 있어요. 연둣빛 본섬 EX에서 중복된 나무지기 별 4개 기록은"
+  ],
+  "蜥蜴王资料": [
+    "Sceptile record",
+    "ジュカインの資料",
+    "나무킹 자료"
+  ],
+  "校正为大师 11 的蜥蜴王。该岛另有一条编号 823 的睡姿缺少详情，未计入统计。": [
+    " and corrected it to Sceptile at Master 11. Entry 823 on this island lacks details and is excluded.",
+    "に基づきマスター11のジュカインに修正しました。同じ島の番号823は詳細不明のため集計から除きました。",
+    "에 따라 마스터 11의 나무킹으로 수정했어요. 같은 섬 823번은 세부 기록이 없어 집계에서 제외했어요."
+  ],
+  "查看睡姿与岛屿段位原表 ↗": [
+    "Open original sleep style and rating tables ↗",
+    "寝顔と島別評価の原表を見る ↗",
+    "잠자는 모습과 섬별 평가 원본 보기 ↗"
+  ],
+  "睡眠收益数据说明": [
+    "About the reward data",
+    "睡眠報酬データについて",
+    "수면 보상 데이터 안내"
+  ],
+  "适用的睡眠类型": [
+    "Supported sleep types",
+    "対象の睡眠タイプ",
+    "지원 수면 타입"
+  ],
+  "收录「没有特征」「浅浅入眠」「安然入眠」「深深入眠」。每种睡眠类型使用独立导出的八岛数据。": [
+    "Balanced, Dozing, Snoozing and Slumbering each use separately exported data for all eight islands.",
+    "とくちょうなし、うとうと、すやすや、ぐっすりに対応しています。各タイプで8島分のデータを別々に出力しています。",
+    "평범한 수면, 꾸벅꾸벅, 새근새근, 쿨쿨마다 따로 추출한 8개 섬 데이터를 사용해요."
+  ],
+  "如何读懂横坐标": [
+    "Reading the horizontal axis",
+    "横軸の読み方",
+    "가로축 읽는 법"
+  ],
+  "平日睡意之力 = 实际卡比兽能量 × 睡眠分数。好眠日可在一周规划中设置额外倍率。图中的能量标尺按 100 分换算，因此等于睡意之力 ÷ 100。": [
+    "On a regular night, Drowsy Power = Snorlax Strength × Sleep Score. The weekly planner can include Good Sleep Day multipliers. Chart Strength assumes a score of 100, so it equals Drowsy Power ÷ 100.",
+    "通常のねむけパワーはカビゴンのエナジー×睡眠スコアです。週間プランでグッドスリープデー倍率を設定できます。横軸のエナジーは100点換算のため、ねむけパワー÷100です。",
+    "평소 졸음 파워는 잠만보 에너지 × 수면 스코어예요. 주간 계획에서 굿 슬립 데이 배율을 설정할 수 있어요. 그래프는 100점으로 환산하므로 에너지는 졸음 파워 ÷ 100이에요."
+  ],
+  "三种收益指标": [
+    "Three reward metrics",
+    "3つの報酬指標",
+    "보상 지표 3가지"
+  ],
+  "碎片、研究 EXP 和两者合计均直接取自对应的 CSV。图中显示原始采样值，速查会标明插值估算。收益按原始精度计算，显示时四舍五入到整数。": [
+    "Shards, Research EXP and the combined metric come from their respective CSV files. Charts show original samples. Quick estimates label interpolated results. Calculations preserve source precision and round displayed rewards to whole numbers.",
+    "かけら、リサーチEXP、合計はそれぞれのCSVから取得します。グラフは元の値を表示し、一晩の試算では補間した値を明示します。元の精度で計算し、表示時に整数に四捨五入します。",
+    "조각, 리서치 EXP와 합계는 각 CSV에서 가져와요. 그래프에는 원본 값을 표시하며 간편 조회에서는 보간 추정값을 구분해요. 원본 정밀도로 계산한 뒤 정수로 반올림해 표시해요."
+  ],
+  "8 座岛屿 · 4 种睡眠类型 · 每条收益曲线 201 个采样点": [
+    "8 islands · 4 sleep types · 201 samples per reward curve",
+    "8島 · 睡眠タイプ4種 · 報酬曲線ごとに201点",
+    "섬 8개 · 수면 타입 4종 · 보상 곡선당 표본 201개"
+  ],
+  "查看 RaenonX 原表 ↗": [
+    "View source data on RaenonX ↗",
+    "RaenonXの元データを見る ↗",
+    "RaenonX 원본 보기 ↗"
+  ],
+  "段位及分段睡眠的只数门槛来自": [
+    "Rating and split-sleep visitor thresholds use the standard area data from ",
+    "評価と分割睡眠の出現数の条件は",
+    "평가와 분할 수면의 출현 수 기준은"
+  ],
+  "宝睡计算器": [
+    "PokéSleep Calculator",
+    "宝睡計算器",
+    "포켓몬 슬립 계산기"
+  ],
+  "的常规地图配置。只数按对应睡意之力档位估计，未计入熏香或露营券追加的宝可梦。数据截至 2026 年 12 月 12 日。": [
+    ". Visitor counts use Drowsy Power bands and exclude extra visitors from incense or a Good Camp Ticket. Data as of Dec 12, 2026.",
+    "の通常マップ設定を使用します。出現数はねむけパワーの区分から推定し、おこうやいいキャンプチケットの追加分は含みません。2026年12月12日時点のデータです。",
+    "의 일반 맵 설정을 사용해요. 졸음 파워 구간별로 추정하며 향로나 좋은캠프티켓으로 추가된 포켓몬은 제외해요. 2026년 12월 12일 기준이에요."
+  ],
+  "睡眠收益工具": [
+    "Sleep reward tools",
+    "睡眠報酬ツール",
+    "수면 보상 도구"
+  ],
+  "恢复默认设置": [
+    "Restore defaults",
+    "初期設定に戻す",
+    "기본값 복원"
+  ],
+  "重置单晚查询": [
+    "Reset nightly estimate",
+    "一晩の条件をリセット",
+    "하룻밤 설정 초기화"
+  ],
+  "例如 1,000,000": [
+    "e.g. 1,000,000",
+    "例 1,000,000",
+    "예시 1,000,000"
+  ],
+  "排名指标": [
+    "Rank by",
+    "順位の指標",
+    "순위 지표"
+  ],
+  "数据视图": [
+    "Data view",
+    "表示方法",
+    "데이터 보기"
+  ],
+  "岛屿图例": [
+    "Island legend",
+    "島の凡例",
+    "섬 범례"
+  ],
+  "整周通用设置": [
+    "Weekly defaults",
+    "週間共通設定",
+    "주간 공통 설정"
+  ],
+  "选择收益指标查看趋势": [
+    "Choose a reward metric for the chart",
+    "グラフの報酬指標を選択",
+    "그래프로 볼 보상 지표 선택"
+  ],
+  "一周相遇目标": [
+    "Weekly encounter target",
+    "今週出会いたい仲間",
+    "주간 만남 목표"
+  ],
+  "目标所在岛屿": [
+    "Target area",
+    "対象の島",
+    "목표 섬"
+  ],
+  "计入概率的夜晚": [
+    "Nights included in the odds",
+    "確率計算に含める夜",
+    "확률 계산에 포함할 밤"
+  ],
+  "选择段位，即可填入对应能量": [
+    "Select a rating to fill in its Strength",
+    "評価を選ぶとエナジーを自動入力",
+    "평가 선택 시 해당 에너지 자동 입력"
+  ],
+  "当前段位进度": [
+    "Current rating progress",
+    "現在の評価の進捗",
+    "현재 평가 진행도"
+  ],
+  "本岛睡姿收集进度": [
+    "Sleep styles discovered here",
+    "この島の寝顔の収集状況",
+    "이 섬의 잠자는 모습 수집률"
+  ],
+  "宝可梦、编号或睡姿": [
+    "Name, number or style",
+    "ポケモン・番号・寝顔",
+    "이름, 번호, 잠자는 모습"
+  ],
+  "搜索宝可梦名称、编号或睡姿": [
+    "Search by name, number or sleep style",
+    "名前・番号・寝顔で検索",
+    "이름, 번호 또는 잠자는 모습 검색"
+  ],
+  "睡姿星级": [
+    "Sleep style stars",
+    "寝顔の星の数",
+    "잠자는 모습 별 등급"
+  ],
+  "排列方式": [
+    "Sort by",
+    "並べ方",
+    "정렬 기준"
+  ],
+  "解锁状态": [
+    "Unlock status",
+    "解放状況",
+    "해금 상태"
+  ],
+  "睡姿及单次研究奖励": [
+    "Sleep styles and rewards per sighting",
+    "寝顔と1回のリサーチ報酬",
+    "잠자는 모습과 1회 리서치 보상"
+  ],
+  "睡眠研究地图奖励": [
+    "Sleep research rewards by island",
+    "島別の睡眠リサーチ報酬",
+    "섬별 수면 리서치 보상"
+  ],
+  "亿": [
+    "×100M",
+    "億",
+    "억"
+  ],
+  "万": [
+    "×10K",
+    "万",
+    "만"
+  ],
+  "分等效能量": [
+    "points equivalent Strength",
+    "点換算エナジー",
+    "점 환산 에너지"
+  ],
+  "显示全部": [
+    "Show all",
+    "すべて表示",
+    "모두 표시"
+  ],
+  "请至少保留一座岛屿": [
+    "Keep at least one island visible",
+    "1つ以上の島を表示してください",
+    "섬을 하나 이상 표시하세요"
+  ],
+  "显示": [
+    "Show",
+    "表示",
+    "표시"
+  ],
+  "隐藏": [
+    "Hide",
+    "非表示",
+    "숨기기"
+  ],
+  "最高": [
+    "Highest",
+    "最高",
+    "최고"
+  ],
+  "碎片": [
+    "Shards",
+    "かけら",
+    "조각"
+  ],
+  "研究": [
+    "Research",
+    "リサーチ",
+    "리서치"
+  ],
+  "期望值": [
+    "Expected value",
+    "期待値",
+    "기댓값"
+  ],
+  "分时的卡比兽能量": [
+    "points, Snorlax Strength",
+    "点時のカビゴンのエナジー",
+    "점일 때 잠만보 에너지"
+  ],
+  "期望": [
+    "Expected",
+    "予想",
+    "예상"
+  ],
+  "无效的八岛数据": [
+    "Invalid area data",
+    "8島のデータが無効です",
+    "섬 데이터가 올바르지 않아요"
+  ],
+  "按左右方向键查看各睡意之力下八岛的": [
+    "Use arrow keys to compare all eight islands by Drowsy Power for",
+    "左右キーで8島のねむけパワーごとの値を比較できます。指標は",
+    "좌우 방향키로 졸음 파워에 따른 8개 섬 비교"
+  ],
+  "各睡意之力下八座岛屿的": [
+    "Drowsy Power across eight islands and",
+    "8島のねむけパワー別",
+    "졸음 파워별 8개 섬"
+  ],
+  "在曲线中查看睡意之力": [
+    "View chart at Drowsy Power",
+    "グラフで見るねむけパワー",
+    "그래프에서 볼 졸음 파워"
+  ],
+  "退出放大": [
+    "Exit expanded view",
+    "拡大を終了",
+    "확대 종료"
+  ],
+  "最高，比当前岛屿多": [
+    "leads the current island by",
+    "が最高。この島との差は",
+    " 선두, 현재 섬과의 차이"
+  ],
+  "八座岛屿的预估收益相同。": [
+    "All eight islands have the same estimated rewards.",
+    "8島の予想報酬は同じです。",
+    "8개 섬의 예상 보상이 같아요."
+  ],
+  "与另": [
+    "ties with",
+    "とほか",
+    "외"
+  ],
+  "座岛屿并列第一。": [
+    "others for first.",
+    "島が同率1位です。",
+    "개 섬이 공동 1위예요."
+  ],
+  "在当前条件下收益最高。": [
+    "leads under these settings.",
+    "がこの条件で最高です。",
+    "의 예상 보상이 가장 높아요."
+  ],
+  "距离": [
+    "Reaching",
+    "次の評価",
+    "다음 목표 "
+  ],
+  "还差": [
+    "needs",
+    "まであと",
+    "까지 부족한 양"
+  ],
+  "已到达本岛最高段位": [
+    "Top rating for this island reached",
+    "この島の最高評価に到達",
+    "이 섬의 최고 평가 도달"
+  ],
+  "请选择具体的睡眠类型，查看本岛相遇概率。没有特征时暂无对应的概率表。": [
+    "Choose a specific sleep type to see area encounter odds. There is no table for Balanced yet.",
+    "この島の出会いの確率を見るには睡眠タイプを選んでください。とくちょうなしの確率表はまだありません。",
+    "이 섬의 만남 확률을 보려면 수면 타입을 선택하세요. 평범한 수면의 확률표는 아직 없어요."
+  ],
+  "正在加载本睡眠类型的相遇概率": [
+    "Loading encounter odds for this sleep type",
+    "この睡眠タイプの出会いの確率を読み込み中",
+    "이 수면 타입의 만남 확률 불러오는 중"
+  ],
+  "相遇概率暂未加载，其他计算不受影响。": [
+    "Encounter odds unavailable. Other calculations still work.",
+    "出会いの確率を読み込めません。ほかの計算は使えます。",
+    "만남 확률을 불러오지 못했어요. 다른 계산은 계속 사용할 수 있어요."
+  ],
+  "重试": [
+    "Retry",
+    "再試行",
+    "다시 시도"
+  ],
+  "查看": [
+    "View",
+    "表示",
+    "보기"
+  ],
+  "的相遇曲线 · 采样睡意之力": [
+    "encounter curve · Sample Drowsy Power",
+    "の出会いの曲線 · 参照ねむけパワー",
+    "만남 곡선 · 표본 졸음 파워"
+  ],
+  "按最近采样点排序": [
+    "Sorted by nearest sample",
+    "近い参照点の順",
+    "가장 가까운 표본순"
+  ],
+  "为模拟估算。": [
+    "marks a simulated estimate.",
+    "はシミュレーション推定値です。",
+    "는 시뮬레이션 추정치예요."
+  ],
+  "当前条件下暂无可展示的非零相遇数据。": [
+    "No positive encounter odds for these settings.",
+    "この条件で0を超える出会いのデータはありません。",
+    "이 조건에서 0보다 큰 만남 확률이 없어요."
+  ],
+  "共": [
+    "Total",
+    "合計",
+    "총"
+  ],
+  "分": [
+    "pts",
+    "点",
+    "점"
+  ],
+  "至少需要 2 分才能进行分配。": [
+    "At least 2 points are needed to split sleep.",
+    "分割には2点以上必要です。",
+    "나누려면 2점 이상 필요해요."
+  ],
+  "方案": [
+    "Plan",
+    "プラン",
+    "계획"
+  ],
+  "只数": [
+    "Count",
+    "出現数",
+    "출현 수"
+  ],
+  "合计": [
+    "Total",
+    "合計",
+    "합계"
+  ],
+  "一觉睡完": [
+    "One session",
+    "1回で睡眠",
+    "한 번에 수면"
+  ],
+  "第一次": [
+    "First",
+    "1回目",
+    "첫 번째"
+  ],
+  "第二次": [
+    "Second",
+    "2回目",
+    "두 번째"
+  ],
+  "分睡合计": [
+    "Split total",
+    "分割の合計",
+    "분할 합계"
+  ],
+  "相同": [
+    "unchanged",
+    "同じ",
+    "동일"
+  ],
+  "多": [
+    "up by",
+    "増加",
+    "증가"
+  ],
+  "少": [
+    "down by",
+    "減少",
+    "감소"
+  ],
+  "只": [
+    "Pokémon",
+    "匹",
+    "마리"
+  ],
+  "与一觉睡完相比，分睡的研究只数": [
+    "Compared with one session, split sleep changes the visitor count by",
+    "1回に比べた分割時の出現数の変化は",
+    "한 번에 잘 때와 비교한 분할 수면의 출현 수 변화"
+  ],
+  "碎片与 EXP 合计": [
+    "combined Shards and EXP",
+    "かけらとEXPの合計は",
+    "조각과 EXP 합계"
+  ],
+  "实际分睡还需满足游戏的睡眠时长要求。": [
+    "Each session still needs to meet the game’s duration requirement.",
+    "実際にはゲームの睡眠時間条件も満たしてください。",
+    "실제 분할 수면은 게임의 수면 시간 조건도 충족해야 해요."
+  ],
+  "碎片活动": [
+    "Shard event",
+    "かけらイベント",
+    "조각 이벤트"
+  ],
+  "请输入非负整数能量。": [
+    "Enter Strength as a nonnegative integer.",
+    "エナジーは0以上の整数で入力してください。",
+    "에너지는 0 이상의 정수로 입력하세요."
+  ],
+  "睡眠分数应为 1 至 100 的整数。": [
+    "Enter a whole Sleep Score from 1 to 100.",
+    "睡眠スコアは1～100の整数で入力してください。",
+    "수면 스코어는 1~100의 정수로 입력하세요."
+  ],
+  "睡意之力过大，无法精确计算。": [
+    "Drowsy Power is too large for an accurate calculation.",
+    "ねむけパワーが大きすぎて正確に計算できません。",
+    "졸음 파워가 너무 커서 정확히 계산할 수 없어요."
+  ],
+  "插值估算": [
+    "Interpolated",
+    "補間値",
+    "보간 추정"
+  ],
+  "原始采样点": [
+    "Original sample",
+    "元の参照点",
+    "원본 표본"
+  ],
+  "不使用": [
+    "None",
+    "使用しない",
+    "사용 안 함"
+  ],
+  "幸运 · 碎片": [
+    "Luck · Shards",
+    "こううん · かけら",
+    "행운 · 조각"
+  ],
+  "专注": [
+    "Focus",
+    "しゅうちゅう",
+    "집중"
+  ],
+  "幸运": [
+    "Luck",
+    "こううん",
+    "행운"
+  ],
+  "周一": [
+    "Mon",
+    "月曜",
+    "월"
+  ],
+  "周二": [
+    "Tue",
+    "火曜",
+    "화"
+  ],
+  "周三": [
+    "Wed",
+    "水曜",
+    "수"
+  ],
+  "周四": [
+    "Thu",
+    "木曜",
+    "목"
+  ],
+  "周五": [
+    "Fri",
+    "金曜",
+    "금"
+  ],
+  "周六": [
+    "Sat",
+    "土曜",
+    "토"
+  ],
+  "周日": [
+    "Sun",
+    "日曜",
+    "일"
+  ],
+  "倍": [
+    "×",
+    "倍",
+    "배"
+  ],
+  "自定义": [
+    "Custom",
+    "指定",
+    "직접 설정"
+  ],
+  "预测模块未加载，请刷新页面重试。": [
+    "Forecast failed to load. Refresh to try again.",
+    "予測機能を読み込めません。更新して再試行してください。",
+    "예측 기능을 불러오지 못했어요. 새로고침 후 다시 시도하세요."
+  ],
+  "自动": [
+    "Auto",
+    "自動",
+    "자동"
+  ],
+  "普通": [
+    "Normal",
+    "通常",
+    "일반"
+  ],
+  "前后夜": [
+    "Adjacent night",
+    "前後の夜",
+    "전후 밤"
+  ],
+  "满月": [
+    "Full moon",
+    "満月",
+    "보름달"
+  ],
+  "好眠日 · 睡意之力": [
+    "Good Sleep Day · Drowsy Power",
+    "グッドスリープデー · ねむけパワー",
+    "굿 슬립 데이 · 졸음 파워"
+  ],
+  "恢复自动": [
+    "Reset to auto",
+    "自動に戻す",
+    "자동으로 복원"
+  ],
+  "上一周": [
+    "Previous week",
+    "前の週",
+    "이전 주"
+  ],
+  "选择计划周内任一天": [
+    "Choose any day in the planned week",
+    "計画する週の任意の日を選択",
+    "계획할 주의 날짜 선택"
+  ],
+  "下一周": [
+    "Next week",
+    "次の週",
+    "다음 주"
+  ],
+  "本周": [
+    "This week",
+    "今週",
+    "이번 주"
+  ],
+  "日期": [
+    "Date",
+    "日付",
+    "날짜"
+  ],
+  "睡前能量": [
+    "Bedtime Strength",
+    "就寝時のエナジー",
+    "취침 시 에너지"
+  ],
+  "好眠日倍率": [
+    "Good Sleep Day rate",
+    "グッドスリープデー倍率",
+    "굿 슬립 데이 배율"
+  ],
+  "单日设置": [
+    "Day settings",
+    "日別設定",
+    "일별 설정"
+  ],
+  "好眠日睡意之力倍率": [
+    "Good Sleep Day Drowsy Power multiplier",
+    "グッドスリープデーのねむけパワー倍率",
+    "굿 슬립 데이 졸음 파워 배율"
+  ],
+  "自定义倍率": [
+    "Custom multiplier",
+    "指定倍率",
+    "직접 입력한 배율"
+  ],
+  "自定义活动碎片倍率": [
+    "Custom event Shard multiplier",
+    "イベントのかけら倍率を指定",
+    "이벤트 조각 배율 직접 입력"
+  ],
+  "当日能量增长": [
+    "Strength gained that day",
+    "当日のエナジー増加量",
+    "당일 에너지 증가량"
+  ],
+  "能量增长": [
+    "Strength gain",
+    "エナジー増加量",
+    "에너지 증가량"
+  ],
+  "沿用整周设置": [
+    "Use weekly defaults",
+    "週の設定を使う",
+    "주간 설정 적용"
+  ],
+  "当日睡眠分数": [
+    "Sleep Score for this day",
+    "当日の睡眠スコア",
+    "당일 수면 스코어"
+  ],
+  "当日睡眠类型": [
+    "Sleep type for this day",
+    "当日の睡眠タイプ",
+    "당일 수면 타입"
+  ],
+  "增长或分数留空即可沿用整周设置。能量增长填 0 表示当天不增长。": [
+    "Leave gain or score blank to use weekly defaults. Enter 0 for no Strength gain that day.",
+    "増加量やスコアが空欄なら週の設定を使います。増加量が0ならその日は増えません。",
+    "증가량이나 점수를 비우면 주간 설정을 사용해요. 증가량을 0으로 입력하면 그날은 에너지가 늘지 않아요."
+  ],
+  "月相推算": [
+    "Moon phase estimate",
+    "月相から推定",
+    "달 위상 추정"
+  ],
+  "手动调整": [
+    "Manual override",
+    "手動調整",
+    "수동 조정"
+  ],
+  "跟随日历": [
+    "From calendar",
+    "カレンダーに連動",
+    "달력 기준"
+  ],
+  "晚加成，最高": [
+    "bonus nights, up to",
+    "夜にボーナス、最大",
+    "일간 보너스, 최대"
+  ],
+  "这周无加成": [
+    "No bonus this week",
+    "今週はボーナスなし",
+    "이번 주 보너스 없음"
+  ],
+  "今天": [
+    "Today",
+    "今日",
+    "오늘"
+  ],
+  "手动设置": [
+    "Manual",
+    "手動設定",
+    "수동 설정"
+  ],
+  "好眠日": [
+    "Good Sleep Day",
+    "グッドスリープデー",
+    "굿 슬립 데이"
+  ],
+  "普通日": [
+    "Regular day",
+    "通常日",
+    "일반일"
+  ],
+  "每日增长": [
+    "Daily gain",
+    "毎日の増加量",
+    "일일 증가량"
+  ],
+  "浏览器无法保存方案，本次修改仅在当前页面有效。": [
+    "The browser could not save this plan. Changes apply only to the current page.",
+    "プランを保存できません。変更はこのページでのみ有効です。",
+    "브라우저에 계획을 저장하지 못했어요. 현재 페이지에만 변경 사항이 적용돼요."
+  ],
+  "无法读取保存的方案，已载入默认设置。": [
+    "Couldn’t read the saved plan. Defaults loaded.",
+    "保存したプランを読み込めないため初期設定を使います。",
+    "저장된 계획을 읽을 수 없어 기본 설정을 불러왔어요."
+  ],
+  "持平": [
+    "No change",
+    "同じ",
+    "동일"
+  ],
+  "每日": [
+    "Daily",
+    "毎日",
+    "매일"
+  ],
+  "已自定义": [
+    "Customized",
+    "個別設定済み",
+    "직접 설정됨"
+  ],
+  "活动": [
+    "Event",
+    "イベント",
+    "이벤트"
+  ],
+  "请检查本日输入。": [
+    "Check this day’s entries.",
+    "この日の入力を確認してください。",
+    "해당 날짜의 입력값을 확인하세요."
+  ],
+  "恢复对照": [
+    "Restore baseline",
+    "比較用プランを復元",
+    "비교안 복원"
+  ],
+  "对照方案": [
+    "Baseline plan",
+    "比較プラン",
+    "비교 계획"
+  ],
+  "有": [
+    "Total",
+    "合計",
+    "총"
+  ],
+  "天暂时无法估算，请查看对应日期的提示。": [
+    "days could not be estimated. Check the notes on those dates.",
+    "日分の予測ができません。該当日の表示を確認してください。",
+    "일분을 추정할 수 없어요. 해당 날짜의 안내를 확인하세요."
+  ],
+  "一周收益超过可精确显示的数值范围，请检查倍率设置。": [
+    "Weekly rewards exceed the accurate display range. Check multipliers.",
+    "週間報酬が正確に表示できる範囲を超えました。倍率を確認してください。",
+    "주간 보상이 정확한 표시 범위를 넘어요. 배율을 확인하세요."
+  ],
+  "原始收益数据不完整。": [
+    "Source reward data is incomplete.",
+    "元の報酬データが不足しています。",
+    "원본 보상 데이터가 불완전해요."
+  ],
+  "原始收益精度异常。": [
+    "Unexpected precision in source rewards.",
+    "元の報酬データの精度が不正です。",
+    "원본 보상 데이터의 정밀도가 잘못됐어요."
+  ],
+  "暂缺该睡眠特征的数据。": [
+    "No data yet for this sleep type.",
+    "この睡眠タイプのデータはまだありません。",
+    "이 수면 타입의 데이터가 아직 없어요."
+  ],
+  "睡意之力超出该睡眠特征的数据范围": [
+    "Drowsy Power exceeds the data range for this sleep type",
+    "この睡眠タイプのデータ範囲外のねむけパワーです",
+    "해당 수면 타입의 졸음 파워 범위 초과"
+  ],
+  "至": [
+    "to",
+    "～",
+    "~"
+  ],
+  "三项指标的采样点未对齐。": [
+    "The three metrics have different sample positions.",
+    "3項目の参照点が一致しません。",
+    "세 지표의 표본 지점이 달라요."
+  ],
+  "请选择一个有效的研究岛屿。": [
+    "Select a valid research area.",
+    "有効なリサーチフィールドを選んでください。",
+    "유효한 리서치 필드를 선택하세요."
+  ],
+  "请选择已有数据的睡眠特征。": [
+    "Select a sleep type with available data.",
+    "データのある睡眠タイプを選んでください。",
+    "데이터가 있는 수면 타입을 선택하세요."
+  ],
+  "请选择有效的熏香组合。": [
+    "Select a valid incense combination.",
+    "有効なおこうの組み合わせを選んでください。",
+    "올바른 향로 조합을 선택하세요."
+  ],
+  "碎片活动倍率须为不小于 1 的数值。": [
+    "The event Shard multiplier must be at least 1.",
+    "イベントのかけら倍率は1以上で入力してください。",
+    "이벤트 조각 배율은 1 이상이어야 해요."
+  ],
+  "奖励倍率过大，无法精确显示收益。": [
+    "The bonus is too large to display rewards accurately.",
+    "倍率が大きすぎて報酬を正確に表示できません。",
+    "배율이 너무 커서 보상을 정확히 표시할 수 없어요."
+  ],
+  "周一起始能量须为非负整数。": [
+    "Enter Monday’s starting Strength as a nonnegative integer.",
+    "月曜の初期エナジーは0以上の整数で入力してください。",
+    "월요일 시작 에너지는 0 이상의 정수로 입력하세요."
+  ],
+  "的能量增量须为非负整数。": [
+    "Strength gain must be a nonnegative integer.",
+    "のエナジー増加量は0以上の整数で入力してください。",
+    "의 에너지 증가량은 0 이상의 정수로 입력하세요."
+  ],
+  "的累计能量过大，无法精确表示。": [
+    "cumulative Strength is too large for precise display.",
+    "の累積エナジーが大きすぎて正確に表示できません。",
+    "의 누적 에너지가 너무 커서 정확히 표시할 수 없어요."
+  ],
+  "睡眠分数须为 1 至 100 的整数。": [
+    "Sleep Score must be a whole number from 1 to 100.",
+    "睡眠スコアは1～100の整数で入力してください。",
+    "수면 스코어는 1~100의 정수여야 해요."
+  ],
+  "请选择有效的好眠日倍率。": [
+    "Choose a valid Good Sleep Day multiplier.",
+    "有効なグッドスリープデー倍率を選んでください。",
+    "유효한 굿 슬립 데이 배율을 선택하세요."
+  ],
+  "睡意之力过大，无法精确表示。": [
+    "Drowsy Power is too large for precise display.",
+    "ねむけパワーが大きすぎて正確に表示できません。",
+    "졸음 파워가 너무 커서 정확히 표시할 수 없어요."
+  ],
+  "睡姿数据尚未加载，请刷新后重试。": [
+    "Sleep style data failed to load. Refresh to try again.",
+    "寝顔データを読み込めません。更新して再試行してください。",
+    "잠자는 모습 데이터를 불러오지 못했어요. 새로고침 후 다시 시도하세요."
+  ],
+  "已收集睡姿": [
+    "Sleep styles found",
+    "発見した寝顔",
+    "수집한 잠자는 모습"
+  ],
+  "本岛已收集": [
+    "Found here",
+    "この島で発見済み",
+    "이 섬에서 수집"
+  ],
+  "已收集": [
+    "Discovered",
+    "発見済み",
+    "수집 완료"
+  ],
+  "未收集": [
+    "Unseen",
+    "未発見",
+    "미수집"
+  ],
+  "请填写非负整数能量，例如": [
+    "Enter a nonnegative whole number for Strength, e.g.",
+    "0以上の整数でエナジーを入力してください。例",
+    "에너지는 0 이상의 정수로 입력하세요. 예시"
+  ],
+  "距": [
+    "Reaching",
+    "目標",
+    "목표 "
+  ],
+  "已达本岛最高段位": [
+    "Top island rating reached",
+    "この島の最高評価に到達",
+    "이 섬의 최고 평가 도달"
+  ],
+  "等待输入能量": [
+    "Enter Strength",
+    "エナジーを入力",
+    "에너지 입력 대기"
+  ],
+  "全国图鉴": [
+    "National Pokédex",
+    "全国図鑑",
+    "전국도감"
+  ],
+  "图鉴": [
+    "Pokédex",
+    "図鑑",
+    "도감"
+  ],
+  "编号": [
+    "No.",
+    "番号",
+    "번호"
+  ],
+  "的图鉴资料": [
+    "Pokédex entry",
+    "の図鑑情報",
+    "도감 정보"
+  ],
+  "星": [
+    "★",
+    "星",
+    "별"
+  ],
+  "收集": [
+    "Mark as discovered",
+    "発見済みにする",
+    "수집으로 표시"
+  ],
+  "的": [
+    "’s",
+    "の",
+    "의"
+  ],
+  "该状态下没有匹配的睡姿，切换至「全部」查看。": [
+    "No matches with this status. Select All to see every status.",
+    "この状態に一致する寝顔がありません。「すべて」で確認してください。",
+    "이 상태와 맞는 잠자는 모습이 없어요. ‘전체’로 전환하세요."
+  ],
+  "当前岛屿没有匹配的睡姿，可换一座岛或清除筛选。": [
+    "No matching styles on this island. Try another island or clear filters.",
+    "この島に一致する寝顔がありません。島を変えるか条件を解除してください。",
+    "이 섬에는 조건에 맞는 잠자는 모습이 없어요. 다른 섬을 선택하거나 필터를 초기화하세요."
+  ],
+  "条，共": [
+    "of",
+    "件、全",
+    "건, 총"
+  ],
+  "条": [
+    "entries",
+    "件",
+    "건"
+  ],
+  "睡意之力（上） · 满分能量（下）": [
+    "Drowsy Power · Strength at 100",
+    "ねむけパワー（上） · 100点換算（下）",
+    "졸음 파워(위) · 100점 에너지(아래)"
+  ],
+  "上排为睡意之力 · 下排为卡比兽能量（100 分）": [
+    "Top row · Drowsy Power / Bottom row · Strength at 100",
+    "上段はねむけパワー · 下段は100点換算のエナジー",
+    "위는 졸음 파워 · 아래는 100점 환산 에너지"
+  ],
+  "卡比兽能量（100分）": [
+    "Strength at 100",
+    "エナジー（100点）",
+    "에너지(100점)"
+  ],
+  "与一觉睡完相比，分睡的研究只数相同": [
+    "Split and single sleep have the same visitor count",
+    "分割と1回の出現数は同じ",
+    "분할 수면과 한 번 수면의 출현 수가 같아요"
+  ],
+  "与一觉睡完相比，分睡的研究只数多": [
+    "Splitting sleep increases visitors by",
+    "分割では出現数が増加",
+    "분할 수면 시 출현 수 증가"
+  ],
+  "与一觉睡完相比，分睡的研究只数少": [
+    "Splitting sleep decreases visitors by",
+    "分割では出現数が減少",
+    "분할 수면 시 출현 수 감소"
+  ],
+  "碎片与 EXP 合计相同": [
+    "combined Shards and EXP are unchanged",
+    "かけらとEXPの合計は同じ",
+    "조각과 EXP 합계 동일"
+  ],
+  "碎片与 EXP 合计多": [
+    "combined Shards and EXP increase by",
+    "かけらとEXPの合計は増加",
+    "조각과 EXP 합계 증가"
+  ],
+  "碎片与 EXP 合计少": [
+    "combined Shards and EXP decrease by",
+    "かけらとEXPの合計は減少",
+    "조각과 EXP 합계 감소"
+  ],
+  "按最近采样点排序，≈ 为模拟估算。": [
+    "Sorted by the nearest sample. ≈ marks a simulation.",
+    "近い参照点の順です。≈はシミュレーション推定値です。",
+    "가장 가까운 표본순이며 ≈는 추정치예요."
+  ],
+  "请填写非负整数能量，例如 1,000,000。": [
+    "Enter Strength as a nonnegative integer such as 1,000,000.",
+    "エナジーは1,000,000などの0以上の整数で入力してください。",
+    "에너지는 1,000,000처럼 0 이상의 정수로 입력하세요."
+  ],
+  "糖果": [
+    "Candy",
+    "アメ",
+    "사탕"
+  ],
+  "能量": [
+    "Strength",
+    "エナジー",
+    "에너지"
+  ],
+  "睡眠类型": [
+    "Sleep type",
+    "睡眠タイプ",
+    "수면 타입"
+  ],
+  "睡眠分数": [
+    "Sleep Score",
+    "睡眠スコア",
+    "수면 스코어"
+  ],
+  "超级": [
+    "Great",
+    "スーパー",
+    "슈퍼"
+  ],
+  "高级": [
+    "Ultra",
+    "ハイパー",
+    "하이퍼"
+  ],
+  "大师": [
+    "Master",
+    "マスター",
+    "마스터"
+  ],
+  "周": [
+    "week",
+    "週",
+    "주"
+  ],
+  "基础研究只数": [
+    "Base visitors",
+    "基本出現数",
+    "기본 출현 수"
+  ],
+  "所需睡意之力": [
+    "Drowsy Power needed",
+    "必要なねむけパワー",
+    "필요 졸음파워"
+  ],
+  "所需卡比兽能量": [
+    "Strength needed",
+    "必要なエナジー",
+    "필요 에너지"
+  ],
+  "下一档还需能量": [
+    "Strength to next visitor",
+    "次の1匹までのエナジー",
+    "한 마리 추가에 필요한 에너지"
+  ],
+  "已达本岛基础只数上限": [
+    "Area maximum reached",
+    "このフィールドの上限に到達",
+    "이 필드의 최대치 달성"
+  ],
+  "按本次睡眠分数倒推，能量向上取整。不含熏香或好露营券增加的宝可梦。": [
+    "Minimum Strength uses your current Sleep Score and rounds up. Extra visitors from incense or a Good Camp Ticket are excluded.",
+    "現在の睡眠スコアで計算し、必要なエナジーは切り上げます。おこうやいいキャンプチケットによる追加分は含みません。",
+    "현재 수면 점수로 계산한 뒤 필요한 에너지를 올림해요. 향로와 좋은캠프티켓으로 추가되는 포켓몬은 제외해요."
+  ],
+  "了解睡意之力的计算方法": [
+    "How Drowsy Power works",
+    "ねむけパワーの計算方法",
+    "졸음파워 계산 방법"
+  ]
+}

@@ -6,7 +6,22 @@ const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const f=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('zh-CN',{maximumFractionDigits:d}):'—';
 const clamp=(v,l,h,fallback)=>Number.isFinite(+v)?Math.max(l,Math.min(+v,h)):fallback;
 const btn=(a,t,i='',cls='')=>`<button type="button" class="${cls}" data-tm="${a}" data-i="${esc(i)}">${t}</button>`;
-const opt=(v,t,a)=>`<option value="${esc(v)}"${String(v)===String(a)?' selected':''}>${esc(t)}</option>`;
+const opt=(v,t,a,attr='')=>`<option value="${esc(v)}"${String(v)===String(a)?' selected':''}${attr}>${esc(t)}</option>`;
+// User names are verbatim. Only generated labels and species names have
+// translations. Keep the choice value independent of the visible label.
+const nameLock=entry=>{
+ const {name,id}=entry;
+ if(id!=null)return (entry.originalName??name)===dex.get(String(id))?.name?'':' data-no-translate';
+ const generated=/^(示例队伍|我的队伍|队伍 \d+)$/.test(name)||entry.members?.some(h=>h.name===dex.get(h.id)?.name&&name===h.name+' 的队伍');
+ return generated?'':' data-no-translate';
+};
+const nameHtml=(entry,tag='span')=>'<'+tag+nameLock(entry)+'>'+esc(entry.name)+'</'+tag+'>';
+const nameOpt=(v,entry,selected,prefix='')=>{
+ const lock=nameLock(entry);
+ // Native options cannot contain nested markup. A language-neutral swap
+ // sign keeps the custom part separate from translatable interface words.
+ return opt(v,(lock&&prefix?prefix.replace('替换','⇄'):prefix)+entry.name,selected,lock);
+};
 const options=(dict,v)=>Object.entries(dict).map(([k,l])=>opt(k,l,v)).join('');
 const img=(id,n=48,type='pokemon')=>art[type]?.[id]?`<img loading="lazy" decoding="async" src="${art[type][id]}" width="${n}" height="${n}" alt="">`:'';
 const tint=['#496be0','#24a08d','#d98a32','#9971dc','#dc668d','#509bbc','#b16a54','#76883c','#cb54b5','#3f7b87'];
@@ -26,16 +41,20 @@ const levelOptions=Array.from({length:100},(_,i)=>opt(i+1,'Lv.'+(i+1))).join('')
 const shortMode={normal:'正常',full:'满包',infinite:'无限'};
 function adjustments(h,i,s){
  const mode=h.inventory||s.inventory,name=esc(h.name),level=h.config.level;
+ const custom=!!nameLock(h),id='tm-helper-name-'+i;
+ const label=(key,suffix)=>custom?'aria-labelledby="'+id+' '+id+'-'+key+'"':'aria-label="'+name+suffix+'"';
  const inventory=(h.inventory?'单独设置':'跟随队伍')+' · '+inventoryModes[mode];
  return `<div class="tm-adjust">
-  <label title="${name} · 更改等级">
+  <label title="${custom?'':name+' · '}更改等级">
+   ${custom?'<span hidden id="'+id+'-level">更改等级</span>':''}
    <span aria-hidden="true">Lv.${level}</span>
-   <select data-adjust="level" data-i="${i}" aria-label="${name}的等级">${levelOptions.replace('value="'+level+'"','value="'+level+'" selected')}</select>
+   <select data-adjust="level" data-i="${i}" ${label('level','的等级')}>${levelOptions.replace('value="'+level+'"','value="'+level+'" selected')}</select>
   </label>
-  <label title="${name} · ${inventory}" class="tm-bag tm-bag-${mode}${h.inventory?' tm-own-bag':''}">
+  <label title="${custom?'':name+' · '}${inventory}" class="tm-bag tm-bag-${mode}${h.inventory?' tm-own-bag':''}">
+   ${custom?'<span hidden id="'+id+'-bag">个人背包模式</span>':''}
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V4a3 3 0 0 1 6 0v2M5 21a2 2 0 0 1-2-2v-8a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v8a2 2 0 0 1-2 2H5ZM7 21v-6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6M11 9h2"/></svg>
    <span aria-hidden="true">${shortMode[mode]}</span>
-   <select data-adjust="inventory" data-i="${i}" aria-label="${name}的背包模式">${inventoryOptions(h.inventory,s.inventory)}</select>
+   <select data-adjust="inventory" data-i="${i}" ${label('bag','的背包模式')}>${inventoryOptions(h.inventory,s.inventory)}</select>
   </label>
  </div>`;
 }
@@ -47,11 +66,11 @@ tm('cards').addEventListener('change',e=>{
  if(adjust==='level'){
   const value=+control.value;
   if(!Number.isInteger(value)||value<1||value>100||value===h.config.level)return;
-  edit(()=>{h.config.level=value},h.name+' 已调至 Lv.'+value);
+  edit(()=>{h.config.level=value},[h,' 已调至 Lv.'+value]);
  }else if(adjust==='inventory'){
   const value=control.value||undefined;
   if(value===h.inventory||value&&!Object.hasOwn(inventoryModes,value))return;
-  edit(()=>{h.inventory=value},h.name+' · '+(inventoryModes[value]||'跟随队伍'));
+  edit(()=>{h.inventory=value},[h,' · '+(inventoryModes[value]||'跟随队伍')]);
  }
  tm('cards').querySelector(`select[data-adjust="${adjust}"][data-i="${i}"]`)?.focus({preventScroll:true});
 });
@@ -111,7 +130,9 @@ function duration(hours){
 }
 function toast(text,undo=false,jump=false){
  clearTimeout(toastTimer);const n=tm('toast');
- n.hidden=false;n.textContent=text+' ';
+ n.hidden=false;
+ if(Array.isArray(text))n.innerHTML=text.map(part=>typeof part==='string'?esc(part):nameHtml(part)).join('')+' ';
+ else n.textContent=text+' ';
  if(undo){const b=document.createElement('button');b.textContent='撤销';b.onclick=()=>{if(prior){({teams,index,slot}=prior);prior=null;persist();show()}n.hidden=true};n.append(b)}
  if(jump){const a=document.createElement('a');a.href='#team';a.textContent='查看队伍';a.onclick=()=>n.hidden=true;n.append(a)}
  toastTimer=setTimeout(()=>n.hidden=true,5400);
@@ -152,10 +173,9 @@ function add(m,replace=-1,bench=false,jump=false){
    if(demo){t=squad({env:env(m.config)});teams.push(t);index=teams.length-1;slot=0}
    if(replace>=0)t.members[replace]=m;
    else {t.members.push(m);if(!bench)line().idx.push(t.members.length-1)}
- },m.name+(replace>=0?' 已替换':bench?' 已加入候补':' 已加入'+teamName(demo)),jump);
+ },replace>=0||bench?[m,replace>=0?' 已替换':' 已加入候补']:[m,' 已加入 ',demo?{name:'我的队伍'}:team()],jump);
  return true;
 }
-const teamName=demo=>demo?'我的队伍':team().name;
 window.addTeamMember=(id,c,uid)=>add(newMember(id,c,uid,getAtlasHelpers().find(h=>h.uid===uid)?.name),-1,false,true);
 function modal(name,html){
  tm('dialog-title').textContent=name;tm('content').innerHTML=html;
@@ -271,16 +291,16 @@ function summary(){
 }
 function lineup(){
  const t=team(),s=t.env,group=line(),m=E.maps[s.map];
- tm('select').innerHTML=teams.map((a,i)=>opt(i,a.name,index)).join('');
+ tm('select').innerHTML=teams.map((a,i)=>nameOpt(i,a,index)).join('');
  tm('caption').textContent='出场伙伴 · '+group.idx.length+'/5';
  tm('sessions').innerHTML=t.sessions.length>1?tabs('session',Object.fromEntries(sessions(t).map((x,i)=>[i,clock(x.start)+'–'+clock(x.end)])),slot):'';
  tm('cards').innerHTML=Array.from({length:5},(_,j)=>{
    const i=group.idx[j],h=t.members[i],r=report.members[i];
    if(!h||!r)return `<button class="tm-vacant" data-tm="pick"><b>＋</b><span>添加伙伴</span></button>`;
   return `<div class="tm-partner" data-i="${i}" style="--accent:${tint[i]}">
-   <button type="button" data-tm="member" data-i="${i}" class="tm-card" draggable="true" title="编辑 ${esc(h.name)}">
+   <button type="button" data-tm="member" data-i="${i}" class="tm-card" draggable="true" title="${nameLock(h)?'编辑伙伴':'编辑 '+esc(h.name)}">
    ${h.config.shiny?'<span class="tm-shiny" aria-label="闪光">✦</span>':''}
-   ${img(h.id,70)}<strong>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(periodView.scores[i])}</small>
+   ${img(h.id,70)}<strong id="tm-helper-name-${i}"${nameLock(h)}>${esc(h.name)}</strong><small>${r.p.specialty}专长 · ${f(periodView.scores[i])}</small>
    <i style="width:${periodView.total?Math.min(100,periodView.scores[i]/periodView.total*100):0}%"></i></button>
    ${adjustments(h,i,s)}</div>`;
  }).join('');
@@ -289,6 +309,7 @@ function lineup(){
  saveWarning.hidden=!saveFailed&&!recovered;
  saveWarning.innerHTML=(recovered?'<p>有队伍存档无法完整读取，已保留原文件。'+btn('tsRecovery','导出原存档')+'</p>':'')+
    (saveFailed?'<p>'+(otherWindow?'另一窗口已更新队伍。为避免覆盖，本次编辑仅在此页保留，请导出后再刷新。':'当前更改未保存到本机。')+btn('tsExport','导出当前队伍备份')+'</p>':'');
+ if(api.checkup)tm('environment').insertAdjacentHTML('beforeend',api.checkup());
  tm('warnings').innerHTML=[...new Set(periodView.data.warnings||[])].map(x=>'<p>'+esc(x)+'</p>').join('');
 }
 function paint(){
@@ -335,7 +356,7 @@ tm('cards').ondragend=()=>drag=null;
 const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tint,clone,env,newMember,squad,sample,team,line,clock,sessions,sim,toast,edit,select,create,discard,add,modal,close,actions,rank,total,stats,stack,foodList,tabs,paint,show,go,views:{},get recovery(){return rescue},get teams(){return teams},get index(){return index},get slot(){return slot},get data(){return report},get plan(){return plan},get period(){return period},project,get periodView(){return periodView},get tab(){return tab},
  removeTeam:()=>edit(()=>{teams.splice(index,1);if(!teams.length)teams.push(squad());index=slot=0},'已移除队伍'),
  importTeams:items=>{const list=items.map(squad);edit(()=>{index=teams.length;teams.push(...list);slot=0},'已导入 '+list.length+' 支队伍')},
- setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions};
+ setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions,nameLock,nameHtml,nameOpt};
 // Team extensions install their actions later in this same bundle.
 const startTeam=()=>{
   // Loading the dex or opening search should not simulate 512 full days.

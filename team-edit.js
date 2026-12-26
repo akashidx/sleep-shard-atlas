@@ -22,7 +22,7 @@ function updateLink(){
  const copy=clone(team());
  copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory,revision.startEnergy);
  const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
- handoff.firstElementChild.textContent=revision.name+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
+ handoff.firstElementChild.innerHTML=A.nameHtml(revision)+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
 }
 document.addEventListener('atlas:rating',updateLink);
 const navigationObserver=new MutationObserver(()=>{
@@ -33,7 +33,7 @@ document.getElementById('rt-tosquad').onclick=()=>{
  updateLink();if(handoff.hidden)return;
  const selected=getRating(),v=revision;
  document.querySelector('#lab-nav [href="#team"]').click();
- edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory,v.startEnergy),'已更新 '+v.name+' 的队伍配置');
+ edit(t=>t.members[v.i]=newMember(selected.id,{...selected.config,fullBag:false},v.uid,v.name,v.inventory,v.startEnergy),['已更新 ',v,' 的队伍配置']);
  revision=null;handoff.hidden=true;
 };
 let mode='dex',matches=[],replace=-1,reserve=false,query='',editing,draft,active;
@@ -46,8 +46,18 @@ function picker(i,bench){
 function list(){
  by('src').innerHTML=tabs('origin',{dex:'图鉴',box:'盒子',roster:'队内候补'},mode);
  let l=mode==='box'?getAtlasHelpers():mode==='roster'?team().members.map((h,i)=>({...h,idx:i})).filter(h=>!line().idx.includes(h.idx)):AtlasDex;
- matches=l.filter(h=>{const p=dex.get(h.id);return [h.name,p.name,p.traditional,p.english,p.skill,p.id,p.number,p.specialty].join(' ').toLowerCase().includes(query.replace(/^#0*/,''))});
- by('choices').innerHTML=matches.map((h,i)=>`<button data-tm="choose" data-i="${i}">${img(h.id,48)}<b>${esc(h.name)}</b><small>${h.config?'Lv.'+h.config.level+' · ':''}${dex.get(h.id).specialty}</small></button>`).join('')||'<p>没有匹配的伙伴。可以从图鉴选择。</p>';
+ const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[\s#·()]/g,'');
+ const q=norm(query).replace(/^0+(?=\d)/,''),priority=new Map();
+ matches=l.filter(h=>{
+   if(!q)return true;
+   const p=dex.get(h.id),tr=window.AtlasLocale?.t;
+   const names=[h.name,p.name,p.traditional,p.english,tr?.(p.name),p.id,p.number,...(p.aliases||[])].filter(Boolean).map(norm);
+   const order=names.includes(q)?0:names.some(s=>s.startsWith(q))?1:names.some(s=>s.includes(q))?2:3;
+   if(order===3&&![p.skill,tr?.(p.skill),p.specialty,tr?.(p.specialty)].some(s=>s&&norm(s).includes(q)))return false;
+   priority.set(h,order);return true;
+ });
+ if(q)matches.sort((a,b)=>priority.get(a)-priority.get(b));
+ by('choices').innerHTML=matches.map((h,i)=>`<button data-tm="choose" data-i="${i}">${img(h.id,48)}${A.nameHtml(h,'b')}<small>${h.config?'Lv.'+h.config.level+' · ':''}${dex.get(h.id).specialty}</small></button>`).join('')||'<p>没有匹配的伙伴。可以从图鉴选择。</p>';
 }
 function start(i){
  active=+i;editing=clone(team().members[i]);member();
@@ -63,13 +73,13 @@ function member(){
  <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
  <h4>个体配置</h4><div class="tm-fields">
- <label>昵称<input id="te-name" maxlength="30" value="${esc(editing.name)}"></label>
+ <label>昵称<input id="te-name" maxlength="30" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
  ${number('等级','level',c.level,1,100)}
  ${field('个人背包模式','bag',A.inventoryOptions(editing.inventory))}
- <label>个人起始活力 %<input id="te-member-energy" type="number" inputmode="decimal" min="0" max="150" step="any" placeholder="跟随队伍 · ${settings.startEnergy}%" value="${editing.startEnergy??''}" ${settings.dynamicEnergy?'':'disabled'}></label>
  ${field('性格','nature',E.naturesFor(p).map(n=>opt(n.id,n.up?n.name+' '+n.description:n.name,c.nature)).join(''))}
+ <label>个人起始活力 %<input id="te-member-energy" type="number" inputmode="decimal" min="0" max="150" step="any" placeholder="${settings.startEnergy}%" value="${editing.startEnergy??''}" ${settings.dynamicEnergy?'':'disabled'}></label>
  ${number('主技能等级','skillLevel',c.skillLevel,1,8)}
- ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i+' 次',c.evolutions)).join(''))}
+ ${field('实际进化次数','evolutions',Array.from({length:E.defaultConfig(p).evolutions+1},(_,i)=>opt(i,i,c.evolutions)).join(''))}
  ${p.id==='151'?field('主技能','skillId',E.mew.map(x=>opt(x.id,x.name,c.skillId)).join('')):''}
  ${field('睡眠缎带','ribbon',E.ribbonHours.map(v=>opt(v,v?v+' 小时':'无',c.ribbon)).join(''))}
  ${number('基础持有上限 · 0 自动','carryBase',c.carryBase,0,150)}
@@ -171,7 +181,7 @@ function move(step){
 function recommend(){
  modal('智能补位',`<p>按快速估算比较候选加入前后的原料日能量，选用后按全天活力重新计算。满员时试算替换，轮换中的同一成员会一并更新。</p>
  <div class="tm-fields">${field('候选来源','source',options({box:'我的盒子',dex:'图鉴 · 中性 Lv.60'},getAtlasHelpers().length?'box':'dex'))}
- ${field('目标位置','target',(line().idx.length<5&&team().members.length<10?opt(-1,'空位',-1):'')+line().idx.map(i=>opt(i,'替换 '+team().members[i].name)).join(''))}</div><div id="te-list"></div>`);
+ ${field('目标位置','target',(line().idx.length<5&&team().members.length<10?opt(-1,'空位',-1):'')+line().idx.map(i=>A.nameOpt(i,team().members[i],undefined,'替换 ')).join(''))}</div><div id="te-list"></div>`);
  function run(){
    replace=+by('target').value;
    if(!by('target').options.length){by('list').textContent='已达 10 只上限，请从候补中选择。';return}
@@ -183,7 +193,7 @@ function recommend(){
      const r=sim(alt,true);
      return {...m,delta:r.totals.total-base};
    }).sort((a,b)=>b.delta-a.delta).slice(0,6);
-   by('list').innerHTML=matches.map((h,i)=>`<div class="tm-row tm-candidate"><div class="tm-opts">${img(h.id,38)}${esc(h.name)}</div><div class="tm-opts"><b>${h.delta>0?'+':''}${f(h.delta)}</b>${btn('choose','选用',i)}</div></div>`).join('')||'<p>盒子中暂无可用候选，可切换到图鉴。</p>';
+   by('list').innerHTML=matches.map((h,i)=>`<div class="tm-row tm-candidate"><div class="tm-opts">${img(h.id,38)}${A.nameHtml(h)}</div><div class="tm-opts"><b>${h.delta>0?'+':''}${f(h.delta)}</b>${btn('choose','选用',i)}</div></div>`).join('')||'<p>盒子中暂无可用候选，可切换到图鉴。</p>';
  }
  reserve=false;by('source').onchange=by('target').onchange=run;run();
 }

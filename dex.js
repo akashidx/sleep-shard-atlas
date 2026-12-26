@@ -1,6 +1,19 @@
 (() => {
   'use strict';
 
+  const slotLevels=[1,30,60];
+  const slotAmounts=(p,id)=>slotLevels.map(lv=>p.ingredients[lv]?.find(row=>row[0]===id)?.[1]||0);
+  function matchesSlot(p,id,slot) {
+    const amounts=slotAmounts(p,id);
+    if (!slot) return amounts.some(Boolean);
+    if (slot==='all') return amounts.every(Boolean);
+    return !!amounts[slotLevels.indexOf(Number(slot))];
+  }
+  if (typeof document==='undefined' && typeof module==='object' && module.exports) {
+    module.exports={slotAmounts,matchesSlot};
+    return;
+  }
+
   const root = document.getElementById('dex');
   if (!root) return;
   const get = key => document.getElementById('dex-' + key);
@@ -36,7 +49,19 @@
 
   const code = p => '#' + String(p.number).padStart(3, '0');
   const label = p => p.name.replace(/（(.+)）$/, '<small>$1</small>');
-  const norm = str => str.normalize('NFKC').toLowerCase().replace(/[\s·()]/g,'');
+  const norm = str => str.normalize('NFKC').toLowerCase().replace(/[\s·・()'’]/g,'');
+  const searchIndex=new Map();
+  function searchTerms(p){
+    if (!searchIndex.has(p.id)) {
+      const terms=[p.name,p.skill,p.fruit,...new Set(Object.values(p.ingredients).flat().map(([id])=>foods[id]))];
+      searchIndex.set(p.id,[p.traditional,p.english,...terms,...terms.map(n=>window.AtlasLocale?.t(n)),...(p.aliases||[])].filter(Boolean).map(norm));
+    }
+    return searchIndex.get(p.id);
+  }
+  document.addEventListener('atlas:translated',()=>{
+    searchIndex.clear();
+    if (get('query').value) filter();
+  });
   const rate = n => n === null ? '暂无数据' : n + '%';
   const interval = sec => Math.floor(sec/60) + '分' + (sec%60 ? sec%60 + '秒' : '');
   const metric = p => {
@@ -56,6 +81,23 @@
   for (const [id, name] of Object.entries(islands)) get('island').add(new Option(name, id));
   for (const [id, name] of Object.entries(foods)) get('food').add(new Option(name, id));
   for (const type of Object.keys(palettes)) get('type').add(new Option(type, type));
+  root.querySelector('[data-spec=""]').textContent='全部专长';
+  get('query').placeholder='名称、编号、主技能或食材';
+  get('query').setAttribute('aria-label','搜索宝可梦、编号、主技能或食材');
+  const slotBar=document.createElement('div');
+  slotBar.className='dex-slot-bar';
+  slotBar.innerHTML='<div role="group" aria-label="按食材槽筛选"><strong>食材槽</strong>'+
+    [['','不限槽位'], ...slotLevels.map(l=>[String(l),'Lv.'+l]), ['all','三槽都有']].map(([value,text])=>
+      '<button type="button" data-food-slot="'+value+'" aria-pressed="false">'+text+'</button>'
+    ).join('')+'</div><p>下方按 Lv.1、30、60 显示每个槽位可选的数量。实际食材以个体为准。</p>';
+  get('filters').append(slotBar);
+  let foodSlot='';
+  function slotPreview(p,food) {
+    if (!food) return '';
+    return '<span class="dex-slot-preview">'+slotAmounts(p,food).map((n,i)=>
+      '<span class="'+(n?'has-food':'')+'"><small>Lv.'+slotLevels[i]+'</small>'+(n?'×'+n:'–')+'</span>'
+    ).join('')+'</span>';
+  }
 
   function updateSelection() {
     for (const btn of document.querySelectorAll('#dex [data-pick], #dex-sheet [data-pick]')) {
@@ -78,6 +120,7 @@
   }
 
   function drawPage() {
+    const food=Number(get('food').value);
     const max = Math.max(1, Math.ceil(matches.length / pageSize));
     get('count').textContent = matches.length + ' 个图鉴条目';
     get('pages').hidden = max === 1;
@@ -92,6 +135,7 @@
       '<button type="button" data-entry="' + p.id + '" aria-haspopup="dialog">' +
         '<span class="dex-code">' + code(p) + '</span><span class="dex-orbit">' + image(p,88,true) + '</span>' +
         '<strong>' + label(p) + '</strong><span class="dex-card-info"><span>' + p.specialty + '</span>' + metric(p) + '</span>' +
+        slotPreview(p,food) +
       '</button><button type="button" data-pick="' + p.id + '"></button></article>'
     ).join('');
     observeGrid(get('grid'));
@@ -103,16 +147,19 @@
     const dexNumber = q.match(/^(?:#|no\.?|编号|图鉴|全国图鉴)?(\d+)(-\d+)?$/);
     const map = Number(get('island').value), food = Number(get('food').value);
     const sleep = get('sleep').value, type = get('type').value;
+    slotBar.hidden=!food;
+    if (!food) foodSlot='';
+    for (const btn of slotBar.querySelectorAll('[data-food-slot]')) btn.setAttribute('aria-pressed',String(btn.dataset.foodSlot===foodSlot));
     matches = catalog.filter(p => {
       if (map && !p.maps.includes(map)) return false;
       if (sleep && p.sleep !== sleep || type && p.type !== type || specialty && p.specialty !== specialty) return false;
-      if (food && !Object.values(p.ingredients).some(row => row.some(([id]) => id === food))) return false;
+      if (food && !matchesSlot(p,food,foodSlot)) return false;
       if (!q) return true;
       if (dexNumber) {
         const number = Number(dexNumber[1]);
         return (!dexNumber[2] && p.number === number) || p.id === String(number) + (dexNumber[2] || '');
       }
-      return [p.name, p.traditional, p.english, p.skill, p.fruit, ...(p.aliases||[])].some(text => norm(text).includes(q));
+      return searchTerms(p).some(text => text.includes(q));
     });
     const sort = get('sort').value;
     if (sort === 'speed') matches.sort((a,b) => a.seconds - b.seconds);
@@ -313,6 +360,11 @@
     const button = e.target.closest('button');
     if (!button) return;
     const {spec, entry, pick, drop, encounter} = button.dataset;
+    if (button.hasAttribute('data-food-slot')) {
+      foodSlot=button.dataset.foodSlot;
+      filter();
+      return;
+    }
     const {dexBerry,dexFood}=button.dataset;
     if (dexBerry || dexFood) {
       sheet.close();
@@ -330,7 +382,7 @@
       sheet.close();
       const key=['','normal','slow','legendary','mythical'][train];
       navigate('experience');
-      if (key) document.querySelector('#xp-target-panel [data-xgroup="'+key+'"]')?.click();
+      if (key) AtlasBoot.run('xp',()=>document.querySelector('#xp-target-panel [data-xgroup="'+key+'"]')?.click());
     }
     if (map) {
       sheet.close();

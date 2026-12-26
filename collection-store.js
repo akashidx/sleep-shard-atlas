@@ -16,7 +16,8 @@
         const data = JSON.stringify({category:label, original}, null, 2);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([data], {type:'application/json'}));
-        a.download = '眠岛手记-' + label + '-原始记录.json';
+        const name='眠岛手记-'+label+'-原始记录';
+      a.download = (window.AtlasLocale?.filename?.(name)||name)+'.json';
         document.body.append(a);
         a.click();
         a.remove();

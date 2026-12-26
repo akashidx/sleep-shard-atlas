@@ -43,7 +43,9 @@ SLUMBERING:{shards:restore("AKiOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iO
   ];
   const int = new Intl.NumberFormat('zh-CN', {maximumFractionDigits:0});
   const fixed = int;
+  const englishCompact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2});
   const short = value => {
+    if(window.AtlasLocale?.lang==='en')return englishCompact.format(value);
     if (value >= 100000000 && value % 100000000 === 0) return int.format(value / 100000000) + '亿';
     if (value >= 100000000 && value % 10000 === 0) return Math.floor(value / 100000000) + '亿' + (value % 100000000 / 10000) + '万';
     if (value >= 10000 && value % 10000 === 0) return int.format(value / 10000) + '万';
@@ -157,7 +159,7 @@ SLUMBERING:{shards:restore("AKiOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iO
       let grid=svg('g',{},root);
       for(let v=0;v<=cap+ystep/100;v+=ystep){
         svg('line',{x1:l,x2:r,y1:y(v),y2:y(v),stroke:v===0?'#bccce5':'#dfe7f2','stroke-dasharray':v===0?'none':'3 4'},grid);
-        const tick=v&&cap>=10000 ? (v/10000)+'万' : int.format(v);
+        const tick=window.AtlasLocale?.lang==='en'?englishCompact.format(v):v&&cap>=10000 ? (v/10000)+'万' : int.format(v);
         svg('text',{x:l-8,y:y(v)+4,'text-anchor':'end'},grid,tick);
       }
       const n=mini?3:Math.min(7,Math.max(4,Math.floor((r-l)/78)));
@@ -179,7 +181,7 @@ SLUMBERING:{shards:restore("AKiOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iO
         svg('text',{x:x(v),y:b+18,'text-anchor':align},grid,short(v*100));
         svg('text',{x:x(v),y:b+35,'text-anchor':align,style:'fill:#7385a1'},grid,short(v));
       });
-      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<390?'睡意之力（上） · 满分能量（下）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
+      svg('text',{x:w/2,y:h-6,'text-anchor':'middle',class:'atlas-axis-label'},root,w<390?'睡意之力（上排） · 满分能量（下排）':'上排为睡意之力 · 下排为卡比兽能量（100 分）');
       names.forEach((_,i)=>{
         const points=rows.map(d=>x(d[0]).toFixed(2)+','+y(d[i+1]).toFixed(2)).join(' ');
         svg('polyline',{'data-series':i,display:hidden.has(i)?'none':'inline',points,fill:'none',stroke:colors[i],'stroke-width':i===7?2.5:(mini?1.8:2.25),'stroke-dasharray':i===7?'6 4':'none','stroke-linejoin':'round','stroke-linecap':'round'},root);
@@ -276,6 +278,7 @@ SLUMBERING:{shards:restore("AKiOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iOhgeojoYHqI6GB6iO
     const onSize=()=>{cancelAnimationFrame(resizeId);resizeId=requestAnimationFrame(draw);};
     if(window.ResizeObserver)new ResizeObserver(onSize).observe(chart);
     window.addEventListener('resize',onSize);
+    document.addEventListener('atlas:translated',onSize);
     document.addEventListener('fullscreenchange',onSize);
     const explore=byId('explore');
     if(explore&&window.MutationObserver)new MutationObserver(onSize).observe(explore,{attributes:true,attributeFilter:['class']});
@@ -641,9 +644,10 @@ const WEEK_ENGINE = (() => {
         drawMoon();update();
       });
     });
+    const optionText=o=>window.AtlasLocale?.source?.(o)??o.textContent;
     function snapshot(calculation){
-      const island=el('island').selectedOptions[0].textContent;
-      const type=el('type').selectedOptions[0].textContent;
+      const island=optionText(el('island').selectedOptions[0]);
+      const type=optionText(el('type').selectedOptions[0]);
       return {
         values:capture(), result:calculation,
         label:shortDate(dates[0])+'–'+shortDate(dates[6])+' · '+island+' · '+type+' · 每日增长 '+fmt(el('gain').valueAsNumber,amount)+' · '+el('score').value+' 分'
@@ -738,7 +742,7 @@ const WEEK_ENGINE = (() => {
         const custom=cfg.gain!==null||cfg.score!==null||cfg.type!==null;
         el(p+'edit').textContent=custom?'已自定义':'单日设置';
         const bonuses=[];
-        if(cfg.incense!=='none')bonuses.push(el(p+'incense').selectedOptions[0].textContent);
+        if(cfg.incense!=='none')bonuses.push(optionText(el(p+'incense').selectedOptions[0]));
         if(cfg.event>1)bonuses.push('活动 ×'+cfg.event);
         el(p+'bonus').textContent=bonuses.join('，');
         el(p+'energy').textContent=fmt(d.energy,integer);el(p+'power').textContent=fmt(d.power,integer);
@@ -832,7 +836,8 @@ const WEEK_ENGINE = (() => {
   const text = (id,t) => { get(id).textContent=t; };
   const sets = {balanced:{shards:DATA,research:RESEARCH,combined:COMBINED},dozing:DOZING,snoozing:SNOOZING,slumbering:SLUMBERING};
   const thresholds = {"1": [[0, 3], [965232, 4], [2073695, 5], [4626380, 6], [8331417, 7], [19563553, 8]], "2": [[0, 3], [1574330, 4], [3511234, 5], [7162381, 6], [13488264, 7], [30491710, 8]], "3": [[0, 3], [1829448, 4], [4626380, 5], [9935824, 6], [19563553, 7], [43706487, 8]], "4": [[0, 3], [2821380, 4], [7162381, 5], [15469184, 6], [28772756, 7], [65693395, 8]], "5": [[0, 3], [3153520, 4], [7730435, 5], [16659808, 6], [30491710, 7], [68664245, 8]], "6": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "7": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "10001": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]], "10002": [[0, 3], [6010340, 4], [14339760, 5], [30491720, 6], [49915476, 7], [97371672, 8]]};
-  const names = [...f('island').options].map(o=>o.textContent);
+  const source=o=>window.AtlasLocale?.source?.(o)??o.textContent;
+  const names = [...f('island').options].map(source);
   const keys = ['shards','research','combined'];
   const controls = ['island','strength','score','type','incense','event'].map(f);
   const storeKey = 'atlas-night-v1';
@@ -916,7 +921,7 @@ const WEEK_ENGINE = (() => {
     const {island,power,type}=model;
     const list=get('night-friends');
     list.replaceChildren();
-    const sleep=f('type').selectedOptions[0].text;
+    const sleep=source(f('type').selectedOptions[0]);
     if(type==='balanced'){
       text('night-friends-note','请选择具体的睡眠类型，查看本岛相遇概率。没有特征时暂无对应的概率表。');
       return;
@@ -970,6 +975,42 @@ const WEEK_ENGINE = (() => {
     }
     text('night-friends-note',candidates.length?'按最近采样点排序，≈ 为模拟估算。':'当前条件下暂无可展示的非零相遇数据。');
   }
+  function visitorBands(map,score,strength){
+    const power=score*strength;
+    return thresholds[map].map(([required,visitors],i,all)=>{
+      const minimum=Math.ceil(required/score);
+      return {visitors,required,minimum,gap:Math.max(0,minimum-strength),
+        current:power>=required && (!all[i+1]||power<all[i+1][0])};
+    });
+  }
+  function showBands(){
+    const {map,score,energy}=model;
+    const rows=visitorBands(map,score,energy);
+    const current=rows.findIndex(r=>r.current),next=rows[current+1];
+    f('steps').hidden=false;
+    f('visitors').textContent=rows[current].visitors+' / '+rows.at(-1).visitors;
+    const goal=f('goal');
+    goal.replaceChildren(next?'下一档还需能量':'已达本岛基础只数上限');
+    if(next){
+      const difference=document.createElement('b');
+      difference.textContent=' +'+fmt(next.gap);
+      goal.append(difference);
+    }
+    f('bands').replaceChildren(...rows.map(row=>{
+      const tr=document.createElement('tr');
+      if(row.current)tr.setAttribute('aria-current','true');
+      for(const [i,v] of [row.visitors,row.required,row.minimum].entries()){
+        const cell=document.createElement(i?'td':'th');
+        if(!i)cell.scope='row';
+        cell.textContent=fmt(v);
+        if(!i&&row.current){
+          const tag=document.createElement('small');tag.textContent='当前';cell.append(tag);
+        }
+        tr.append(cell);
+      }
+      return tr;
+    }));
+  }
   function split() {
     if(!model)return;
     const {island,energy,score,map}=model;
@@ -1006,7 +1047,7 @@ const WEEK_ENGINE = (() => {
     const valid=validScore && Number.isSafeInteger(power);
     text('finder-power',valid?fmt(power):'—');
     text('finder-equiv',valid?fmt(power/100):'—');
-    const mod=[bonus.incense==='none'?'':f('incense').selectedOptions[0].text,bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
+    const mod=[bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
     text('night-modifiers',mod);
     try {
       if(!Number.isFinite(energy))throw Error('请输入非负整数能量。');
@@ -1017,13 +1058,14 @@ const WEEK_ENGINE = (() => {
       f('badge').textContent=result.interpolated?'插值估算':'原始采样点';
       f('detail').textContent='';
       sections.forEach(s=>s.hidden=false);
+      showBands();
       renderRanks();
       progress();
       friends();
       split();
       persist();
     } catch(e) {
-      model=null;
+      model=null;f('steps').hidden=true;
       f('detail').textContent=e.message;
       f('badge').textContent='';
       keys.forEach(k=>f(k).textContent='—');

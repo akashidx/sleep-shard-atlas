@@ -62,7 +62,7 @@
   }
   const extraIds=Array.from(new Set(maps.flatMap(m=>extra.islands[m].extras.map(([i])=>styles[i][0]))));
   const tab=(k,text)=>'<button type="button" data-cmd="'+k+'">'+text+'</button>';
-  const number=(key,name,min,max,v,step=1)=>'<input aria-label="'+name+'" data-k="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" inputmode="'+(step<1?'decimal':'numeric')+'">';
+  const number=(key,name,min,max,v,step=1)=>'<input aria-label="'+name+'" data-field-label="'+name+'" data-k="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" inputmode="'+(step<1?'decimal':'numeric')+'">';
   const stepper=(key,name,min,max,v,step=1,slide=false)=>'<div class="rs-stepper"><div><b>'+name+'</b><span>'+tab('minus:'+key,svg('minus')+'<i>降低'+name+'</i>')+
     number(key,name,min,max,v,step)+tab('plus:'+key,svg('plus')+'<i>提高'+name+'</i>')+'</span></div>'+
     (slide?'<input aria-label="滑动调节'+name+'" data-slider="'+key+'" type="range" min="'+min+'" max="'+max+'" value="'+v+'" step="'+(step<1?step:1)+'">':'')+'</div>';
@@ -240,7 +240,7 @@
     function validate(q){
       for(const t of all('input[data-k][type=number]')){
         if(t.closest('[hidden]')||['upId','weight'].includes(t.dataset.k))continue;
-        if(t.value===''||!t.validity.valid)throw Error(t.getAttribute('aria-label')+'需在 '+t.min+' 至 '+t.max+' 之间。');
+        if(t.value===''||!t.validity.valid)throw Error(t.dataset.fieldLabel+'需在 '+t.min+' 至 '+t.max+' 之间。');
       }
       if(q.max<q.min)throw Error('最大能量不能小于最小能量。');
       return window.AtlasSeries.grid(q);
@@ -315,7 +315,7 @@
         for(const k of ['scentPick','luck','focus']){
           const b=$(action(k));
           b.setAttribute('aria-pressed',!!s[k==='scentPick'?'incense':k]);
-          b.setAttribute('aria-label',(i?'二睡':'一睡')+' · '+b.querySelector('b').textContent+(k==='scentPick'&&p?'的熏香':''));
+          b.setAttribute('aria-label',(i?'二睡':'一睡')+' · '+(window.AtlasLocale?.source?.(b.querySelector('b'))??b.querySelector('b').textContent)+(k==='scentPick'&&p?'的熏香':''));
         }
         show(region+'.rs-scent-head',dual||!!count);
         txt(region+'.rs-scent-head b',dual?(i?'二睡':'一睡')+' · '+count+' / 3':'已选 '+count+' 种');
@@ -356,9 +356,12 @@
       filterList();
       d.showModal();d.querySelector('section').scrollTop=0;
     }
+    const normalizeName=s=>String(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
     function filterList(){
-      const needle=$('.rs-picker input').value.trim().toLowerCase().replace(/^#/,'');
-      const values=dex.filter(p=>[p.name,p.english,p.traditional,String(p.number)].some(n=>n?.toLowerCase().includes(needle)));
+      const input=normalizeName($('.rs-picker input').value),needle=input.replace(/^#/,'');
+      const exact=/^(?:#|0)\d+$/.test(input);
+      const values=dex.filter(p=>exact?+p.number===+needle:
+        !needle||[p.name,p.english,p.traditional,p.number,window.AtlasLocale?.t?.(p.name)].some(n=>normalizeName(n).includes(needle)));
       const picking=pickerIndex>=0,choices=picking?incenseList():null;
       const selected=picking?plans[pickerIndex].incense:target;
       const status=p=>choices?.get(+p.id);

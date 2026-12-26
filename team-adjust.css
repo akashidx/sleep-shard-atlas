@@ -28,6 +28,13 @@
 }
 #tm-cards .tm-shiny {position:absolute;top:1px;right:5px;color:#a75804}
 #team #tm-cards .tm-card i {height:3px}
+#team #tm-cards .tm-card strong {
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-wrap:balance;
+  line-height:1.25;
+}
 #tm-cards .tm-adjust {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -97,6 +104,11 @@
   #team #tm-cards .tm-card img {margin-bottom:3px}
   #team .tm-adjust label {font-size:12px}
   #team .tm-adjust svg {width:13px;height:13px}
+}
+@media (max-width:460px) {
+  html:lang(en) #team .tm-adjust .tm-bag svg {display:none}
+  html:lang(en) #team .tm-adjust .tm-bag {gap:2px;font-size:11px}
+  #team #tm-cards .tm-card strong {font-size:clamp(11px,2.85vw,12px)}
 }
 @media (max-width:380px) {
   #team .tm-adjust label {font-size:11px;gap:2px}

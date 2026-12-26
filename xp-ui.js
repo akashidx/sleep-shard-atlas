@@ -1,5 +1,22 @@
 (() => {
   'use strict';
+  // Quote only the extra Candy. An inventory gap also includes the existing plan.
+  function compareCandy(X, {start,goal,nature,mode,stock,wallet,used=0,shards=0}) {
+    if (!start || start.level>=goal || stock===null || wallet===null) return [];
+    const modes=['normal','mini','boost'];
+    if (mode && typeof mode==='object') modes.push(mode);
+    const rows=modes.map(option=>{
+      const {used:count,shards:cost}=X.target(start,goal,nature,option);
+      const missingCandy=stock===undefined?0:Math.max(0,used+count-stock);
+      const missingShards=wallet===undefined?0:Math.max(0,shards+cost-wallet);
+      return {key:typeof option==='string'?option:'custom',count,cost,missingCandy,missingShards};
+    });
+    return rows.map(row=>({...row,deltaCandy:row.count-rows[0].count,deltaShards:row.cost-rows[0].cost}));
+  }
+  if (typeof document==='undefined' && typeof module==='object' && module.exports) {
+    module.exports={compareCandy};
+    return;
+  }
   function init() {
     const root = document.getElementById('experience');
     if (!root || root.dataset.xpReady) return;
@@ -103,7 +120,7 @@
       const link=document.createElement('a');
       const href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
       link.href=href;
-      link.download=name+'.json';
+      link.download=(window.AtlasLocale?.filename?.(name)||name)+'.json';
       document.body.append(link);
       link.click();
       link.remove();
@@ -244,6 +261,62 @@
         .filter(v=>!v.startsWith('0 ')).join(' ');
 
     }
+    // Keep previews out of both saved forms. Only an explicit plan action appends a step.
+    function makeComparison(plan) {
+      const box=document.createElement('details');
+      box.className='xp-compare';
+      box.id=plan?'xp-plan-compare':'xp-q-compare';
+      const title=plan?'追加喂糖方案':'喂糖方案对比';
+      box.innerHTML='<summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9h4v7m6 0V4h4v12"/></svg><span>'+title+'</span><small></small></summary><div class="xp-compare-body"></div>';
+      if (plan) $('follow').before(box);
+      else q('send').parentElement.append(box);
+      const head=box.querySelector('small'),body=box.lastElementChild;
+      let request=null,rows=[];
+      function render() {
+        rows=[];
+        if (!request || request.start.level>=request.goal) {
+          body.textContent=request?'完整计划已达目标，无需追加糖果。':plan?'请先检查培养计划。':'请先检查输入。';
+          return;
+        }
+        rows=compareCandy(X,request);
+        const value=(amount,diff,gap,regular)=>{
+          const delta=regular?'':'<small class="'+(diff<0?'xp-saving':diff>0?'xp-extra':'')+'">'+
+            (diff<0?'−':diff>0?'+':'±')+fmt(Math.abs(diff))+'</small>';
+          const deficit=gap?'<small class="xp-deficit">还缺 '+fmt(gap)+'</small>':'';
+          return '<td>'+fmt(amount)+delta+deficit+'</td>';
+        };
+        const lines=rows.map(row=>{
+          const regular=row.key==='normal';
+          const active=!plan && row.key===(typeof request.mode==='string'?request.mode:'custom');
+          const action=plan && !row.missingCandy && !row.missingShards?
+            '<button type="button" data-complete="'+row.key+'" aria-label="追加一步 · '+labels[row.key]+'">追加一步</button>':'';
+          const selected=active?'<small>当前选择</small>':'';
+          return '<tr data-quote="'+row.key+'"'+(active?' class="xp-selected"':'')+'><th scope="row">'+labels[row.key]+selected+action+'</th>'+
+            value(row.count,row.deltaCandy,row.missingCandy,regular)+value(row.cost,row.deltaShards,row.missingShards,regular)+'</tr>';
+        }).join('');
+        body.innerHTML=(plan?'<p>从计划结束时的经验继续算。下表只列追加花费，缺口包含原计划花费。</p>':'')+
+          '<p>正负数表示与普通糖果相比的用量差。</p>'+
+          '<table aria-label="'+title+'"><thead><tr><th scope="col">喂糖方式</th><th scope="col">糖果</th><th scope="col">梦之碎片</th></tr></thead><tbody>'+lines+'</tbody></table>'+
+          '<p>增强仅在对应活动期间开放，未计每日上限。</p>';
+      }
+      box.addEventListener('toggle',()=>{if (box.open) render();});
+      if (plan) box.addEventListener('click',e=>{
+        const btn=e.target.closest('button[data-complete]');
+        if (!btn || !box.open || !box.contains(btn)) return;
+        const row=rows.find(r=>r.key===btn.dataset.complete);
+        if (!row || row.missingCandy || row.missingShards) return;
+        steps.push({...makeStep('candy'),mode:row.key,qty:String(row.count)});
+        orderMsg='已加入第 '+steps.length+' 步，共 '+fmt(row.count)+' 颗糖。';
+        rerender();
+        $('steps').lastElementChild?.querySelector('[data-field=qty]')?.focus();
+      });
+      return data=>{
+        request=data;
+        head.textContent=!data?'':data.start.level>=data.goal?'Lv.'+data.goal:'Lv.'+data.start.level+' → '+data.goal;
+        if (box.open) render();
+      };
+    }
+    const quickComparison=makeComparison(false),planComparison=makeComparison(true);
     function renderQuick(store=true) {
       const values={};
       for (const name of controls) {
@@ -302,6 +375,7 @@
         q('error').hidden=false;
       }
       ready=result?{state,result,preset}:null;
+      quickComparison(result?{start:X.create(group,level,remaining||undefined),goal,nature,mode}:null);
       q('levels').textContent=result?'Lv.'+level+' 至 Lv.'+goal:'请检查输入';
       $('target-candy').textContent=result?fmt(result.used):'—';
       $('target-shards').textContent=result?fmt(result.shards):'—';
@@ -515,6 +589,8 @@
       $('goal').setAttribute('aria-invalid',String(!ok));
       if (!ok && valid) $('recap-note').textContent='计划目标等级须为 1 至 '+X.cap+' 的整数。';
       updateProgress(ok?planEnd:null,goal);
+      planComparison(ok && valid && stock!==null && wallet!==null?
+        {start:planEnd,goal,nature,stock,wallet,used,shards}:null);
       if (ok && valid && limited) $('progress-title').textContent='完整计划目标 Lv. '+goal;
       renderQuick(false);
       if (store) save();

@@ -383,7 +383,7 @@
     [...get('sleep').children].forEach((el,i)=>{
       const count=i===3?rows.length:rows.filter(r=>r.sleep===sleeps[i]).length;
       el.setAttribute('aria-pressed',String(i===selectedSleep));
-      el.querySelector('small').textContent=count+' 种';
+      el.querySelector('small').textContent=count+' 种睡姿';
     });
     const {points,split,total,keepNight}=scoreChoices(pool.starts,raw.strength,raw.multiplier);
     get('steps').innerHTML=points.map(([n,t])=>button('score',`${n} 分 · ${t} 只`,`data-i="${n}" aria-pressed="${n===raw.score}"`)).join('')
@@ -483,7 +483,7 @@
       ${stat(candyIcon+timesLabel('糖果',opts.candyMultiplier),num(result.candy,n))}
       ${stat(pie+'睡意之力利用率',result.power?percent(result.usage):'—')}
       ${name?`<div class="dr-research-item">${esc(name)} <b>× ${num(result.items,n)}</b></div>`:''}
-    </div>${opts.incense&&!incenseInfo.get(opts.incense)?.available?`<p class="dr-caution">${esc(lookup(opts.incense).name)}熏香 · ${esc(get('incense-info').textContent)}</p>`:''}
+    </div>${opts.incense&&!incenseInfo.get(opts.incense)?.available?`<p class="dr-caution">${esc(lookup(opts.incense).name)}熏香 · ${esc(window.AtlasLocale?.source?.(get('incense-info'))??get('incense-info').textContent)}</p>`:''}
       ${opts.previousCount?`<p class="dr-nap">第二觉单独收益 · 首觉已抽 ${opts.previousCount} 只。全天第 11 只起，碎片和研究 EXP 减半，基础糖果为 1 颗。第二觉不掉落活动研究物品。</p>`:''}`;
   }
   // SPO serials identify a style globally. Display the species-local
@@ -534,8 +534,8 @@
     renderBoard();
   }
   function renderBoard() {
-    get('history').textContent=`已抽 ${stats.nights} 晚 · 遇到 ${stats.seen} 只 · 闪光 ${stats.shiny} 只`+
-      (on('field') || stats.caught ? `　结交 ${stats.caught} 只（闪光 ${stats.caughtShiny}）`:'');
+    get('history').textContent=`抽取晚数 ${stats.nights} · 相遇总数 ${stats.seen} · 闪光总数 ${stats.shiny}`+
+      (on('field') || stats.caught ? ` · 结交总数 ${stats.caught} · 其中闪光 ${stats.caughtShiny}`:'');
     if(!on('field'))return;
     const selected=session.members[session.selected],rows=draw.rows;
     const progress=m=>m.got?m.goal:friendship.get(m.id)||0;
@@ -559,8 +559,11 @@
 
   const clean=x=>String(x).normalize('NFKC').replace(/\s/g,'').toLowerCase();
   const matches=(row,q)=>{
-    const p=lookup(row.id);
-    return !q || [row.name,row.id,row.style || '',p?.traditional,p?.english].some(s=>clean(s || '').includes(q));
+    if(!q)return true;
+    const p=lookup(row.id),t=window.AtlasLocale?.t;
+    if(/^(?:#|0)\d+$/.test(q))return +(p?.number??row.id)===+q.replace(/^#/,'');
+    return [row.name,row.id,row.style,p?.number,p?.traditional,p?.english,t?.(row.name),row.style&&t?.(row.style)]
+      .some(s=>s&&clean(s).includes(q));
   };
   function applyFilters() {
     const q=clean(get('query').value), s=get('filter').value;
@@ -604,7 +607,7 @@
       </details>`;
     }).join(''));
     get('more').hidden=filters.limit>=filters.matches.length;
-    get('count').textContent=filters.matches.length?`${filters.matches.length} 种`:'没有匹配项，试试其他条件';
+    get('count').textContent=filters.matches.length?(mode==='pool'?'睡姿种数':'宝可梦种数')+' · '+filters.matches.length:'没有匹配项，试试其他条件';
   }
   function renderList() {
     const expected=mode==='mc';
@@ -619,11 +622,11 @@
       </div>
       ${expected?resultStats(mc,true):''}
       <p>${expected?
-        esc(forecastLabel())+'展开宝可梦可查各睡姿的出现率和单只平均奖励。':
+        esc(forecastLabel())+' 展开宝可梦可查各睡姿的出现率和单只平均奖励。':
         '按解锁级别从高到低排列。'+(opts.previousCount?'单只奖励为折减前数值。':'')}</p>
       <div class="dr-filter">
         <div class="dr-searchbox">${search}<input type="search" id="draw-query" aria-label="筛选宝可梦或睡姿" placeholder="宝可梦、编号或睡姿"></div>
-        <select id="draw-filter" aria-label="按睡眠类型筛选">${opt('','全部睡型')+sleeps.slice(0,3).map(s=>opt(s,s)).join('')}</select>
+        <select id="draw-filter" aria-label="按睡眠类型筛选">${opt('','睡眠类型不限')+sleeps.slice(0,3).map(s=>opt(s,s)).join('')}</select>
         ${expected?
           `<select id="draw-sort" aria-label="期望排序">${opt('count','按平均只数')+opt('chance','按出现率')+opt('candy','按平均糖果')}</select>`:
           `<select id="draw-stars" aria-label="按星级筛选">${opt('0','全部星级')+[1,2,3,4].map(i=>opt(i,i+' 星')).join('')}</select>`}
@@ -633,7 +636,7 @@
     applyFilters();
   }
   function renderLimits() {
-    get('body').innerHTML=`<div class="dr-sub"><b>基础名额门槛</b>${opts.score} 分 × ${opts.multiplier} 倍</div>
+    get('body').innerHTML=`<div class="dr-sub"><b>基础名额门槛</b>${opts.score} 分 × ${opts.multiplier}</div>
       <p>选择起始能量即可套用，熏香和露营券的额外名额另计。</p>
       <div class="dr-thresholds">${pool.starts.map((n,i)=>{
         const next=pool.starts[i+1];

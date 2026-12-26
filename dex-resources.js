@@ -4,7 +4,7 @@
   const root=document.getElementById('dex'), title=document.getElementById('dex-title');
   const {AtlasDex:dex, AtlasArt:art, KitchenData:kitchen, AtlasEval:engine}=window;
   if (!root || !title || !dex || !art || !kitchen || !engine) return;
-  const short=title.nextElementSibling, intro=short.textContent;
+  const short=title.nextElementSibling, intro=window.AtlasLocale?.source?.(short) ?? short.textContent;
   const types=['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const colors=['#f7edda','#ffe4d8','#d9edff','#fff0b9','#dcf4d7','#dcf3fb','#ffdfdc','#f1e2ff','#f6e6d8','#deebff','#fce2eb','#ebf3ce','#f7e8d1','#e9e2ff','#dce7ff','#e8e7f5','#dfedf4','#ffe4ef'];
   const aliases=['','','','','土豆 马铃薯','','','香肠 豆肉','牛奶','蜂蜜','','','西红柿','','','','','','','牛油果 鳄梨'];
@@ -56,12 +56,20 @@
   const search=get('#dr-query'), picker=get('#dr-pick'), list=get('.dr-list'), detail=get('.dr-detail'), results=get('.dr-results');
   const power=x=>book==='berry'?berryPower(x.base,level):x.base;
   const show=key=>{for (const b of tabs.children) b.setAttribute('aria-pressed',String(key===b.dataset.book));};
+  const lookup=new Map();
+  document.addEventListener('atlas:translated',()=>{
+    lookup.clear();
+    if (book!=='pokemon' && filterText) renderList();
+  });
   function matches(x){
     if (!filterText) return true;
-    const names=x.sources.map(p=>p.name+' '+p.english+' '+p.traditional).join(' ');
-    const type=x.type?x.type+'系 '+x.type+'属性':aliases[Number(x.id)];
-    const keys=[x.name,type,names].join(' ').normalize('NFKC').toLowerCase();
-    return filterText.split(/\s+/).every(term=>keys.includes(term));
+    if (!lookup.has(x)) {
+      const type=x.type?[x.type+'系',x.type+'属性']:[aliases[Number(x.id)]];
+      const terms=[x.name,...type,...x.sources.map(p=>p.name)].filter(Boolean);
+      const keys=[...terms,...terms.map(s=>window.AtlasLocale?.t(s)),...x.sources.flatMap(p=>[p.english,p.traditional])];
+      lookup.set(x,keys.join(' ').normalize('NFKC').toLowerCase());
+    }
+    return filterText.split(/\s+/).every(term=>lookup.get(x).includes(term));
   }
   function entries(){
     const rows=lists[book].filter(matches);

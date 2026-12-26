@@ -240,8 +240,8 @@
   }
   function renderPokemon() {
     const neutral=engine.neutralOnly(p)?'无修正（性格无加减）':'未指定（无修正）';
-    get('nature').innerHTML=engine.naturesFor(p).map(n=>'<option value="'+n.id+'">'+
-      (n.id==='neutral'?neutral:n.name+'　'+n.description)+'</option>').join('');
+    get('nature').innerHTML=engine.naturesFor(p).map(n=>'<option value="'+n.id+'" title="'+n.description+'">'+
+      (n.id==='neutral'?neutral:n.name+' '+n.description)+'</option>').join('');
     get('choose').innerHTML = '<span class="rt-face">'+portrait(p)+'</span><span class="rt-who"><small>'+code(p)+'　'+p.type+'系</small><strong>'+p.name+'</strong><span>'+p.specialty+'专长 · '+p.sleep+'</span></span>'+
       '<span class="rt-change"><svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>更换</span>';
     const line = family(p);
@@ -360,18 +360,23 @@
     renderPokemon(); update();
   }
   get('tabs').innerHTML=['','新登场',...new Set(dex.map(x=>x.specialty)),'能量型'].map(s=>btn('specialty',s,s||'全部')).join('');
+  get('query').placeholder='名称、编号或主技能';
   function search() {
-    const q=norm(get('query').value);
+    const q=norm(get('query').value),priority=new Map();
     const matches=(q?dex:browse).filter(mon=>{
       if(specialty==='新登场'){
         if(!recentIds.has(mon.id))return false;
       }else if(specialty==='能量型'){
         if(AtlasGraduation.kind(mon)!=='energy')return false;
       }else if(specialty&&mon.specialty!==specialty)return false;
-      if(!q||q===mon.id)return true;
+      if(!q)return true;
       const alias=mon.number===390?'小火猴':mon.number===778?'谜拟丘 迷拟q 迷拟丘':'';
-      return [mon.name,mon.traditional,mon.english,code(mon),alias,...(mon.aliases||[])].some(name=>norm(name).includes(q));
+      const names=[mon.id,mon.name,mon.traditional,mon.english,window.AtlasLocale?.t(mon.name),code(mon),alias,...(mon.aliases||[])].filter(Boolean).map(norm);
+      const order=names.includes(q)?0:names.some(s=>s.startsWith(q))?1:names.some(s=>s.includes(q))?2:3;
+      if(order===3&&![mon.skill,window.AtlasLocale?.t(mon.skill)].some(s=>s&&norm(s).includes(q)))return false;
+      priority.set(mon,order);return true;
     });
+    if(q)matches.sort((a,b)=>priority.get(a)-priority.get(b));
     const grid=get('grid');
     grid.innerHTML=matches.map(mon=>{
       const recent=recentIds.has(mon.id);
@@ -627,6 +632,8 @@
   }
   function update() {
     config=engine.normalize(p,config);
+    const nature=engine.natures.find(n=>n.id===config.nature);
+    get('nature').title=nature?.description||'';
     renderChoices(); settings.render(p,config); renderSave(); renderResult();
     const state=snapshot();
     try {localStorage.setItem(key,JSON.stringify({...state,defaultsVersion:2}));} catch {}

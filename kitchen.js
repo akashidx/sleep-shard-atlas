@@ -1,5 +1,9 @@
 (function initKitchen() {
   'use strict';
+  if (typeof document==='undefined' && typeof module==='object' && module.exports) {
+    module.exports={nextServing};
+    return;
+  }
   const root = document.getElementById('kitchen');
   if (!root || root.dataset.ready) return;
   const el = id => document.getElementById('meal-' + id);
@@ -14,10 +18,20 @@
   const aliases = {4:'土豆 马铃薯', 7:'豆肉 香肠', 8:'牛奶', 9:'蜂蜜', 12:'西红柿', 19:'牛油果 鳄梨'};
   const shortNames = ['','大葱','蘑菇','特选蛋','洋芋','苹果','香草','豆制肉','鲜奶','甜甜蜜','纯粹油','姜','番茄','可可','尾巴','大豆','玉米','咖啡豆','南瓜','酪梨','坚果'];
   const fmt = n => n.toLocaleString('zh-CN');
-  const norm = text => text.normalize('NFKC').replace(/咖哩/g,'咖喱').replace(/\s/g,'');
-  const terms = new Map(recipes.map(recipe => [
-    recipe.id, norm(recipe.name + recipe.ingredients.map(([id]) => foods[id] + (aliases[id] || '')).join(' '))
-  ]));
+  const norm = text => text.normalize('NFKC').toLowerCase().replace(/咖哩/g,'咖喱').replace(/[\s'’・·-]/g,'');
+  const terms = new Map();
+  function indexMeals(){
+    for(const r of recipes){
+      const names=[r.name,...r.ingredients.flatMap(([id])=>[foods[id],shortNames[id],aliases[id]||''])];
+      terms.set(r.id,norm(names.flatMap(s=>[s,window.AtlasLocale?.t(s)||'']).join(' ')));
+    }
+  }
+  document.addEventListener('atlas:translated',()=>{
+    // Hidden recipes leave the DOM, so a language switch cannot repaint those cards.
+    for (const [id,card] of cards) if (!card.isConnected) cards.delete(id);
+    terms.clear();
+    if (!preview && el('query').value) render(false);
+  });
   const storageKey = 'sleep-atlas.kitchen.v1';
   const inventory = {};
   const plan = new Map();
@@ -155,15 +169,36 @@
       el('stock-grid').append(label);
     }
   }
+  // The inventory filter is a view on the plan, not a change to the saved plan.
+  const stockModes = create('div','meal-stock-modes');
+  stockModes.setAttribute('role','group');
+  stockModes.setAttribute('aria-label','按剩余库存筛选');
+  const ready = el('ready'), near = create('input');
+  near.type='checkbox';
+  near.id='meal-near';
+  const readyLabel=ready.closest('label'), nearLabel=create('label');
+  const readyCount=create('b'), nearCount=create('b');
+  readyLabel.before(stockModes);
+  readyLabel.replaceChildren(ready,create('span','','可以做'),readyCount);
+  nearLabel.append(near,create('span','','只缺一种'),nearCount);
+  const modeNote=create('small');
+  stockModes.append(readyLabel,nearLabel,modeNote);
+
   // Reserve the existing plan first. A new serving can only use its remainder.
-  function nextServing(recipe,needed) {
-    let available=Infinity, shortage=0;
+  function nextServing(recipe,inventory,needed) {
+    let available=Infinity, shortage=0, missingTypes=0, lastMissing;
     for (const [id,n] of recipe.ingredients) {
       const left=Math.max(0,(inventory[id] || 0)-(needed[id] || 0));
       available=Math.min(available,Math.floor(left/n));
-      shortage+=Math.max(0,n-left);
+      if (left<n) {
+        shortage+=n-left;
+        lastMissing=id;
+        missingTypes++;
+      }
     }
-    return {recipe,available,shortage};
+    // With an empty pantry, single-ingredient recipes should not count as nearly ready.
+    const oneShort=missingTypes===1 && shortage<recipe.size ? lastMissing : null;
+    return {recipe,available,shortage,oneShort};
   }
   function inspectRecipe(id,source) {
     const recipe = byId.get(Number(id));
@@ -230,7 +265,7 @@
   function renderPreview(needed) {
     const {recipe,rows,note,status,label,show,add}=preview;
     const count=plan.get(recipe.id)||0;
-    const {available,shortage}=nextServing(recipe,needed);
+    const {available,shortage}=nextServing(recipe,inventory,needed);
     const potGap=capacity?Math.max(0,recipe.size-capacity):0;
     el('count').textContent='所需锅量 '+recipe.size;
     let invalid=false;
@@ -312,30 +347,42 @@
     const title = create('h3');
     const open = button(recipe.name,'inspect','查看'+recipe.name+'食谱和库存');
     title.append(open);
-    body.append(title,stats,ingredients,foot);
+    const supply=create('button','meal-one-short');
+    supply.type='button';
+    supply.setAttribute('aria-haspopup','dialog');
+    supply.title='试排采集帮手';
+    body.append(title,stats,ingredients,supply,foot);
     card.append(picture,body);
     return card;
   }
   function renderRecipes(needed,totalStock) {
     if (preview) return renderPreview(needed);
     const query = el('query').value.split(/[\s、，,]+/).filter(Boolean).map(norm);
+    if (query.length && !terms.size) indexMeals();
     const food = Number(el('food').value);
     const selected = [];
+    let readyTotal=0, nearTotal=0;
     for (const recipe of recipes) {
       if (category && recipe.type !== category) continue;
       if (capacity && recipe.size > capacity) continue;
       if (!query.every(word=>terms.get(recipe.id).includes(word))) continue;
       if (food && !recipe.ingredients.some(([id])=>id===food)) continue;
-      const serving=nextServing(recipe,needed);
-      if (el('ready').checked && !serving.available) continue;
+      const serving=nextServing(recipe,inventory,needed);
+      if (serving.available) readyTotal++;
+      if (serving.oneShort) nearTotal++;
+      if ((ready.checked && !serving.available) || (near.checked && !serving.oneShort)) continue;
       selected.push(serving);
     }
+    readyCount.textContent=readyTotal;
+    nearCount.textContent=nearTotal;
+    modeNote.textContent=plan.size ? '已预留清单用量，按再做一份计算。' :
+      totalStock ? '已备有部分食材且只缺一种时，可点缺口找帮手。' : '填写食材背包，查看能做或只缺一种的料理。';
     const sort = el('order').value;
     const key = sort==='small'||sort==='large' ? 'size' : 'energy';
     const direction = sort==='small'||sort==='low' ? 1 : -1;
     selected.sort((a,b) => (sort==='gap' && a.shortage-b.shortage) ||
       direction * (a.recipe[key]-b.recipe[key]) || a.recipe.id-b.recipe.id);
-    const next = selected.slice(0,limit).map(({recipe,available,shortage}) => {
+    const next = selected.slice(0,limit).map(({recipe,available,shortage,oneShort}) => {
       if (!cards.has(recipe.id)) cards.set(recipe.id,buildCard(recipe));
       const card = cards.get(recipe.id);
       const count = plan.get(recipe.id) || 0;
@@ -343,7 +390,18 @@
       label.textContent = available ? (count?'还可做 ':'可做 ')+fmt(available)+' 份' :
         totalStock || sort==='gap' ? (count?'再做缺 ':'缺 ')+fmt(shortage)+' 个' : '';
       label.dataset.enough = String(available>0);
-      label.hidden = !label.textContent;
+      label.hidden = !label.textContent || !!oneShort;
+      const supply=card.querySelector('.meal-one-short');
+      supply.hidden=!oneShort;
+      if (oneShort) {
+        if (supply.dataset.ingredient!==String(oneShort)) {
+          supply.dataset.ingredient=oneShort;
+          supply.replaceChildren(icon(oneShort),create('span','',foods[oneShort]),create('b'));
+        }
+        supply.querySelector('b').textContent='还缺 '+fmt(shortage);
+        supply.disabled=!!el('stock-error').textContent;
+        supply.onclick=()=>AtlasRestock.open(recipe.name+' · '+(plan.size?'额外一份':'一份'),{[oneShort]:shortage});
+      }
       const link = card.querySelector('[data-action=show]');
       link.hidden = !count;
       link.textContent = '已选 '+fmt(count)+' 份';
@@ -357,8 +415,9 @@
     }
     el('count').textContent = selected.length+' 道';
     el('empty').hidden = !!selected.length;
-    el('empty-notice').textContent = el('ready').checked ? '剩余库存做不了符合筛选条件的料理。' : '没有符合条件的食谱。';
-    el('empty-action').textContent = el('ready').checked ? '编辑库存' : '重置筛选';
+    el('empty-notice').textContent = ready.checked ? '剩余库存做不了符合筛选条件的料理。' :
+      near.checked ? '没有只缺一种的料理。需要已备有部分用量，且只差一种食材。' : '没有符合条件的食谱。';
+    el('empty-action').textContent = ready.checked || near.checked ? '编辑库存' : '重置筛选';
     el('more').hidden = selected.length<=limit;
     el('more').textContent = '再看 '+Math.min(12,Math.max(0,selected.length-limit))+' 道料理';
   }
@@ -458,12 +517,12 @@
     el('pot').removeAttribute('aria-invalid');
     capacity=null;
     el('order').value='high';
-    el('ready').checked=false;
+    ready.checked=near.checked=false;
     limit=12;
     render();
   }
   function guardedClear(id,clear) {
-    const control=el(id), original=control.textContent;
+    const control=el(id), original=window.AtlasLocale?.source?.(control) ?? control.textContent;
     let timer;
     const reset=()=>{clearTimeout(timer);timer=null;control.textContent=original;};
     control.addEventListener('click',()=>{
@@ -479,7 +538,7 @@
   if (recovery) {
     const link=create('a','meal-recovery','下载原存档');
     link.href=URL.createObjectURL(new Blob([recovery],{type:'application/json'}));
-    link.download='眠岛手记-备餐原存档.json';
+    link.download=(window.AtlasLocale?.filename?.('眠岛手记-备餐原存档')||'眠岛手记-备餐原存档')+'.json';
     el('message').after(link);
   }
   stockEditor();
@@ -491,7 +550,7 @@
   el('plan-toggle').addEventListener('click',()=>togglePlan(el('plan-body').hidden));
   el('more').addEventListener('click',()=>{limit+=12;render(false);});
   el('reset').addEventListener('click',resetFilters);
-  el('empty-action').addEventListener('click',()=>el('ready').checked?toggleStock(true,true):resetFilters());
+  el('empty-action').addEventListener('click',()=>ready.checked||near.checked?toggleStock(true,true):resetFilters());
   guardedClear('clear',()=>plan.clear());
   guardedClear('stock-clear',()=>{
     for (const [key,input] of stockInputs) {
@@ -521,7 +580,10 @@
       pot.setAttribute('aria-invalid',String(!ok));
       if (ok) capacity=n;
     } else leavePreview();
-    if (event.target===el('ready') && el('ready').checked && !Object.values(inventory).some(Boolean)) toggleStock(true);
+    if ((event.target===ready || event.target===near) && event.target.checked) {
+      (event.target===ready ? near : ready).checked=false;
+      if (!Object.values(inventory).some(Boolean)) toggleStock(true);
+    }
     limit=12;
     render(event.target===pot && pot.getAttribute('aria-invalid')==='false');
   });

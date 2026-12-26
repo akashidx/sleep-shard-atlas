@@ -1,5 +1,17 @@
 (() => {
  'use strict';
+ // Never treat a cash equivalent as a purchase payable in diamonds.
+ function budgetBalance(pack,status,amount){
+   if(!Number.isSafeInteger(amount)||amount<0||pack.unit!=='钻石'||
+      !Number.isSafeInteger(pack.price)||pack.price<0||
+      !['live','monthly','permanent','later'].includes(status))return null;
+   return amount-pack.price;
+ }
+ function byDeadline(a,b){
+   const group={live:0,later:1,monthly:2,permanent:2,past:3};
+   return group[a.s]-group[b.s]||(a.s==='past'?b.p.endAt.localeCompare(a.p.endAt):a.p.endAt.localeCompare(b.p.endAt));
+ }
+ if(typeof document==='undefined'&&typeof module==='object'){module.exports={budgetBalance,byDeadline};return;}
  const M=window.AtlasShopMath,C=window.AtlasShopCatalog,E=window.AtlasShopExchange;
  const prices=M.unitPrices(C.items),bundles=window.AtlasShopBundles(),byId=new Map(bundles.map(p=>[p.id,p]));
  const root=document.getElementById('shop'), $=id=>document.getElementById('sh-'+id);
@@ -48,12 +60,13 @@
    if(s==='permanent')return '常驻商品';
    return s==='live'?'至 '+p.endAt:s==='later'?p.startAt+' 开售':p.start+' 至 '+p.end.slice(p.end.slice(0,4)===p.start.slice(0,4)?5:0);
  }
- function packCard({p,v,s}){
+ function packCard({p,v,s,balance}){
   return '<article class="sh-pack '+tone(v)+'" data-row="'+esc(p.id)+'">'+
    '<div class="sh-dates"><span data-status="'+s+'">'+modeNames[s]+'</span>'+esc(dates(p,s))+'</div>'+
    '<h3>'+esc(p.name)+'</h3>'+
    '<div class="sh-ratio"><div><span>性价比</span><strong>'+discount(v.ratio)+'</strong></div><b>'+delta(v)+'</b></div>'+
    '<div class="sh-values"><span>'+gem+displayPrice(p,v)+'</span><span>原价 '+n(v.total)+' 钻</span></div>'+
+  (balance===null?'':'<div class="sh-balance'+(balance<0?' sh-short':'')+'">'+(balance<0?'预算还差':'预算结余')+' <b>'+n(Math.abs(balance))+' 钻</b></div>')+
    contents(v)+
    '<details><summary><span>'+esc(p.limit)+'</span><b>计价明细</b></summary><div class="sh-breakdown"><strong>'+formula(v)+'</strong>'+lines(v)+
     '<p>'+(p.monthly?'每月限购':esc(p.startAt+' 至 '+p.endAt+' · '+p.zone))+'</p>'+
@@ -66,29 +79,52 @@
    exchange:{all:'全部兑换处',regular:'一般兑换处',premium:'进阶兑换处'}
  };
  const sels=opts=>Object.entries(opts).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+ root.querySelector('.sh-toolbar').insertAdjacentHTML('afterend',
+   '<div id="sh-budget"><label for="sh-diamonds">'+gem+'钻石预算</label>'+
+   '<input type="number" inputmode="numeric" min="0" step="1" id="sh-diamonds" placeholder="选填" aria-describedby="sh-budget-note">'+
+   '<label class="sh-toggle"><input id="sh-within" type="checkbox" disabled>只看预算内</label>'+
+   '<p id="sh-budget-note" role="status" hidden></p></div>');
+ const budgetInput=$('diamonds'),within=$('within');
+ function readBudget(){
+   const amount=budgetInput.valueAsNumber;
+   const empty=budgetInput.value===''&&!budgetInput.validity.badInput;
+   const valid=budgetInput.validity.valid&&Number.isSafeInteger(amount)&&amount>=0;
+   budgetInput.setAttribute('aria-invalid',String(!valid&&!empty));
+   within.disabled=!valid;
+   if(empty)within.checked=false;
+   $('budget-note').hidden=empty;
+   $('budget-note').textContent=empty?'':valid?
+     '每款按一份单独试算。只比较在售、每月限购和预告的钻石礼包，现金搭售与已结束礼包不计入。':
+     '请输入非负整数，预算筛选已暂停。';
+   return valid?amount:null;
+ }
  function setup(){
    const page=state.page;
+   $('budget').hidden=page!=='packs';
    for(const a of root.querySelectorAll('[data-page]'))a.setAttribute('aria-pressed',String(a.dataset.page===page));
    $('filter').innerHTML=sels(sets[page]);
-   $('sort').innerHTML=sels(page==='packs'?{default:'在售优先',ratio:'性价比优先',saved:'省钻最多',price:'价格从低到高',date:'最新开售'}:{default:'默认排序',price:'价格从低到高',high:'价格从高到低'});
+   $('sort').innerHTML=sels(page==='packs'?{default:'在售优先',deadline:'即将下架优先',ratio:'性价比优先',saved:'省钻最多',price:'价格从低到高',date:'最新开售'}:{default:'默认排序',price:'价格从低到高',high:'价格从高到低'});
    $('query').value=state.q;$('filter').value=state.filter;$('sort').value=state.sort;
    $('query').placeholder=page==='packs'?'搜礼包、道具或年份':'搜索道具名称';
  }
  function match(row){
-   const text=M.key(row);
+   const text=M.key(row+' '+(window.AtlasLocale?.t(row,'events')||''));
    return state.q.trim().split(/\s+/).every(q=>text.includes(M.key(q)));
  }
  function cards(){
-   const {filter,sort}=state,now=Date.now();
+   const {filter,sort}=state,now=Date.now(),amount=readBudget();
    const ranks={live:0,monthly:1,permanent:1,later:2,past:3};
    const data=bundles.filter(p=>!state.q||match([p.name,p.start,p.end,...p.items.map(i=>i.name)].join(' ')))
-    .map(p=>({p,v:assess(p),s:M.status(p,now)})).filter(({p,s,v})=>filter==='all'||s===filter||
+    .map(p=>{const s=M.status(p,now);return {p,v:assess(p),s,balance:budgetBalance(p,s,amount)}})
+    .filter(({balance})=>amount===null||!within.checked||(balance!==null&&balance>=0))
+    .filter(({p,s,v})=>filter==='all'||s===filter||
       filter==='live'&&['monthly','permanent'].includes(s)||filter==='cash'&&v.cash||filter==='seed'&&p.items.some(i=>i.name.includes('技能种子')));
    const order=(a,b)=>{
      if(sort==='price')return (a.v.paid??Infinity)-(b.v.paid??Infinity);
      if(sort==='ratio')return (a.v.ratio??Infinity)-(b.v.ratio??Infinity);
      if(sort==='saved')return (b.v.saved??-Infinity)-(a.v.saved??-Infinity);
      if(sort==='date')return b.p.startAt.localeCompare(a.p.startAt);
+     if(sort==='deadline')return byDeadline(a,b);
      return ranks[a.s]-ranks[b.s]||(a.s==='later'?a.p.startAt.localeCompare(b.p.startAt):b.p.startAt.localeCompare(a.p.startAt));
    };
    data.sort((a,b)=>order(a,b)||ranks[a.s]-ranks[b.s]||b.p.startAt.localeCompare(a.p.startAt));
@@ -127,6 +163,13 @@
    const body=state.page==='packs'?cards():listing();
    $('offers').innerHTML=body||'<div class="sh-empty">没有匹配的商品。<button type="button" data-clear>清除筛选</button></div>';
  }
+ function refreshCards(){
+   const open=new Set(Array.from(root.querySelectorAll('.sh-pack details[open]'),d=>d.closest('article').dataset.row));
+   render();
+   for(const el of root.querySelectorAll('.sh-pack'))if(open.has(el.dataset.row))el.querySelector('details').open=true;
+ }
+ budgetInput.addEventListener('input',refreshCards);
+ within.addEventListener('change',()=>{state.limit=12;refreshCards();});
  function show(page='packs',q='',filter='all'){
    Object.assign(state,{page,q,filter,sort:'default',limit:12});
    setup();render();
@@ -154,9 +197,7 @@
    convert.onreset=()=>{options.cash=null;refresh()};
    function refresh(){
      $('result').textContent=(options.cash?'自定价格':'日区参考价')+'折合 '+n(M.equivalent(options.cash||M.cashRef))+' 钻，'+(options.exclusive?'已计入':'未计入')+'专属种子。';
-     const open=Array.from(root.querySelectorAll('.sh-pack details[open]'),d=>d.closest('article').dataset.row);
-     render();
-     for(const el of root.querySelectorAll('.sh-pack'))if(open.includes(el.dataset.row))el.querySelector('details').open=true;
+     refreshCards();
      for(const el of document.querySelectorAll('#calendar .sh-inline')){const p=byId.get(el.dataset.offer);if(p)el.outerHTML=calendarValue(p)}
    }
  }
@@ -164,7 +205,10 @@
  root.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return;
    if(b.dataset.page)show(b.dataset.page);
-   if(b.id==='sh-reset'||b.hasAttribute('data-clear'))show(state.page);
+   if(b.id==='sh-reset'||b.hasAttribute('data-clear')){
+     if(state.page==='packs'){within.checked=false;budgetInput.value='';}
+     show(state.page);
+   }
    if(b.id==='sh-more'){
      const old=state.limit;
      const open=[...root.querySelectorAll('.sh-pack details')].map(d=>d.open);
@@ -174,7 +218,7 @@
      if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:'start',behavior:'instant'})}
    }
    if(b.dataset.related){
-     show('packs',b.dataset.related);
+     within.checked=false;show('packs',b.dataset.related);
      toTop();
    }
  });
@@ -184,17 +228,18 @@
    const a=e.target.closest('[data-compare]');
    if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
    const pack=byId.get(a.dataset.compare);
-   if(pack)show('packs',pack.name);
+   if(pack){within.checked=false;show('packs',pack.name);}
  });
  window.AtlasShop={show,calendarValue,icon};
  rules();show();
  let last=Date.now();
  function updateTime(){
    const now=Date.now();
-   if(state.page==='packs'&&bundles.some(p=>M.status(p,now)!==M.status(p,last)))render();
+   if(state.page==='packs'&&bundles.some(p=>M.status(p,now)!==M.status(p,last)))refreshCards();
    last=now;
  }
  window.addEventListener('pageshow',updateTime);
+ document.addEventListener('atlas:translated',()=>{if(state.q)refreshCards()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateTime()});
  setInterval(()=>{if(!document.hidden&&!root.hidden)updateTime()},60000);
 })();

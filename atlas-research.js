@@ -63,7 +63,7 @@
   }
   const extraIds=Array.from(new Set(maps.flatMap(m=>extra.islands[m].extras.map(([i])=>styles[i][0]))));
   const tab=(k,text)=>'<button type="button" data-cmd="'+k+'">'+text+'</button>';
-  const number=(key,name,min,max,v,step=1)=>'<input aria-label="'+name+'" data-k="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" inputmode="'+(step<1?'decimal':'numeric')+'">';
+  const number=(key,name,min,max,v,step=1)=>'<input aria-label="'+name+'" data-field-label="'+name+'" data-k="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+v+'" inputmode="'+(step<1?'decimal':'numeric')+'">';
   const stepper=(key,name,min,max,v,step=1,slide=false)=>'<div class="rs-stepper"><div><b>'+name+'</b><span>'+tab('minus:'+key,svg('minus')+'<i>降低'+name+'</i>')+
     number(key,name,min,max,v,step)+tab('plus:'+key,svg('plus')+'<i>提高'+name+'</i>')+'</span></div>'+
     (slide?'<input aria-label="滑动调节'+name+'" data-slider="'+key+'" type="range" min="'+min+'" max="'+max+'" value="'+v+'" step="'+(step<1?step:1)+'">':'')+'</div>';
@@ -241,7 +241,7 @@
     function validate(q){
       for(const t of all('input[data-k][type=number]')){
         if(t.closest('[hidden]')||['upId','weight'].includes(t.dataset.k))continue;
-        if(t.value===''||!t.validity.valid)throw Error(t.getAttribute('aria-label')+'需在 '+t.min+' 至 '+t.max+' 之间。');
+        if(t.value===''||!t.validity.valid)throw Error(t.dataset.fieldLabel+'需在 '+t.min+' 至 '+t.max+' 之间。');
       }
       if(q.max<q.min)throw Error('最大能量不能小于最小能量。');
       return window.AtlasSeries.grid(q);
@@ -316,7 +316,7 @@
         for(const k of ['scentPick','luck','focus']){
           const b=$(action(k));
           b.setAttribute('aria-pressed',!!s[k==='scentPick'?'incense':k]);
-          b.setAttribute('aria-label',(i?'二睡':'一睡')+' · '+b.querySelector('b').textContent+(k==='scentPick'&&p?'的熏香':''));
+          b.setAttribute('aria-label',(i?'二睡':'一睡')+' · '+(window.AtlasLocale?.source?.(b.querySelector('b'))??b.querySelector('b').textContent)+(k==='scentPick'&&p?'的熏香':''));
         }
         show(region+'.rs-scent-head',dual||!!count);
         txt(region+'.rs-scent-head b',dual?(i?'二睡':'一睡')+' · '+count+' / 3':'已选 '+count+' 种');
@@ -357,9 +357,12 @@
       filterList();
       d.showModal();d.querySelector('section').scrollTop=0;
     }
+    const normalizeName=s=>String(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
     function filterList(){
-      const needle=$('.rs-picker input').value.trim().toLowerCase().replace(/^#/,'');
-      const values=dex.filter(p=>[p.name,p.english,p.traditional,String(p.number)].some(n=>n?.toLowerCase().includes(needle)));
+      const input=normalizeName($('.rs-picker input').value),needle=input.replace(/^#/,'');
+      const exact=/^(?:#|0)\d+$/.test(input);
+      const values=dex.filter(p=>exact?+p.number===+needle:
+        !needle||[p.name,p.english,p.traditional,p.number,window.AtlasLocale?.t?.(p.name)].some(n=>normalizeName(n).includes(needle)));
       const picking=pickerIndex>=0,choices=picking?incenseList():null;
       const selected=picking?plans[pickerIndex].incense:target;
       const status=p=>choices?.get(+p.id);
@@ -570,6 +573,17 @@
   const titles={chance:'至少遇见一次',targetCount:'预计只数',targetCandy:'目标糖果',shards:'梦之碎片',total:'碎片 + 研究 EXP',exp:'研究 EXP',candy:'全体糖果',items:'活动研究物品',stars:'睡姿稀有度',usage:'睡意之力使用率',count:'研究只数'};
   const stars=['一星','二星','三星','四星'];
   const starColors=['#5076da','#099a88','#e38c22','#a563c9'];
+  const language=()=>window.AtlasLocale?.lang||'zh-Hans';
+  const tr=s=>window.AtlasLocale?.t?.(s,'charts')??s;
+  const original=s=>s;
+  const compact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2});
+  const file=(parts,ext)=>parts.filter(Boolean).join('-').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_')+'.'+ext;
+  const csvRow=values=>values.map(value=>{
+    // Commas in translated names and localized incense schedules belong
+    // inside a single cell. Never localize machine IDs or numeric fields.
+    const s=String(value??'');
+    return /[",\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+  }).join(',');
   const download=(name,blob)=>{
     const a=document.createElement('a');
     const url=URL.createObjectURL(blob);
@@ -607,24 +621,37 @@
       return f(n,['shards','exp','total'].includes(k)?1:2)+(isPercent(k)?'%':'');
     };
     const itemName=()=>window.AtlasResearchData.itemNames[q.opts.itemId]||'自定义研究物品';
-    const title=()=>metric==='stars'?stars[star]+'预计只数':metric==='items'?itemName():titles[metric];
+    const title=(t=original)=>metric==='stars'?t(stars[star]+'预计只数'):t(metric==='items'?itemName():titles[metric]);
     const days=()=>q.weekly?[1,2,3,4,5,6,7]:[1];
     const applicable=()=>!q.holiday||[1,10001].includes(q.maps[0]);
     const schedule=(key,second=false)=>days().map(d=>window.AtlasSeries.sessionRates(q,q.maps[0],d,second)[key]);
     const powers=()=>new Set(schedule('dp'));
-    const incenseLabel=s=>{
-      const list=[s.incense?byId.get(s.incense)?.name:'',s.luck?'幸运':'',s.focus?'专注':''].filter(Boolean);
-      return list.length?list.join(' + ')+(q.weekly?'（'+(s.days.length===7?'全周':'周'+s.days.map(n=>'一二三四五六日'[n-1]).join('、'))+'）':''):'';
+    const incenseLabel=(s,t=original)=>{
+      const list=[s.incense?byId.get(s.incense)?.name:'',s.luck?'幸运':'',s.focus?'专注':''].filter(Boolean).map(t);
+      if(!list.length||!q.weekly)return list.join(' + ');
+      const latin=t!==original&&['en','ko'].includes(language());
+      const date=s.days.length===7?t('全周'):s.days.map(n=>t('周'+'一二三四五六日'[n-1])).join(latin?', ':'、');
+      return list.join(' + ')+(latin?' ('+date+')':'（'+date+'）');
     };
-    const scents=()=>q.incenses.map((s,i)=>incenseLabel(s)?(q.incenses.length>1?(i?'二睡 ':'一睡 '):'')+incenseLabel(s):'').filter(Boolean).join('  ·  ');
+    const scents=(t=original)=>q.incenses.map((s,i)=>{
+      const label=incenseLabel(s,t);
+      return label&&q.incenses.length>1?t(i?'二睡':'一睡')+' '+label:label;
+    }).filter(Boolean).join('  ·  ');
     const metricIcon=k=>svg(({chance:'target',targetCount:'people',targetCandy:'candy',shards:'diamond',total:'energy',exp:'sheet',candy:'candy',items:'bag',stars:'star',count:'people'})[k]);
-    const summary=()=>names[types.indexOf(q.opts.sleep)]+(q.sleep2&&q.sleep2!==q.opts.sleep?' / '+names[types.indexOf(q.sleep2)]:'')+
-      (q.opts.targetStar?' · '+q.opts.targetStar+' 星':'')+(powers().size>1?' · 睡意按日变化':' · 睡意 ×'+f(schedule('dp')[0],2))+(q.weekly?' · 全周':'')+(q.opts.camp?' · 露营券':'')+(q.opts.mixed&&applicable()?' · 混池':'')+(q.holiday&&applicable()?' · 佳节':q.newYear?' · 新年':'');
+    const summary=(t=original)=>[
+      t(names[types.indexOf(q.opts.sleep)])+(q.sleep2&&q.sleep2!==q.opts.sleep?' / '+t(names[types.indexOf(q.sleep2)]):''),
+      q.opts.targetStar?q.opts.targetStar+'★':'',
+      powers().size>1?t('睡意按日变化'):t('睡意')+' ×'+f(schedule('dp')[0],2),
+      q.weekly&&t('全周'),q.opts.camp&&t('露营券'),q.opts.mixed&&applicable()&&t('混池'),
+      q.holiday&&applicable()?t('佳节'):q.newYear?t('新年'):''
+    ].filter(Boolean).join(' · ');
     const card=(r,k,label)=>'<span><small>'+label+'</small><b>'+display(r,k)+'</b></span>';
     const xKey=r=>axis==='score'?r.first:r.energy;
     const zKey=r=>axis==='score'?r.energy:r.first;
-    const formatEnergy=n=>n>=1e8?f(n/1e8,2)+'亿':n>=10000?f(n/10000,2)+'万':f(n);
-    const formatX=x=>axis==='score'?x+' 分':formatEnergy(x);
+    const formatEnergy=n=>language()==='en'?compact.format(n):n>=1e8?f(n/1e8,2)+tr('亿'):n>=10000?f(n/10000,2)+tr('万'):f(n);
+    // A score point and a minute both use 分 in Chinese.
+    const scoreUnit=()=>({en:'pts',ja:'点',ko:'점'})[language()]||'分';
+    const formatX=x=>axis==='score'?x+' '+scoreUnit():formatEnergy(x);
     const mainLabel=r=>mapName(r.map)+' · '+f(r.energy)+' 能量 · '+pair(r)+' 分';
     const drawButton=(r,n=1)=>'<a data-draw="'+n+'" href="#draw">'+svg('dice')+(r.second?(n===1?'试抽一睡':'试抽二睡'):'试抽一次')+' '+svg('arrow')+'</a>';
     let listener,resizeFrame=0,drawnWidth=0;
@@ -738,7 +765,7 @@
       const step=10**(Math.floor(Math.log10(peak))-1);
       const ymax=Math.min(isPercent(metric)?1:Infinity,Math.ceil(peak/step/4)*4*step);
       const y=(v,secondary=false)=>y1-v/(secondary?1:ymax)*(y1-y0);
-      const parts=['<svg width="100%" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'];
+      const parts=['<svg width="100%" viewBox="0 0 '+W+' '+H+'" aria-hidden="true" data-no-translate>'];
       for(let i=0;i<=4;i++){
         const v=ymax*i/4,h=y(v);
         parts.push('<path d="M'+x0+' '+h+'H'+x1+'" stroke="#e0e7f4" stroke-dasharray="3 3"/>',
@@ -769,6 +796,11 @@
       graph.setAttribute('aria-valuenow',index+1);
       graph.setAttribute('aria-valuetext',formatX(point)+' '+mapName(current().map)+' '+display(current()));
     }
+    // Only the axis labels use language-specific units. Keep selection,
+    // filters, table order, scroll position and loaded row count intact.
+    document.addEventListener('atlas:translated',()=>{
+      if(root.isConnected&&axes.length&&$('.rs-graph'))plot();
+    });
     function readout(){
       const items=activeRows(),r=current();
       $('.rs-cursor span').innerHTML='<b>'+f(r.energy)+'</b> 能量 · '+pair(r)+' 分';
@@ -801,40 +833,62 @@
     function csv(){
       const keys=csvKeys.filter(k=>spawn||!['targetCount','chance','targetCandy'].includes(k));
       const pack=(k,second=false)=>schedule(k,second).join(' / ');
-      const plans=q.incenses.map(incenseLabel);
-      const data=rows.map(r=>[...keys.map(k=>k==='map'?mapName(r.map):isPercent(k)?(r[k]*100).toFixed(6)+'%':Number(r[k].toFixed(6))),...r.stars.map(v=>Number(v.toFixed(6))),
-        spawn?byId.get(q.opts.target).name:'全体',q.opts.targetStar||'全部',q.opts.sleep,r.second?(q.sleep2||q.opts.sleep):'',pack('dp'),
-        q.weekly?'每周':'单日',q.opts.profile,q.opts.model,q.opts.camp?'是':'否',q.opts.mixed&&applicable()?'是':'否',
-        itemName(),q.opts.asOf||'',q.newYear?(q.newYear===14?'新年第二周':'新年第一周'):q.holiday&&applicable()?'佳节':'自定义',
+      const plans=q.incenses.map(s=>incenseLabel(s,tr));
+      const data=rows.map(r=>csvRow([...keys.map(k=>k==='map'?tr(mapName(r.map)):isPercent(k)?(r[k]*100).toFixed(6)+'%':Number(r[k].toFixed(6))),...r.stars.map(v=>Number(v.toFixed(6))),
+        tr(spawn?byId.get(q.opts.target).name:'全体'),q.opts.targetStar||tr('全部'),tr(q.opts.sleep),r.second?tr(q.sleep2||q.opts.sleep):'',pack('dp'),
+        tr(q.weekly?'每周':'单日'),q.opts.profile,q.opts.model,tr(q.opts.camp?'是':'否'),tr(q.opts.mixed&&applicable()?'是':'否'),
+        tr(itemName()),q.opts.asOf||'',tr(q.newYear?(q.newYear===14?'新年第二周':'新年第一周'):q.holiday&&applicable()?'佳节':'自定义'),
         plans[0],plans[1]||'',pack('shards'),pack('exp'),r.second?pack('shards',true):'',r.second?pack('exp',true):'',q.candyBonus*(q.newYear&&q.newYear!==14?1.5:1),r.second?q.candyBonus:'',
-        q.opts.model==='mc'?q.opts.samples:'',q.opts.model==='mc'?q.seed:''].join(','));
-      data.unshift([...keys.map(k=>labels[k]),...stars,'对象','星级','一睡类型','二睡类型','睡意倍率','范围','规则','模型','露营券','混池','物品','对照日期','活动','一睡熏香','二睡熏香','一睡碎片倍率','一睡研究经验倍率','二睡碎片倍率','二睡研究经验倍率','一睡糖果倍率','二睡糖果倍率','模拟次数','随机种子'].join(','));
-      download('眠岛手记-'+(spawn?byId.get(q.opts.target).name:'地图奖励')+(partial?'-部分':'')+'.csv',new Blob(['\ufeff'+data.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+        q.opts.model==='mc'?q.opts.samples:'',q.opts.model==='mc'?q.seed:'']));
+      data.unshift(csvRow([...keys.map(k=>labels[k]),...stars,'对象','星级','一睡类型','二睡类型','睡意倍率','范围','规则','模型','露营券','混池','物品','对照日期','活动','一睡熏香','二睡熏香','一睡碎片倍率','一睡研究经验倍率','二睡碎片倍率','二睡研究经验倍率','一睡糖果倍率','二睡糖果倍率','模拟次数','随机种子'].map(tr)));
+      const filename=file([tr('眠岛手记'),tr(spawn?byId.get(q.opts.target).name:'地图奖励'),partial&&tr('部分')],'csv');
+      download(filename,new Blob(['\ufeff'+data.join('\r\n')],{type:'text/csv;charset=utf-8'}));
     }
     async function png(detailed=false){
-      const r=current(), lines=activeRows(), filename='眠岛手记-'+title()+'-'+mapName(r.map)+(detailed?'-明细':'')+'.png';
+      const r=current(),lines=activeRows();
+      const filename=file([tr('眠岛手记'),title(tr),tr(mapName(r.map)),detailed&&tr('明细')],'png');
       const includeChoice=slice==='best'&&new Set(visible.map(zKey)).size>1;
       const rowHeight=includeChoice?56:40;
       const base=795+Math.ceil(lines.length/2)*58;
-      const canvas=document.createElement('canvas'),w=960,h=base+(detailed?150+axes.length*rowHeight:0);
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=960;
+      const fallback=({'zh-Hant':'"PingFang TC", "Microsoft JhengHei"',ja:'"Hiragino Sans", "Yu Gothic"',ko:'"Apple SD Gothic Neo", "Malgun Gothic"'})[language()]||'"PingFang SC", "Microsoft YaHei"';
+      const font=(size,bold)=>bold+' '+size+'px Nunito, '+fallback+', sans-serif';
+      const measure=(s,size,bold=800)=>{ctx.font=font(size,bold);return ctx.measureText(String(s)).width};
+      const split=(s,size)=>{
+        const rows=[];
+        for(const part of s.split(/\s+·\s+/)){
+          const last=rows.length-1,combined=rows[last]+' · '+part;
+          if(last>=0&&measure(combined,size)<=860)rows[last]=combined;
+          else rows.push(part);
+        }
+        return rows;
+      };
+      const info=split(summary(tr)+' · '+tr(models[q.opts.model]),22);
+      const incense=scents(tr),perfume=incense?split(tr('熏香')+' · '+incense,20):[];
+      const extra=Math.max(0,info.length+perfume.length-2)*31;
+      const h=base+extra+(detailed?150+axes.length*rowHeight:0);
       // Stay below mobile canvas area limits on a grid of up to 201 rows.
       const scale=Math.min(2,Math.sqrt(14000000/(w*h)),15000/h);
       canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
-      const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
+      ctx.scale(scale,scale);
       const paint=(x,y,w,h,c,r=24)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
       const text=(s,x,y,size=24,c='#23345c',bold=800,align='left',width=w-90)=>{
-        ctx.fillStyle=c;ctx.font=bold+' '+size+'px Nunito, "PingFang SC", "Microsoft YaHei", sans-serif';ctx.textAlign=align;ctx.fillText(s,x,y,width);
+        const natural=measure(s,size,bold);
+        if(natural>width)ctx.font=font(Math.max(size*.72,size*width/natural),bold);
+        ctx.fillStyle=c;ctx.textAlign=align;ctx.fillText(s,x,y,width);
       };
-      const sky=ctx.createLinearGradient(0,0,w,240);
+      const sky=ctx.createLinearGradient(0,0,w,240+extra);
       sky.addColorStop(0,'#132859');sky.addColorStop(.65,'#3b58c5');sky.addColorStop(1,'#6389dd');
-      paint(0,0,w,h,'#eff4ff',0);paint(0,0,w,250,sky,0);
-      text('眠岛手记     /     睡眠研究',48,54,23,'#c5d9ff');
-      text((spawn?byId.get(q.opts.target).name+'   ':'')+title()+(partial?'（部分）':''),48,118,42,'white',900,'left',800);
-      text(summary()+' · '+models[q.opts.model],48,scents()?155:172,22,'#e3edff');
-      if(scents())text('熏香   '+scents(),48,186,20,'#ffeaab');
-      const label=axis==='score'?'一睡分数':'卡比兽能量';
-      paint(30,206,900,h-282,'white');
-      text(mapName(r.map)+'   ·   '+f(r.energy)+' 能量   ·   '+pair(r)+' 分',63,260,24,'#23345c',800,'left',570);
+      paint(0,0,w,h,'#eff4ff',0);paint(0,0,w,250+extra,sky,0);
+      text(tr('眠岛手记')+'     /     '+tr('睡眠研究'),48,54,23,'#c5d9ff');
+      text([spawn&&tr(byId.get(q.opts.target).name),title(tr),partial&&tr('部分')].filter(Boolean).join(' · '),48,118,42,'white',900,'left',860);
+      const firstLine=info.length+perfume.length>1?155:172;
+      info.forEach((s,i)=>text(s,48,firstLine+i*31,22,'#e3edff'));
+      perfume.forEach((s,i)=>text(s,48,firstLine+(info.length+i)*31,20,'#ffeaab'));
+      const label=tr(axis==='score'?'一睡分数':'卡比兽能量');
+      ctx.translate(0,extra);
+      paint(30,206,900,h-extra-282,'white');
+      text(tr(mapName(r.map))+'   ·   '+f(r.energy)+' '+tr('能量')+'   ·   '+pair(r)+' '+scoreUnit(),63,260,24,'#23345c',800,'left',570);
       text(display(r),897,264,36,'#2c55be',950,'right',254);
       const b=[114,305,859,610];
       const mkx=i=>axes.length===1?(b[0]+b[2])/2:b[0]+(b[2]-b[0])*i/(axes.length-1);
@@ -855,11 +909,12 @@
         ctx.stroke();
         if(line.has(point))paint(mkx(index)-7,mky(value(line.get(point)))-7,14,14,color(m),7);
       }
-      text(label+(includeChoice?'   ·   各档最优':''),480,686,19,'#536687',700,'center');
+      text(label+(includeChoice?'   ·   '+tr('各档最优'):''),480,686,19,'#536687',700,'center');
       lines.forEach((a,i)=>{
         const x=i%2?501:64,y=733+Math.floor(i/2)*58;
         paint(x,y-18,18,18,color(a.map),9);
-        text(mapName(a.map),x+33,y,22,'#354776',800);
+        const space=322-Math.min(160,measure(display(a),24,900));
+        text(tr(mapName(a.map)),x+33,y,22,'#354776',800,'left',space);
         text(display(a),x+368,y,24,color(a.map),900,'right',160);
       });
       if(detailed){
@@ -872,24 +927,24 @@
         text(label,58,y+52,17,'#405680',800,'left',95);
         members.forEach((m,j)=>{
           const mid=163+(j+.5)*area;
-          text(mapName(m),mid,y+30,grouped.size>6?15:21,color(m),900,'center',area-8);
-          fields.forEach((k,i)=>text(k==='chance'?'相遇率':k==='items'?'研究物品':k==='total'?'碎片 + EXP':k===metric?title():titles[k],163+area*j+cw*(i+.5),y+63,16,'#546489',800,'center',cw-9));
+          text(tr(mapName(m)),mid,y+30,grouped.size>6?15:21,color(m),900,'center',area-8);
+          fields.forEach((k,i)=>text(tr(k==='chance'?'相遇率':k==='items'?'研究物品':k==='total'?'碎片 + EXP':k===metric?title():titles[k]),163+area*j+cw*(i+.5),y+63,16,'#546489',800,'center',cw-9));
         });
         axes.forEach((x,i)=>{
           const lineY=head+i*rowHeight;
           if(i%2===0)paint(46,lineY-rowHeight/2,868,rowHeight,'#f0f5ff',5);
-          text(axis==='score'?x+' 分':f(x),152,lineY+6,17,'#3f537f',800,'right',100);
+          text(axis==='score'?formatX(x):f(x),152,lineY+6,17,'#3f537f',800,'right',100);
           members.forEach((m,j)=>{
             const row=grouped.get(m).get(x);
             if(!row)return;
             fields.forEach((k,n)=>text(display(row,k),163+area*j+cw*(n+.5),lineY+(includeChoice?-3:6),18,
               k===metric?color(m):'#293a61',k===metric?950:700,'center',cw-8));
-            if(includeChoice)text(axis==='score'?f(row.energy)+' 能量':pair(row)+' 分',163+area*(j+.5),lineY+17,14,'#657597',700,'center',area-10);
+            if(includeChoice)text(axis==='score'?f(row.energy)+' '+tr('能量'):pair(row)+' '+scoreUnit(),163+area*(j+.5),lineY+17,14,'#657597',700,'center',area-10);
           });
         });
       }
-      text('按公开数据估算   ·   游戏实际结果可能不同',48,h-30,18,'#5b6c8d');
-      text('SLEEP  ATLAS',904,h-30,20,'#3753b0',950,'right');
+      text(tr('按公开数据估算   ·   游戏实际结果可能不同'),48,h-extra-30,18,'#5b6c8d',800,'left',660);
+      text('SLEEP  ATLAS',904,h-extra-30,20,'#3753b0',950,'right');
       canvas.toBlob(b=>{if(b)download(filename,b)},'image/png');
     }
     root.addEventListener('click',e=>{
