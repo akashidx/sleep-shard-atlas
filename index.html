@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
-<link rel="stylesheet" href="./atlas-base.css?v=8f0852b88e13">
+<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=9428a7f3737a">
 <!-- boot -->
 <script>
-window.AtlasSheets={"rewards":"./atlas-rewards.css?v=1f41fe4960c9","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=7d8f34f78fe9","catalog":"./atlas-catalog.css?v=088d49eac89e","tools":"./atlas-tools.css?v=57627fd226ef","squads":"./atlas-squads.css?v=5238a15affed","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=33e20df9768e","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=bec2fb9ef1e5","today":"./atlas-today.css?v=8ceabd0e3db2"};
-window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=47a6d23e4cb1","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=1545b0084d14","catalog":"./atlas-catalog.js?v=909d2f7b6328","scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=99ef89117f0a","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=cf89478069dd","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=76a90e2a169b","tools":"./atlas-tools.js?v=f10a10620269","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=179282abe18d","search":"./atlas-lookup.js?v=1dd770b77a89","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=5d7145202550","learn-data":"./learn-data.js?v=65d151d9f116","learn-en":"./learn-en.js?v=ce5ccffa2c3e","learn-ja":"./learn-ja.js?v=3a95e808c19d","learn-ko":"./learn-ko.js?v=a049aa8429ee","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=c0ef0848a00e","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-en":"./atlas-lang-en.js?v=2d382cb7c831","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-ja":"./atlas-lang-ja.js?v=35e3066ab87a","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-ko":"./atlas-lang-ko.js?v=d87aec962226"};
+window.AtlasSheets={"rewards":"./atlas-rewards.css?v=7f2be52ce150","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=7d8f34f78fe9","catalog":"./atlas-catalog.css?v=d72b5bbb5762","tools":"./atlas-tools.css?v=b6e7974c3ead","squads":"./atlas-squads.css?v=5238a15affed","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=ba770bd02940","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=27c4c249c341","today":"./atlas-today.css?v=8ceabd0e3db2","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=9929a34347b4"};
+window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=5583989d14c5","today":"./atlas-today.js?v=615a8692ec63","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=47a6d23e4cb1","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=b112964a58b9","catalog":"./atlas-catalog.js?v=3d318ef81fe4","scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=99ef89117f0a","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=cf89478069dd","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=b0f37173f0e7","tools":"./atlas-tools.js?v=ae20ac4182bd","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=179282abe18d","search":"./atlas-lookup.js?v=50039264a35b","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=3083a170fe8e","learn-data":"./learn-data.js?v=c7d603cb87c1","learn-en":"./learn-en.js?v=a7a045b14eb8","learn-ja":"./learn-ja.js?v=6a97349fe22c","learn-ko":"./learn-ko.js?v=44e364c7ce47","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=c33a8da76998","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-en":"./atlas-lang-en.js?v=2a4d38bdae25","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-ja":"./atlas-lang-ja.js?v=a4f8d461f2e7","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-ko":"./atlas-lang-ko.js?v=2c3559140224"};
+window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef4790763","./scenes-864.webp?v=0e236ce4bbcc","./scenes-1536.webp?v=15187170abbe"];
 (() => {
  'use strict';
  const key='sleep-atlas.language.v1';
@@ -101,7 +102,7 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
        if(!s.startsWith(k,i))return false;
        // A translated amount such as “×1” must not split ×10 or ×1.5.
        if(/\d$/.test(k)&&/^(?:[.,]?\d)/.test(s.slice(i+k.length)))return false;
-       if(/^\d/.test(k)&&i>0&&/\d/.test(s[i-1]))return false;
+       if(/^\d/.test(k)&&i>0&&(/\d/.test(s[i-1])||/[.,]/.test(s[i-1])&&i>=2&&/\d/.test(s[i-2])))return false;
        return true;
      });
      if(!k){i++;continue}
@@ -148,8 +149,8 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
    if(!old&&!cn.test(raw))return;
    const before=old&&old.after===raw?old.before:raw;
    const parent=node.nodeType===3?node.parentElement:node;
-   const owner=parent.closest('#team,#tm-modal,[data-atlas-view],#dex-sheet,#supply-dialog')?.id;
-   const scope=({team:'team','tm-modal':'team',lab:'rating',experience:'xp',dex:'dex','dex-sheet':'dex','supply-dialog':'dex',kitchen:'dex',shop:'events',calendar:'events',rewards:'sleep',spawn:'encounter',encounter:'encounter'})[owner]||'shell';
+   const owner=parent.closest('#team,#tm-modal,#base-stats,#ledger,#friendship,[data-atlas-view],#dex-sheet,#supply-dialog')?.id;
+   const scope=({'base-stats':'base-stats',ledger:'ledger',friendship:'friendship',team:'team','tm-modal':'team',lab:'rating',experience:'xp',dex:'dex','dex-sheet':'dex','supply-dialog':'dex',kitchen:'dex',shop:'events',calendar:'events',rewards:'sleep',spawn:'encounter',encounter:'encounter'})[owner]||'shell';
    const after=t(before,scope);
    if(!prior)pairs.set(node,{[key]:{before,after}});
    else prior[key]={before,after};
@@ -234,9 +235,9 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
   const urls = window.AtlasModules;
   const deps = {
     'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
-    today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
     xp:['art','training'], rewards:['stylebook','index'], events:['core'],
-    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['engine'],
+    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['core'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
@@ -282,12 +283,26 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
       return query.has('pokemon')?'matches':query.has('squad')?'squads':'today';
     }
     return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
-    /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$/.test(id)?'matches':/^meal-/.test(id)?'catalog':
-    /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+    /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$|^friendship$/.test(id)?'matches':/^(meal-|recipe-level|base-stats)/.test(id)?'catalog':
+    /^cal-/.test(id)||/^sh-/.test(id)||id==='ledger'?'events':main(id);
   }
   const direct=routeModule(id);
-  sheet(direct);
+  // Start requests before the reset sheet has finished downloading. Applying
+  // the route sheet later keeps base → feature → shared rules in cascade order.
+  function earlyAsset(as,href){
+    if(!href)return;
+    const link=document.createElement('link');
+    link.rel='preload';link.as=as;link.href=href;
+    link.fetchPriority='high';document.head.appendChild(link);
+  }
+  earlyAsset('style',window.AtlasSheets?.[direct]);
   preload(direct);
+  const scene=['matches','xp','catalog'].includes(direct);
+  const night=['today','learn','rewards','squads','draw'].includes(direct)
+    || (direct==='tools'&&!/^(box|lb-|strength|sr-)/.test(id)) || (direct==='events'&&/^cal/.test(id));
+  if((scene||night)&&window.AtlasCovers){
+    earlyAsset('image',window.AtlasCovers[(scene?2:0)+(matchMedia('(max-width:760px)').matches?0:1)]);
+  }
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
@@ -384,6 +399,20 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
       }
       if(key==='learn')window.AtlasLearn?.mount();
       if(key==='today')window.AtlasToday?.mount();
+      const panelTools={encounter:{friendship:'AtlasFriendship'},shop:{ledger:'AtlasLedger'},dex:{'base-stats':'AtlasBaseStats'}};
+      for(const [id,moduleName] of Object.entries(panelTools[view]||{})){
+        const detail=get(id);
+        if(!detail)continue;
+        detail.ontoggle=()=>{
+          if(!detail.open||get(view).hidden||detail.dataset.mounted)return;
+          run(id,()=>{
+            if(!detail.open||get(view).hidden||detail.dataset.mounted||!window[moduleName])return;
+            window[moduleName].mount();
+            detail.dataset.mounted='true';
+          });
+        };
+        if(detail.open)detail.ontoggle();
+      }
       if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
@@ -505,7 +534,8 @@ window.AtlasModules={"today":"./atlas-today.js?v=a8e655f557e2","index":"./encoun
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=492b010ddae3">
+<!-- /boot --><link rel="stylesheet" href="./atlas-base.css?v=77b7ddf4a580">
+<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=9428a7f3737a">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -522,6 +552,9 @@ body.field-guide footer.wrap #atlas-tracking-state{margin-left:10px;letter-spaci
 @keyframes atlas-load{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#atlas-loading:before{animation:none}}
 main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
+#atlas-loading:not([hidden])~#lab{visibility:hidden}
+body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]) #atlas-loading:not([hidden]){position:relative;margin:12px 0 340px}
+body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]) #atlas-loading:not([hidden]):after{content:"";position:absolute;top:calc(100% + 14px);left:0;right:0;height:300px;border:1px solid #d8e1f2;border-radius:18px;background:linear-gradient(#ebf1fe,#ebf1fe) top/100% 54px no-repeat,linear-gradient(#e4ebfa,#e4ebfa) 20px 80px/43% 20px no-repeat,linear-gradient(#eef3fb,#eef3fb) 20px 120px/calc(100% - 40px) 75px no-repeat,linear-gradient(#eef3fb,#eef3fb) 20px 215px/calc(100% - 40px) 56px no-repeat,#fff}
 #hunt[inert]:before{content:"正在加载多晚相遇概率…";display:block}
 #start-status{position:fixed;z-index:9999;display:flex;align-items:center;gap:9px;top:max(8px,env(safe-area-inset-top));right:12px;max-width:calc(100% - 24px);padding:5px 7px 5px 15px;box-shadow:0 4px 25px #1020513d;background:#142e64;color:#fff;border-radius:15px;font:600 14px/1.5 system-ui}
 #start-status button{font:inherit;color:inherit;cursor:pointer;padding:0 8px;background:#ffffff21;border:0;border-radius:10px;min-height:36px;min-width:36px;white-space:nowrap}
@@ -539,7 +572,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   <a class="isle-brand" href="#today" title="今日营地"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
   <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a href="#shop" aria-label="道具与礼包"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="4.5" rx="1.3"/><path d="M4.5 12.5v8.7h15v-8.7M12 8v13M12 8C2 9 4 1 8 3q3 1 4 5c10 1 8-7 4-5q-3 1-4 5Z"/></svg><span>道具礼包</span><small>礼包</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a><a href="#learn" aria-label="新手百科"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/><path d="m5 9 4 1m6 0 4-1"/></svg><span>新手百科</span><small>百科</small></a><button type="button" id="tools-open" aria-label="全部工具" aria-haspopup="dialog" aria-controls="tools-menu"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><small>全部</small></button></nav>
   <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
-    <a href="#notes" class="fg-about" title="当前页面的数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>数据说明</span></a>
+    <a href="#notes" class="fg-about" title="本页帮助与数据说明" aria-label="本页帮助与数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>本页帮助</span></a>
     <label id="locale-control" title="切换语言"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg><span id="locale-code" data-no-translate>简</span>
       <select id="atlas-language" aria-label="切换语言" data-no-translate>
         <option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option>
@@ -615,7 +648,8 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 </dialog>
 <dialog id="lib-dialog" aria-labelledby="lib-title" aria-describedby="lib-help">
   <header><h2 id="lib-title">存档迁移</h2><button id="lib-close" aria-label="关闭存档迁移" type="button">×</button></header>
-  <p id="lib-help">换设备或切换主站、镜像时，可用一个文件迁移下列四类记录。计算设置和其他草稿仍留在原浏览器。</p>
+  <p id="lib-help">导出本机的伙伴、队伍、收集记录与收藏。云端盒子需单独登录，其他资料只留在本机。</p>
+  <label id="lib-extra-choice"><input type="checkbox" id="lib-extra">同时备份睡姿目标、厨房、料理、养成预算、友情和资源收支</label>
   <h3 id="lib-heading">本机已保存</h3>
   <ul id="lib-counts"></ul>
   <p id="lib-note" role="status"></p>
@@ -884,7 +918,9 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <section id="spawn" data-atlas-view="spawn" class="rs-lab" hidden aria-label="宝可梦出现率"></section>
 <section class="panel encounter" id="encounter" data-atlas-view="encounter" hidden aria-labelledby="enc-title">
   <div class="night-banner nb-encounter"><div class="night-copy">
-        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><nav class="rs-switch" aria-label="相遇概率工具"><a href="#encounter" aria-current="page"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 10h18M9 10v10M3 15h18"/></svg>快速查表</a><a href="#spawn" data-from-encounter><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg>实时计算</a><a href="#map-rewards"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></svg>地图奖励</a><a href="#draw"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3M8 8h.3M15.7 8h.3M12 12h.3M8 16h.3M15.7 16h.3"/></svg>抽取睡姿</a></nav><section class="fg-gallery" aria-labelledby="fg-gallery-title">
+        <h1 id="enc-title">相遇概率</h1><p>在 <span id="enc-coverage">242 种宝可梦</span>中查找目标，比较不同岛屿的相遇机会。</p></div></div><nav class="rs-switch" aria-label="相遇概率工具"><a href="#encounter" aria-current="page"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM3 10h18M9 10v10M3 15h18"/></svg>快速查表</a><a href="#spawn" data-from-encounter><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 6-8"/></svg>实时计算</a><a href="#map-rewards"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/></svg>地图奖励</a><a href="#draw"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3M8 8h.3M15.7 8h.3M12 12h.3M8 16h.3M15.7 16h.3"/></svg>抽取睡姿</a></nav>
+  <details id="friendship" class="atlas-notebook"><summary>友情手账</summary><div id="friendship-body"></div></details>
+  <section class="fg-gallery" aria-labelledby="fg-gallery-title">
     <div class="fg-gallery-bar">
       <div class="fg-gallery-title"><h3 id="fg-gallery-title">选择宝可梦</h3><span id="fg-gallery-count" role="status"></span></div>
       <div class="fg-gallery-tools">
@@ -1126,6 +1162,10 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <button type="button" id="ga-bag" aria-pressed="false" aria-label="仅在分享图中预览全天满包" hidden>满包预览</button>
     <button type="button" aria-label="关闭分享图" id="ga-close">×</button>
   </header>
+  <div id="ga-field" role="group" aria-label="分享图的岛屿条件" hidden>
+    <button type="button" id="ga-match" aria-pressed="true">喜好岛 · +95%</button>
+    <button type="button" id="ga-editor" aria-pressed="false">沿用评级页</button>
+  </div>
   <div id="ga-frame"><img id="ga-img" hidden alt="个体评价分享图预览"><span role="status" id="ga-busy">正在绘制评价图…</span></div>
   <div id="ga-primary" role="group" aria-labelledby="ga-primary-label" hidden>
     <span id="ga-primary-label">首栏数据</span>
@@ -1196,6 +1236,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     <div id="sr-pair"></div>
     <div id="sr-tips"></div>
   </div>
+  <aside id="sr-subset" hidden><span>仅对比从盒子带入的筛选结果</span><button type="button" id="sr-show-box">切换到整个盒子</button></aside>
   <section class="sr-results" aria-labelledby="sr-count">
   <div id="sr-toolbar">
     <div class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 1v6m-4 0h8"/></svg><h3 id="sr-count" role="status"></h3></div>
@@ -1310,6 +1351,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
   </div>
   <a class="sh-how" href="#sh-notes">计价规则 ↘</a>
  </div>
+ <details id="ledger" class="atlas-notebook"><summary>资源收支</summary><div id="ledger-body"></div></details>
  <div class="sh-nav" role="group" aria-label="商店分类">
    <button type="button" data-page="packs" aria-pressed="true">礼包比价</button>
    <button type="button" data-page="store" aria-pressed="false">综合商店</button>
@@ -1391,6 +1433,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
 <section id="dex" data-atlas-view="dex" hidden>
   <div class="night-banner nb-dex"><div class="night-copy">
         <h1 id="dex-title">宝可梦图鉴</h1><p>查看 260 个物种与形态的主技能逐级效果、食材和睡姿。</p></div></div>
+  <details id="base-stats" class="atlas-notebook"><summary>基础数值比较</summary><div id="base-stats-body"></div></details>
   <section class="panel dex-filter ap-panel" id="dex-filters" aria-labelledby="dex-filter-title">
     <div class="ap-heading">
       <h2 class="ap-label" id="dex-filter-title"><svg class="ap-icon" aria-hidden="true" width="34" height="34" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4h4v4H7zM13 10h4v4h-4zM7 16h4v4H7z"/></svg>图鉴筛选</h2>
@@ -2054,12 +2097,13 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-scan':['rating','#rt-scan'],
     'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
     'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
-    'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
+    'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
+    'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
     'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
-    'meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
+    'recipe-level':'食谱升级','meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
     finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
     encounter:'相遇概率',spawn:'宝可梦出现率',rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子',
     calendar:'活动日历',shop:'道具与礼包',dex:'宝可梦图鉴',kitchen:'料理规划',experience:'经验计算器','xp-plan-panel':'培养计划',learn:'新手百科'}
@@ -2149,7 +2193,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lg-help','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -2216,10 +2260,14 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         scheduled = 0
         if (activeEntry !== key) return
         if (changed) window.dispatchEvent(new Event('resize'))
+        const article=view==='learn'&&hash.startsWith('learn?topic=')?get('learn').querySelector('.lg-article'):null
         const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
         if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
+        } else if (article){
+          article.scrollIntoView({block:'start',behavior:'instant'})
+          article.querySelector('h2')?.focus({preventScroll:true})
         } else if ((panel||hash==='today-notes') && focusAnchor){
           const target=focusAnchor.querySelector('summary')||focusAnchor
           if(target.getClientRects().length){
@@ -2238,7 +2286,7 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
         } else if (!first || location.hash) {
           window.scrollTo({top:0,behavior:'instant'})
         }
-        if (!panel && changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+        if (!panel && !article && changed && !first && previousY===undefined && (!anchor || anchor === page)) {
           const title = page.querySelector('h1,h2')
           if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
         } else if (changed && fromHistory && previousY!==undefined) focusNavigation()
@@ -2251,6 +2299,14 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
+    if(a.classList.contains('fg-about') && !['today','learn'].includes(current)){
+      event.preventDefault()
+      const tool=document.body.dataset.tool
+      AtlasBoot.run('learn',()=>{
+        if(document.body.dataset.tool===tool && !document.querySelector('dialog[open]'))window.AtlasLearn?.help?.(tool,a.hash)
+      })
+      return
+    }
     if(a.hash==='#site-search'){
       event.preventDefault()
       get('all-search').click()
@@ -2271,13 +2327,13 @@ main.wrap [inert][aria-busy=true]{opacity:.42;cursor:progress}
       window.atlasFinderPreset={island:+read('island'),energy:Number(read('strength').replace(/[,，\s]/g,'')),score:+read('score'),type:read('type'),bonus:+read('event'),incense:read('incense')}
     }
     if(a.hasAttribute('data-from-encounter')) window.atlasResearchTarget=get('enc-species').value
-    if (a.hash!==location.hash) {
+    if (a.hash!==location.hash || (a.hasAttribute('data-topic')&&get('lg-query')?.value.trim())) {
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
     }
     event.preventDefault()
     route()
   })
-  const onHistory = () => { if (activeURL !== location.href) route(false,true) }
+  const onHistory = () => { if (activeURL !== location.href || history.state?.sleepAtlasEntry && history.state.sleepAtlasEntry!==activeEntry) route(false,true) }
   window.addEventListener('popstate',onHistory)
   window.addEventListener('hashchange',onHistory)
   const news=get('release-dialog')

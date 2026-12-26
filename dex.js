@@ -335,7 +335,10 @@
   get('query').addEventListener('input', filter);
   get('query').addEventListener('keydown', e => {
     if (e.isComposing) return;
-    if (e.key === 'Enter' && matches.length === 1) details(matches[0]);
+    if (e.key === 'Enter' && matches.length === 1) {
+      e.preventDefault();
+      details(matches[0]);
+    }
     if (e.key === 'ArrowDown' && matches.length) {
       e.preventDefault();
       get('grid').querySelector('[data-entry]').focus();

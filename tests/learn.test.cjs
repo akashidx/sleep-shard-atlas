@@ -33,7 +33,7 @@ test('guide loads independently and picks up lazy language scripts', () => {
 
 test('chapters and translations cover every deep link, tool and exercise', () => {
   const page = read('index.html');
-  assert.ok(articles.length >= 36);
+  assert.ok(articles.length >= 55);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal(api.topicFromHash('#learn?topic=missing').id, 'start');
   assert.equal(api.topicFromHash('#learn?topic=constructor').id, 'start');
@@ -46,7 +46,17 @@ test('chapters and translations cover every deep link, tool and exercise', () =>
       assert.equal(copy.content[id].length, 4, lang + ' ' + id);
       assert.ok(copy.content[id].every(text => text.trim().length > 4), lang + ' ' + id);
       assert.ok(copy.tools[tool], lang + ' ' + tool);
-      assert.ok(page.includes('href="#' + tool + '"'), 'missing tool route ' + tool);
+      const detailPage = {
+        'xp-budget': 'experience', 'xp-q-mix': 'experience', 'xi-load': 'experience',
+        'sb-goals': 'styles', 'meal-journal': 'kitchen', 'tm-builder': 'team'
+      }[tool];
+      if (detailPage) {
+        assert.ok(page.includes("'" + tool + "':['" + detailPage + "'"), 'missing detail route ' + tool);
+      } else if (tool === 'friendship' || tool === 'ledger') {
+        assert.ok(page.includes('id="' + tool + '"') && page.includes(tool + ":'Atlas"), 'missing notebook ' + tool);
+      } else {
+        assert.ok(page.includes('href="#' + tool + '"'), 'missing tool route ' + tool);
+      }
       if (exercise) assert.equal(copy.exercises[exercise].length, exercise === 'stock' ? 5 : 4);
       assert.ok(references.length);
       for (const key of references) {
@@ -83,6 +93,55 @@ test('each reference is used, has a distinct label per topic, and resolves in ea
   }
 });
 
+test('advanced examples lead to their tools and use the same candy costs as the training calculators', () => {
+  const X = require('../xp-core.js');
+  const { optimise } = require('../xp-mix.js');
+  const start = X.create('normal', 1);
+  const mixed = optimise(X, { start, goal: 30, stock: 240, limit: 72 });
+  assert.deepEqual([mixed.count, mixed.boost, mixed.cost], [240, 72, 31857]);
+  const first = X.target(start, 10).used;
+  const second = X.target(start, 8).used;
+  assert.ok(first + X.target(start, 9).used > 66);
+  assert.deepEqual([first, second, 66 - first - second], [39, 25, 2]);
+  const route = Object.fromEntries(articles.map(([id, tool]) => [id, tool]));
+  assert.equal(route['boost-plan'], 'xp-q-mix');
+  assert.equal(route['batch-plan'], 'xp-budget');
+  assert.equal(route.friendship, 'friendship');
+  assert.equal(route['site-box'], 'box');
+  assert.match(api.sourceURL('devices', 'en'), /support\.pokemon\.com.+17264713455508/);
+  for (const lang of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko']) {
+    const { content } = api.edition(lang);
+    const example = id => (content[id][3].replaceAll(',', '').match(/\d+/g) || []).map(Number);
+    for (const value of [mixed.count, mixed.boost, mixed.cost, 50]) assert.ok(example('boost-plan').includes(value), lang);
+    for (const value of [66, first, second, 8, 2]) assert.ok(example('batch-plan').includes(value), lang);
+    assert.ok(content['plus-pair'].join(' ').includes('Pokémon GO Plus +'), lang);
+    for (const value of ['iOS', 'Android']) assert.ok(content.transfer.join(' ').includes(value), lang + ' ' + value);
+    for (const value of ['06:00', '17:59', '18:00', '05:59']) assert.ok(content.branch[2].includes(value), lang);
+  }
+});
+
+test('ledger and cooking walkthroughs match current calculator results', () => {
+  const L = require('../ledger.js');
+  const index = L.families([{ number: 1, id: '1' }]);
+  const key = index.members.get('1').key;
+  const entries = [['count', 120], ['income', 15], ['spend', 5]].map(([type, amount]) =>
+    ({ type, amount, key, day: '2026-12-28', reason: 0 }));
+  const accounts = L.calculate({ version: 1, entries, goals: { [key]: 80 } }, index);
+  assert.equal(L.budget(accounts, index, '1', false).stock, 130);
+  assert.equal(L.budget(accounts, index, '1', true).stock, 50);
+  const kitchen = { window: {} };
+  runInNewContext(read('kitchen-data.js'), kitchen);
+  const curry = kitchen.window.KitchenData.recipes.find(dish => dish.id === 1006);
+  const week = { byRecipe: new Map([[curry.id, 1]]), pending: new Map([[curry.id, 1]]) };
+  const { prep } = require('../meal-journal.js');
+  const foods = { 2: 20 };
+  const result = prep(week, new Map([[curry.id, 3]]), new Map([[curry.id, curry]]), foods);
+  assert.equal(result.servings, 2);
+  assert.deepEqual(result.needed, { 2: 28, 4: 18 });
+  assert.equal(result.missing[2], 8);
+  assert.deepEqual(foods, { 2: 20 });
+});
+
 test('starter examples agree with recipe data, the calculator and the rules for each edition', () => {
   const kitchen = { window: {} };
   runInNewContext(read('kitchen-data.js'), kitchen);
@@ -99,6 +158,15 @@ test('starter examples agree with recipe data, the calculator and the rules for 
     expectNumbers('sleep', [90, 30]);
     expectNumbers('score', [16, 8, 30, 11, 100, 25, 75]);
     expectNumbers('meals', [12]);
+    expectNumbers('ribbon', [200, 500, 1000, 2000, 1, 3, 6, 8, 5, 11, 12, 25]);
+    expectNumbers('branch', [80, 150, 147, 3]);
+    expectNumbers('research-rank', [1, 4, 15, 5, 9, 20]);
+    expectNumbers('supplies', [3, 10, 5]);
+    expectNumbers('watch-import', [90]);
+    expectNumbers('ledger-plan', [120, 80, 15, 5, 130, 50]);
+    expectNumbers('meal-plan', [3, 1, 2, 28, 18, 20, 8]);
+    expectNumbers('invest-plan', [100, 1000, 50, 750, 15, 10]);
+    expectNumbers('build-team', [252, 12, 3, 2]);
     expectNumbers('pot', [21, 35, 1200, curry.size, ...curry.ingredients.map(([, amount]) => amount)]);
     expectNumbers('camp', [168, 1.5, 21, Math.ceil(21 * 1.5)]);
     expectNumbers('subskills', [10, 25, 50, 70, 80, 4]);
@@ -143,7 +211,9 @@ test('guide search indexes article bodies, localized headings and full-width var
     ['en', 'drowsy POWER', 'power'], ['en', 'ａｂｃ', 'ingredients'], ['ja', 'ねむけパワー', 'power'],
     ['ko', '나무열매', 'berries'], ['zh-Hans', '满包', 'bag'],
     ['zh-Hans', '午睡岛', 'nap'], ['en', 'Dream Shards', 'experience'],
-    ['ja', 'いいキャンプチケット', 'camp'], ['ko', '수면 스코어', 'bedtime']
+    ['ja', 'いいキャンプチケット', 'camp'], ['ko', '수면 스코어', 'bedtime'],
+    ['zh-Hans', '同族', 'batch-plan'], ['zh-Hans', '亲密度', 'closeness'], ['zh-Hans', '云端盒子', 'site-box'],
+    ['en', 'Eevee', 'branch'], ['ja', 'おやすみリボン', 'ribbon'], ['ko', '사탕 부스트', 'boost-plan']
   ]) {
     const index = api.indexFor(api.edition(lang), lang);
     assert.ok(api.results(index, term).some(row => row.id === id), term);

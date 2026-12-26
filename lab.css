@@ -92,13 +92,11 @@
 #lab-nav a[aria-current] #lb-count{background:#ffffff30;color:white}
 #lab :is(#rating,#strength,#box,#lab-notes,#lb-comparison){scroll-margin-top:60px}
 #lab #strength,#lab #box,#lab-notes{margin-top:20px}
-#box,#lab-notes,#enc-notes.lb-notes{background:#fff;border:1px solid var(--line);box-shadow:var(--lift);border-radius:22px;padding:var(--space);color:var(--ink);font-size:14px;line-height:1.65}
-#lab-notes,#enc-notes.lb-notes{padding:18px var(--space)}
-.lb-notes summary{font-weight:800;cursor:pointer;font-size:15px}
+#box,#lab-notes{background:#fff;border:1px solid var(--line);box-shadow:var(--lift);border-radius:22px;padding:var(--space);color:var(--ink);font-size:14px;line-height:1.65}
+#lab-notes{padding:18px var(--space)}
 #box h2{margin:0;font-size:22px;letter-spacing:0}
-#box p,#top .lb-notes p{font-size:14px;line-height:1.75;margin:6px 0;color:var(--muted)}
-#top .lb-notes p{margin:10px 0 0}
-#box a,.lb-notes a{font-weight:700;color:#355cc9;text-decoration:none}
+#box p{font-size:14px;line-height:1.75;margin:6px 0;color:var(--muted)}
+#box a{font-weight:700;color:#355cc9;text-decoration:none}
 #box .lb-between,#box .lb-row,#box form,#box .lb-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #box .lb-between{justify-content:space-between;gap:12px}
 #box :is(button,input,select){font:inherit;color:inherit;border:1px solid #dbe4f3;background:white;border-radius:10px;line-height:1.4;min-height:36px;min-width:0;max-width:100%;padding:6px 10px;box-shadow:none}

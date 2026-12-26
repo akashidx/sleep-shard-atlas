@@ -94,7 +94,7 @@
        if(!s.startsWith(k,i))return false;
        // A translated amount such as “×1” must not split ×10 or ×1.5.
        if(/\d$/.test(k)&&/^(?:[.,]?\d)/.test(s.slice(i+k.length)))return false;
-       if(/^\d/.test(k)&&i>0&&/\d/.test(s[i-1]))return false;
+       if(/^\d/.test(k)&&i>0&&(/\d/.test(s[i-1])||/[.,]/.test(s[i-1])&&i>=2&&/\d/.test(s[i-2])))return false;
        return true;
      });
      if(!k){i++;continue}
@@ -141,8 +141,8 @@
    if(!old&&!cn.test(raw))return;
    const before=old&&old.after===raw?old.before:raw;
    const parent=node.nodeType===3?node.parentElement:node;
-   const owner=parent.closest('#team,#tm-modal,[data-atlas-view],#dex-sheet,#supply-dialog')?.id;
-   const scope=({team:'team','tm-modal':'team',lab:'rating',experience:'xp',dex:'dex','dex-sheet':'dex','supply-dialog':'dex',kitchen:'dex',shop:'events',calendar:'events',rewards:'sleep',spawn:'encounter',encounter:'encounter'})[owner]||'shell';
+   const owner=parent.closest('#team,#tm-modal,#base-stats,#ledger,#friendship,[data-atlas-view],#dex-sheet,#supply-dialog')?.id;
+   const scope=({'base-stats':'base-stats',ledger:'ledger',friendship:'friendship',team:'team','tm-modal':'team',lab:'rating',experience:'xp',dex:'dex','dex-sheet':'dex','supply-dialog':'dex',kitchen:'dex',shop:'events',calendar:'events',rewards:'sleep',spawn:'encounter',encounter:'encounter'})[owner]||'shell';
    const after=t(before,scope);
    if(!prior)pairs.set(node,{[key]:{before,after}});
    else prior[key]={before,after};

@@ -5,9 +5,9 @@
   const urls = window.AtlasModules;
   const deps = {
     'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
-    today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
     xp:['art','training'], rewards:['stylebook','index'], events:['core'],
-    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['engine'],
+    catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['core'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
@@ -53,12 +53,26 @@
       return query.has('pokemon')?'matches':query.has('squad')?'squads':'today';
     }
     return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
-    /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$/.test(id)?'matches':/^meal-/.test(id)?'catalog':
-    /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+    /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$|^friendship$/.test(id)?'matches':/^(meal-|recipe-level|base-stats)/.test(id)?'catalog':
+    /^cal-/.test(id)||/^sh-/.test(id)||id==='ledger'?'events':main(id);
   }
   const direct=routeModule(id);
-  sheet(direct);
+  // Start requests before the reset sheet has finished downloading. Applying
+  // the route sheet later keeps base → feature → shared rules in cascade order.
+  function earlyAsset(as,href){
+    if(!href)return;
+    const link=document.createElement('link');
+    link.rel='preload';link.as=as;link.href=href;
+    link.fetchPriority='high';document.head.appendChild(link);
+  }
+  earlyAsset('style',window.AtlasSheets?.[direct]);
   preload(direct);
+  const scene=['matches','xp','catalog'].includes(direct);
+  const night=['today','learn','rewards','squads','draw'].includes(direct)
+    || (direct==='tools'&&!/^(box|lb-|strength|sr-)/.test(id)) || (direct==='events'&&/^cal/.test(id));
+  if((scene||night)&&window.AtlasCovers){
+    earlyAsset('image',window.AtlasCovers[(scene?2:0)+(matchMedia('(max-width:760px)').matches?0:1)]);
+  }
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
@@ -155,6 +169,20 @@
       }
       if(key==='learn')window.AtlasLearn?.mount();
       if(key==='today')window.AtlasToday?.mount();
+      const panelTools={encounter:{friendship:'AtlasFriendship'},shop:{ledger:'AtlasLedger'},dex:{'base-stats':'AtlasBaseStats'}};
+      for(const [id,moduleName] of Object.entries(panelTools[view]||{})){
+        const detail=get(id);
+        if(!detail)continue;
+        detail.ontoggle=()=>{
+          if(!detail.open||get(view).hidden||detail.dataset.mounted)return;
+          run(id,()=>{
+            if(!detail.open||get(view).hidden||detail.dataset.mounted||!window[moduleName])return;
+            window[moduleName].mount();
+            detail.dataset.mounted='true';
+          });
+        };
+        if(detail.open)detail.ontoggle();
+      }
       if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };

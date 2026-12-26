@@ -119,6 +119,9 @@
   }
   const two = n => String(n).padStart(2, '0');
   const href = item => '#learn?topic=' + item.id;
+  // Keep searches in this tab only, scoped to their navigation entry.
+  const queries=new Map();
+  const entry=()=>w.history.state?.sleepAtlasEntry;
   let active;
   function mount() {
     const host = w.document?.getElementById('learn');
@@ -292,6 +295,10 @@
     }
     function find() {
       const query = search.value.trim();
+      if(entry()){
+        if(query) queries.set(entry(),search.value);
+        else queries.delete(entry());
+      }
       get('[data-clear]').hidden = !search.value;
       library.hidden = !!query;
       resultBox.hidden = !query;
@@ -311,22 +318,15 @@
     function sync() {
       if (!/^#learn(?:\?|$)/.test(w.location.hash)) return;
       const target = topicFromHash(w.location.hash);
-      if (target === selected) return;
-      selected = target;
-      reset();
-      render();
-    }
-    function choose(link) {
-      selected = topicFromHash(link.hash);
-      reset();
-      render();
-      if (w.location.hash !== link.hash) {
-        try { w.history.pushState({}, '', link.hash); } catch { w.location.hash = link.hash; }
+      const query=queries.get(entry())||'';
+      if(search.value!==query){
+        search.value=query;
+        find();
       }
-      const heading = get('.lg-article h2');
-      heading.focus({ preventScroll: true });
-      const target = w.matchMedia('(max-width: 760px)').matches ? article : library;
-      target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if(target!==selected){
+        selected=target;
+        render();
+      }
     }
     function click(event) {
       const toggle = event.target.closest('[data-routine]');
@@ -363,10 +363,9 @@
       }
       const link = event.target.closest('a[data-topic]');
       if (!link || event.defaultPrevented || event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
-      event.preventDefault();
+      // The site router records the leaving position and owns the fragment.
       cancelReset();
       if (plan.contains(link)) toggleList('');
-      choose(link);
     }
     function input(event) {
       if (event.target.hasAttribute('data-task') && period) {
@@ -392,11 +391,12 @@
       if (event.key === 'Escape') reset();
       if (event.key === 'Enter' && !resultBox.hidden) {
         const first = resultBox.querySelector('a[data-topic]');
-        if (first) { event.preventDefault(); choose(first); }
+        if (first) { event.preventDefault(); first.click(); }
       }
     }
     toggleList(period);
     render();
+    sync();
     host.addEventListener('click', click);
     host.addEventListener('input', input);
     host.addEventListener('keydown', keys);
@@ -412,6 +412,66 @@
       w.removeEventListener('atlas:practice', refreshPractice);
     } };
   }
-  w.AtlasLearn = { mount, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };
+  const related = {
+    finder: 'power score types nap sleep', explore: 'islands week power styles',
+    weekly: 'week events camp missions sleep', styles: 'styles style-plan power islands encounters',
+    'map-rewards': 'shards research-rank power events nap score', draw: 'styles types power camp',
+    encounter: 'encounters types styles friendship closeness biscuits', spawn: 'encounters power styles types nap',
+    rating: 'ranking nature subskills roles skills energy special', strength: 'ranking roles berries skills ingredients',
+    team: 'team build-team energy roles camp stock skills', box: 'site-box transfer build-team invest-plan subskills ranking roles ribbon',
+    calendar: 'events missions achievements week friends', shop: 'shop supplies biscuits shards missions',
+    dex: 'evolution branch shiny special friendship skills types ingredients', kitchen: 'stock meals meal-plan recipes ingredients pot preview',
+    experience: 'experience batch-plan invest-plan ledger-plan boost-plan shards evolution nap', 'xp-plan-panel': 'experience sleep bedtime nap boost-plan shards'
+  };
+  function example(tool) {
+    if (tool === 'rating') {
+      const state=w.AtlasGradeView?.current;
+      const row=state?.ranks?.[state.r.metricKey];
+      if (row?.rank && row.samples && row.ties !== row.samples && !row.estimated) return ['ranking',row.rank,row.samples];
+    }
+    if (tool === 'finder') {
+      const n=id=>Number(w.document.getElementById('finder-'+id).value.replace(/[,，\s]/g,''));
+      const energy=n('strength'),score=n('score');
+      if(energy>0 && score>0 && calculate('power',[energy,score])!=null) return ['power',energy,score];
+    }
+  }
+  // Read the active result without touching the tool's inputs or the read list.
+  function help(tool,notes) {
+    const ids=(related[tool]||'start').split(' ').filter(id=>byId.has(id));
+    const lang=w.AtlasLocale.lang,copy=edition(lang),text=key=>esc(w.AtlasLocale.t(key,'shell'));
+    const numbers=example(tool);
+    let dialog=w.document.getElementById('lg-help');
+    if(!dialog){
+      dialog=w.document.createElement('dialog');
+      dialog.id='lg-help';
+      dialog.dataset.noTranslate='';
+      dialog.setAttribute('aria-labelledby','lg-help-heading');
+      dialog.addEventListener('click',e=>{
+        if(e.target.closest('a,button')||e.target===dialog)dialog.close();
+      });
+      w.document.body.appendChild(dialog);
+    }
+    function result(key){
+      if(numbers?.[0]!==key)return '';
+      const [,a,b]=numbers;
+      const fmt=new Intl.NumberFormat(lang,{maximumFractionDigits:2});
+      const value=calculate(key,[a,b]);
+      const answer=key==='power'?fmt.format(value):copy.top.replace('{n}',value<0.01?'&lt;'+fmt.format(.01):fmt.format(value));
+      return '<div class="lg-live"><b>'+text(key==='power'?'当前输入':'当前同种组合名次')+'</b>'+
+        '<strong>'+fmt.format(a)+(key==='power'?' × ':' ÷ ')+fmt.format(b)+(key==='power'?' = ':' ≈ ')+answer+'</strong>'+
+        '<small>'+esc(copy.exercises[key].at(-1))+'</small></div>';
+    }
+    dialog.innerHTML='<div class="lg-help-wrap"><header><h2 id="lg-help-heading">'+text('看懂这页')+'</h2>'+
+      '<button autofocus type="button" aria-label="'+text('返回工具')+'">×</button></header>'+
+      '<div class="lg-help-list"><a href="'+esc(notes)+'" class="lg-method">'+text('数据说明与计算规则')+icon('next')+'</a>'+
+      ids.map((key,i)=>{
+        const [title,summary,body,tip]=copy.content[key];
+        return '<details '+(i===0?'open':'')+'><summary>'+esc(title)+'</summary><div><strong>'+esc(summary)+'</strong>'+
+          result(key)+'<p>'+esc(body)+'</p><aside>'+esc(tip)+'</aside>'+
+          '<a href="#learn?topic='+key+'">'+text('查看完整讲解')+icon('next')+'</a></div></details>';
+      }).join('')+'</div><footer><a href="#learn">'+text('全部百科')+'</a><button type="button">'+text('返回工具')+'</button></footer></div>';
+    dialog.showModal();
+  }
+  w.AtlasLearn = { mount, help, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };
   mount();
 })(window);

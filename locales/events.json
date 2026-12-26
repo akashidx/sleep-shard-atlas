@@ -1,4 +1,6 @@
 {
+  "按日区 300 日元折合 150 钻估算。赠送和付费钻石均不属于商店道具，不计入原价。":["Uses the Japanese price of ¥300 for 150 diamonds. Free and paid diamonds are excluded from the item value.","日本の300円＝150ダイヤを基準に換算しています。無償・有償ダイヤはどちらもどうぐの合計額に含めません。","일본 기준 300엔에 다이아 150개로 환산해요. 무료 및 유료 다이아는 도구 정가에 포함되지 않아요."],
+  "按本页输入的当地价格换算。赠送和付费钻石均不属于商店道具，不计入原价。":["Uses the local price you entered. Free and paid diamonds are excluded from the item value.","入力した現地価格で換算しています。無償・有償ダイヤはどちらもどうぐの合計額に含めません。","입력한 현지 가격으로 환산해요. 무료 및 유료 다이아는 도구 정가에 포함되지 않아요."],
   "道具与礼包": ["Items & bundles","どうぐとパック","도구와 팩"],
   "折数 = 实付价格 ÷ 计价道具原价合计 × 10": ["Price index = price paid ÷ total list value of priced items × 10","価格指数＝支払額÷換算対象の単品価格合計×10","가격 지수 = 실구매가 ÷ 환산 대상 도구의 정가 합계 × 10"],
   "折数越低，越划算。": ["Lower means better value.","小さいほどお得です。","작을수록 저렴해요."],
@@ -372,7 +374,7 @@
   "礼包取自站内活动日历，日期按公布的售卖期显示。实际库存、限额与当地售价请以游戏为准。": ["Bundle dates follow the announced sales periods in the event calendar. Check the in-game store for current stock, limits, and local prices.","パックはイベントカレンダーを参照し、告知された販売期間を表示します。実際の在庫、上限、現地価格はゲーム内ショップでご確認ください。","팩은 이벤트 달력에서 가져오며 공지된 판매 기간을 표시합니다. 실제 재고, 한도, 현지 가격은 게임 내 숍에서 확인하세요."],
   "游戏图标来自": ["Game icons from","ゲームアイコンの出典","게임 아이콘 출처"],
   "版权归原权利人所有。专属熏香、种子和活动材料搭配对应宝可梦头像显示。": ["All rights belong to the respective owners. Species-specific incenses, seeds, and event materials appear with a portrait of the corresponding Pokémon.","著作権は各権利者に帰属します。専用のおこうやたね、イベント素材には対応するポケモンのアイコンを添えています。","저작권은 각 권리자에게 있습니다. 전용 향로, 씨앗, 이벤트 재료에는 해당 포켓몬의 아이콘을 표시합니다."],
-  "查看图源": ["Icon sources","画像の出典を見る","아이콘 출처 보기"],
+  "查看图源": [" Icon sources","画像の出典を見る","아이콘 출처 보기"],
   "回到商店": ["Back to shop","ショップに戻る","숍으로 돌아가기"],
   "自定价格": ["Custom price","設定価格","직접 입력가"],
   "日区参考价": ["Japan price","日本の参考価格","일본 참고가"],

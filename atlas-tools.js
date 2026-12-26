@@ -842,6 +842,7 @@
    if(boxDirty&&!$('box').closest('[hidden]')) render();
  });
  for(const panel of [$('box'),$('lab')])refreshBox.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ let rankSelection=null;
  async function render(){
    const stamp=++renderStamp;
    const status=el('progress'),progress=status.querySelector('progress');
@@ -865,6 +866,9 @@
    });
    const shown=analyzeSelection(matches,!!(q||role||shiny));
    el('matched').textContent=shown.length+' / '+items.length;
+   rankSelection=shown.length<items.length ? shown.map(h=>h.uid) : null;
+   el('rank').hidden=!shown.length;
+   el('rank').textContent=rankSelection?'给筛选结果排行 ↑':'给盒中伙伴排行 ↑';
    el('more').hidden=true;
    const cancelled=()=>{
      if(renderStamp!==stamp)return true;
@@ -916,7 +920,7 @@
  el('clear').onclick=()=>{picked.clear();render()};
  el('more').onclick=()=>{limit+=24;render()};
  el('rank').onclick=()=>{
-   $('sr-reset').click();$('sr-mode').value='box';$('sr-mode').dispatchEvent(new Event('change',{bubbles:true}));
+   document.dispatchEvent(new CustomEvent('atlas:rank-box',{detail:rankSelection}));
  };
  el('export').onclick=()=>{
    const a=make('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,helpers:items},null,2)],{type:'application/json'}));
@@ -941,7 +945,7 @@
    else compare();
  });
  function resetView(){
-   picked.clear();cache.clear();resetFilters();el('grid').replaceChildren();
+   rankSelection=null;picked.clear();cache.clear();resetFilters();el('grid').replaceChildren();
    el('comparison').replaceChildren();el('comparison').hidden=true;
    message('');window.detachRating?.();render();
    document.dispatchEvent(new Event('atlas:box'));
@@ -1204,10 +1208,10 @@
     if(!slots.some(Boolean))slots[0]='total';
     return {options,slots};
   }
-  function shareData(view,selection){
+  function shareData(view,selection,useEditor=false){
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
-    const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
+    const c=E.normalize(p,useEditor?view.c:{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
     const r=E.evaluate(p,c);
     const neutral={hb:0,subskills:emptySkills(),nature:'neutral'};
     const baseline=E.evaluate(p,{...c,...neutral});
@@ -1227,7 +1231,7 @@
       g=AtlasGraduation.evaluate(p,c,{skillRanks});
     }
     const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
-    return {...view,c,r,g,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
+    return {...view,c,r,g,ranks,ranking,normal,bonuses,skillCount:projected.skills,useEditor,island:E.maps[c.map]?.name||(useEditor?'自定岛屿':'本系喜好岛')};
   }
   function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';
@@ -1664,6 +1668,14 @@ window.AtlasGradeGlyphs.script={
     ['当前设置已保留，请重试。','已保留目前設定，請再試。','Your settings have been kept. Please retry.','設定はそのままです。再試行してください。','설정은 유지됩니다. 다시 시도하세요.'],
     ['此设备无法直接分享，请先下载图片。','此裝置無法直接分享，請先下載圖片。','Sharing unavailable. Download the image first.','直接共有できないため画像を保存してください。','바로 공유할 수 없습니다. 먼저 이미지를 저장하세요.'],
     ['不显示','不顯示','Hide','非表示','숨김'],
+    ['分享图的岛屿条件','分享圖的島嶼條件','Area settings for this image','シェア画像のフィールド条件','공유 이미지의 필드 조건'],
+    ['喜好岛 · +95%','喜好島 · +95%','Favorite · +95%','好み一致 · +95%','선호 필드 · +95%'],
+    ['沿用评级页','沿用評級頁','As rated','評価と同じ','평가와 동일'],
+    ['本系喜好岛','本系喜好島','Matching area','好み一致のフィールド','선호 필드'],
+    ['自定岛屿','自訂島嶼','Custom area','カスタムフィールド','사용자 설정 필드'],
+    ['喜好树果','喜好樹果','Favorite berry','好みのきのみ','선호 나무열매'],
+    ['非喜好树果','非喜好樹果','Non-favorite berry','好み以外のきのみ','비선호 나무열매'],
+    ['好露营','好露營','Good Camp','いいキャンプ','좋은 캠프'],
     ['满包预览','滿包預覽','Full bag','満杯で試算','가득 참'],
     ['仅在分享图中预览全天满包','僅在分享圖中預覽全天滿包','Preview full inventory all day on this card only','この画像だけ常時満杯で試算','이 이미지에서만 종일 가득 찬 상태로 계산'],
     ['关闭分享图','關閉分享圖','Close preview','プレビューを閉じる','미리보기 닫기'],
@@ -1801,7 +1813,7 @@ window.AtlasGradeGlyphs.script={
   function dialog(root){
     root.setAttribute('data-no-translate','');
     const node=id=>root.querySelector('#ga-'+id);
-    const labels={bag:'满包预览','primary-label':'首栏数据','primary-total':'总能量','primary-skills':'技能发动次数',
+    const labels={match:'喜好岛 · +95%',editor:'沿用评级页',bag:'满包预览','primary-label':'首栏数据','primary-total':'总能量','primary-skills':'技能发动次数',
       retry:'重新生成',save:'下载超清 PNG',send:'分享'};
     for(const [id,label] of Object.entries(labels)){
       const button=node(id);
@@ -1810,7 +1822,7 @@ window.AtlasGradeGlyphs.script={
       else button.textContent=t(label);
     }
     ['星月夜','晨曦'].forEach((label,i)=>node('styles').children[i].textContent=t(label));
-    const names={bag:'仅在分享图中预览全天满包',close:'关闭分享图','rank-1':'分享图第一项排名','rank-2':'分享图第二项排名',styles:'卡片主题'};
+    const names={field:'分享图的岛屿条件',bag:'仅在分享图中预览全天满包',close:'关闭分享图','rank-1':'分享图第一项排名','rank-2':'分享图第二项排名',styles:'卡片主题'};
     for(const [id,label] of Object.entries(names))node(id).setAttribute('aria-label',t(label));
   }
   return {lang,font,t,name,teamName,summary,dialog,lines:s=>wraps.get(s)||[t(s)]};
@@ -2382,7 +2394,7 @@ window.AtlasGradeEffects={decorate,share};
       }
       ring(x,y,r,'#fffdf4',glow?6:3);
     }
-    function backdrop(tag,solo=false){
+    function backdrop(tag,solo=false,caption=''){
       rect(0,0,1080,1440,c.sea);
       rect(0,0,1080,650,gradient(0,0,solo?285:160,solo?515:620,c.bg));
       if(solo){
@@ -2428,7 +2440,7 @@ window.AtlasGradeEffects={decorate,share};
         right(tag,1017,65,23,'#fff',650,430);
         rect(36,470,1008,903,c.paper,44);
       }
-      center('✦    P O K É M O N   S L E E P    ✦',540,1406,20,'#e6edf7',700);
+      center(caption||'✦    P O K É M O N   S L E E P    ✦',540,1406,caption?24:20,'#e6edf7',700,975);
     }
     return {g,surface,rect,gradient,dot,ring,text,center,right,star,faceIn,backdrop};
   }
@@ -2599,7 +2611,11 @@ window.AtlasGradeEffects={decorate,share};
     const {p,g,kind,c:cfg,provisional}=d;
     const {text,center,rect,star,faceIn,backdrop,gradient}=ctx;
     const hero=art.images[0];
-    backdrop('No. '+String(p.number).padStart(3,'0'),true);
+    const field=cfg.map?(window.AtlasLocale?.t(d.island,'rating')||d.island):tr(d.island);
+    const stamp=[field,'+'+num(cfg.bonus,2)+'%',tr(cfg.favorite?'喜好树果':'非喜好树果')];
+    if(cfg.camp)stamp.push(tr('好露营'));
+    if(d.r.fullBag)stamp.push(tr('全天满包'));
+    backdrop('No. '+String(p.number).padStart(3,'0'),true,'✦   '+stamp.join('   ·   ')+'   ✦');
     const species=nameOf(p),shiny=cfg.shiny?' ✦':'',name=species+shiny;
     const variant=localized&&name.length>15&&species.match(/^(.+?)\s*[（(](.+)[)）]$/);
     if(variant){
@@ -2800,6 +2816,12 @@ window.AtlasGradeEffects={decorate,share};
     task.title=task.team?
       [tr('眠岛手记'),teamName(d.t),tr(d.v.label)+(english||language==='ko'?' ':'')+tr('分析')].join('-'):
       [tr('眠岛手记'),nameOf(d.p),'Lv.'+d.c.level,tr(d.g.grade),tr(d.period)].join('-')+(d.r.fullBag?'-'+tr('全天满包'):'');
+    $('field').hidden=!!task.team;
+    if(!task.team){
+      $('match').setAttribute('aria-pressed',String(!d.useEditor));
+      $('editor').setAttribute('aria-pressed',String(d.useEditor));
+      $('editor').textContent=tr('沿用评级页')+' · +'+num(task.source.c.bonus,2)+'%';
+    }
     $('primary').hidden=!!task.team||d.c.hours===3;
     if(!$('primary').hidden)for(const button of primaryPickers){
       button.setAttribute('aria-pressed',String(button.value===d.primary));
@@ -2831,8 +2853,8 @@ window.AtlasGradeEffects={decorate,share};
       if(e.name!=='AbortError')$('note').textContent=tr('此设备无法直接分享，请先下载图片。');
     }
   };
-  function solo(source,fullBag=source.c.fullBag,selection,primary='total'){
-    const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
+  function solo(source,fullBag=source.c.fullBag,selection,primary='total',useEditor=false){
+    const d=V.shareData({...source,c:{...source.c,fullBag}},selection,useEditor);
     d.primary=primary==='skills'&&d.c.hours!==3?'skills':'total';
     present({source,payload:d});
   }
@@ -2840,12 +2862,15 @@ window.AtlasGradeEffects={decorate,share};
     if(!active?.source||active.payload.c.hours===3||button.value===active.payload.primary)return;
     present({...active,payload:{...active.payload,primary:button.value}});
   };
-  $('ranks').onchange=()=>{
-    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value),active.payload.primary);
-  };
-  $('bag').onclick=()=>{
-    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots,active.payload.primary);
-  };
+  function changeScene(patch){
+    if(!active?.source)return;
+    const {source,payload:d}=active;
+    solo(source,patch.bag??d.c.fullBag,patch.ranks??d.ranking.slots,d.primary,patch.editor??d.useEditor);
+  }
+  $('ranks').onchange=()=>changeScene({ranks:rankPickers.map(s=>s.value)});
+  $('bag').onclick=()=>changeScene({bag:!active?.payload.r?.fullBag});
+  $('match').onclick=()=>{if(active?.payload.useEditor)changeScene({editor:false})};
+  $('editor').onclick=()=>{if(!active?.payload.useEditor)changeScene({editor:true})};
   document.addEventListener?.('atlas:translated',()=>{
     if(!locale||language===locale.lang)return;
     setLanguage();
@@ -3982,6 +4007,7 @@ function boot(){
  for(const panel of [root,root.closest('[data-atlas-view]')]){
    if(panel)refresh.observe(panel,{attributes:true,attributeFilter:['hidden']});
  }
+ let subset=null;
  function paint(){
    if(root.closest('[hidden]')){dirty=true;return;}
    dirty=false;
@@ -4009,7 +4035,9 @@ function boot(){
    focus=candidate?build(candidate,engine.evaluate(candidate,{...cfg,level:boxMode?cfg.level:level}),'focus'):null;
    data=[];counters=null;
    const populationById=boxMode?null:population(level,mode==='clone');
-   const source=boxMode?helpers.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
+   by('subset').hidden=!boxMode||!subset;
+   const included=boxMode&&subset?helpers.filter(h=>subset.has(h.uid)):helpers;
+   const source=boxMode?included.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
    for(const [p,h] of source){
      if(!p||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
      if(role&&(role==='energy'?AtlasGraduation.kind(p)!=='energy':p.specialty!==role))continue;
@@ -4174,6 +4202,7 @@ function boot(){
    compare();rows();by('vs').scrollIntoView({block:'nearest'});
  };
  function reset(sorting='total'){
+   subset=null;
    root.querySelectorAll('.sr-filters select').forEach(s=>s.selectedIndex=0);
    by('query').value='';by('missing').checked=false;pinned=null;
    by('side').setAttribute('aria-pressed','false');
@@ -4187,7 +4216,7 @@ function boot(){
  };
  tabs.forEach(b=>b.onclick=()=>{if(axis!==b.dataset.axis){setAxis(b.dataset.axis);paint();by('scroll').scrollLeft=0;}if(axis==='foodCount')options(true);});
  root.querySelector('.sr-filters').onchange=e=>{
-   if(e.target===by('mode')){by('stage').value='all';pinned=null;}
+   if(e.target===by('mode')){subset=null;by('stage').value='all';pinned=null;}
    paint();
  };
  by('missing').onchange=paint;
@@ -4201,7 +4230,14 @@ function boot(){
    
    paint();
  });
- document.addEventListener('atlas:box',paint);
+ document.addEventListener('atlas:rank-box',e=>{
+   reset();
+   subset=Array.isArray(e.detail)?new Set(e.detail):null;
+   by('mode').value='box';by('stage').value='all';
+   paint();
+ });
+ by('show-box').onclick=()=>{subset=null;pinned=null;paint()};
+ document.addEventListener('atlas:box',()=>{subset=null;paint()});
  setAxis('total');paint();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();

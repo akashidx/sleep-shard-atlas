@@ -26,10 +26,10 @@
     if(!slots.some(Boolean))slots[0]='total';
     return {options,slots};
   }
-  function shareData(view,selection){
+  function shareData(view,selection,useEditor=false){
     const {p}=view;
     const map=Number(Object.keys(E.maps).find(id=>E.maps[id].types.includes(p.type)));
-    const c=E.normalize(p,{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
+    const c=E.normalize(p,useEditor?view.c:{...view.c,map:map||0,favorite:true,bonus:95,favTypes:[],exBerry:[],exFood:[]});
     const r=E.evaluate(p,c);
     const neutral={hb:0,subskills:emptySkills(),nature:'neutral'};
     const baseline=E.evaluate(p,{...c,...neutral});
@@ -49,7 +49,7 @@
       g=AtlasGraduation.evaluate(p,c,{skillRanks});
     }
     const bonuses=abilityBonuses(r,baseline,{count:projected.skills,base:reference.skills});
-    return {...view,c,r,g,ranks,ranking,normal,bonuses,skillCount:projected.skills,island:E.maps[c.map]?.name||'本系喜好岛'};
+    return {...view,c,r,g,ranks,ranking,normal,bonuses,skillCount:projected.skills,useEditor,island:E.maps[c.map]?.name||(useEditor?'自定岛屿':'本系喜好岛')};
   }
   function abilityBonuses(r,base,projection){
     const gain=key=>base[key]?delta(100*(r[key]/base[key]-1)):'—';

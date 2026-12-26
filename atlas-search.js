@@ -3,11 +3,15 @@
   const dialog = get('site-search');
   const input = get('global-query');
   const list = get('search-results');
-  const {articles,events,energy,shop,aliases={}}=window.AtlasLookups;
+  const {articles,events,energy,shop,foodBase,aliases={}}=window.AtlasLookups;
   const catalog=fn=>window.AtlasBoot.run('catalog',fn);
   const calendar=fn=>window.AtlasBoot.run('events',fn);
   const pages = [
+    ['base-stats','基础数值比较','基础概率 技能率 食材率 速度 持有量 横向对比 base stats rates compare 基礎確率 기본 확률'],
+    ['ledger','资源收支','糖果 碎片 饼干 积分 点数 收入 支出 记账 账本 ledger resources tracker 資源収支 자원 내역'],
+    ['friendship','友情手账','招募 友情 等级 伙伴 饼干 亲密度 徽章 friendship biscuits フレンドレベル 仲間 フレンドポイント 프렌드 레벨'],
     ['today','今日营地','主页 首页 常用 快捷 任务 每日 每周 home today camp daily checklist ホーム ホーム画面 홈 캠프'],
+    ['recipe-level','食谱升级','食谱等级 料理升级 做几次 recipe level dish exp レシピ レベル 料理経験値 레시피 경험치'],
     ['meal-journal','料理记录','记录 食谱等级 早餐 午餐 晚餐 膳食 餐单 meal journal diary log 料理記録 식사 기록'],
     ['xp-budget','养成预算','培养预算 多只 共享 家族 糖果 碎片 candy budget training 育成予算 육성 예산'],
     ['sb-goals','睡姿补全路线','图鉴 收集 缺少 睡姿地图 missing styles completion goals 寝顔 未登録 잠자는 모습 도감'],
@@ -78,7 +82,7 @@
   }
   const ingredientAliases={4:'土豆 马铃薯',7:'香肠 豆肉',8:'牛奶',9:'蜂蜜',12:'西红柿',19:'牛油果 鳄梨'};
   for(const [id,name] of Object.entries(KitchenData.foods)){
-    entries.push({group:'food',title:name, words:'食材 原料 '+(ingredientAliases[id]||''),hint:'食材图鉴 · 能量 '+AtlasEval.foodBase[id],image:AtlasArt.food[id],action:()=>catalog(()=>openDexResource('food',id))});
+    entries.push({group:'food',title:name, words:'食材 原料 '+(ingredientAliases[id]||''),hint:'食材图鉴 · 能量 '+foodBase[id],image:AtlasArt.food[id],action:()=>catalog(()=>openDexResource('food',id))});
   }
   for (const recipe of KitchenData.recipes) {
     const foods = recipe.ingredients.map(([id]) => KitchenData.foods[id]+' '+(ingredientAliases[id] || ''));
@@ -131,7 +135,7 @@
   index();
   document.addEventListener('atlas:translated',()=>{index();if(dialog.open)render()});
   const topics={'split-title':'score',finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
-    encounter:'encounters',spawn:'encounters',rating:'ranking',strength:'ranking',team:'team',box:'subskills',calendar:'events',
+    encounter:'encounters',spawn:'encounters',rating:'ranking',strength:'ranking',team:'team',box:'site-box',calendar:'events',
     shop:'shop',dex:'evolution',kitchen:'stock',experience:'experience','xp-plan-panel':'experience',learn:'start'};
   const lesson=get('search-lesson');
   lesson.onclick=()=>dialog.close();

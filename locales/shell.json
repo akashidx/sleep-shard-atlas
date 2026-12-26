@@ -195,9 +195,9 @@
     "다른 기기에서 변경됐습니다. 현재 박스를 내보낸 뒤 클라우드 박스를 다시 불러오세요."
   ],
   "连接中断，修改尚未同步。请保持页面打开并重试，或先导出备份。": [
-    "Connection lost. Keep this page open and retry, or export a backup.",
+    "Connection lost. Your changes have not synced. Keep this page open and retry, or export a backup first.",
     "接続が切れました。未同期の変更があります。ページを開いたまま再試行するか、バックアップを保存してください。",
-    "연결이 끊겼습니다. 페이지를 닫지 말고 다시 시도하거나 백업을 내보내세요."
+    "연결이 끊겨 변경 사항이 동기화되지 않았습니다. 페이지를 닫지 말고 다시 시도하거나 먼저 백업을 내보내세요."
   ],
   "暂时无法读取云端盒子。请重试，或切换到本机盒子。": [
     "Cloud box unavailable. Retry or use your device box.",
@@ -325,8 +325,8 @@
     "다시 불러오면 동기화되지 않은 변경이 사라집니다. 먼저 백업하세요. 계속할까요?"
   ],
   "将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。": [
-    "Merge local names and settings into this account? Both versions of edited helpers and the original local box will be kept. Future cloud edits will sync.",
-    "端末の名前と設定を統合しますか？異なる版の仲間は両方残し、端末の元データも保持します。今後のクラウドの変更は同期されます。",
+    "Merge the nicknames and settings from this device’s Pokémon Box into this account? Both versions of edited helpers and the original local box will be kept. Future cloud edits will sync.",
+    "この端末のボックスにある仲間のニックネームと設定を、現在のアカウントに統合しますか？異なる版の仲間は両方残し、端末の元データも保持します。今後のクラウドの変更は同期されます。",
     "기기 박스의 별명과 설정을 이 계정에 합칠까요? 다른 버전과 기기 원본을 모두 보존합니다. 이후 클라우드 변경이 동기화됩니다."
   ],
   "本机伙伴都已在云端。": [
@@ -781,7 +781,7 @@
   ],
   "未导入。请检查本机存档，选择从这里导出的 JSON 备份（不超过 12 MB）。单独的盒子文件请在「我的盒子」中导入。": [
     "Import failed. Choose a JSON backup from this tool (up to 12 MB). Import box-only files in My box.",
-    "このツールの JSON バックアップ（12 MB まで）を選んでください。ボックス単体はボックス画面で読み込んでください。",
+    "読み込みに失敗しました。端末の保存データを確認し、このツールの JSON バックアップ（12 MB まで）を選んでください。ボックス単体はボックス画面で読み込んでください。",
     "가져오지 못했습니다. 이 도구에서 받은 12 MB 이하의 JSON 파일을 선택하세요. 박스 파일은 내 박스에서 가져오세요."
   ],
   "预览后本机记录有变化，请重新选择文件核对。": [
@@ -1103,5 +1103,110 @@
     "Estimated",
     "推定",
     "추정"
+  ],
+  "资源收支": [
+    "Resource ledger",
+    "資源の収支",
+    "자원 가계부"
+  ],
+  "友情手账": [
+    "Friendship log",
+    "フレンド記録",
+    "프렌드 기록"
+  ],
+  "本页帮助": [
+    "Page help",
+    "このページのヘルプ",
+    "이 페이지 도움말"
+  ],
+  "本页帮助与数据说明": [
+    "Help & data notes",
+    "ヘルプとデータ説明",
+    "도움말 및 데이터 설명"
+  ],
+  "看懂这页": [
+    "How this works",
+    "このページの見方",
+    "이 페이지 읽는 법"
+  ],
+  "数据说明与计算规则": [
+    "Data notes & calculation rules",
+    "データと計算の仕組み",
+    "데이터 및 계산 방식"
+  ],
+  "查看完整讲解": [
+    "Full guide",
+    "詳しい解説",
+    "전체 설명"
+  ],
+  "当前输入": [
+    "Your inputs",
+    "現在の入力値",
+    "현재 입력값"
+  ],
+  "当前同种组合名次": [
+    "Current combination rank",
+    "現在の同種内の組み合わせ順位",
+    "현재 동종 조합 순위"
+  ],
+  "返回工具": [
+    "Back to tool",
+    "ツールに戻る",
+    "도구로 돌아가기"
+  ],
+  "全部百科": [
+    "All guides",
+    "ガイド一覧",
+    "전체 가이드"
+  ],
+  "基础数值比较": [
+    "Compare base stats",
+    "基礎データ比較",
+    "기본 능력치 비교"
+  ],
+  "导出本机的伙伴、队伍、收集记录与收藏。云端盒子需单独登录，其他资料只留在本机。": [
+    "Export local helpers, teams, sleep styles and favorites. Sign in separately for your cloud Box. Other records stay on this device.",
+    "端末の仲間、チーム、寝顔とお気に入りを出力します。クラウドボックスには別途ログインしてください。他の記録は端末に残ります。",
+    "기기에 있는 포켓몬, 팀, 잠자는 모습, 즐겨찾기를 내보내요. 클라우드 박스는 따로 로그인해야 하며 나머지는 이 기기에만 저장돼요."
+  ],
+  "同时备份睡姿目标、厨房、料理、养成预算、友情和资源收支": [
+    "Include sleep style goals, kitchen, meals, training budget, friendship and resource logs",
+    "寝顔の目標、キッチン、料理、育成予算、フレンド記録、収支も含める",
+    "목표 잠자는 모습, 주방, 요리, 육성 예산, 프렌드 기록과 자원 가계부 포함"
+  ],
+  "目标睡姿": [
+    "Target styles",
+    "目標の寝顔",
+    "목표 잠자는 모습"
+  ],
+  "厨房与备餐": [
+    "Kitchen plan",
+    "キッチン・献立",
+    "주방과 식단"
+  ],
+  "本机记录暂时无法读取，请检查网络和存储权限后重试。": [
+    "Cannot read local logs. Check your connection and storage permissions and try again.",
+    "端末の記録を読み込めません。接続と保存権限を確認して再試行してください。",
+    "기록을 읽을 수 없어요. 네트워크와 저장 권한을 확인한 후 다시 시도하세요."
+  ],
+  "备份超过 12 MB，请取消附加记录后重试。": [
+    "Backup exceeds 12 MB. Deselect the extra records and try again.",
+    "12 MB を超えています。追加記録を外して再試行してください。",
+    "백업이 12MB를 넘어요. 추가 기록을 빼고 다시 시도하세요."
+  ],
+  "没有可新增的记录。相同餐次、等级、物种手账和已有计划或账本均保留本机版本。": [
+    "Nothing to add. Existing meals, levels, species logs, plans and ledgers stay unchanged.",
+    "追加できるデータはありません。同じ食事やレベル、種ごとの記録、既存の計画と収支は端末の内容を保持します。",
+    "추가할 내용이 없어요. 같은 식사, 레벨, 종별 기록, 기존 계획과 가계부는 기기의 내용을 유지해요."
+  ],
+  "同餐次、已存食谱等级、已有物种手账和已有的厨房、预算或账本均保留本机版本。确认后页面将刷新。": [
+    "For matching meals, recipe levels or species logs, local entries win. Existing kitchen plans, budgets and ledgers stay intact. Confirm to reload.",
+    "同じ食事、料理レベル、種ごとの記録は端末側を優先します。既存の献立、予算、収支も保持し、確定後に再読込します。",
+    "같은 식사, 요리 레벨과 종별 기록은 기기에 저장된 내용을 유지해요. 기존 식단, 예산과 가계부도 보존해요. 확인하면 새로고침해요."
+  ],
+  "请重试": [
+    "Try again",
+    "もう一度お試しください",
+    "다시 시도하세요"
   ]
 }

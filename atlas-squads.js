@@ -1213,7 +1213,7 @@ function updateLink(){
  const copy=clone(team());
  copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory,revision.startEnergy);
  const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
- handoff.firstElementChild.innerHTML=A.nameHtml(revision)+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
+ handoff.firstElementChild.innerHTML=A.nameHtml(revision)+' · <span>单体估算</span> · <span>全队相较原方案</span> '+v.label+' '+(delta>0?'+':'')+f(delta);
 }
 document.addEventListener('atlas:rating',updateLink);
 const navigationObserver=new MutationObserver(()=>{
@@ -1261,7 +1261,7 @@ function member(){
  const p=dex.get(editing.id),c=editing.config, available=(p.previous?[p.previous]:[]).concat(p.next||[]);
  modal('编辑伙伴',`<form id="te-member">
  <div class="tm-row"><div class="tm-opts">${img(p.id,58)}<div><h3>${p.name}</h3><small>${p.type} · ${p.specialty}专长</small></div></div>
- <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看评级')}</div></div>
+ <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看单体评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
  <h4>个体配置</h4><div class="tm-fields">
  <label>昵称<input id="te-name" maxlength="30" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
@@ -1293,7 +1293,7 @@ function member(){
    if(!energy.disabled && energy.validity.valid)editing.startEnergy=energy.value===''?undefined:energy.valueAsNumber;
    const temp=clone(team());temp.members[active]=editedMember(editing.uid);
    const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
-   by('diff').innerHTML='<span>'+v.label+'能量 '+small(v.scores[active])+'</span>'+
+   by('diff').innerHTML='<span><span>队内贡献</span> · '+v.label+' '+small(v.scores[active])+'</span>'+
      '<span>全队变化 <b>'+(diff>0?'+':'')+f(diff)+'</b></span>'+
      (v.id==='whistle'?'':'<span>技能触发 '+small(v.data.members[active].skills*v.n,' 次')+'</span>');
  }
@@ -2851,6 +2851,95 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
 })();
 
 ;
+/* local-archive.js */
+// Portable companion logs are opt-in and local only. Validate with the
+// owner module, then merge only disjoint records. Never add balances together.
+((w)=>{
+ 'use strict';
+ const labels={goals:'目标睡姿',pantry:'厨房与备餐',meals:'料理记录',budget:'养成预算',friends:'友情手账',ledger:'资源收支'};
+ const keys={goals:'sleep-atlas.styles.goals.v1',pantry:'sleep-atlas.kitchen.v1',meals:'sleep-atlas.meal-journal.v1',
+   budget:'sleep-atlas.training-batch.v1',friends:'sleep-atlas.friendship.v1',ledger:'sleep-atlas.resource-ledger.v1'};
+ const sources={meals:'catalog',friends:'friendship',ledger:'ledger',budget:'xp'};
+ const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ const valid=v=>Number.isSafeInteger(v)&&v>=0;
+ const size=v=>Object.keys(v).length;
+ const guard=ok=>{if(!ok)throw new Error('invalid record')};
+ function inspect(kind,value,env=w){
+   if(kind==='goals'){
+     const ids=new Set(env.AtlasStyles.styles.map(([id,pose,grade])=>id+':'+grade+':'+pose));
+     guard(Array.isArray(value)&&value.every(row=>ids.has(row)));
+     const unique=Array.from(new Set(value));
+     return {value:unique,n:unique.length};
+   }
+   guard(object(value));
+   const raw=JSON.stringify(value);
+   if(kind==='pantry'){
+     const {foods,recipes}=env.KitchenData;
+     const {inventory,plan,capacity}=value;
+     guard(object(inventory)&&Array.isArray(plan)&&(capacity===null||valid(capacity)&&capacity>0));
+     for(const [key,qty] of Object.entries(inventory))guard(Object.hasOwn(foods,key)&&valid(qty));
+     const seen=new Set();
+     for(const row of plan){
+       guard(Array.isArray(row)&&row.length===2);
+       const [id,qty]=row,r=recipes.find(x=>x.id===id);
+       guard(r&&!seen.has(id)&&valid(qty)&&qty>0&&valid(qty*r.energy));
+       seen.add(id);
+     }
+     return {value:{inventory,plan,capacity},n:Number(!!(size(inventory)||plan.length||capacity))};
+   }
+   guard(value.version===1);
+   if(kind==='meals'){
+     const api=env.AtlasMealJournal;
+     const recipes=new Map([...env.KitchenData.recipes,...api.mixed].map(r=>[r.id,r]));
+     const {entries,levels}=api.decode(raw,recipes);
+     return {value:{version:1,entries,levels},n:size(entries)+size(levels)};
+   }
+   if(kind==='friends'){
+     const {entries}=env.AtlasFriendship.read({getItem:()=>raw});
+     const ids=new Set(env.AtlasDex.map(p=>String(p.id)));
+     guard(Object.entries(entries).every(([id,rows])=>ids.has(id)&&rows.length));
+     return {value:{version:1,entries},n:size(entries)};
+   }
+   if(kind==='ledger'){
+     const api=env.AtlasLedger;
+     api.calculate(value,api.families(env.AtlasDex));
+     const {entries,goals}=value;
+     return {value:{version:1,entries,goals},n:Number(!!(entries.length||size(goals)))};
+   }
+   if(kind==='budget'){
+     const api=env.AtlasXPBudget;
+     const plan=JSON.parse(api.snapshot(env.SleepXP,api.families(env.AtlasDex,env.AtlasEval),value));
+     return {value:plan,n:Number(!!plan.rows.length)};
+   }
+   throw new Error('invalid category');
+ }
+ function combine(kind,local,incoming){
+   if(!local?.n)return incoming;
+   const before=local.value,source=incoming.value;
+   if(kind==='goals'){
+     const value=[...new Set([...before,...source])];
+     return {value,n:value.length-before.length};
+   }
+   if(kind==='meals'||kind==='friends'){
+     const value={...before};
+     let n=0;
+     for(const field of kind==='meals'?['entries','levels']:['entries']){
+       value[field]={...source[field],...before[field]};
+       n+=size(value[field])-size(before[field]);
+     }
+     return {value,n};
+   }
+   return {value:before,n:0};
+ }
+ async function load(names){
+   await Promise.all([...new Set(names.map(k=>sources[k]).filter(Boolean))].map(k=>w.AtlasBoot.need(k)));
+ }
+ const api={labels,keys,inspect,combine,load};
+ if(w)w.AtlasLocalArchive=api;
+ else module.exports=api;
+})(typeof window==='undefined'?null:window);
+
+;
 /* library.js */
 // Only user-created records are portable. Preferences and visit settings stay in this browser.
 (() => {
@@ -2860,6 +2949,15 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
  const keys={helpers:'sleep-atlas.helpers.v1',teams:'atlas-squads-v1',styles:'sleep-atlas.styles.collected.v1',favorites:'sleep-atlas.encounter.favorites'};
  const names={helpers:'盒中伙伴',teams:'队伍',styles:'已收集睡姿',favorites:'相遇收藏'};
  const kinds=Object.keys(keys);
+ const logs=window.AtlasLocalArchive,extraKinds=Object.keys(logs.keys);
+ Object.assign(names,logs.labels);
+ const extra=el('extra'),choice=el('extra-choice');
+ const readLog=k=>{
+   const raw=localStorage.getItem(logs.keys[k]);
+   if(raw===null)return {raw,n:0};
+   return {raw,...logs.inspect(k,JSON.parse(raw))};
+ };
+ const activeLogs=()=>extraKinds.filter(k=>localStorage.getItem(logs.keys[k])!==null);
  const fmt=n=>n.toLocaleString('zh-CN');
  const build=(tag,value)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;return e};
  const check=(test)=>{if(!test)throw TypeError('格式无效')};
@@ -2902,30 +3000,50 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
  function describe(items,mode){
    const list=el('counts');
    list.replaceChildren();
-   for(const k of kinds){
+   for(const k of [...kinds,...extraKinds.filter(k=>Object.hasOwn(items,k))]){
      const line=build('li'), n=items[k];
      line.append(build('span',names[k]),build('strong',n==null?'暂不可读':(mode==='add'?'＋':'')+fmt(n)));
      list.append(line);
    }
  }
+ function ready(value){
+   extra.disabled=el('pick').disabled=!value;
+   if(!value)el('save').disabled=true;
+ }
  function reset(){
+   ready(true);
+   choice.hidden=false;
    plan=null;el('file').value='';el('confirm').disabled=false;
    el('confirm').hidden=true;el('save').hidden=false;el('cancel').hidden=true;
    el('heading').textContent='本机已保存';
    const nums={};
    for(const k of kinds){try{nums[k]=read(k).rows.length}catch{nums[k]=null}}
+   if(extra.checked)for(const k of extraKinds){try{nums[k]=readLog(k).n}catch{nums[k]=null}}
    describe(nums);
    el('save').disabled=!Object.values(nums).some(Boolean);
    note(Object.values(nums).includes(null)?'暂不可读的分类不会导出或被更改。请检查存档或浏览器存储权限。':'仅在本机处理。备份含伙伴昵称和队名，请自行保管。',Object.values(nums).includes(null));
  }
+ extra.onchange=async()=>{
+   if(!extra.checked)return reset();
+   const current=++version;
+   ready(false);
+   try{
+     await logs.load(activeLogs());
+     if(dialog.open&&current===version)reset();
+   }catch{
+     if(!dialog.open||current!==version)return;
+     extra.checked=false;reset();
+     note('本机记录暂时无法读取，请检查网络和存储权限后重试。',true);
+   }
+ };
  function open(){
-   reset();
+   extra.checked=false;reset();
    dialog.showModal();
    dialog.scrollTop=0;
  }
  document.querySelectorAll('[data-open-library]').forEach(b=>b.addEventListener('click',open));
  el('close').onclick=()=>dialog.close();
- el('cancel').onclick=reset;
+ el('cancel').onclick=()=>{extra.checked=false;reset()};
  dialog.addEventListener('close',()=>{plan=null;el('file').value=''});
  el('save').onclick=()=>{
    const data={},skipped=[];
@@ -2935,14 +3053,22 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
        if(rows.length)data[k]=rows;
      }catch{skipped.push(names[k])}
    }
+   if(extra.checked)for(const k of extraKinds){
+     try{
+       const info=readLog(k);
+       if(info.n)data[k]=info.value;
+     }catch{skipped.push(names[k])}
+   }
    if(!Object.keys(data).length)return note('暂无可导出的记录。',true);
-   download(JSON.stringify({app:'sleep-atlas',version:1,created:new Date().toISOString(),data},null,2),'眠岛手记-收藏与队伍');
+   const payload=JSON.stringify({app:'sleep-atlas',version:extra.checked?2:1,created:new Date().toISOString(),data},null,2);
+   if(new Blob([payload]).size>12*1024*1024)return note('备份超过 12 MB，请取消附加记录后重试。',true);
+   download(payload,'眠岛手记-收藏与队伍');
    note(skipped.length?'已请求下载。未包含 '+skipped.join('、'):'已请求下载，请核对文件后再更换设备。',skipped.length>0);
  };
  function prepare(archive){
-   check(archive?.app==='sleep-atlas'&&archive.version===1&&isRecord(archive.data));
+   check(archive?.app==='sleep-atlas'&&[1,2].includes(archive.version)&&isRecord(archive.data));
    const entries=Object.keys(archive.data);
-   check(entries.length&&entries.every(k=>kinds.includes(k)));
+   check(entries.length&&entries.every(k=>kinds.includes(k)||(archive.version===2&&extraKinds.includes(k))));
    const changes=[],nums={},mapping=new Map();
    for(const k of kinds){
      nums[k]=0;
@@ -2978,7 +3104,16 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
      const n=nums[k]=rows.length-size;
      if(n)changes.push({key:keys[k],before:raw,after:JSON.stringify(k==='teams'?{teams:rows,index}:rows)});
    }
-   return {changes,nums};
+   let retained=false;
+   for(const k of extraKinds){
+     if(!Object.hasOwn(archive.data,k))continue;
+     const incoming=logs.inspect(k,archive.data[k]);
+     const local=readLog(k),merged=logs.combine(k,local,incoming);
+     nums[k]=merged.n;
+     if(merged.n<incoming.n)retained=true;
+     if(merged.n)changes.push({key:logs.keys[k],before:local.raw,after:JSON.stringify(merged.value)});
+   }
+   return {changes,nums,retained};
  }
  el('pick').onclick=()=>el('file').click();
  let version=0;
@@ -2987,7 +3122,9 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
    const file=el('file').files[0];
    if(!file)return;
    const id=++version;
-   reset();
+   extra.checked=false;reset();
+   const restoreDisabled=el('save').disabled;
+   ready(false);
    try{
      check(file.size>0&&file.size<=12*1024*1024);
      const value=await file.text();
@@ -2996,15 +3133,26 @@ A.actions.night=()=>AtlasBoot.run('night',open,'正在加载睡眠收益与相�
        check(!['__proto__','constructor','prototype'].includes(k));
        return v;
      });
+     if(archive?.app==='sleep-atlas'&&archive.version===2&&isRecord(archive.data)){
+       await logs.load(extraKinds.filter(k=>Object.hasOwn(archive.data,k)));
+       if(id!==version||!dialog.open)return;
+     }
      const preview=prepare(archive);
+     if(!preview.changes.length&&preview.retained)return note('没有可新增的记录。相同餐次、等级、物种手账和已有计划或账本均保留本机版本。');
      if(!preview.changes.length)return note('记录已在本机，无需重复导入。');
      plan=preview.changes;
+     choice.hidden=true;
      el('heading').textContent='将要新增';
      describe(preview.nums,'add');
      el('save').hidden=true;el('confirm').hidden=false;el('cancel').hidden=false;
-     note('只新增记录，保留本机数据。确认后将重新载入页面，请先保存正在编辑的内容。');
+     note(preview.retained?'同餐次、已存食谱等级、已有物种手账和已有的厨房、预算或账本均保留本机版本。确认后页面将刷新。':'只新增记录，保留本机数据。确认后将重新载入页面，请先保存正在编辑的内容。');
    }catch{
      if(id===version)note('未导入。请检查本机存档，选择从这里导出的 JSON 备份（不超过 12 MB）。单独的盒子文件请在「我的盒子」中导入。',true);
+   }finally{
+     if(dialog.open&&id===version){
+       ready(true);
+       if(!plan)el('save').disabled=restoreDisabled;
+     }
    }
  };
  el('confirm').onclick=()=>{

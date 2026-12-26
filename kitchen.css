@@ -714,6 +714,7 @@ body.field-guide #kitchen {
 #meal-journal :is(#mj-pick,.mj-energy):has(>[hidden]) {grid-template-columns:minmax(0,1fr)}
 #meal-journal :is(#mj-estimate,label) {display:grid;gap:5px;min-width:0;font-size:13px;font-weight:680;color:#30486d}
 #meal-journal :is(select,input:not([type=checkbox])) {width:100%;height:42px;font-size:15px;color:var(--mj-ink);padding-left:10px;background-color:white}
+#meal-journal #mj-recipe {padding-right:34px;text-overflow:ellipsis}
 #meal-journal #mj-usual {display:flex;align-items:center;gap:7px;cursor:pointer;min-height:37px;font-weight:550}
 #meal-journal #mj-usual input {margin:0;width:17px;height:17px;accent-color:#255cc5;flex:none}
 #meal-journal #mj-estimate strong {display:flex;align-items:center;background:#ece9fc;color:#603690;min-height:42px;font-weight:780;font-size:17px;padding:0 10px;border-radius:10px}
@@ -799,4 +800,128 @@ body.field-guide #kitchen {
 }
 @media(max-width:680px){
   #kitchen .meal-card-foot button.mj-log {min-height:39px;flex:1}
+}
+
+/* Recipe level forecast. The controls and results remain in one disclosure
+   so comparing levels never covers a meal journal or adds a second dialog. */
+#kitchen #recipe-level {
+  --rl-main:#173251;--rl-soft:#516481;--rl-line:#d8e3f2;--rl-blue:#214bad;--rl-green:#006d63;
+  border:1px solid #c8d7ee;border-radius:19px;background:white;margin-bottom:16px;
+  color:var(--rl-main);font:inherit;line-height:1.45;font-size:14px;overflow-wrap:anywhere;
+  container-type:inline-size;font-variant-numeric:tabular-nums;scroll-margin-block:110px;
+}
+#kitchen #recipe-level [hidden],#kitchen #mj-usual[hidden]+button.rl-open {display:none!important}
+#kitchen #recipe-level :is(button,select,input,summary),#kitchen button.rl-open {scroll-margin-block:110px;min-width:0;max-width:100%}
+#kitchen #recipe-level :is(a,button,summary,select,input):focus-visible,#kitchen button.rl-open:focus-visible {outline:3px solid #8ab6ff;outline-offset:2px}
+#kitchen #recipe-level button,#kitchen button.rl-open {
+  min-height:40px;border:1px solid #c7d8f2;cursor:pointer;box-shadow:none;background:#f4f8ff;
+  color:#214bad;font-weight:710;line-height:1.4;font-size:14px;padding:7px 12px;border-radius:11px;white-space:normal;
+}
+#kitchen #recipe-level button:hover:enabled,#kitchen button.rl-open:hover {background:#e5eeff}
+#kitchen #meal-trial button.rl-open {margin-top:12px;width:100%}
+#kitchen #mj-editor button.rl-open {min-height:38px;margin:3px 0 8px}
+#kitchen #recipe-level button:disabled {opacity:.47;cursor:default}
+#recipe-level summary {display:flex;align-items:center;list-style:none;cursor:pointer;gap:10px;min-height:44px;font-weight:740;color:var(--rl-blue)}
+#recipe-level summary::-webkit-details-marker {display:none}
+#recipe-level summary::after {content:"";flex:none;width:8px;height:8px;border-bottom:2px solid;border-right:2px solid;transform:rotate(45deg);margin-right:4px}
+#recipe-level[open]>summary::after,#recipe-level details[open]>summary::after {transform:rotate(225deg)}
+#kitchen #recipe-level>summary {
+  background:linear-gradient(107deg,#edf2ff,#f4f0ff 82%,#fff2e3);border-radius:18px;min-height:62px;
+  padding:13px clamp(13px,2vw,24px);color:var(--rl-blue);
+}
+#kitchen #recipe-level[open]>summary {border-radius:18px 18px 0 0;border-bottom:1px solid var(--rl-line)}
+#recipe-level>summary svg {width:24px;height:24px;flex:none;stroke:currentColor;fill:none}
+#recipe-level>summary strong {font-size:18px;font-weight:800;color:var(--rl-main)}
+#recipe-level>summary span,#recipe-level summary small {margin-left:auto;text-align:right;color:var(--rl-soft);font-size:13px;font-weight:620}
+#recipe-level #rl-help summary::after {margin-left:auto}
+#recipe-level #rl-content {padding:clamp(12px,2vw,22px)}
+#recipe-level .rl-board {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);gap:18px}
+#recipe-level .rl-board>section {min-width:0}
+#recipe-level .rl-dish {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+#recipe-level .rl-dish img {display:block;width:59px;height:59px;object-fit:contain}
+#kitchen #recipe-level :is(.rl-pair,.rl-progress) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px;margin-top:12px}
+#kitchen #recipe-level .rl-progress {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+#recipe-level label {display:grid;min-width:0;gap:5px;font-weight:665;color:#2a4566;font-size:13px}
+#kitchen #recipe-level :is(select,input) {
+  width:100%;min-height:44px;background:white;padding:7px 10px;font:inherit;font-weight:600;appearance:auto;font-size:15px;
+  border:1px solid #c5d4ed;border-radius:11px;box-shadow:none;color:var(--rl-main);text-overflow:ellipsis;
+}
+#kitchen #recipe-level :is(select,input):disabled {color:#647796;background:#f4f6fa}
+#kitchen #recipe-level [aria-invalid=true] {background:#fff3f0;border-color:#b14f49}
+#kitchen #recipe-level #rl-alert {color:#a13326;font-weight:690}
+#recipe-level #rl-stops {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+#kitchen #rl-stops button {flex:1 0 auto;border-radius:10px;min-height:37px;padding:6px 9px;font-size:13px}
+#kitchen #rl-stops [aria-pressed=true] {background:#2854bc;border-color:#2854bc;color:white}
+#recipe-level p {margin:8px 0 0;color:var(--rl-soft);font-size:13px;line-height:1.5}
+#recipe-level p:empty {display:none}
+#recipe-level #rl-content details {border-top:1px solid var(--rl-line);padding-top:4px;margin-top:12px}
+#recipe-level :is(#rl-reset,#rl-back) {margin-top:9px}
+#recipe-level #rl-results {background:#f8faff;border-radius:16px;border:1px solid var(--rl-line);padding:14px}
+#recipe-level #rl-selected {font-size:16px;line-height:1.4;font-weight:760;color:var(--rl-main);margin:0 0 10px}
+#recipe-level #rl-forecast {
+  display:grid;grid-template-columns:1.3fr 1fr;gap:10px;border-radius:13px;padding:15px;
+  background:linear-gradient(110deg,#16367a,#3659ae 90%);color:white;
+}
+#rl-forecast>div {display:grid;gap:4px;align-content:space-between;min-width:0}
+#rl-forecast>div+div {padding-left:12px;border-left:1px solid #ffffff5c}
+#rl-forecast span {font-size:13px;color:#edf3ff;font-weight:640}
+#rl-forecast b {font-size:clamp(18px,2.05cqi,24px);line-height:1.25;font-weight:810}
+#rl-forecast>div+div b {color:#ffe197}
+#rl-comparison {display:grid;gap:9px;margin-top:14px}
+#rl-comparison>div {display:grid;grid-template-columns:48px 52px 1fr auto;gap:6px;align-items:center}
+#rl-comparison>div>div {background:#e0e9f8;border-radius:6px;overflow:hidden}
+#rl-comparison i,#rl-levels i {display:block;height:8px;background:#6288dc;border-radius:5px}
+#rl-comparison>div:last-child i {background:#12a18d}
+#rl-comparison span {font-size:13px;font-weight:650;color:var(--rl-soft)}
+#kitchen #rl-effect {font-weight:640;color:var(--rl-green);font-size:14px}
+#rl-chart {margin-top:14px;padding-top:12px;border-top:1px solid var(--rl-line)}
+#rl-chart :is(.rl-caption,.rl-axis) {display:flex;align-items:center;justify-content:space-between;gap:4px 10px;font-size:13px;flex-wrap:wrap}
+#rl-chart .rl-axis {color:var(--rl-soft);font-size:12px}
+#rl-chart output {color:var(--rl-blue);font-weight:720}
+#rl-chart svg {display:block;width:calc(100% - 16px);height:68px;overflow:visible;margin:6px auto 0}
+#kitchen #recipe-level #rl-scrub {display:block;appearance:auto;min-height:26px;height:26px;padding:0;margin:0;accent-color:var(--rl-blue);border:0;background:transparent;cursor:pointer}
+#rl-levels:focus-visible {outline:2px solid #8ab6ff;outline-offset:2px}
+#rl-needs {display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:12px;border-top:1px solid var(--rl-line);padding-top:12px}
+#rl-needs strong {width:100%}
+#rl-needs>span {display:inline-flex;align-items:center;gap:5px;font-size:13px;background:white;border-radius:9px;padding:5px 8px;border:1px solid #dde6f6}
+#rl-needs img {width:24px;height:24px;object-fit:contain;flex:none}
+#rl-levels {display:grid;gap:2px;max-height:420px;overflow:auto;margin-top:10px;scrollbar-width:thin}
+#rl-levels>div {display:grid;grid-template-columns:40px 1fr 1.3fr 1.65fr;align-items:center;gap:7px;text-align:right;font-size:13px;padding:8px 11px}
+#rl-levels>div:nth-child(even) {background:#f6f8fc}
+#rl-levels b {text-align:left}
+#rl-levels i {margin:4px 0 0 auto;height:4px}
+#rl-levels .rl-head {font-weight:690;background:#eaf0fc;color:#224584;position:sticky;top:0;z-index:1}
+#rl-levels .rl-edge {color:var(--rl-green);font-weight:740}
+#rl-known {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:5px 10px;margin-top:9px}
+#rl-known>div {display:flex;justify-content:space-between;padding:5px 8px;border-radius:8px;background:#f2f6ff;font-size:13px}
+#rl-help nav {display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:11px}
+#rl-help a {font-size:13px;text-decoration:underline;color:var(--rl-blue);text-underline-offset:3px}
+@container(max-width:845px){
+  #recipe-level .rl-board {grid-template-columns:minmax(0,1fr);gap:12px}
+  #kitchen #recipe-level :is(select,input) {font-size:16px}
+}
+@container(max-width:435px){
+  #kitchen #recipe-level>summary {gap:7px}
+  #recipe-level>summary span {max-width:39%;font-size:12px}
+  #recipe-level .rl-dish img {width:44px;height:44px}
+  #kitchen #recipe-level .rl-progress {grid-template-columns:minmax(0,1fr)}
+  #recipe-level #rl-results {padding:10px}
+  #recipe-level #rl-forecast {grid-template-columns:minmax(0,1fr);padding:11px}
+  #rl-forecast>div+div {padding:9px 0 0;border-left:0;border-top:1px solid #ffffff47}
+  #rl-comparison>div {grid-template-columns:43px 49px minmax(0,1fr);gap:3px}
+  #rl-comparison strong {text-align:right}
+  #rl-comparison>div>div {grid-area:2/1/3/-1}
+  #rl-levels>div {grid-template-columns:23px 1fr 1.25fr 1.45fr;font-size:12px;padding:6px;gap:5px}
+}
+@container(max-width:360px){
+  #kitchen #recipe-level>summary {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 9px}
+  #kitchen #recipe-level>summary svg {grid-row:1/3}
+  #kitchen #recipe-level>summary::after {grid-area:1/3/3/4}
+  #kitchen #recipe-level>summary span {max-width:100%;margin:0;text-align:left}
+  #recipe-level #rl-stops {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #kitchen #rl-stops button {padding-inline:3px}
+  #kitchen #rl-stops button:first-child {grid-column:1/-1}
+  #rl-route summary small {white-space:nowrap}
+  #kitchen #recipe-level #rl-boosts .rl-pair {grid-template-columns:minmax(0,1fr)}
+  #rl-needs>span {display:flex;flex-wrap:wrap}
 }

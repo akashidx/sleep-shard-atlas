@@ -76,6 +76,17 @@
     return {
       get state(){return state;},
       get failure(){return failure;},
+      sync(edited){
+        if(failure)return false;
+        let incoming;
+        try{incoming=storage().getItem(storageKey);}
+        catch{failure='blocked';return true;}
+        if(incoming===raw)return false;
+        if(edited){failure='conflict';return true;}
+        try{state=decode(incoming,byId);raw=incoming;}
+        catch{failure='unreadable';}
+        return true;
+      },
       write(next){
         state=next;
         if(failure)return;
@@ -361,7 +372,7 @@
       if(recent){
         const meal=byId.get(store.state.entries[recent].id);
         if(meal!==r){
-          const again=button('',()=>useRecipe(meal.id));
+          const again=button('',()=>{useRecipe(meal.id);moveFocus(picker);});
           again.append(elem('span','沿用上次料理'),elem('b',meal.name));
           shortcuts.append(again);
         }
@@ -524,6 +535,16 @@
     }
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkClock();});
     host.addEventListener('pageshow',checkClock);
+    host.addEventListener('storage',e=>{
+      if(e.key!==null&&e.key!==storageKey)return;
+      if(!store.sync(drafts.size))return;
+      if(!store.failure){
+        undo=null;lastMessage='';recentMeals=null;
+        weeks=groupWeeks(store.state,byId);
+      }
+      refresh();
+      announce();
+    });
     function commit(state,message){
       store.write(state);
       weeks=groupWeeks(state,byId);
@@ -587,7 +608,9 @@
     };
     get('prev').onclick=()=>setPosition(shift(selection.day,-7),selection.slot);
     get('next').onclick=()=>setPosition(shift(selection.day,7),selection.slot);
-    get('today').onclick=()=>{now=clock();setPosition(now.day,now.slot);};
+    function selectCurrent(){now=clock();setPosition(now.day,now.slot);}
+    get('today').onclick=selectCurrent;
+    document.addEventListener('atlas:meal-current',()=>{back=null;selectCurrent();});
     get('date').onchange=e=>{
       if(e.target.value&&e.target.validity.valid)setPosition(e.target.value,selection.slot);
       else e.target.value=selection.day;

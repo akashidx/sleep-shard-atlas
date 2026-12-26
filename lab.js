@@ -477,6 +477,7 @@
    if(boxDirty&&!$('box').closest('[hidden]')) render();
  });
  for(const panel of [$('box'),$('lab')])refreshBox.observe(panel,{attributes:true,attributeFilter:['hidden']});
+ let rankSelection=null;
  async function render(){
    const stamp=++renderStamp;
    const status=el('progress'),progress=status.querySelector('progress');
@@ -500,6 +501,9 @@
    });
    const shown=analyzeSelection(matches,!!(q||role||shiny));
    el('matched').textContent=shown.length+' / '+items.length;
+   rankSelection=shown.length<items.length ? shown.map(h=>h.uid) : null;
+   el('rank').hidden=!shown.length;
+   el('rank').textContent=rankSelection?'给筛选结果排行 ↑':'给盒中伙伴排行 ↑';
    el('more').hidden=true;
    const cancelled=()=>{
      if(renderStamp!==stamp)return true;
@@ -551,7 +555,7 @@
  el('clear').onclick=()=>{picked.clear();render()};
  el('more').onclick=()=>{limit+=24;render()};
  el('rank').onclick=()=>{
-   $('sr-reset').click();$('sr-mode').value='box';$('sr-mode').dispatchEvent(new Event('change',{bubbles:true}));
+   document.dispatchEvent(new CustomEvent('atlas:rank-box',{detail:rankSelection}));
  };
  el('export').onclick=()=>{
    const a=make('a'),url=URL.createObjectURL(new Blob([JSON.stringify({version:1,helpers:items},null,2)],{type:'application/json'}));
@@ -576,7 +580,7 @@
    else compare();
  });
  function resetView(){
-   picked.clear();cache.clear();resetFilters();el('grid').replaceChildren();
+   rankSelection=null;picked.clear();cache.clear();resetFilters();el('grid').replaceChildren();
    el('comparison').replaceChildren();el('comparison').hidden=true;
    message('');window.detachRating?.();render();
    document.dispatchEvent(new Event('atlas:box'));

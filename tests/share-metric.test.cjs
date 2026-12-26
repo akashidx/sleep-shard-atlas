@@ -86,3 +86,36 @@ test('切换排名与满包保留首栏选择，重新打开时恢复默认，�
   api.team({name:'队伍'},{label:'每日'});
   assert.equal(get('primary').hidden,true);
 });
+
+test('可在评级页的岛屿与标准喜好岛之间切换，PNG 按所选环境重算内容和名次',()=>{
+  const {get,api,render}=preview();
+  const p=AtlasDex.find(p=>p.id==='25');
+  const c=E.normalize(p,{...E.ratingDefaults(p),bonus:37,favorite:false,level:60});
+  V.render(p,c,E.percentile(p,c));
+  const v=V.current,original=structuredClone(v.c);
+  api.open(v);
+  assert.equal(get('field').hidden,false);
+  const first=render().d;
+  assert.equal(first.c.bonus,95);
+  assert.notEqual(first.r.total,v.r.total);
+  get('editor').onclick();
+  const page=render().d;
+  assert.equal(get('editor')['aria-pressed'],'true');
+  assert.equal(page.r.total,v.r.total);
+  assert.equal(page.ranks.total.rank,E.ranks(p,c,['total']).total.rank);
+  assert.deepEqual(page.c,original);
+  get('primary-skills').onclick();
+  get('rank-1').value='berryEnergy';
+  get('rank-2').value='';
+  get('ranks').onchange();
+  get('bag').onclick();
+  assert.equal(render().d.c.bonus,37);
+  assert.equal(render().d.c.fullBag,true);
+  get('match').onclick();
+  assert.equal(render().d.c.bonus,95);
+  assert.equal(render().d.primary,'skills');
+  assert.equal(render().d.ranking.slots[0],'berryEnergy');
+  assert.deepEqual(v.c,original);
+  api.team({name:'test'},{label:'每日'});
+  assert.equal(get('field').hidden,true);
+});

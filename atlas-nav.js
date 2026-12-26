@@ -14,12 +14,13 @@
     'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-scan':['rating','#rt-scan'],
     'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
     'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
-    'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
+    'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
+    'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
     'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
-    'meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
+    'recipe-level':'食谱升级','meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
     finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
     encounter:'相遇概率',spawn:'宝可梦出现率',rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子',
     calendar:'活动日历',shop:'道具与礼包',dex:'宝可梦图鉴',kitchen:'料理规划',experience:'经验计算器','xp-plan-panel':'培养计划',learn:'新手百科'}
@@ -109,7 +110,7 @@
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lg-help','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -176,10 +177,14 @@
         scheduled = 0
         if (activeEntry !== key) return
         if (changed) window.dispatchEvent(new Event('resize'))
+        const article=view==='learn'&&hash.startsWith('learn?topic=')?get('learn').querySelector('.lg-article'):null
         const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
         if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
+        } else if (article){
+          article.scrollIntoView({block:'start',behavior:'instant'})
+          article.querySelector('h2')?.focus({preventScroll:true})
         } else if ((panel||hash==='today-notes') && focusAnchor){
           const target=focusAnchor.querySelector('summary')||focusAnchor
           if(target.getClientRects().length){
@@ -198,7 +203,7 @@
         } else if (!first || location.hash) {
           window.scrollTo({top:0,behavior:'instant'})
         }
-        if (!panel && changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+        if (!panel && !article && changed && !first && previousY===undefined && (!anchor || anchor === page)) {
           const title = page.querySelector('h1,h2')
           if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
         } else if (changed && fromHistory && previousY!==undefined) focusNavigation()
@@ -211,6 +216,14 @@
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
+    if(a.classList.contains('fg-about') && !['today','learn'].includes(current)){
+      event.preventDefault()
+      const tool=document.body.dataset.tool
+      AtlasBoot.run('learn',()=>{
+        if(document.body.dataset.tool===tool && !document.querySelector('dialog[open]'))window.AtlasLearn?.help?.(tool,a.hash)
+      })
+      return
+    }
     if(a.hash==='#site-search'){
       event.preventDefault()
       get('all-search').click()
@@ -231,13 +244,13 @@
       window.atlasFinderPreset={island:+read('island'),energy:Number(read('strength').replace(/[,，\s]/g,'')),score:+read('score'),type:read('type'),bonus:+read('event'),incense:read('incense')}
     }
     if(a.hasAttribute('data-from-encounter')) window.atlasResearchTarget=get('enc-species').value
-    if (a.hash!==location.hash) {
+    if (a.hash!==location.hash || (a.hasAttribute('data-topic')&&get('lg-query')?.value.trim())) {
       try { history.pushState({sleepAtlasEntry:newKey()},'',a.href) } catch { return }
     }
     event.preventDefault()
     route()
   })
-  const onHistory = () => { if (activeURL !== location.href) route(false,true) }
+  const onHistory = () => { if (activeURL !== location.href || history.state?.sleepAtlasEntry && history.state.sleepAtlasEntry!==activeEntry) route(false,true) }
   window.addEventListener('popstate',onHistory)
   window.addEventListener('hashchange',onHistory)
   const news=get('release-dialog')

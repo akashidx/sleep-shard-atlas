@@ -128,6 +128,7 @@ function boot(){
  for(const panel of [root,root.closest('[data-atlas-view]')]){
    if(panel)refresh.observe(panel,{attributes:true,attributeFilter:['hidden']});
  }
+ let subset=null;
  function paint(){
    if(root.closest('[hidden]')){dirty=true;return;}
    dirty=false;
@@ -155,7 +156,9 @@ function boot(){
    focus=candidate?build(candidate,engine.evaluate(candidate,{...cfg,level:boxMode?cfg.level:level}),'focus'):null;
    data=[];counters=null;
    const populationById=boxMode?null:population(level,mode==='clone');
-   const source=boxMode?helpers.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
+   by('subset').hidden=!boxMode||!subset;
+   const included=boxMode&&subset?helpers.filter(h=>subset.has(h.uid)):helpers;
+   const source=boxMode?included.map(h=>[entries.get(String(h.id)),h]):dex.map(p=>[p,null]);
    for(const [p,h] of source){
      if(!p||stage==='last'&&p.next.length||stage==='first'&&p.previous)continue;
      if(role&&(role==='energy'?AtlasGraduation.kind(p)!=='energy':p.specialty!==role))continue;
@@ -320,6 +323,7 @@ function boot(){
    compare();rows();by('vs').scrollIntoView({block:'nearest'});
  };
  function reset(sorting='total'){
+   subset=null;
    root.querySelectorAll('.sr-filters select').forEach(s=>s.selectedIndex=0);
    by('query').value='';by('missing').checked=false;pinned=null;
    by('side').setAttribute('aria-pressed','false');
@@ -333,7 +337,7 @@ function boot(){
  };
  tabs.forEach(b=>b.onclick=()=>{if(axis!==b.dataset.axis){setAxis(b.dataset.axis);paint();by('scroll').scrollLeft=0;}if(axis==='foodCount')options(true);});
  root.querySelector('.sr-filters').onchange=e=>{
-   if(e.target===by('mode')){by('stage').value='all';pinned=null;}
+   if(e.target===by('mode')){subset=null;by('stage').value='all';pinned=null;}
    paint();
  };
  by('missing').onchange=paint;
@@ -347,7 +351,14 @@ function boot(){
    
    paint();
  });
- document.addEventListener('atlas:box',paint);
+ document.addEventListener('atlas:rank-box',e=>{
+   reset();
+   subset=Array.isArray(e.detail)?new Set(e.detail):null;
+   by('mode').value='box';by('stage').value='all';
+   paint();
+ });
+ by('show-box').onclick=()=>{subset=null;pinned=null;paint()};
+ document.addEventListener('atlas:box',()=>{subset=null;paint()});
  setAxis('total');paint();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();

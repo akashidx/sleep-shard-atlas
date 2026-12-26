@@ -22,7 +22,7 @@ function updateLink(){
  const copy=clone(team());
  copy.members[revision.i]=newMember(selected.id,{...selected.config,fullBag:false},revision.uid,revision.name,revision.inventory,revision.startEnergy);
  const v=A.project(copy,sim(copy)),delta=v.total-A.periodView.total;
- handoff.firstElementChild.innerHTML=A.nameHtml(revision)+' · 队伍'+v.label+'能量 '+(delta>0?'+':'')+f(delta);
+ handoff.firstElementChild.innerHTML=A.nameHtml(revision)+' · <span>单体估算</span> · <span>全队相较原方案</span> '+v.label+' '+(delta>0?'+':'')+f(delta);
 }
 document.addEventListener('atlas:rating',updateLink);
 const navigationObserver=new MutationObserver(()=>{
@@ -70,7 +70,7 @@ function member(){
  const p=dex.get(editing.id),c=editing.config, available=(p.previous?[p.previous]:[]).concat(p.next||[]);
  modal('编辑伙伴',`<form id="te-member">
  <div class="tm-row"><div class="tm-opts">${img(p.id,58)}<div><h3>${p.name}</h3><small>${p.type} · ${p.specialty}专长</small></div></div>
- <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看评级')}</div></div>
+ <div class="tm-opts">${btn('switch','替换')}${btn('inspect','查看单体评级')}</div></div>
  <div class="tm-live" id="te-diff"></div>
  <h4>个体配置</h4><div class="tm-fields">
  <label>昵称<input id="te-name" maxlength="30" placeholder="${esc(p.name)}" value="${editing.name===p.name?'':esc(editing.name)}"></label>
@@ -102,7 +102,7 @@ function member(){
    if(!energy.disabled && energy.validity.valid)editing.startEnergy=energy.value===''?undefined:energy.valueAsNumber;
    const temp=clone(team());temp.members[active]=editedMember(editing.uid);
    const v=A.project(temp,sim(temp)),diff=v.total-A.periodView.total;
-   by('diff').innerHTML='<span>'+v.label+'能量 '+small(v.scores[active])+'</span>'+
+   by('diff').innerHTML='<span><span>队内贡献</span> · '+v.label+' '+small(v.scores[active])+'</span>'+
      '<span>全队变化 <b>'+(diff>0?'+':'')+f(diff)+'</b></span>'+
      (v.id==='whistle'?'':'<span>技能触发 '+small(v.data.members[active].skills*v.n,' 次')+'</span>');
  }

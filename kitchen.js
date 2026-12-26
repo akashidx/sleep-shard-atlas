@@ -186,7 +186,7 @@
 
   // The two recipes are alternatives for one slot. Each sees the same unspent stock.
   let reserved={};
-  let journal;
+  let journal,recipeLevel;
   function logButton(recipe){
     const btn=create('button','mj-log','记一餐');
     btn.type='button';
@@ -206,7 +206,7 @@
     btn.onclick=()=>openTrial(btn,recipe,replace);
     return btn;
   }
-  function openTrial(source,recipe,replace) {
+  function openTrial(source,recipe,replace,resume) {
     const trial=window.AtlasMealTrial;
     const invalid=root.querySelector('#meal-stock-grid [aria-invalid=true],.meal-focus-row [aria-invalid=true],#meal-pot[aria-invalid=true]');
     if (invalid) {
@@ -285,7 +285,7 @@
     number(get('boosts'),'rate','基础大成功率 %',10,0,100,'any');
     number(get('boosts'),'extra','额外成功率（百分点）',0,0,70,'any');
     const rates=[10,30];
-    let transfer;
+    let transfer,upgrade;
     function metric(parent,name,value) {
       const pair=create('div','mt-pair');
       pair.append(create('span','',name),create('b','',value));
@@ -302,7 +302,7 @@
       }
       parent.append(wrap);
     }
-    function card(letter,r,m) {
+    function card(letter,r,m,settings) {
       const box=create('article','mt-result'),heading=create('h3');
       box.dataset.ready=String(m.ready);
       heading.append(icon(r.id),create('span','',letter+' · '+r.name));
@@ -320,6 +320,18 @@
       metric(figures,'用量 / 锅容量',fmt(r.size+m.filled)+' / '+fmt(m.capacity));
       box.append(figures);
       materials(box,'填锅食材',m.added);
+      if(recipeLevel){
+        const open=create('button','rl-open','食谱升级');
+        open.type='button';open.setAttribute('aria-controls','recipe-level');
+        open.setAttribute('aria-label','食谱升级 · '+r.name);
+        open.onclick=()=>{
+          const snapshot={a:get('a').value,b:get('b').value,settings,rates:[...rates],letter};
+          upgrade=()=>recipeLevel.choose(r,m.level,()=>openTrial(source,recipe,replace,snapshot),
+            {bonus:settings.bonus,mult:settings.mult,filler:m.filler});
+          dialog.close();
+        };
+        box.append(open);
+      }
       if(journal){
         const log=create('button','mj-log','带入料理记录');
         log.type='button';
@@ -359,7 +371,7 @@
       const entries=(second?['a','b']:['a']).map(key=>{
         const r=byId.get(+get(key).value);
         const m=trial.estimate(r,{...settings,level:settings['level-'+key]},stock,window.AtlasEval.foodBase);
-        get('cards').append(card(key.toUpperCase(),r,m));
+        get('cards').append(card(key.toUpperCase(),r,m,settings));
         return {r,m};
       });
       if (second) {
@@ -382,11 +394,19 @@
     dialog.onclose=()=>{
       watch.disconnect();
       dialog.remove();
+      if(!root.hidden&&upgrade)return upgrade();
       if(!root.hidden&&transfer)return journal.choose(transfer.id,source,transfer);
       if (!root.hidden && source.isConnected) source.focus({preventScroll:true});
     };
+    if(resume){
+      get('a').value=resume.a;get('b').value=resume.b;
+      for(const [k,input] of Object.entries(inputs))input.value=resume.settings[k];
+      for(const id of ['sunday','camp','fill'])get(id).checked=resume.settings[id];
+      rates.splice(0,2,...resume.rates);
+    }
     update();
     dialog.showModal();
+    if(resume)get('cards').querySelectorAll('.rl-open')[resume.letter==='B'?1:0]?.focus();
   }
 
   // Reserve the existing plan first. A new serving can only use its remainder.
@@ -752,6 +772,17 @@
   journal=window.AtlasMealJournal?.mount({root,recipes,categories,foods,icon,create,fmt,
     editStock:()=>toggleStock(true,true),
     kitchen:()=>({inventory,plan,capacity,invalid:!!root.querySelector('#meal-stock-grid [aria-invalid=true],.meal-focus-row [aria-invalid=true],#meal-pot[aria-invalid=true]')})});
+  recipeLevel=window.AtlasRecipeLevel?.mount({root,recipes,categories,icon,create,fmt,levelFor:journal?.levelFor});
+  if(recipeLevel&&journal){
+    const open=create('button','rl-open','食谱升级');
+    open.type='button';open.setAttribute('aria-controls','recipe-level');
+    open.onclick=()=>{
+      const level=root.querySelector('#mj-level');
+      if(!level.value||!level.validity.valid)return level.focus();
+      recipeLevel.choose(byId.get(+root.querySelector('#mj-recipe').value),level.valueAsNumber,()=>open.focus());
+    };
+    root.querySelector('#mj-usual').after(open);
+  }
   if (recovery) {
     const link=create('a','meal-recovery','下载原存档');
     link.href=URL.createObjectURL(new Blob([recovery],{type:'application/json'}));

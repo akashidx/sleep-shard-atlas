@@ -179,3 +179,6 @@
  #strength #sr-tips button{margin:0}
  #strength #sr-tips b{display:block}
 }
+
+#strength #sr-subset:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:12px;padding:10px 14px;border:1px solid #abc6ff;border-radius:13px;background:#eef5ff;color:#21479c;font-size:14px;font-weight:700}
+#strength #sr-show-box{min-height:42px;padding:6px 12px;border-radius:10px;border:1px solid #a8bcf5;background:white;color:#254ca6;font:inherit;cursor:pointer}

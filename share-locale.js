@@ -136,6 +136,14 @@
     ['当前设置已保留，请重试。','已保留目前設定，請再試。','Your settings have been kept. Please retry.','設定はそのままです。再試行してください。','설정은 유지됩니다. 다시 시도하세요.'],
     ['此设备无法直接分享，请先下载图片。','此裝置無法直接分享，請先下載圖片。','Sharing unavailable. Download the image first.','直接共有できないため画像を保存してください。','바로 공유할 수 없습니다. 먼저 이미지를 저장하세요.'],
     ['不显示','不顯示','Hide','非表示','숨김'],
+    ['分享图的岛屿条件','分享圖的島嶼條件','Area settings for this image','シェア画像のフィールド条件','공유 이미지의 필드 조건'],
+    ['喜好岛 · +95%','喜好島 · +95%','Favorite · +95%','好み一致 · +95%','선호 필드 · +95%'],
+    ['沿用评级页','沿用評級頁','As rated','評価と同じ','평가와 동일'],
+    ['本系喜好岛','本系喜好島','Matching area','好み一致のフィールド','선호 필드'],
+    ['自定岛屿','自訂島嶼','Custom area','カスタムフィールド','사용자 설정 필드'],
+    ['喜好树果','喜好樹果','Favorite berry','好みのきのみ','선호 나무열매'],
+    ['非喜好树果','非喜好樹果','Non-favorite berry','好み以外のきのみ','비선호 나무열매'],
+    ['好露营','好露營','Good Camp','いいキャンプ','좋은 캠프'],
     ['满包预览','滿包預覽','Full bag','満杯で試算','가득 참'],
     ['仅在分享图中预览全天满包','僅在分享圖中預覽全天滿包','Preview full inventory all day on this card only','この画像だけ常時満杯で試算','이 이미지에서만 종일 가득 찬 상태로 계산'],
     ['关闭分享图','關閉分享圖','Close preview','プレビューを閉じる','미리보기 닫기'],
@@ -273,7 +281,7 @@
   function dialog(root){
     root.setAttribute('data-no-translate','');
     const node=id=>root.querySelector('#ga-'+id);
-    const labels={bag:'满包预览','primary-label':'首栏数据','primary-total':'总能量','primary-skills':'技能发动次数',
+    const labels={match:'喜好岛 · +95%',editor:'沿用评级页',bag:'满包预览','primary-label':'首栏数据','primary-total':'总能量','primary-skills':'技能发动次数',
       retry:'重新生成',save:'下载超清 PNG',send:'分享'};
     for(const [id,label] of Object.entries(labels)){
       const button=node(id);
@@ -282,7 +290,7 @@
       else button.textContent=t(label);
     }
     ['星月夜','晨曦'].forEach((label,i)=>node('styles').children[i].textContent=t(label));
-    const names={bag:'仅在分享图中预览全天满包',close:'关闭分享图','rank-1':'分享图第一项排名','rank-2':'分享图第二项排名',styles:'卡片主题'};
+    const names={field:'分享图的岛屿条件',bag:'仅在分享图中预览全天满包',close:'关闭分享图','rank-1':'分享图第一项排名','rank-2':'分享图第二项排名',styles:'卡片主题'};
     for(const [id,label] of Object.entries(names))node(id).setAttribute('aria-label',t(label));
   }
   return {lang,font,t,name,teamName,summary,dialog,lines:s=>wraps.get(s)||[t(s)]};

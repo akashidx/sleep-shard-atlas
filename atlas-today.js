@@ -15,10 +15,10 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
    return [...new Set([...pins,...defaults])].slice(0,Math.max(6,pins.length));
  }
  const groups=[
-   ['睡眠与相遇','moon','finder split-title explore weekly styles sb-goals map-rewards draw encounter spawn enc-multi'],
+   ['睡眠与相遇','moon','finder split-title explore weekly styles sb-goals map-rewards draw encounter spawn enc-multi friendship'],
    ['伙伴与队伍','box','rating rt-scan rt-roadmap rt-mint strength team tm-builder box lb-analysis'],
-   ['料理与养成','pot','kitchen meal-stock-trial meal-journal experience xp-budget xp-plan-panel xi-load xp-q-mix'],
-   ['图鉴与活动','book','learn dex calendar shop']
+   ['料理与养成','pot','kitchen meal-stock-trial meal-journal recipe-level experience xp-budget xp-plan-panel xi-load xp-q-mix'],
+   ['图鉴与活动','book','learn dex base-stats calendar shop ledger']
  ];
  if(!w){module.exports={onDay,at,shortcuts,groups};return}
  const {routines,practice,schedule}=w.AtlasTodayData;
@@ -46,7 +46,7 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
  const $=id=>root.querySelector('#tc-'+id);
  const defaults=['rating','box','tm-builder','spawn','meal-journal','xp-budget'];
  const brief={'tm-builder':'自动组队',spawn:'出现率'};
- const art={rating:25,box:133,'tm-builder':149,spawn:54,'meal-journal':1,'xp-budget':155,'sb-goals':39,dex:151,team:282,kitchen:4,learn:175,calendar:35,experience:7,encounter:150,shop:52};
+ const art={rating:25,box:133,'tm-builder':149,spawn:54,'meal-journal':1,'recipe-level':143,'xp-budget':155,'sb-goals':39,dex:151,team:282,kitchen:4,learn:175,calendar:35,experience:7,encounter:150,shop:52};
  let period='daily',offset=0,edit=false,current='',mounted='',temporary=false;
  function quick(){
    const list=pins.list(),picked=shortcuts(list,defaults);
@@ -133,6 +133,10 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
    quick();meal();agenda();list();
  }
  root.addEventListener('click',e=>{
+   if(e.target.closest('#tc-meal')&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.metaKey){
+     // A cold journal starts at this meal. A warm one may still show a different week.
+     document.dispatchEvent(new Event('atlas:meal-current'));
+   }
    const b=e.target.closest('button');
    if(!b)return;
    if(b.id==='tc-edit'){edit=!edit;quick()}

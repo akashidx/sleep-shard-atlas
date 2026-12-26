@@ -80,7 +80,7 @@
 #learn .lg-routine-foot button:disabled {opacity:.6;cursor:default}
 #learn .lg-confirm {display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
 #learn .lg-confirm [data-confirm] {background:#99372d;border-color:#99372d;color:white}
-#learn .lg-chapters {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:var(--lg-gap) 0}
+#learn .lg-chapters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:var(--lg-gap) 0}
 #learn .lg-chapters a {
   display:flex;align-items:center;justify-content:center;gap:7px;min-height:51px;padding:7px;
   border:1px solid var(--lg-line);border-radius:13px;background:white;color:#40577c;
@@ -152,7 +152,7 @@
 }
 @media (max-width:980px) {
   #lg-plan ul {grid-template-columns:minmax(0,1fr)}
-  #learn .lg-chapters {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #learn .lg-chapters {grid-template-columns:repeat(4,minmax(0,1fr))}
   #learn .lg-chapters a {min-height:44px}
   #learn .lg-form {grid-template-columns:repeat(2,minmax(0,1fr))}
   #learn .lg-form :last-child:nth-child(3) {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -170,7 +170,7 @@
   #learn .lg-finder {padding:8px 8px 6px}
   #learn .lg-reader {grid-template-columns:minmax(0,1fr)}
   #learn .lg-index {order:1}
-  #learn .lg-chapters {gap:7px}
+  #learn .lg-chapters {gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
   #learn .lg-chapters a {font-size:14px;min-height:45px;padding:8px 4px}
   #learn .lg-chapters span {display:none}
   #learn .lg-article>header {padding-block:14px}
@@ -196,4 +196,34 @@
 @media (max-width:360px) {
   #learn {--lg-side:12px}
   #learn .lg-chapters {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Read a short article without navigating away from a running calculation. */
+#lg-help{width:min(570px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:22px;box-shadow:0 20px 80px #0d204835;background:#fff;color:#152d56}
+#lg-help::backdrop{background:#172b4eb3;backdrop-filter:blur(4px)}
+.lg-help-wrap{display:flex;flex-direction:column;max-height:min(860px,calc(100dvh - 34px));overflow-wrap:anywhere}
+#lg-help :is(header,footer){flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid #dce6fa}
+#lg-help h2{font-size:21px;line-height:1.3;margin:0;font-weight:850}
+#lg-help button{display:grid;place-items:center;background:#edf3ff;min-height:40px;font:inherit;font-weight:750;border-radius:12px;color:#2c52aa;border:0;cursor:pointer}
+#lg-help header button{width:40px;padding:0;border-radius:50%;font-size:26px}
+#lg-help a{display:flex;align-items:center;gap:7px;font-size:15px;color:#254bbc;text-decoration:none;min-height:40px;font-weight:750}
+#lg-help svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:2}
+#lg-help footer{border:0;border-top:1px solid #dce6fa}
+#lg-help footer button{font-size:15px;background:#3057c4;color:white;padding:8px 18px}
+.lg-help-list{min-height:0;padding:16px 20px;overflow:auto;overscroll-behavior:contain;font-size:15px;line-height:1.65}
+#lg-help .lg-method{justify-content:space-between;border-radius:13px;padding:12px 14px;background:#edf3ff}
+#lg-help details{padding:0;margin:0;border:none;border-bottom:1px solid #dfebfc;box-shadow:none}
+#lg-help summary{padding:14px 6px;font-size:16px;font-weight:800;cursor:pointer}
+#lg-help details[open] summary{color:#2049ae}
+#lg-help details>div{padding:0 6px 12px}
+#lg-help p{margin:10px 0;color:#445779;line-height:1.75}
+#lg-help aside{padding:12px 14px;border-radius:12px;background:#fff5da;color:#744615;margin:10px 0 4px}
+#lg-help .lg-live{padding:13px 16px;margin:15px 0 0;background:#e9f7f2;color:#086451;border-radius:12px;font-size:14px}
+#lg-help .lg-live strong{display:block;font-size:18px;line-height:1.45;font-variant-numeric:tabular-nums}
+#lg-help .lg-live small{display:block;font-size:13px;margin-top:4px}
+#learn .lg-article{scroll-margin-top:98px}
+@media(max-width:600px){
+ #lg-help :is(header,footer),.lg-help-list{padding:12px 14px}
+ #learn .lg-article{scroll-margin-top:74px}
+ #lg-help h2{font-size:19px}
 }

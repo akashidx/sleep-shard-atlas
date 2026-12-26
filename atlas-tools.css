@@ -756,6 +756,9 @@
  #strength #sr-tips b{display:block}
 }
 
+#strength #sr-subset:not([hidden]){display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:12px;padding:10px 14px;border:1px solid #abc6ff;border-radius:13px;background:#eef5ff;color:#21479c;font-size:14px;font-weight:700}
+#strength #sr-show-box{min-height:42px;padding:6px 12px;border-radius:10px;border:1px solid #a8bcf5;background:white;color:#254ca6;font:inherit;cursor:pointer}
+
 /* lab.css */
 /* Box analysis shares the collection filters and stays folded until requested. */
 #lb-analysis{margin-top:var(--ap-gap,14px);border:1px solid #c9d8fa;background:#fff;border-radius:var(--lab-round,16px);box-shadow:var(--ap-shadow)}
@@ -851,13 +854,11 @@
 #lab-nav a[aria-current] #lb-count{background:#ffffff30;color:white}
 #lab :is(#rating,#strength,#box,#lab-notes,#lb-comparison){scroll-margin-top:60px}
 #lab #strength,#lab #box,#lab-notes{margin-top:20px}
-#box,#lab-notes,#enc-notes.lb-notes{background:#fff;border:1px solid var(--line);box-shadow:var(--lift);border-radius:22px;padding:var(--space);color:var(--ink);font-size:14px;line-height:1.65}
-#lab-notes,#enc-notes.lb-notes{padding:18px var(--space)}
-.lb-notes summary{font-weight:800;cursor:pointer;font-size:15px}
+#box,#lab-notes{background:#fff;border:1px solid var(--line);box-shadow:var(--lift);border-radius:22px;padding:var(--space);color:var(--ink);font-size:14px;line-height:1.65}
+#lab-notes{padding:18px var(--space)}
 #box h2{margin:0;font-size:22px;letter-spacing:0}
-#box p,#top .lb-notes p{font-size:14px;line-height:1.75;margin:6px 0;color:var(--muted)}
-#top .lb-notes p{margin:10px 0 0}
-#box a,.lb-notes a{font-weight:700;color:#355cc9;text-decoration:none}
+#box p{font-size:14px;line-height:1.75;margin:6px 0;color:var(--muted)}
+#box a{font-weight:700;color:#355cc9;text-decoration:none}
 #box .lb-between,#box .lb-row,#box form,#box .lb-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #box .lb-between{justify-content:space-between;gap:12px}
 #box :is(button,input,select){font:inherit;color:inherit;border:1px solid #dbe4f3;background:white;border-radius:10px;line-height:1.4;min-height:36px;min-width:0;max-width:100%;padding:6px 10px;box-shadow:none}
@@ -1390,6 +1391,27 @@ body:has(#scan-dialog[open]){overflow:hidden}
 @media(max-width:345px){
   #ga-primary svg{display:none}
 }
+
+#ga-field:not([hidden]){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:none;gap:3px;
+  background:#edf2fd;border-radius:13px;padding:3px
+}
+#ga-dialog #ga-field button{
+  padding:6px 2px;min-width:0;min-height:38px;line-height:1.32;font-size:14px;
+  color:#42577b;background:transparent;border-radius:10px;font-variant-numeric:tabular-nums
+}
+#ga-dialog #ga-field button[aria-pressed=true]{color:#2449ad;background:#fff;border-color:#d5e0fc;box-shadow:0 2px 4px #172b5a13}
+#ga-dialog:has(#ga-field:not([hidden])) #ga-img{
+  max-height:max(145px,calc(96vh - 323px));max-height:max(145px,calc(96dvh - 323px))
+}
+#ga-dialog:has(#ga-field:not([hidden])):has(#ga-primary:not([hidden])) #ga-img{
+  max-height:max(145px,calc(96vh - 393px));max-height:max(145px,calc(96dvh - 393px))
+}
+@media(max-width:400px){#ga-dialog #ga-field button{font-size:13px}}
+
+#ga-dialog:has(#ga-field:not([hidden])) #ga-conditions{white-space:normal;line-height:1.3;text-wrap:pretty}
+#ga-dialog:has(#ga-field:not([hidden])) header{flex:none}
+#ga-dialog #ga-frame{flex-shrink:0}
 
 /* rating-panels.css */
 /* Editor groups have their own surfaces. Summary, verdict, ranks and output

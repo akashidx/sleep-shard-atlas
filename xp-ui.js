@@ -487,7 +487,8 @@
       const name=e.target.closest('[data-xcontrol]')?.dataset.xcontrol;
       if (!name) {renderQuick();return;}
       if(e.target.type==='range') updateField(name,e.target.value);
-      else updateField(type==='change'?name:'editing');
+      // Typing a target must never silently change the current level (or vice versa).
+      else renderQuick();
     });
 
     function calculate(store=true) {

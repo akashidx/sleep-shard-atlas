@@ -178,3 +178,26 @@ test('本地存储拒绝、额度不足或其他页面抢先写入时仅保留�
   assert.equal(kv.get(planKey),original);
   assert.deepEqual(J.decode(kv.get(J.storageKey),byId),result);
 });
+
+test('跨窗口刷新未编辑的餐次，编辑中的草稿不会覆盖其他窗口或被替换',()=>{
+  let raw=null;
+  const storage=()=>({getItem:()=>raw,setItem:(k,v)=>{raw=v}});
+  const s=J.openStore(storage,byId),edited=J.openStore(storage,byId);
+  const next=apply(J.empty());
+  raw=JSON.stringify(next);
+  assert.equal(s.sync(false),true);
+  assert.deepEqual(s.state.entries[key],next.entries[key]);
+  assert.equal(s.sync(false),false);
+  assert.equal(edited.sync(true),true);
+  assert.equal(edited.failure,'conflict');
+  assert.equal(edited.state.entries[key],undefined);
+  edited.write(J.empty());
+  assert.equal(raw,JSON.stringify(next));
+  raw=null;
+  assert.equal(s.sync(false),true);
+  assert.equal(s.state.entries[key],undefined);
+  raw='broken';
+  assert.equal(s.sync(false),true);
+  assert.equal(s.failure,'unreadable');
+  assert.equal(raw,'broken');
+});

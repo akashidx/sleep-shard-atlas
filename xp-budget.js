@@ -189,7 +189,7 @@
   const curveLabels={normal:'普通',slow:'准神',legendary:'传说',mythical:'幻兽'};
   const modeLabels={normal:'无增强',mini:'迷你糖果增强',boost:'糖果增强'};
   const strategyLabels={shards:'优先省碎片',candy:'优先省糖果'};
-  let current;
+  let current,prefill;
   function mount(host){
     if(!host||current)return;
     const X=root.SleepXP,M=root.AtlasXPMix;
@@ -732,9 +732,35 @@
       if(!await ready())return false;
       return uid===undefined?true:choose(true,uid);
     };
+    // A deliberate handoff from the local resource planner. Do not read its storage
+    // or persist the draft. Keep the current queue and ask before replacing amounts.
+    prefill=async({id,stock,wallet}={})=>{
+      if(!await current())return false;
+      const entry=index.get(String(id).replace(/^dex:/,''));
+      let candies,funds;
+      try{
+        candies=integer(stock,'stock',0,0,Number.MAX_SAFE_INTEGER,true);
+        funds=integer(wallet,'wallet',0,0,Number.MAX_SAFE_INTEGER,true);
+      }catch{status('请填非负整数或留空。',true);return false;}
+      if(!entry&&(id!=null||candies!==undefined||!model.rows.length))return false;
+      const differs=(value,next)=>next!==undefined&&value!==undefined&&value!==''&&Number(value)!==next;
+      if((differs(model.wallet,funds)||differs(model.stocks[entry?.key],candies))&&
+        !root.confirm(t('本次带入的库存会替换已填的相应数量，继续吗？')))return false;
+      const found=entry&&model.rows.find(r=>poolKey(index,r)===entry.key);
+      if(entry&&!found){
+        const row=helper(X,E,entry.p);
+        model.rows.push(row);expanded.add(row);
+      }
+      if(candies!==undefined)model.stocks[entry.key]=String(candies);
+      if(funds!==undefined)model.wallet=String(funds);
+      source=null;picker.replaceChildren();read++;
+      edit();drawEditor();status('已带入本次试算，尚未保存。');
+      return true;
+    };
   }
   const api={families,poolKey,draft,helper,allocate,prepare,snapshot,restore,csv,mount,
-    open:uid=>current?current(uid):Promise.resolve(false)};
+    open:uid=>current?current(uid):Promise.resolve(false),
+    prefill:data=>prefill?prefill(data):Promise.resolve(false)};
   if(root)root.AtlasXPBudget=api;
   if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='object'?window:null);

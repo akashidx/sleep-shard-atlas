@@ -511,3 +511,43 @@ body.field-guide :is(footer,#box) button.lib-link:hover{text-decoration:underlin
 @media(max-width:480px){#lib-dialog{padding:17px;border-radius:18px}#lib-dialog button{font-size:14px;padding-inline:9px}}
 
 #encounter #enc-check:not([hidden]){margin:8px 0 0;padding:10px 12px;background:#fff2d8;color:#78500b;font-size:13px;line-height:1.6;border-radius:12px}
+
+/* Research tools share the existing sleep banner and typography. */
+@media(max-width:1000px){
+ .night-tabs .nav-symbol{display:none}
+ .night-tabs a{padding-inline:11px}
+}
+@media(max-width:760px){
+ #field-index{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+ #field-index a{padding:0;min-height:39px}
+}
+.rs-switch,.rs-jump{display:flex;align-items:center;gap:6px}
+.rs-switch{margin:0 0 17px;padding:5px;border:1px solid #dce6f8;border-radius:16px;background:#fff;width:fit-content;max-width:100%;align-items:stretch}
+.rs-switch a,.rs-jump{justify-content:center;align-items:center;text-align:center;display:inline-flex;font-size:15px;font-weight:800;color:#486083;border-radius:12px;min-height:42px;padding:8px 22px}
+.rs-jump{background:#eaf2ff;color:#2857bb;margin:9px 6px 0 0;font-size:14px}
+.rs-switch a:hover{background:#eff5ff}
+.rs-switch a[aria-current]{background:#385bd3;color:#fff}
+@media(max-width:925px){
+ .rs-switch a{padding-inline:16px}
+}
+@media(max-width:600px){
+ .rs-switch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px;width:100%}
+}
+@media(max-width:600px){
+ .rs-switch a{font-size:13px;min-height:41px;padding:5px 0}
+}
+.rs-switch svg,.rs-jump svg{width:19px;height:19px;flex:none}
+.rs-switch a,.rs-jump{gap:7px}
+.rs-lab .rs-switch a,.rs-switch a{background:#f4f7fd;border:1px solid #e4ebfa}
+.rs-switch a[aria-current],.rs-lab .rs-switch a[aria-current]{color:white;background:#3656ca;border-color:transparent;box-shadow:0 3px 8px #173c9a30}
+@media(max-width:600px){
+ .rs-switch a{display:grid;grid-template-rows:19px 1fr;justify-items:center;gap:3px;min-height:53px;padding-inline:2px;font-size:clamp(12px,3.3vw,14px);line-height:1.3}
+}
+
+/* Data notes also appear on a direct encounter visit. */
+#enc-notes.lb-notes{background:#fff;border:1px solid var(--line);box-shadow:var(--lift);border-radius:22px;padding:var(--space);color:var(--ink);font-size:14px;line-height:1.65}
+#enc-notes.lb-notes{padding:18px var(--space)}
+.lb-notes summary{font-weight:800;cursor:pointer;font-size:15px}
+#top .lb-notes p{font-size:14px;line-height:1.75;margin:6px 0;color:var(--muted)}
+#top .lb-notes p{margin:10px 0 0}
+.lb-notes a{font-weight:700;color:#355cc9;text-decoration:none}

@@ -127,7 +127,7 @@
       }
       ring(x,y,r,'#fffdf4',glow?6:3);
     }
-    function backdrop(tag,solo=false){
+    function backdrop(tag,solo=false,caption=''){
       rect(0,0,1080,1440,c.sea);
       rect(0,0,1080,650,gradient(0,0,solo?285:160,solo?515:620,c.bg));
       if(solo){
@@ -173,7 +173,7 @@
         right(tag,1017,65,23,'#fff',650,430);
         rect(36,470,1008,903,c.paper,44);
       }
-      center('✦    P O K É M O N   S L E E P    ✦',540,1406,20,'#e6edf7',700);
+      center(caption||'✦    P O K É M O N   S L E E P    ✦',540,1406,caption?24:20,'#e6edf7',700,975);
     }
     return {g,surface,rect,gradient,dot,ring,text,center,right,star,faceIn,backdrop};
   }
@@ -344,7 +344,11 @@
     const {p,g,kind,c:cfg,provisional}=d;
     const {text,center,rect,star,faceIn,backdrop,gradient}=ctx;
     const hero=art.images[0];
-    backdrop('No. '+String(p.number).padStart(3,'0'),true);
+    const field=cfg.map?(window.AtlasLocale?.t(d.island,'rating')||d.island):tr(d.island);
+    const stamp=[field,'+'+num(cfg.bonus,2)+'%',tr(cfg.favorite?'喜好树果':'非喜好树果')];
+    if(cfg.camp)stamp.push(tr('好露营'));
+    if(d.r.fullBag)stamp.push(tr('全天满包'));
+    backdrop('No. '+String(p.number).padStart(3,'0'),true,'✦   '+stamp.join('   ·   ')+'   ✦');
     const species=nameOf(p),shiny=cfg.shiny?' ✦':'',name=species+shiny;
     const variant=localized&&name.length>15&&species.match(/^(.+?)\s*[（(](.+)[)）]$/);
     if(variant){
@@ -545,6 +549,12 @@
     task.title=task.team?
       [tr('眠岛手记'),teamName(d.t),tr(d.v.label)+(english||language==='ko'?' ':'')+tr('分析')].join('-'):
       [tr('眠岛手记'),nameOf(d.p),'Lv.'+d.c.level,tr(d.g.grade),tr(d.period)].join('-')+(d.r.fullBag?'-'+tr('全天满包'):'');
+    $('field').hidden=!!task.team;
+    if(!task.team){
+      $('match').setAttribute('aria-pressed',String(!d.useEditor));
+      $('editor').setAttribute('aria-pressed',String(d.useEditor));
+      $('editor').textContent=tr('沿用评级页')+' · +'+num(task.source.c.bonus,2)+'%';
+    }
     $('primary').hidden=!!task.team||d.c.hours===3;
     if(!$('primary').hidden)for(const button of primaryPickers){
       button.setAttribute('aria-pressed',String(button.value===d.primary));
@@ -576,8 +586,8 @@
       if(e.name!=='AbortError')$('note').textContent=tr('此设备无法直接分享，请先下载图片。');
     }
   };
-  function solo(source,fullBag=source.c.fullBag,selection,primary='total'){
-    const d=V.shareData({...source,c:{...source.c,fullBag}},selection);
+  function solo(source,fullBag=source.c.fullBag,selection,primary='total',useEditor=false){
+    const d=V.shareData({...source,c:{...source.c,fullBag}},selection,useEditor);
     d.primary=primary==='skills'&&d.c.hours!==3?'skills':'total';
     present({source,payload:d});
   }
@@ -585,12 +595,15 @@
     if(!active?.source||active.payload.c.hours===3||button.value===active.payload.primary)return;
     present({...active,payload:{...active.payload,primary:button.value}});
   };
-  $('ranks').onchange=()=>{
-    if(active?.source)solo(active.source,active.payload.c.fullBag,rankPickers.map(s=>s.value),active.payload.primary);
-  };
-  $('bag').onclick=()=>{
-    if(active?.source)solo(active.source,!active.payload.r.fullBag,active.payload.ranking.slots,active.payload.primary);
-  };
+  function changeScene(patch){
+    if(!active?.source)return;
+    const {source,payload:d}=active;
+    solo(source,patch.bag??d.c.fullBag,patch.ranks??d.ranking.slots,d.primary,patch.editor??d.useEditor);
+  }
+  $('ranks').onchange=()=>changeScene({ranks:rankPickers.map(s=>s.value)});
+  $('bag').onclick=()=>changeScene({bag:!active?.payload.r?.fullBag});
+  $('match').onclick=()=>{if(active?.payload.useEditor)changeScene({editor:false})};
+  $('editor').onclick=()=>{if(!active?.payload.useEditor)changeScene({editor:true})};
   document.addEventListener?.('atlas:translated',()=>{
     if(!locale||language===locale.lang)return;
     setLanguage();

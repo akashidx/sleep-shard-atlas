@@ -87,10 +87,13 @@ js('atlas-research','research-panel research-chart');
 js('atlas-worker','research-worker-env style-data research-data research-engine research-series research-worker');
 js('atlas-rewards','reward-tables app screen week-engine week finder');
 js('atlas-xp','xp-nap xp-invest xp-mix xp-budget xp-ui');
-js('atlas-catalog','skill-data skill-view dex dex-resources meal-trial meal-journal kitchen restock');
+js('atlas-catalog','skill-data skill-view dex dex-resources meal-trial recipe-level meal-journal kitchen restock');
 js('atlas-tools','graduate-rules lab settings grade-view grade-letters share-locale grade-effects grade-art rating scan-import strength screening');
-js('atlas-squads','team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality library');
+js('atlas-squads','team-meals team-engine team team-edit team-report team-kitchen team-compare team-share team-night team-vitality local-archive library');
 js('atlas-matches','encounter hunt');
+js('atlas-ledger','ledger');
+js('atlas-base-stats','base-stats');
+js('atlas-friendship','friendship');
 js('atlas-scan','scan-layout scan-text scan-slots scan-species scan-review');
 js('shop-data','shop-catalog shop-exchange shop-bundles shop-value shop-art shop');
 js('atlas-events','calendar-data calendar-bonuses calendar-plan shop-catalog shop-exchange shop-bundles shop-value shop-art shop calendar');
@@ -121,7 +124,7 @@ function searchIndex(){
  const energy=window.AtlasDex.filter(p=>window.AtlasGraduation.kind(p)==='energy').map(p=>p.id);
  // Short navigation labels and expanded page headings may use different
  // translations. Ship both as aliases in the search bundle only.
- const labels=new Set('今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
+ const labels=new Set('基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
  const aliases={};
  const trad=JSON.parse(read('locales/hant.json'));
  for(const label of labels){
@@ -133,7 +136,7 @@ function searchIndex(){
  }
  const resources=[...window.AtlasDex.flatMap(p=>[p.name,p.fruit]),...Object.values(window.KitchenData.foods),...window.KitchenData.recipes.map(r=>r.name)];
  for(const name of resources)if(terms[name])aliases[name]=terms[name];
- write('atlas-lookup.js','// Generated from local calendars, guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({events,shop,articles,energy,aliases})+';\n;\n'+read('atlas-search.js'));
+ write('atlas-lookup.js','// Generated from local calendars, guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({events,shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
 }
 // Optional delivery encodes, keeping both master files untouched.
 if(process.argv.includes('--backgrounds')){
@@ -147,18 +150,18 @@ if(process.argv.includes('--backgrounds')){
 write('atlas-nav.css',read('atlas-nav.css').replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));
 const css=[...read('atlas-ui.css').matchAll(/^\/\* ([\w.-]+\.css) \*\/$/gm)].map(m=>m[1]);
 bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css','atlas-design.css','scan.css','rating-skill.css','grade-guide.css','grade-metric.css','rating-panels.css',
- 'sections.css','sections-sleep.css','sections-lab.css','sections-tools.css','learn.css','today.css','atlas-world.css'])]);
+ 'sections.css','sections-sleep.css','sections-lab.css','sections-tools.css','learn.css','today.css','base-stats.css','ledger.css','friendship.css','atlas-world.css'])]);
 // Route sheets follow the same base → tool → shared-polish order on every visit.
 const sheets={
  base:'site refresh field-guide atlas-nav',
- rewards:'week weekly-view style-book curve sections-sleep',
+ rewards:'week weekly-view style-book curve',
  matches:'encounter encounter-view',
  xp:'xp training-view',
  catalog:'kitchen dex dex-resources',
  tools:'rating strength lab settings scan rating-skill grade-guide grade-metric rating-panels sections-lab',
  squads:'team team-compare team-share team-night team-adjust team-period team-vitality',
- events:'calendar shop',research:'research-panel',draw:'draw-lab',learn:'learn',today:'today',
- frame:'graduation polish touch atlas-design sections sections-tools atlas-world'
+ events:'calendar shop',research:'research-panel',draw:'draw-lab',learn:'learn',today:'today','base-stats':'base-stats',ledger:'ledger',friendship:'friendship',
+ frame:'graduation polish touch atlas-design sections sections-sleep sections-tools atlas-world'
 };
 const styleMap={},allSheets=new Set();
 for(const [id,files] of Object.entries(sheets)){
@@ -168,7 +171,7 @@ for(const [id,files] of Object.entries(sheets)){
  if(id!=='base'&&id!=='frame')styleMap[id]=version(file);
 }
 for(const f of css)if(!allSheets.has(f))throw Error('Unassigned sheet '+f);
-const scripts={today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',matches:'atlas-matches',search:'atlas-lookup',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
+const scripts={'base-stats':'atlas-base-stats',ledger:'atlas-ledger',friendship:'atlas-friendship',today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',matches:'atlas-matches',search:'atlas-lookup',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
 for(const part of ['learn','learn-data','learn-en','learn-ja','learn-ko'])scripts[part]=part;
 const terms=JSON.parse(read('locales/terms.json'));
 const dictionaries=fs.readdirSync(path.join(__dirname,'locales')).sort()
@@ -204,12 +207,13 @@ for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
  write(name+'.js','// Generated from locales by build-web.cjs\nwindow.AtlasCatalogs['+JSON.stringify(code)+']='+JSON.stringify(values)+';\n');
  scripts['lang-'+code]=name;
 }
+const covers=['night-864','night-1440','scenes-864','scenes-1536'].map(k=>version(k+'.webp'));
 const manifest=Object.fromEntries(Object.entries(scripts).map(([k,f])=>[k,version(f+'.js')]));
 function inline(html,name,code){
  const start='<!-- '+name+' -->',end='<!-- /'+name+' -->';
  if(!html.includes(start)||!html.includes(end)||code.includes('</script>'))throw Error(name);
  return html.slice(0,html.indexOf(start)+start.length)+'\n<script>\n'+code+'\n</script>\n'+html.slice(html.indexOf(end));
 }
-let html=inline(read('index.html'),'boot','window.AtlasSheets='+JSON.stringify(styleMap)+';\nwindow.AtlasModules='+JSON.stringify(manifest)+';\n'+read('atlas-locale.js')+';\n'+read('atlas-boot.js'));
+let html=inline(read('index.html'),'boot','window.AtlasSheets='+JSON.stringify(styleMap)+';\nwindow.AtlasModules='+JSON.stringify(manifest)+';\nwindow.AtlasCovers='+JSON.stringify(covers)+';\n'+read('atlas-locale.js')+';\n'+read('atlas-boot.js'));
 html=inline(html,'navigation',read('camp-time.js')+';\n'+read('atlas-account.js')+';\n'+read('atlas-nav.js'));
 write('index.html',html.replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));
