@@ -699,9 +699,76 @@
    message('');window.detachRating?.();render();
    document.dispatchEvent(new Event('atlas:box'));
  }
+ // Build only on explicit request. Keep local labels and selection out of the
+ // account state, and never attach an unchecked helper to the transfer.
+ function picker(host,rows,merge){
+   const selected=new Set(),pageSize=24;
+   const query=make('input'),list=make('div'),foot=make('div'),pager=make('div');
+   const review=make('label'),only=make('input');
+   only.type='checkbox';review.className='apick-review';review.append(only,make('span','仅查看勾选伙伴'));
+   list.className='apick-list';pager.className='apick-pager';foot.className='apick-foot';
+   query.type='search';query.autocomplete='off';query.spellcheck=false;
+   query.placeholder='昵称、宝可梦或编号';query.setAttribute('aria-label',query.placeholder);
+   const commit=action(null,()=>{
+     if(selected.size)merge(rows.filter(row=>selected.has(row)));
+   });
+   commit.id='account-send-picked';
+   const count=make('b'),range=make('span');
+   range.setAttribute('role','status');
+   commit.append(make('span','合并勾选伙伴'),count);
+   const prev=action('上一页',()=>{page--;listPage()});
+   const next=action('下一页',()=>{page++;listPage()});
+   const clear=action('清空勾选',()=>{selected.clear();only.checked=false;listPage()});
+   let page=0,busy=false;
+   const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
+   function summary(){
+     commit.disabled=busy||!selected.size;clear.disabled=!selected.size;
+     count.textContent=selected.size+' / '+rows.length;
+   }
+   function listPage(){
+     const term=norm(query.value).replace(/^#0*/,'');
+     const pool=only.checked?rows.filter(row=>selected.has(row)):rows;
+     const matches=!term?pool:pool.filter(row=>{
+       const p=mons.get(row.id);
+       return [row.name,p.id,p.name,p.traditional,p.english,p.number,window.AtlasLocale?.t(p.name)].some(s=>norm(s).includes(term));
+     });
+     page=Math.max(0,Math.min(page,Math.ceil(matches.length/pageSize)-1));
+     const start=page*pageSize,end=Math.min(start+pageSize,matches.length);
+     list.replaceChildren();
+     if(!matches.length)list.append(make('p','没有找到这只伙伴。'));
+     for(const row of matches.slice(start,end)){
+       const p=mons.get(row.id),label=make('label'),input=make('input'),name=make('span');
+       input.type='checkbox';input.checked=selected.has(row);
+       input.onchange=()=>{
+         if(input.checked)selected.add(row);else selected.delete(row);
+         if(!only.checked){summary();return}
+         if(!selected.size)only.checked=false;
+         const index=[...list.children].indexOf(label);
+         listPage();
+         (list.children[index]?.querySelector('input')||list.querySelector('input')||only).focus({preventScroll:true});
+       };
+       const title=make('strong',row.name);
+       if(row.name!==p.name)title.dataset.noTranslate='';
+       name.append(title,make('small',p.name+' · Lv.'+row.config.level+' · '+(names.get(row.config.nature)||'无修正')));
+       const build=row.config.subskills.map(id=>id&&skills.get(id)).filter(Boolean);
+       if(build.length)name.append(make('small',build.join(' · ')));
+       label.append(input,photo(p.id),name);list.append(label);
+     }
+     prev.disabled=!page;next.disabled=end>=matches.length;
+     range.textContent=matches.length?(start+1)+'–'+end+' / '+matches.length:'0';
+     pager.hidden=matches.length<=pageSize;
+     list.scrollTop=0;summary();
+   }
+   query.oninput=()=>{page=0;listPage()};
+   only.onchange=()=>{page=0;query.value='';listPage()};
+   foot.append(clear,commit);pager.append(prev,range,next);
+   host.replaceChildren(query,review,list,pager,foot);host.hidden=false;
+   listPage();if(innerWidth>=760)query.focus({preventScroll:true});
+   return {update(loading){busy=loading;summary()}};
+ }
  document.addEventListener('atlas:box-state',()=>{if(!items.length)render()});
  account?.attach({
-   parse:sanitize,
+   picker,parse:sanitize,
    deviceItems:()=>sanitize(JSON.parse(localStorage.getItem(key)||'[]')),
    device(){items=[];read();resetView()},
    replace(list){items=list;resetView()},

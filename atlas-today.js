@@ -16,7 +16,7 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
  }
  const groups=[
    ['睡眠与相遇','moon','finder split-title explore weekly styles sb-goals map-rewards draw encounter spawn enc-multi friendship'],
-   ['伙伴与队伍','box','rating rt-scan rt-roadmap rt-mint strength team tm-builder box lb-analysis'],
+   ['伙伴与队伍','box','rating rt-scan rt-roadmap rt-mint rt-odds strength team tm-builder box lb-analysis'],
    ['料理与养成','pot','kitchen meal-stock-trial meal-journal recipe-level experience xp-budget xp-plan-panel xi-load xp-q-mix'],
    ['图鉴与活动','book','learn dex base-stats calendar shop ledger']
  ];

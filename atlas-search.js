@@ -65,6 +65,7 @@
     })});
   }
   feature('team','盒子自动组队','自动组队 自動組隊 推荐阵容 team builder auto team 自動編成 자동 편성','squads','#team [data-tm="builder"]',true);
+  feature('rating','副技能组合概率','技能组机率 保底 抽取 金色技能 技能組機率 sub skill odds probability roll サブスキル確率 서브 스킬 확률','tools','#rt-odds');
   feature('rating','净白薄荷使用建议','薄荷推荐 幫速 帮速性格对照 mint nature speed ミント ハーブ 민트','tools','#rt-mint');
   feature('kitchen','单餐试算','料理对比 一餐 比较食谱 meal compare recipe 料理比較 요리 비교','catalog','#meal-stock-trial',true);
   feature('experience','糖果增强优化','混合方案 迷你增强 省碎片 candy boost mix アメブースト 사탕 부스트','xp','#xp-q-mix');

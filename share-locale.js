@@ -259,18 +259,23 @@
     return local&&local!==p.name?local:p.english||p.name;
   }
   function teamName(team){
-    const s=team.name;
-    if(!column)return s;
-    if(s==='示例队伍'||s==='我的队伍')return t(s);
-    if(/^队伍 \d+$/.test(s))return s.replace('队伍',t('队伍'));
+    const source=team.name;
+    if(!column)return source;
+    // Only translate templates we can recognize. A custom team name and the
+    // nickname inside a generated team name belong to the player.
+    const s=source.replace(/(?: 副本)+$/,'');
+    const copies=(source.length-s.length)/3;
+    const suffix=['',' 副本',' · Copy','・コピー',' 사본'][column].repeat(copies);
+    if(s==='示例队伍'||s==='我的队伍')return t(s)+suffix;
+    if(/^队伍 \d+$/.test(s))return s.replace('队伍',t('队伍'))+suffix;
     if(s.endsWith(' 的队伍')){
-      const owner=team.members.find(h=>s===h.name+' 的队伍');
-      const p=owner&&window.AtlasDex?.find(p=>p.id===owner.id&&p.name===owner.name);
-      if(p){
-        return [s,name(p)+' 的隊伍',name(p)+'’s team',name(p)+'のチーム',name(p)+' 팀'][column];
+      const owner=team.members?.find(h=>s===h.name+' 的队伍');
+      if(owner){
+        const p=window.AtlasDex?.find(p=>p.id===owner.id&&p.name===owner.name);
+        return (p?name(p):owner.name)+['',' 的隊伍','’s team','のチーム',' 팀'][column]+suffix;
       }
     }
-    return s;
+    return source;
   }
   function summary(r){
     if(!column||!r.skillName)return r.skillSummary;

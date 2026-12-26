@@ -30,11 +30,48 @@ test('分享翻译可原地切换语言，覆盖图鉴已有技能和全部性�
     }
   }
 });
-test('五语卡片排名沿用同一计算和边界颜色，用户切换语言后标题与数字同步更新',()=>{
+test('自动生成的队名和副本随语言切换，昵称和自定义队名保持原样',()=>{
+  const ctx=setup(),L=ctx.AtlasShareLocale;
+  const p=ctx.AtlasDex.find(p=>p.id==='429');
+  const custom='月亮 🌛',members=[{name:p.name,id:p.id},{name:custom,id:p.id}];
+  for(const [lang,copy,suffix] of [
+    ['en','Sample team · Copy','’s team'],['ja','サンプルチーム・コピー','のチーム'],
+    ['ko','예시 팀 사본',' 팀'],['zh-Hant','範例隊伍 副本',' 的隊伍'],['zh-Hans','示例队伍 副本',' 的队伍']
+  ]){
+    ctx.AtlasLocale.lang=lang;
+    assert.equal(L.teamName({name:'示例队伍 副本',members}),copy);
+    assert.equal(L.teamName({name:p.name+' 的队伍',members}),L.name(p)+suffix);
+    assert.equal(L.teamName({name:custom+' 的队伍',members}),custom+suffix);
+    assert.equal(L.teamName({name:'小队 副本',members}),'小队 副本');
+    assert.equal(L.teamName({name:'不存在的昵称 的队伍',members}),'不存在的昵称 的队伍');
+  }
+});
+function artSetup(){
   const ctx=setup(),handlers={};
   ctx.document={body:{append(){}},getElementById:()=>({setAttribute(){},querySelector:()=>({querySelector(){},setAttribute(){},children:[{},{}]})}),
     addEventListener:(type,fn)=>handlers[type]=fn};
-  vm.runInNewContext(load('grade-art').replace('window.AtlasGradeArt={','window.AtlasGradeArt={headline,palette,'),ctx);
+  vm.runInNewContext(load('grade-art').replace('window.AtlasGradeArt={','window.AtlasGradeArt={headline,palette,compactForm,middleEllipsis,'),ctx);
+  return {ctx,handlers};
+}
+test('窄列保留形态和昵称尾号，不拆开组合 emoji',()=>{
+  const {ctx}=artSetup();
+  const {compactForm,middleEllipsis}=ctx.AtlasGradeArt;
+  for(const [s,label] of [
+    ['皮卡丘（萬聖節） (紫色)','皮卡丘·紫色'],['南瓜怪人（小颗种）','南瓜怪人·小'],
+    ['Gourgeist (Jumbo Variety)','Gourgeist·Jumbo'],['Gourgeist (Medium Variety)','Gourgeist·Medium'],
+    ['Pikachu (Halloween) (Orange)','Pikachu·Orange'],['Toxtricity (Low Key Form)','Toxtricity·Low Key'],
+    ['パンプジン（ちゅうだましゅ）','パンプジン·中'],['キュウコン（アローラのすがた）','キュウコン·アローラ'],
+    ['펌킨인(특대 사이즈)','펌킨인·특대'],['나인테일(알로라의 모습)','나인테일·알로라']
+  ])assert.equal(compactForm(s),label);
+  const seg=new Intl.Segmenter('en',{granularity:'grapheme'});
+  const measure=s=>Array.from(seg.segment(s)).length;
+  const cut=s=>middleEllipsis(s,measure,8);
+  assert.equal(cut('A👨‍👩‍👧‍👦B'),'A👨‍👩‍👧‍👦B');
+  assert.equal(cut('A👨‍👩‍👧‍👦BCDEFGHIJKLM#01'),'A👨‍👩‍👧‍👦BC…#01');
+  assert.notEqual(cut('Overnight Patrol #1'),cut('Overnight Patrol #2'));
+});
+test('五语卡片排名沿用同一计算和边界颜色，用户切换语言后标题与数字同步更新',()=>{
+  const {ctx,handlers}=artSetup();
   const {headline,palette}=ctx.AtlasGradeArt;
   for(const [lang,prefix] of [['zh-Hans','前'],['zh-Hant','前'],['en','Top '],['ja','上位'],['ko','상위 ']]){
     ctx.AtlasLocale.lang=lang;

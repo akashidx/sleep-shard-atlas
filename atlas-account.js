@@ -26,6 +26,12 @@
    limit:'超出云端容量，请先导出备份，再减少伙伴数量。',
    invalid:'无法同步此版本的盒子。请先导出备份，刷新后核对。'
  };
+ let selection=null;
+ function clearSelection(){
+   if(!selection)return;
+   selection=null;
+   $('picked').replaceChildren();$('picked').hidden=true;
+ }
  const waiters=new Set();
  const loading=()=>mode==='checking'||mode==='cloud'&&(reading||current===null&&!warning);
  let lastState;
@@ -62,15 +68,27 @@
    $('login').hidden=!guest||signedDevice;
    $('logout').hidden=!(signed||signedDevice)||!!queued||sending;
    $('go').hidden=checking;
-   $('merge').hidden=!signed||busy||!!warning||!localCount;
+   if(!signed||warning)clearSelection();
+   if(selection){
+     $('heading').textContent=t('挑选本机伙伴');
+     $('privacy').textContent=t('换页或搜索会保留勾选。确认后才会合并到云端，本机盒子保持原样。');
+     $('go').hidden=$('logout').hidden=true;
+   }
+   const allowMerge=signed&&!busy&&!warning&&localCount>0;
+   $('merge').hidden=!allowMerge||!!selection;
    $('count').textContent=String(localCount);
+   $('choose').hidden=!selection&&!allowMerge;
+   $('choose').dataset.noTranslate='';
+   $('choose').textContent=t(selection?'取消挑选':'挑选本机伙伴');
+   $('choose').setAttribute('aria-expanded',String(!!selection));
+   if(selection)selection.update(!allowMerge);
    $('retry').hidden=!warning||busy||warning==='conflict'||warning==='expired';
    $('resolve').hidden=!signed||busy||warning!=='conflict'||!queued;
-   $('refresh').hidden=!signed||busy||warning==='expired';
-   $('device').hidden=!(mode==='failed'||signed&&!queued&&!sending&&!reading);
+   $('refresh').hidden=!!selection||!signed||busy||warning==='expired';
+   $('device').hidden=!!selection||!(mode==='failed'||signed&&!queued&&!sending&&!reading);
    $('reload').hidden=warning!=='expired'&&!(guest&&hosted);
    $('reload').textContent=t(signedDevice?'切换到云端盒子':'刷新登录状态');
-   $('backup').hidden=!store||!signed||!current?.length;
+   $('backup').hidden=!!selection||!store||!signed||!current?.length;
    $('details').textContent=t(warning?'查看详情':guest&&!signedDevice?'登录同步':'管理');
    $('open').title=t(title)+' · '+t(state);
    $('alert').hidden=!warning;
@@ -229,15 +247,40 @@
    if(queued&&!confirm(t('重新读取会放弃本页未同步的修改，建议先导出备份。继续吗？')))return;
    load(true);
  };
- $('merge').onclick=()=>{
-   if(!store||!current||reading||sending||warning)return;
-   if(!confirm(t('将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。')))return;
+ function merge(chosen){
+   if(!store||!current||reading||sending||warning||mode!=='cloud')return;
+   if(!confirm(t(chosen?'只将勾选伙伴的昵称和配置合并到当前账号？本机原件不变，今后云端盒子的更改将自动同步。':'将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。')))return;
    try{
-     const next=store.combine(current,store.deviceItems());
-     if(next.length===current.length){$('status').textContent=t('本机伙伴都已在云端。');return}
+     const next=chosen?store.keepBoth(current,chosen):store.combine(current,store.deviceItems());
+     if(next.length===current.length){
+       $('status').textContent=t(chosen?'所选伙伴都已在云端。':'本机伙伴都已在云端。');return;
+     }
+     // Check before sending. A large local archive should stay on the
+     // device until the user selects a subset within the cloud limits.
+     if(next.length>2000||new TextEncoder().encode(JSON.stringify({items:next,revision:rev,consent:rev===0})).length>1500000){
+       $('status').textContent=t('合并后超出云端容量，请减少选择数量。尚未上传。');return;
+     }
      if(save(next,true)){store.replace(next);dialog.close()}
    }catch{$('status').textContent=t('无法读取本机盒子，请先核对本机备份。')}
+ }
+ $('merge').onclick=()=>merge();
+ $('choose').onclick=()=>{
+   if(selection){clearSelection();draw();return}
+   if(!store||!current||reading||sending||warning||mode!=='cloud')return;
+   try{
+     const rows=store.deviceItems();
+     localCount=rows.length;
+     if(rows.length)selection=store.picker($('picked'),rows,merge);
+     draw();dialog.scrollTop=0;
+   }catch{$('status').textContent=t('无法读取本机盒子，请先核对本机备份。')}
  };
+ dialog.addEventListener?.('close',()=>{if(!dialog.open&&selection){clearSelection();draw()}});
+ addEventListener('storage',e=>{
+   if(selection&&(e.key===null||e.key==='sleep-atlas.helpers.v1')){
+     clearSelection();draw();
+     $('status').textContent=t('本机盒子已更新，请重新挑选。');
+   }
+ });
  addEventListener('beforeunload',e=>{if(queued||sending){e.preventDefault();e.returnValue=true}});
  addEventListener('pageshow',e=>{if(e.persisted&&hosted&&!queued)location.reload()});
  addEventListener('online',()=>{

@@ -1064,9 +1064,76 @@
    message('');window.detachRating?.();render();
    document.dispatchEvent(new Event('atlas:box'));
  }
+ // Build only on explicit request. Keep local labels and selection out of the
+ // account state, and never attach an unchecked helper to the transfer.
+ function picker(host,rows,merge){
+   const selected=new Set(),pageSize=24;
+   const query=make('input'),list=make('div'),foot=make('div'),pager=make('div');
+   const review=make('label'),only=make('input');
+   only.type='checkbox';review.className='apick-review';review.append(only,make('span','仅查看勾选伙伴'));
+   list.className='apick-list';pager.className='apick-pager';foot.className='apick-foot';
+   query.type='search';query.autocomplete='off';query.spellcheck=false;
+   query.placeholder='昵称、宝可梦或编号';query.setAttribute('aria-label',query.placeholder);
+   const commit=action(null,()=>{
+     if(selected.size)merge(rows.filter(row=>selected.has(row)));
+   });
+   commit.id='account-send-picked';
+   const count=make('b'),range=make('span');
+   range.setAttribute('role','status');
+   commit.append(make('span','合并勾选伙伴'),count);
+   const prev=action('上一页',()=>{page--;listPage()});
+   const next=action('下一页',()=>{page++;listPage()});
+   const clear=action('清空勾选',()=>{selected.clear();only.checked=false;listPage()});
+   let page=0,busy=false;
+   const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
+   function summary(){
+     commit.disabled=busy||!selected.size;clear.disabled=!selected.size;
+     count.textContent=selected.size+' / '+rows.length;
+   }
+   function listPage(){
+     const term=norm(query.value).replace(/^#0*/,'');
+     const pool=only.checked?rows.filter(row=>selected.has(row)):rows;
+     const matches=!term?pool:pool.filter(row=>{
+       const p=mons.get(row.id);
+       return [row.name,p.id,p.name,p.traditional,p.english,p.number,window.AtlasLocale?.t(p.name)].some(s=>norm(s).includes(term));
+     });
+     page=Math.max(0,Math.min(page,Math.ceil(matches.length/pageSize)-1));
+     const start=page*pageSize,end=Math.min(start+pageSize,matches.length);
+     list.replaceChildren();
+     if(!matches.length)list.append(make('p','没有找到这只伙伴。'));
+     for(const row of matches.slice(start,end)){
+       const p=mons.get(row.id),label=make('label'),input=make('input'),name=make('span');
+       input.type='checkbox';input.checked=selected.has(row);
+       input.onchange=()=>{
+         if(input.checked)selected.add(row);else selected.delete(row);
+         if(!only.checked){summary();return}
+         if(!selected.size)only.checked=false;
+         const index=[...list.children].indexOf(label);
+         listPage();
+         (list.children[index]?.querySelector('input')||list.querySelector('input')||only).focus({preventScroll:true});
+       };
+       const title=make('strong',row.name);
+       if(row.name!==p.name)title.dataset.noTranslate='';
+       name.append(title,make('small',p.name+' · Lv.'+row.config.level+' · '+(names.get(row.config.nature)||'无修正')));
+       const build=row.config.subskills.map(id=>id&&skills.get(id)).filter(Boolean);
+       if(build.length)name.append(make('small',build.join(' · ')));
+       label.append(input,photo(p.id),name);list.append(label);
+     }
+     prev.disabled=!page;next.disabled=end>=matches.length;
+     range.textContent=matches.length?(start+1)+'–'+end+' / '+matches.length:'0';
+     pager.hidden=matches.length<=pageSize;
+     list.scrollTop=0;summary();
+   }
+   query.oninput=()=>{page=0;listPage()};
+   only.onchange=()=>{page=0;query.value='';listPage()};
+   foot.append(clear,commit);pager.append(prev,range,next);
+   host.replaceChildren(query,review,list,pager,foot);host.hidden=false;
+   listPage();if(innerWidth>=760)query.focus({preventScroll:true});
+   return {update(loading){busy=loading;summary()}};
+ }
  document.addEventListener('atlas:box-state',()=>{if(!items.length)render()});
  account?.attach({
-   parse:sanitize,
+   picker,parse:sanitize,
    deviceItems:()=>sanitize(JSON.parse(localStorage.getItem(key)||'[]')),
    device(){items=[];read();resetView()},
    replace(list){items=list;resetView()},
@@ -1906,18 +1973,23 @@ window.AtlasGradeGlyphs.script={
     return local&&local!==p.name?local:p.english||p.name;
   }
   function teamName(team){
-    const s=team.name;
-    if(!column)return s;
-    if(s==='示例队伍'||s==='我的队伍')return t(s);
-    if(/^队伍 \d+$/.test(s))return s.replace('队伍',t('队伍'));
+    const source=team.name;
+    if(!column)return source;
+    // Only translate templates we can recognize. A custom team name and the
+    // nickname inside a generated team name belong to the player.
+    const s=source.replace(/(?: 副本)+$/,'');
+    const copies=(source.length-s.length)/3;
+    const suffix=['',' 副本',' · Copy','・コピー',' 사본'][column].repeat(copies);
+    if(s==='示例队伍'||s==='我的队伍')return t(s)+suffix;
+    if(/^队伍 \d+$/.test(s))return s.replace('队伍',t('队伍'))+suffix;
     if(s.endsWith(' 的队伍')){
-      const owner=team.members.find(h=>s===h.name+' 的队伍');
-      const p=owner&&window.AtlasDex?.find(p=>p.id===owner.id&&p.name===owner.name);
-      if(p){
-        return [s,name(p)+' 的隊伍',name(p)+'’s team',name(p)+'のチーム',name(p)+' 팀'][column];
+      const owner=team.members?.find(h=>s===h.name+' 的队伍');
+      if(owner){
+        const p=window.AtlasDex?.find(p=>p.id===owner.id&&p.name===owner.name);
+        return (p?name(p):owner.name)+['',' 的隊伍','’s team','のチーム',' 팀'][column]+suffix;
       }
     }
-    return s;
+    return source;
   }
   function summary(r){
     if(!column||!r.skillName)return r.skillSummary;
@@ -2527,8 +2599,8 @@ window.AtlasGradeEffects={decorate,share};
         if(x<580&&y>100&&y<395)continue;
         dot(x,y,rand()*2.5+.3,['#ffffff5c','#ffffff33','#fff8bba8'][i%3]);
       }
-      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,96,12],[990,201,13],[642,371,11],[1010,356,22],[589,247,7],[34,273,6],[712,68,8],[360,118,5]])star(x,y,r);
-      for(const [x,y,n] of solo?[[522,96,137],[868,329,106]]:[[507,205,180],[698,110,116],[879,363,160]]){
+      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,96,12],[990,201,13],[642,371,11],[1010,356,22],[589,247,7],[34,273,6],[528,38,8],[360,118,5]])star(x,y,r);
+      for(const [x,y,n] of solo?[[522,96,137],[868,329,106]]:[[507,231,112],[879,363,160]]){
         g.save();g.translate(x,y);g.rotate(-.46);
         rect(0,0,n,2,gradient(0,0,n,0,['#fff6cd97','#fff6cd00']));dot(0,1,2.8,'#ffedce');g.restore();
       }
@@ -2735,7 +2807,7 @@ window.AtlasGradeEffects={decorate,share};
     const variant=localized&&name.length>15&&species.match(/^(.+?)\s*[（(](.+)[)）]$/);
     if(variant){
       text(variant[1]+shiny,67,128,54,'#fff',850,556);
-      text(variant[2].replace(/\)\s*\(/g,' · '),71,173,26,c.star,710,556);
+      text(variant[2].replace(/[)）]\s*[（(]/g,' · '),71,173,26,c.star,710,556);
     }else text(name,67,141,localized?64:Math.min(64,556/name.length),'#fff',850,556);
     text('Lv.'+cfg.level+'   ·   '+tr(p.type+'系')+'   ·   '+tr(kind),71,variant?211:204,variant?26:29,'#edf2ff',660,570);
     const message=g.pending?tr(g.warning||'待补全个体信息'):'';
@@ -2755,6 +2827,31 @@ window.AtlasGradeEffects={decorate,share};
     outputs(ctx,c,d,art);
   }
 
+  // Keep the distinguishing form or costume colour in the compact roster.
+  // Never apply these abbreviations to the player's custom nicknames.
+  function compactForm(value){
+    const match=value.match(/^(.+?)\s*[（(](.+)[)）]$/);
+    if(!match)return value;
+    const variant=match[2].split(/[)）]\s*[（(]|[·・]/).pop()
+      .replace(/(?: Variety| Form|[なの]すがた|의 모습|한 모습|的[样樣]子|[颗顆][种種])$/,'')
+      .replace(/^(こ|ちゅう|おお|ギガ)だましゅ$/,(_,size)=>({こ:'小',ちゅう:'中',おお:'大',ギガ:'ギガ'})[size])
+      .replace(/^(작은|보통|큰|특대) 사이즈$/,(_,size)=>({작은:'소',보통:'중',큰:'대',특대:'특대'})[size]);
+    return match[1]+'·'+variant;
+  }
+  function middleEllipsis(value,measure,width){
+    if(measure(value)<=width)return value;
+    const units=typeof Intl.Segmenter==='function'?
+      Array.from(new Intl.Segmenter(language,{granularity:'grapheme'}).segment(value),s=>s.segment):Array.from(value);
+    // Preserve suffixes such as “#2” and emoji that disambiguate similar names.
+    let best='…';
+    for(let n=1;n<units.length;n++){
+      const tail=Math.round(n*.4);
+      const next=units.slice(0,n-tail).join('').trimEnd()+'…'+units.slice(units.length-tail).join('').trimStart();
+      if(measure(next)>width)break;
+      best=next;
+    }
+    return best;
+  }
   function teamReport(ctx,c,{t,v},{rows,images,foods,icons}){
     const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
@@ -2762,21 +2859,18 @@ window.AtlasGradeEffects={decorate,share};
     const colours=['#809ff1','#57caab','#ffbb50'];
     backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h');
     // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
-    const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(locale?.lang||'zh',{granularity:'grapheme'}):null;
-    function teamLabel(value,x,y,size,minSize,color,weight,width){
-      const units=segmenter?Array.from(segmenter.segment(value),s=>s.segment):Array.from(value);
+    function teamLabel(value,x,y,size,minSize,color,weight,width,species=false){
       const g=ctx.g;
-      const setFont=()=>g.font=weight+' '+size+'px '+fonts;
-      setFont();
-      const natural=g.measureText(value).width;
-      if(natural>width){
-        size=Math.max(minSize,size*width/natural);
-        setFont();
-        if(g.measureText(value).width>width+1){
-          while(units.length&&g.measureText(units.join('')+'…').width>width)units.pop();
-          value=units.join('')+'…';
-        }
+      const measure=s=>g.measureText(s).width;
+      g.font=weight+' '+minSize+'px '+fonts;
+      if(species&&measure(value)>width)value=compactForm(value);
+      if(species&&measure(value)>width&&measure(value)<=width*(localized?1.36:1.1)){
+        // Canvas fits a short form at a minimum of 78% of the row font size.
+        text(value,x,y,size,color,weight,width);
+        return;
       }
+      value=middleEllipsis(value,measure,width);
+      size=Math.min(size,minSize*width/(measure(value)||1));
       text(value,x,y,size,color,weight,width);
     }
     teamLabel(teamName(t),60,152,56,38,'#fff',840,560);
@@ -2816,9 +2910,12 @@ window.AtlasGradeEffects={decorate,share};
       rect(67,y,946,rowHeight-3,k%2?c.paper:c.tint,15);
       faceIn(images[k],119,mid,Math.min(38,rowHeight*.39),jewels[k%5]);
       const flag=whistle?'':r.inventory==='full'?'满包':r.inventory==='infinite'?'无限':'';
-      const name=!h.name||h.name===r.p.name?nameOf(r.p):h.name;
-      teamLabel(name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?136:234);
-      text('Lv.'+h.config.level+(dense?'':' · '+tr(r.p.specialty))+(flag?' · '+tr(flag):''),dense?299:165,dense?mid:mid+16,dense?18:21,c.quiet,630,dense?103:230);
+      const species=!h.name||h.name===r.p.name;
+      const info='Lv.'+h.config.level+(dense?'':' · '+tr(r.p.specialty))+(flag?' · '+tr(flag):'');
+      ctx.g.font='630 18px '+fonts;
+      const infoWidth=dense?Math.min(103,Math.ceil(ctx.g.measureText(info).width)):230;
+      teamLabel(species?nameOf(r.p):h.name,dense?151:164,dense?mid:mid-13,dense?23:27,dense?19:22,c.ink,770,dense?239-infoWidth:234,species);
+      text(info,dense?402-infoWidth:165,dense?mid:mid+16,dense?18:21,c.quiet,630,infoWidth);
       right(num(r.berryCount*n,1),534,mid,dense?23:27,c.ink,700,120);
       right(num(r.foodCount*n,1),671,mid,dense?23:27,c.ink,700,118);
       right(num(r.skills*n,2),801,mid,dense?23:27,c.ink,700,109);
@@ -4374,6 +4471,79 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   let state=getRating(),p,entry;
   const toggle=byPanel('toggle'),body=byPanel('body'),energy=byPanel('energy');
   function byPanel(id){return panel.querySelector('#ls-'+id)}
+  const setPanel=document.createElement('details');
+  setPanel.id='rt-odds';
+  setPanel.innerHTML='<summary>副技能组合概率</summary>'+
+    '<div class="ls-set-content"><p>最多选择 5 项，须在同一只伙伴上同时解锁。顺序不限。</p>'+
+    '<div class="ls-set-actions"><button type="button" id="ls-copy">沿用当前副技能</button>'+
+    '<button type="button" id="ls-reset">清空选择</button><b id="ls-count"></b></div>'+
+    '<div id="ls-skills" role="group" aria-label="目标副技能"></div>'+
+    '<div class="ls-set-fields"><label>金色副技能保底<select id="ls-locks">'+
+      '<option value="0">无保底</option><option value="1">第 1 个</option><option value="2">前 2 个</option><option value="3">前 3 个</option></select></label>'+
+      '<label>招募只数<input id="ls-trials" type="text" inputmode="numeric" value="10" maxlength="5"></label></div>'+
+    '<div id="ls-chance" role="status"></div>'+
+    '<p>按本站金、蓝、白副技能权重逐槽抽取，不重复。每只独立，保底设置固定。仅估算副技能，不含性格、食材或相遇概率。</p>'+
+    '<p>这里的试算不会改变评级。固定或自选副技能的伙伴不适用。</p></div>';
+  panel.append(setPanel);
+  const chosen=new Set(),buttons=new Map();
+  const targetList=byPanel('skills'),locks=byPanel('locks'),trials=byPanel('trials'),output=byPanel('chance');
+  function node(tag,text){
+    const el=document.createElement(tag);el.textContent=text;return el;
+  }
+  for(const {id,name} of engine.subskills){
+    if(!id)continue;
+    const btn=node('button',name);
+    btn.type='button';btn.dataset.oddsSkill=id;
+    btn.onclick=()=>{if(!chosen.delete(id)&&chosen.size<5)chosen.add(id);drawOdds()};
+    buttons.set(id,btn);targetList.append(btn);
+  }
+  const percent=v=>v===0?'0%':v<.000001?'<0.0001%':v>.999999?'>99.9999%':fmt(100*v,v<.001||v>.999?4:2)+'%';
+  function drawOdds(){
+    if(!setPanel.open)return;
+    for(const [id,btn] of buttons){
+      btn.disabled=chosen.size>=5&&!chosen.has(id);
+      btn.setAttribute('aria-pressed',String(chosen.has(id)));
+    }
+    byPanel('count').textContent=chosen.size+' / 5';
+    byPanel('reset').disabled=!chosen.size;
+    byPanel('copy').disabled=!state.config.subskills.some(id=>buttons.has(id));
+    output.replaceChildren();
+    const value=trials.value.trim().normalize('NFKC');
+    const ok=/^[0-9]{1,4}$/.test(value)&&Number(value)>0;
+    trials.setAttribute('aria-invalid',String(!ok));
+    if(!ok){output.append(node('p','招募只数请填 1 到 9999 的整数。'));return}
+    if(!chosen.size){output.append(node('p','选中目标副技能后，查看各等级的概率。'));return}
+    const table=document.createElement('table');
+    const head=table.createTHead().insertRow();
+    for(const key of ['解锁等级','单只命中','至少一只命中'])head.append(node('th',key));
+    const rows=table.createTBody();
+    for(const {level,single,repeat,reason} of engine.skillSetOdds([...chosen],+locks.value,+value)){
+      const tr=rows.insertRow(),title=node('th','Lv.'+level);
+      title.scope='row';tr.append(title);
+      if(reason){
+        const cell=tr.insertCell();cell.colSpan=2;
+        cell.textContent=reason==='gold'?'保底占用了所需的非金色槽位':'已解锁槽位不足';
+      }else{
+        tr.insertCell().textContent=percent(single);
+        tr.insertCell().textContent=percent(repeat);
+      }
+    }
+    output.append(table);
+  }
+  function copySkills(){
+    chosen.clear();
+    for(const id of state.config.subskills)if(buttons.has(id))chosen.add(id);
+    locks.value=String(state.config.goldLocks||0);drawOdds();
+  }
+  byPanel('copy').onclick=copySkills;
+  byPanel('reset').onclick=()=>{chosen.clear();drawOdds()};
+  locks.onchange=trials.oninput=drawOdds;
+  let initialized=false;
+  setPanel.ontoggle=()=>{
+    if(!setPanel.open)return;
+    if(!initialized){initialized=true;copySkills()}
+    else drawOdds();
+  };
   function sync(){
     energy.value=by('finder-strength').value;
     renderMap();
@@ -4433,6 +4603,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const dest=document.querySelector('#rt-results .rt-verdict');
     if(!dest)return;
     dest.append(panel);
+    if(initialized)drawOdds();
     if(body.hidden)return;
     byPanel('hunt').hidden=!entry;
     byPanel('nodata').hidden=!!entry;

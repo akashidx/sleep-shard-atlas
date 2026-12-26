@@ -490,9 +490,7 @@
   const choices=subskills.slice(1),goldChoices=choices.filter(s=>s.weight===4);
   const sumWeight=skills=>skills.reduce((sum,s)=>sum+s.weight,0);
   const normalVariants=[...natureGroups.values()],neutralVariant=[{nature:natures[0],count:1}];
-  function cohort(slots,locks,fixed){
-    const key=[slots,locks,fixed].join('/');
-    if(cohorts.has(key))return cohorts.get(key);
+  function drawSets(slots,locks){
     // Dynamic programming sums all valid orders without enumerating up to
     // 17P5 * 25 draws. Once the same set is drawn, the next odds are identical.
     let masks=new Map([[0,{mass:1,used:0}]]);
@@ -514,6 +512,32 @@
       }
       masks=next;
     }
+    return masks;
+  }
+  // Use the same uncompressed draw sets as the scouting model. Even skills
+  // that contribute no direct Strength can be part of the requested set.
+  function skillSetOdds(ids,locks,tries){
+    if(!Array.isArray(ids)||!ids.length||ids.length>levels.length||ids.some(id=>typeof id!=='string'||!Object.hasOwn(bits,id)||!bits[id])||
+       new Set(ids).size!==ids.length||!Number.isInteger(locks)||locks<0||locks>3||
+       !Number.isInteger(tries)||tries<1||tries>9999)throw RangeError('skill set');
+    const target=ids.reduce((v,id)=>v|bits[id],0);
+    const requiredOther=ids.filter(id=>!goldChoices.some(s=>s.id===id)).length;
+    return levels.map((level,i)=>{
+      const slots=i+1,fixed=Math.min(locks,slots);
+      const reason=slots<ids.length?'slots':slots-fixed<requiredOther?'gold':'';
+      let single=0;
+      if(!reason){
+        for(const [mask,row] of drawSets(slots,fixed))if((mask&target)===target)single+=row.mass;
+      }
+      single=Math.min(1,single);
+      const repeat=single===0?0:single===1?1:-Math.expm1(tries*Math.log1p(-single));
+      return {level,slots,single,repeat,reason};
+    });
+  }
+  function cohort(slots,locks,fixed){
+    const key=[slots,locks,fixed].join('/');
+    if(cohorts.has(key))return cohorts.get(key);
+    const masks=drawSets(slots,locks);
     // Passive skills and natures with identical modifiers share a calculation.
     // Ordinary species retain all 25 names, including the five neutral ones.
     const compressed=new Map();
@@ -679,5 +703,5 @@
     '按时收取时，按每次帮忙前背包剩余空间的概率累积产出。装不下的食材丢弃，满包后只产树果。技能用长期保底率和一至两次蓄积上限估算。随产随收忽略背包及蓄积限制。未模拟官方未公开的每日动态修正与预排队列。',
     '综合能量计入采集树果、食材原料、直接技能能量和技能树果折算值。技能树果按四位队友估算。新月祈祷按超能力种数计，画皮按每日一次大成功上限计。未加入菜谱与料理暴击。'
   ];
-  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,skillBonus,skillBase,normalize,evaluate,percentile,percentiles,ranks,screening,baseCarry,natures,neutralOnly,naturesFor,natureFor,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
+  window.AtlasEval={withTeammates,speedTable,defaultConfig,ratingDefaults,metricAvailable,canFullBag,skillCap,skillBonus,skillBase,normalize,evaluate,percentile,percentiles,ranks,screening,skillSetOdds,baseCarry,natures,neutralOnly,naturesFor,natureFor,subskills,levels,foodLevels,foodBase,berryBase,methodology,samples,maps,canShine,judgeOptions,mew,ribbonHours,ribbonEffect,strength,resource};
 })();

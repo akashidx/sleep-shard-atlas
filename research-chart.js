@@ -278,7 +278,13 @@
       const r=current(),lines=activeRows();
       const filename=file([tr('眠岛手记'),title(tr),tr(mapName(r.map)),detailed&&tr('明细')],'png');
       const includeChoice=slice==='best'&&new Set(visible.map(zKey)).size>1;
-      const rowHeight=includeChoice?56:40;
+      const fields=spawn?['chance','targetCount','targetCandy']:['shards','exp','candy'];
+      if(!fields.includes(metric))fields[2]=metric;
+      if(grouped.size>4)fields.splice(0,3,metric);
+      // Three metrics per island would leave 62 px per value in a four-way
+      // comparison. Stack the metrics, keeping one column per island instead.
+      const stacked=grouped.size>=3&&fields.length>1;
+      const rowHeight=stacked?(includeChoice?92:72):includeChoice?56:40;
       const base=795+Math.ceil(lines.length/2)*58;
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=960;
       const fallback=({'zh-Hant':'"PingFang TC", "Microsoft JhengHei"',ja:'"Hiragino Sans", "Yu Gothic"',ko:'"Apple SD Gothic Neo", "Malgun Gothic"'})[language()]||'"PingFang SC", "Microsoft YaHei"';
@@ -294,18 +300,41 @@
         return rows;
       };
       const info=split(summary(tr)+' · '+tr(models[q.opts.model]),22);
-      const incense=scents(tr),perfume=incense?split(tr('熏香')+' · '+incense,20):[];
+      const shortSunday=({en:'Sun',ja:'日曜'})[language()];
+      const incense=scents(s=>s==='周日'&&shortSunday?shortSunday:tr(s));
+      const perfume=incense?split(tr('熏香')+' · '+incense,20):[];
       const extra=Math.max(0,info.length+perfume.length-2)*31;
       const h=base+extra+(detailed?150+axes.length*rowHeight:0);
       // Stay below mobile canvas area limits on a grid of up to 201 rows.
       const scale=Math.min(2,Math.sqrt(14000000/(w*h)),15000/h);
-      canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+      canvas.width=Math.floor(w*scale);canvas.height=Math.floor(h*scale);
       ctx.scale(scale,scale);
       const paint=(x,y,w,h,c,r=24)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
       const text=(s,x,y,size=24,c='#23345c',bold=800,align='left',width=w-90)=>{
         const natural=measure(s,size,bold);
         if(natural>width)ctx.font=font(Math.max(size*.72,size*width/natural),bold);
         ctx.fillStyle=c;ctx.textAlign=align;ctx.fillText(s,x,y,width);
+      };
+      // Keep the legend and table in sync even when one name fits in full.
+      const areaName=m=>tr(mapName(m)).replace(/\s*\(Expert\)$/,' EX');
+      // Balance up to two lines before shrinking text. Keep EX attached to
+      // the island name and avoid splitting Latin words.
+      const heading=(s,x,y,size,ink,width)=>{
+        let parts=[s],widest=measure(s,size,900);
+        if(widest>width){
+          // CJK island names have no spaces. Wrap the terrain descriptor
+          // as a unit so ワカクサ and ラピスラズリ stay intact.
+          const place=s.match(/^(.+?)(本島|砂浜|洞窟|雪原|湖畔|旧発電所|渓谷|旧发电厂|舊發電廠)(?: EX)?$/);
+          const words=place?[place[1],s.slice(place[1].length)]:s.includes(' ')?s.split(/\s+/):/[A-Za-z]/.test(s)?[s]:Array.from(s);
+          const sep=!place&&s.includes(' ')?' ':'';
+          for(let i=1;i<words.length;i++){
+            const pair=[words.slice(0,i).join(sep),words.slice(i).join(sep)];
+            const max=Math.max(...pair.map(v=>measure(v,size,900)));
+            if(max<widest){widest=max;parts=pair}
+          }
+        }
+        const fit=Math.min(size,size*width/(widest||1));
+        parts.forEach((line,i)=>text(line,x,y+(i-(parts.length-1)/2)*(fit+3),fit,ink,900,'center',width));
       };
       const sky=ctx.createLinearGradient(0,0,w,240+extra);
       sky.addColorStop(0,'#132859');sky.addColorStop(.65,'#3b58c5');sky.addColorStop(1,'#6389dd');
@@ -344,32 +373,43 @@
         const x=i%2?501:64,y=733+Math.floor(i/2)*58;
         paint(x,y-18,18,18,color(a.map),9);
         const space=322-Math.min(160,measure(display(a),24,900));
-        text(tr(mapName(a.map)),x+33,y,22,'#354776',800,'left',space);
+        text(areaName(a.map),x+33,y,22,'#354776',800,'left',space);
         text(display(a),x+368,y,24,color(a.map),900,'right',160);
       });
       if(detailed){
-        const fields=spawn?['chance','targetCount','targetCandy']:['shards','exp','candy'];
-        if(!fields.includes(metric))fields[2]=metric;
-        if(grouped.size>4)fields.splice(0,3,metric);
-        const area=744/grouped.size,cw=area/fields.length;
+        const left=stacked?317:164,area=(916-left)/grouped.size,cw=area/fields.length;
         const members=Array.from(grouped.keys());
-        const y=base-50,head=y+92;
-        text(label,58,y+52,17,'#405680',800,'left',95);
+        const y=base-50,head=y+88+rowHeight/2;
+        const description=k=>tr(k==='chance'?'相遇率':k==='items'?'研究物品':k==='total'?'碎片 + EXP':k===metric?title():titles[k]);
+        const single=fields.length===1,choiceLabel=tr(axis==='score'?'能量':'一睡分数');
+        const mid=j=>left+(j+.5)*area;
+        heading(label,103,y+51,16,'#405680',106);
+        if(single){
+          text(title(tr),left+6,y+12,18,'#274782',900,'left',435);
+          if(includeChoice)text(tr('各档最优')+' · '+choiceLabel,912,y+12,15,'#536687',700,'right',296);
+        }
         members.forEach((m,j)=>{
-          const mid=163+(j+.5)*area;
-          text(tr(mapName(m)),mid,y+30,grouped.size>6?15:21,color(m),900,'center',area-8);
-          fields.forEach((k,i)=>text(tr(k==='chance'?'相遇率':k==='items'?'研究物品':k==='total'?'碎片 + EXP':k===metric?title():titles[k]),163+area*j+cw*(i+.5),y+63,16,'#546489',800,'center',cw-9));
+          const size=single?15:stacked?18:21;
+          heading(areaName(m),mid(j),y+(single?54:stacked?49:25),size,color(m),area-8);
+          if(!stacked&&!single)fields.forEach((k,i)=>heading(description(k),left+area*j+cw*(i+.5),y+61,16,'#546489',cw-9));
+          paint(left+j*area+6,y+78,area-12,3,color(m),1.5);
         });
         axes.forEach((x,i)=>{
           const lineY=head+i*rowHeight;
           if(i%2===0)paint(46,lineY-rowHeight/2,868,rowHeight,'#f0f5ff',5);
           text(axis==='score'?formatX(x):f(x),152,lineY+6,17,'#3f537f',800,'right',100);
+          const rowY=n=>lineY-rowHeight/2+20+n*21;
+          if(stacked){
+            fields.forEach((k,n)=>text(description(k),168,rowY(n),15,'#42567b',k===metric?900:700,'left',142));
+            if(includeChoice)text(choiceLabel,168,rowY(3),14,'#657597',700,'left',142);
+          }
           members.forEach((m,j)=>{
             const row=grouped.get(m).get(x);
             if(!row)return;
-            fields.forEach((k,n)=>text(display(row,k),163+area*j+cw*(n+.5),lineY+(includeChoice?-3:6),18,
-              k===metric?color(m):'#293a61',k===metric?950:700,'center',cw-8));
-            if(includeChoice)text(axis==='score'?f(row.energy)+' '+tr('能量'):pair(row)+' '+scoreUnit(),163+area*(j+.5),lineY+17,14,'#657597',700,'center',area-10);
+            fields.forEach((k,n)=>text(display(row,k),stacked?mid(j):left+area*j+cw*(n+.5),
+              stacked?rowY(n):lineY+(includeChoice?-3:6),18,k===metric?color(m):'#293a61',k===metric?950:700,'center',(stacked?area:cw)-8));
+            if(includeChoice)text(axis==='score'?f(row.energy)+(stacked||single?'':' '+tr('能量')):pair(row)+' '+scoreUnit(),
+              mid(j),stacked?rowY(3):lineY+17,14,'#657597',700,'center',area-8);
           });
         });
       }

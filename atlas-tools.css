@@ -573,6 +573,12 @@
   #lab #rating .rt-layout #rt-results {scroll-margin-top:142px}
 }
 
+/* The focus target on a direct link is the summary inside the disclosure. */
+@media(min-width:821px){
+  #lab #rating :is(#rt-mint,#rt-roadmap,#rt-odds)>summary{scroll-margin-top:180px}
+  #lab #rating:has(#rt-copy:not([hidden])) :is(#rt-mint,#rt-roadmap,#rt-odds)>summary{scroll-margin-top:196px}
+}
+
 /* strength.css */
 #strength{--sr-ink:#1d3158;--sr-blue:#355ac4;--sr-slate:#576b8b;--sr-rule:#e1e8f4;color:var(--sr-ink);min-width:0;scroll-margin-top:calc(var(--lab-top,70px) + 12px);font-variant-numeric:tabular-nums}
 #strength [hidden]{display:none!important}
@@ -952,6 +958,43 @@
   #lab-nav a{font-size:12px;padding-inline:3px}
   #lab-nav svg{display:none}
   .atlas-nav{padding-inline:2px;gap:0}
+}
+
+/* A separate trial, independent of the individual being evaluated. */
+#rating #rt-odds{margin:12px 0 0;background:#fff;border:1px solid #c7d6ff;border-radius:13px;overflow:clip;scroll-margin-top:120px}
+#rating #rt-odds summary{display:flex;list-style:none;align-items:center;gap:12px;cursor:pointer;min-height:44px;color:#244dac;background:#f0f5ff;font-size:14px;font-weight:750;padding:11px 14px}
+#rating #rt-odds summary::-webkit-details-marker{display:none}
+#rating #rt-odds summary:after{content:"";display:block;flex:none;width:8px;height:8px;margin-left:auto;transform:rotate(45deg) translate(-1px,-1px);border:solid currentColor;border-width:0 2px 2px 0}
+#rating #rt-odds summary:focus-visible{outline-offset:-3px}
+#rating #rt-odds[open] summary:after{transform:rotate(225deg)}
+#rating .ls-set-content{padding:13px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);font-size:13px;color:#233f76}
+#rating .ls-set-content p{color:#475f86;font-size:13px;line-height:1.6;margin:0}
+#rating .ls-set-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rating .ls-set-actions b{margin-left:auto;white-space:nowrap;color:#2749b1}
+#rating #rt-odds button{border:1px solid #c4d4f6;border-radius:9px;box-shadow:none;background:#f4f7ff;padding:6px 9px;min-height:42px;color:#234897;white-space:normal;font-size:13px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+#rating #ls-skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:6px}
+#rating #ls-skills button{background:#fff;color:#344e7c}
+#rating #rt-odds button:hover:not(:disabled){border-color:#3157be}
+#rating #ls-skills [aria-pressed=true]{background:#3157be;color:white;border-color:#2146ae}
+#rating #rt-odds button:disabled{opacity:.58;cursor:default}
+#rating .ls-set-fields{display:grid;grid-template-columns:1.15fr 1fr;align-items:end;gap:10px}
+#rating .ls-set-fields label{min-width:0;display:grid;gap:6px;font-weight:700}
+#rating .ls-set-fields :is(select,input){min-width:0;width:100%;font-size:16px;height:42px;padding:6px 9px}
+#rating .ls-set-fields select{padding-right:29px}
+#rating #ls-trials[aria-invalid=true]{border-color:#b32733}
+#rating #ls-chance{overflow:hidden;border:1px solid #d7e3fa;border-radius:10px}
+#rating #ls-chance p{padding:12px;background:#f4f8ff}
+#rating #ls-chance table{width:100%;font-size:13px;table-layout:fixed;border-spacing:0;font-variant-numeric:tabular-nums}
+#rating #ls-chance :is(th,td){text-align:center;padding:9px 3px;line-height:1.4;overflow-wrap:anywhere;white-space:normal}
+#rating #ls-chance thead{background:#eef4ff;color:#334f81}
+#rating #ls-chance th:first-child{width:25%}
+#rating #ls-chance tbody :is(th,td){border-top:1px solid #e0e9fb}
+#rating #ls-chance td[colspan]{background:#f9fbff;color:#526987}
+#rating #ls-chance td:last-child:not([colspan]){color:#006b62;font-weight:750;background:#effbf8}
+@media(max-width:370px){
+ #rating .ls-set-content{padding:9px;gap:9px}
+ #rating #ls-chance table{font-size:12px}
+ #rating #ls-skills{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 /* settings.css */

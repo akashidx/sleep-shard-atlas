@@ -1,4 +1,16 @@
 {
+  "副技能组合概率":["Sub skill odds","サブスキルの確率","서브 스킬 확률"],
+  "换页或搜索会保留勾选。确认后才会合并到云端，本机盒子保持原样。":["Selections carry across pages and searches. Confirm to merge into your cloud box. Your device box stays unchanged.","検索やページ移動をしても選択は残ります。確認後にクラウドへ追加します。端末のデータは変わりません。","검색하거나 페이지를 이동해도 선택이 유지돼요. 확인 후에만 클라우드에 합치며 기기 박스는 그대로 유지돼요."],
+  "仅查看勾选伙伴":["Show selected only","選んだポケモンだけ表示","선택한 포켓몬만 보기"],
+  "挑选本机伙伴":["Choose from this device","この端末から選ぶ","이 기기에서 선택"],
+  "取消挑选":["Cancel selection","選択をやめる","선택 취소"],
+  "所选伙伴都已在云端。":["All selected helpers are already in your cloud box.","選んだポケモンはすべてクラウドに保存済みです。","선택한 포켓몬이 모두 클라우드에 있어요."],
+  "只将勾选伙伴的昵称和配置合并到当前账号？本机原件不变，今后云端盒子的更改将自动同步。":["Merge only the selected Pokémon, including nicknames and settings, into this account? Your device box stays unchanged. Future changes to the cloud box will sync automatically.","選んだポケモンのニックネームと設定だけをこのアカウントに追加しますか？端末のデータは変わりません。以降、クラウドボックスの変更は自動で同期されます。","선택한 포켓몬의 별명과 설정만 현재 계정에 합칠까요? 기기 데이터는 그대로 유지되며 이후 클라우드 박스의 변경 사항은 자동으로 동기화돼요."],
+  "合并后超出云端容量，请减少选择数量。尚未上传。":["The merged box would exceed the cloud limit. Select fewer helpers. Nothing was uploaded.","クラウドの容量を超えるため、選ぶ数を減らしてください。まだアップロードしていません。","클라우드 용량을 초과해요. 더 적게 선택해 주세요. 아직 업로드하지 않았어요."],
+  "本机盒子已更新，请重新挑选。":["The device box has changed. Please choose again.","端末のボックスが更新されました。もう一度選んでください。","기기 박스가 변경됐어요. 다시 선택해 주세요."],
+  "昵称、宝可梦或编号":["Name or Pokédex no.","名前・図鑑番号","이름 또는 도감 번호"],
+  "合并勾选伙伴":["Merge selected","選んだポケモンを追加","선택 항목 합치기"],
+  "清空勾选":["Clear selection","選択を解除","선택 해제"],
   "眠岛手记": [
     "Sleep Atlas",
     "ねむり島手帖",

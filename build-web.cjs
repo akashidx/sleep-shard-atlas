@@ -124,7 +124,7 @@ function searchIndex(){
  const energy=window.AtlasDex.filter(p=>window.AtlasGraduation.kind(p)==='energy').map(p=>p.id);
  // Short navigation labels and expanded page headings may use different
  // translations. Ship both as aliases in the search bundle only.
- const labels=new Set('基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
+ const labels=new Set('副技能组合概率 基础数值比较 友情手账 资源收支 今日营地 料理记录 养成预算 睡姿补全路线 新手百科 培养预览 宝可梦出现率 地图奖励 抽取睡姿 多目标选岛 补货助手 单餐试算 盒子自动组队 盒子分析 糖果增强优化 糖果投资比较 净白薄荷使用建议 按只数分睡 存档迁移 单晚速查 睡眠收益 八岛对比 一周规划 一周收益预测 睡姿解锁 相遇概率 队伍分析 评级与配队 个体评级 宝可梦评级 宝可梦强度排行 强度排行 我的盒子 云端盒子 道具与礼包 道具礼包 活动日历 宝可梦图鉴 树果图鉴 食材图鉴 料理规划 经验计算器 培养计划'.split(' '));
  const aliases={};
  const trad=JSON.parse(read('locales/hant.json'));
  for(const label of labels){

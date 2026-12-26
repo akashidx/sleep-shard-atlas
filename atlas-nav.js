@@ -11,14 +11,14 @@
   // Dynamic panels do not exist yet on a cold deep link. Resolve their
   // static parents first, then reveal the panel once its module is ready.
   const panels={
-    'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-scan':['rating','#rt-scan'],
+    'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-odds':['rating'],'rt-scan':['rating','#rt-scan'],
     'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
     'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
     'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
     'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
-    'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-scan':'截图识别',
+    'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-odds':'副技能组合概率','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
     'recipe-level':'食谱升级','meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
     finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',

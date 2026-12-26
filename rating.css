@@ -571,3 +571,9 @@
   #lab #rating .rt-layout :is(input,select,button,summary) {scroll-margin-block:145px 88px}
   #lab #rating .rt-layout #rt-results {scroll-margin-top:142px}
 }
+
+/* The focus target on a direct link is the summary inside the disclosure. */
+@media(min-width:821px){
+  #lab #rating :is(#rt-mint,#rt-roadmap,#rt-odds)>summary{scroll-margin-top:180px}
+  #lab #rating:has(#rt-copy:not([hidden])) :is(#rt-mint,#rt-roadmap,#rt-odds)>summary{scroll-margin-top:196px}
+}

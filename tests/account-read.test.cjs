@@ -4,11 +4,11 @@ const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const vm=require('node:vm');
 const client=readFileSync(require.resolve('../atlas-account.js'),'utf8');
-function connect(){
+function connect({local=[],confirm=()=>false,picker}={}){
  const nodes=new Map(),calls=[],writes=[],updates=[];
  const document=new EventTarget();
  document.getElementById=id=>{
-  if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){}});
+  if(!nodes.has(id))nodes.set(id,{dataset:{},setAttribute(){},replaceChildren(){},close(){this.open=false}});
   return nodes.get(id);
  };
  const location=new URL('http://localhost/?previewBox=1#box');
@@ -18,9 +18,10 @@ function connect(){
  });
  const window={};
  vm.runInNewContext(client,{window,document,location,Event,AbortController,URLSearchParams,
-    fetch,setTimeout,clearTimeout,addEventListener(){}});
+    fetch,confirm,TextEncoder,setTimeout,clearTimeout,addEventListener(){}});
  const api=window.AtlasAccount;
- api.attach({deviceItems:()=>[],device:()=>updates.push('local'),parse:rows=>rows,replace:rows=>updates.push(rows)});
+ const combine=(a,b)=>[...a,...b];
+ api.attach({deviceItems:()=>local,combine,keepBoth:combine,picker,device:()=>updates.push('local'),parse:rows=>rows,replace:rows=>updates.push(rows)});
  return {api,document,calls,updates,writes};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -57,4 +58,33 @@ test('A guest reads the device collection, a changed session clears the previous
  calls.shift()({},401);await api.whenReady();
  assert.equal(api.available,false);assert.equal(updates.at(-1).length,0);
  assert.deepEqual(writes,[]);
+});
+
+test('Selective merge requires confirmation and carries only checked rows into the cloud box',async()=>{
+ const rows=[{id:'25',uid:'helper-1'},{id:'149',uid:'helper-2'}];
+ let merge,allow=false;
+ const {api,document,calls,updates,writes}=connect({local:rows,confirm:()=>allow,
+   picker:(host,local,submit)=>{assert.deepEqual(local,rows);merge=submit;return {update(){}}}});
+ calls.shift()({signedIn:true,tag:'synthetic'});await tick();
+ calls.shift()({items:[],revision:0});await api.whenReady();
+ document.getElementById('account-choose').onclick();
+ for(const id of ['merge','refresh','device','logout','go','backup']){
+   assert.equal(document.getElementById('account-'+id).hidden,true,id);
+ }
+ merge([rows[1]]);assert.deepEqual(writes,[]);
+ allow=true;merge([rows[1]]);
+ assert.equal(writes.length,1);
+ assert.deepEqual(updates.at(-1),[rows[1]]);
+ calls.shift()({revision:1,updatedAt:1});await tick();
+ assert.equal(api.pending,false);
+});
+test('Too many local helpers or too many bytes never start an upload',async()=>{
+ for(const local of [Array(2001).fill({}),[{value:'字'.repeat(500000)}]]){
+  const {api,document,calls,writes}=connect({local,confirm:()=>true});
+  calls.shift()({signedIn:true,tag:'synthetic'});await tick();
+  calls.shift()({items:[],revision:0});await api.whenReady();
+  document.getElementById('account-merge').onclick();
+  assert.deepEqual(writes,[]);assert.equal(api.pending,false);
+  assert.match(document.getElementById('account-status').textContent,/超出云端容量/);
+ }
 });

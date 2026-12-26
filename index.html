@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
-<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=9428a7f3737a">
+<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=1a92f04d8b88">
 <!-- boot -->
 <script>
-window.AtlasSheets={"rewards":"./atlas-rewards.css?v=7f2be52ce150","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=7d8f34f78fe9","catalog":"./atlas-catalog.css?v=d72b5bbb5762","tools":"./atlas-tools.css?v=b900b35db045","squads":"./atlas-squads.css?v=5238a15affed","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=ba770bd02940","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=53ed1433c975","today":"./atlas-today.css?v=8ceabd0e3db2","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=808b242cb70a"};
-window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=b9231c101125","today":"./atlas-today.js?v=615a8692ec63","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=47a6d23e4cb1","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=99ecb21d2173","catalog":"./atlas-catalog.js?v=9591b7282c75","scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=99ef89117f0a","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=cf89478069dd","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=473e2f199d8f","tools":"./atlas-tools.js?v=2437f2ab74a0","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=179282abe18d","search":"./atlas-lookup.js?v=7d3b5c3fc973","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=0ded02f8a318","learn-data":"./learn-data.js?v=0105fec8dacf","learn-en":"./learn-en.js?v=681c867ce839","learn-ja":"./learn-ja.js?v=73ca8a954e88","learn-ko":"./learn-ko.js?v=3d1d4b5a182e","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=2e503a3146de","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=c33a8da76998","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=53826dadf6db","lang-en":"./atlas-lang-en.js?v=f62d0a130862","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=7e351a76079b","lang-ja":"./atlas-lang-ja.js?v=ccb5edc3ef12","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=6eb5406b4c01","lang-ko":"./atlas-lang-ko.js?v=cd26921c35ea"};
+window.AtlasSheets={"rewards":"./atlas-rewards.css?v=7f2be52ce150","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=7d8f34f78fe9","catalog":"./atlas-catalog.css?v=d72b5bbb5762","tools":"./atlas-tools.css?v=6d8d29c1083c","squads":"./atlas-squads.css?v=5238a15affed","events":"./atlas-events.css?v=53227e94a642","research":"./atlas-research.css?v=ba770bd02940","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=53ed1433c975","today":"./atlas-today.css?v=8ceabd0e3db2","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=808b242cb70a"};
+window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=b9231c101125","today":"./atlas-today.js?v=9e48340fd7f6","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=a76634b6c9e2","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=99ecb21d2173","catalog":"./atlas-catalog.js?v=9591b7282c75","scan":"./atlas-scan.js?v=90dc2a4ee729","math":"./atlas-math.js?v=a1f852459a1f","research":"./atlas-research.js?v=6daaa87920a2","draw":"./draw-lab.js?v=ab1b4018eb63","worker":"./atlas-worker.js?v=18580b862b8e","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=cf89478069dd","rewards":"./atlas-rewards.js?v=14daa9138dc2","xp":"./atlas-xp.js?v=473e2f199d8f","tools":"./atlas-tools.js?v=e1e33fdb347f","events":"./atlas-events.js?v=d4f95d7e3d05","matches":"./atlas-matches.js?v=179282abe18d","search":"./atlas-lookup.js?v=e89ccea712e8","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=0ded02f8a318","learn-data":"./learn-data.js?v=0105fec8dacf","learn-en":"./learn-en.js?v=681c867ce839","learn-ja":"./learn-ja.js?v=73ca8a954e88","learn-ko":"./learn-ko.js?v=3d1d4b5a182e","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=a242ba799035","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=c33a8da76998","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=70928cc84284","lang-en":"./atlas-lang-en.js?v=af1350af5293","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=84753d293d90","lang-ja":"./atlas-lang-ja.js?v=ca29e3c2888d","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=3cf1622984ff","lang-ko":"./atlas-lang-ko.js?v=dbc9b363ef6e"};
 window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef4790763","./scenes-864.webp?v=0e236ce4bbcc","./scenes-1536.webp?v=15187170abbe"];
 (() => {
  'use strict';
@@ -606,7 +606,7 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
 
 </script>
 <!-- /boot --><link rel="stylesheet" href="./atlas-base.css?v=77b7ddf4a580">
-<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=9428a7f3737a">
+<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=1a92f04d8b88">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -663,10 +663,12 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
   <div class="account-body">
     <div class="account-sync" role="status"><strong id="account-status"></strong> <span id="account-time"></span></div>
     <p id="account-privacy"></p>
+    <div id="account-picked" hidden></div>
     <div class="account-actions">
       <a href="#box" id="account-go">查看我的盒子</a>
       <a target="_top" id="account-login" class="account-primary" hidden>使用 ChatGPT 登录</a>
       <button type="button" id="account-merge" class="account-primary" hidden>合并本机伙伴（<span id="account-count"></span>）</button>
+      <button type="button" id="account-choose" aria-expanded="false" aria-controls="account-picked" hidden></button>
       <button type="button" id="account-retry" class="account-primary" hidden>重试</button>
       <button type="button" id="account-resolve" class="account-primary" hidden>保留双方的修改</button>
       <button type="button" id="account-refresh" hidden>重新读取云端</button>
@@ -1932,6 +1934,12 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    limit:'超出云端容量，请先导出备份，再减少伙伴数量。',
    invalid:'无法同步此版本的盒子。请先导出备份，刷新后核对。'
  };
+ let selection=null;
+ function clearSelection(){
+   if(!selection)return;
+   selection=null;
+   $('picked').replaceChildren();$('picked').hidden=true;
+ }
  const waiters=new Set();
  const loading=()=>mode==='checking'||mode==='cloud'&&(reading||current===null&&!warning);
  let lastState;
@@ -1968,15 +1976,27 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    $('login').hidden=!guest||signedDevice;
    $('logout').hidden=!(signed||signedDevice)||!!queued||sending;
    $('go').hidden=checking;
-   $('merge').hidden=!signed||busy||!!warning||!localCount;
+   if(!signed||warning)clearSelection();
+   if(selection){
+     $('heading').textContent=t('挑选本机伙伴');
+     $('privacy').textContent=t('换页或搜索会保留勾选。确认后才会合并到云端，本机盒子保持原样。');
+     $('go').hidden=$('logout').hidden=true;
+   }
+   const allowMerge=signed&&!busy&&!warning&&localCount>0;
+   $('merge').hidden=!allowMerge||!!selection;
    $('count').textContent=String(localCount);
+   $('choose').hidden=!selection&&!allowMerge;
+   $('choose').dataset.noTranslate='';
+   $('choose').textContent=t(selection?'取消挑选':'挑选本机伙伴');
+   $('choose').setAttribute('aria-expanded',String(!!selection));
+   if(selection)selection.update(!allowMerge);
    $('retry').hidden=!warning||busy||warning==='conflict'||warning==='expired';
    $('resolve').hidden=!signed||busy||warning!=='conflict'||!queued;
-   $('refresh').hidden=!signed||busy||warning==='expired';
-   $('device').hidden=!(mode==='failed'||signed&&!queued&&!sending&&!reading);
+   $('refresh').hidden=!!selection||!signed||busy||warning==='expired';
+   $('device').hidden=!!selection||!(mode==='failed'||signed&&!queued&&!sending&&!reading);
    $('reload').hidden=warning!=='expired'&&!(guest&&hosted);
    $('reload').textContent=t(signedDevice?'切换到云端盒子':'刷新登录状态');
-   $('backup').hidden=!store||!signed||!current?.length;
+   $('backup').hidden=!!selection||!store||!signed||!current?.length;
    $('details').textContent=t(warning?'查看详情':guest&&!signedDevice?'登录同步':'管理');
    $('open').title=t(title)+' · '+t(state);
    $('alert').hidden=!warning;
@@ -2135,15 +2155,40 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    if(queued&&!confirm(t('重新读取会放弃本页未同步的修改，建议先导出备份。继续吗？')))return;
    load(true);
  };
- $('merge').onclick=()=>{
-   if(!store||!current||reading||sending||warning)return;
-   if(!confirm(t('将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。')))return;
+ function merge(chosen){
+   if(!store||!current||reading||sending||warning||mode!=='cloud')return;
+   if(!confirm(t(chosen?'只将勾选伙伴的昵称和配置合并到当前账号？本机原件不变，今后云端盒子的更改将自动同步。':'将本机盒子里的昵称和配置合并到当前账号？同一伙伴的不同版本都会保留。本机原件不变，今后云端盒子的更改将自动同步。')))return;
    try{
-     const next=store.combine(current,store.deviceItems());
-     if(next.length===current.length){$('status').textContent=t('本机伙伴都已在云端。');return}
+     const next=chosen?store.keepBoth(current,chosen):store.combine(current,store.deviceItems());
+     if(next.length===current.length){
+       $('status').textContent=t(chosen?'所选伙伴都已在云端。':'本机伙伴都已在云端。');return;
+     }
+     // Check before sending. A large local archive should stay on the
+     // device until the user selects a subset within the cloud limits.
+     if(next.length>2000||new TextEncoder().encode(JSON.stringify({items:next,revision:rev,consent:rev===0})).length>1500000){
+       $('status').textContent=t('合并后超出云端容量，请减少选择数量。尚未上传。');return;
+     }
      if(save(next,true)){store.replace(next);dialog.close()}
    }catch{$('status').textContent=t('无法读取本机盒子，请先核对本机备份。')}
+ }
+ $('merge').onclick=()=>merge();
+ $('choose').onclick=()=>{
+   if(selection){clearSelection();draw();return}
+   if(!store||!current||reading||sending||warning||mode!=='cloud')return;
+   try{
+     const rows=store.deviceItems();
+     localCount=rows.length;
+     if(rows.length)selection=store.picker($('picked'),rows,merge);
+     draw();dialog.scrollTop=0;
+   }catch{$('status').textContent=t('无法读取本机盒子，请先核对本机备份。')}
  };
+ dialog.addEventListener?.('close',()=>{if(!dialog.open&&selection){clearSelection();draw()}});
+ addEventListener('storage',e=>{
+   if(selection&&(e.key===null||e.key==='sleep-atlas.helpers.v1')){
+     clearSelection();draw();
+     $('status').textContent=t('本机盒子已更新，请重新挑选。');
+   }
+ });
  addEventListener('beforeunload',e=>{if(queued||sending){e.preventDefault();e.returnValue=true}});
  addEventListener('pageshow',e=>{if(e.persisted&&hosted&&!queued)location.reload()});
  addEventListener('online',()=>{
@@ -2188,14 +2233,14 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
   // Dynamic panels do not exist yet on a cold deep link. Resolve their
   // static parents first, then reveal the panel once its module is ready.
   const panels={
-    'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-scan':['rating','#rt-scan'],
+    'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-odds':['rating'],'rt-scan':['rating','#rt-scan'],
     'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
     'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
     'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
     'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
-    'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-scan':'截图识别',
+    'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-odds':'副技能组合概率','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
     'recipe-level':'食谱升级','meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
     finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
