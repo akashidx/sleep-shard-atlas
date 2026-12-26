@@ -111,17 +111,29 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const code = p => '#' + String(p.number).padStart(3, '0');
   const label = p => p.name.replace(/（(.+)）$/, '<small>$1</small>');
   const norm = str => str.normalize('NFKC').toLowerCase().replace(/[\s·・()'’]/g,'');
+  // Retain the labels already searched, so switching languages never loses
+  // a Japanese or Korean query. Index only languages and entries actually used.
   const searchIndex=new Map();
   function searchTerms(p){
-    if (!searchIndex.has(p.id)) {
-      const terms=[p.name,p.skill,p.fruit,...new Set(Object.values(p.ingredients).flat().map(([id])=>foods[id]))];
-      searchIndex.set(p.id,[p.traditional,p.english,...terms,...terms.map(n=>window.AtlasLocale?.t(n)),...(p.aliases||[])].filter(Boolean).map(norm));
+    let row=searchIndex.get(p.id);
+    if (!row) {
+      const labels=[p.name,p.skill,p.fruit,...new Set(Object.values(p.ingredients).flat().map(([id])=>foods[id]))];
+      const terms=[p.traditional,p.english,...labels,...(p.aliases||[])].filter(Boolean).map(norm);
+      row={labels,terms,languages:new Set(['zh-Hans'])};
+      searchIndex.set(p.id,row);
     }
-    return searchIndex.get(p.id);
+    const locale=window.AtlasLocale;
+    if(locale&&!row.languages.has(locale.lang)){
+      for(const label of row.labels){
+        const term=norm(locale.t(label,'dex'));
+        if(!row.terms.includes(term))row.terms.push(term);
+      }
+      row.languages.add(locale.lang);
+    }
+    return row.terms;
   }
   document.addEventListener('atlas:translated',()=>{
-    searchIndex.clear();
-    if (get('query').value) filter();
+    if (get('query').value) filter(page);
   });
   const rate = n => n === null ? '暂无数据' : n + '%';
   const interval = sec => Math.floor(sec/60) + '分' + (sec%60 ? sec%60 + '秒' : '');
@@ -203,7 +215,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     updateSelection();
   }
 
-  function filter() {
+  function filter(retainPage) {
     const q = norm(get('query').value);
     const dexNumber = q.match(/^(?:#|no\.?|编号|图鉴|全国图鉴)?(\d+)(-\d+)?$/);
     const map = Number(get('island').value), food = Number(get('food').value);
@@ -227,7 +239,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     else if (sort === 'carry') matches.sort((a,b) => carry(b)-carry(a));
     else if (sort !== 'number') matches.sort((a,b) => (b[sort] ?? -1) - (a[sort] ?? -1));
     for (const item of root.querySelectorAll('[data-spec]')) item.setAttribute('aria-pressed', String(item.dataset.spec === specialty));
-    page = 1;
+    page = Number.isInteger(retainPage) ? Math.max(1,Math.min(retainPage,Math.ceil(matches.length/pageSize))) : 1;
     drawPage();
   }
 

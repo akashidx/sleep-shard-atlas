@@ -9,6 +9,50 @@ global.window=global;
 for(const name of ['dex-data','eval-engine','scan-layout'])require(path.join(root,name+'.js'));
 const E=AtlasEval;
 const mon=id=>AtlasDex.find(p=>p.id===String(id));
+const {evolutionPreview}=require(path.join(root,'rating.js'));
+
+test('进化预览触及上限后退回或改选分支，保留手选的基础等级',()=>{
+  const eevee=mon(133),sylveon=mon(700),espeon=mon(196);
+  for (const lv of [5,6]) {
+    const c={...E.ratingDefaults(eevee),skillLevel:lv};
+    const preview=evolutionPreview(E,eevee,c);
+    assert.deepEqual(preview(sylveon),{evolutions:1,skillLevel:6});
+    assert.deepEqual(preview(eevee),{evolutions:0,skillLevel:lv});
+    assert.deepEqual(preview(espeon),{evolutions:1,skillLevel:lv+1});
+    assert.equal(c.skillLevel,lv);
+  }
+  const maxed=evolutionPreview(E,sylveon,E.ratingDefaults(sylveon));
+  assert.equal(maxed(eevee).skillLevel,7);
+});
+
+test('直接捕获的进化形态往返不增等级，切换分支后副技能只生效一次',()=>{
+  const gardevoir=mon(282);
+  const c={...E.ratingDefaults(gardevoir),evolutions:0,skillLevel:2,subskills:['lvM','lvS','','','']};
+  const preview=evolutionPreview(E,gardevoir,c);
+  for (const target of [mon(280),mon(281),mon(475),gardevoir]) {
+    const config={...c,...preview(target)};
+    assert.equal(config.evolutions,0);
+    assert.equal(config.skillLevel,2);
+    const result=E.evaluate(target,config);
+    assert.equal(result.skillLevel,5);
+    assert.equal(result.skillName,target.skill);
+  }
+});
+
+test('每条进化路线首次预览按实际进化加一级，返回保留原投资，默认满级随形态调整',()=>{
+  for(const p of AtlasDex)for(const id of p.next||[]){
+    const target=mon(id),defaults=E.ratingDefaults(p),cap=E.skillCap(p);
+    for(let evolutions=0;evolutions<=defaults.evolutions;evolutions++){
+      for(let lv=evolutions+1;lv<=cap;lv++){
+        const pick=evolutionPreview(E,p,{...defaults,evolutions,skillLevel:lv});
+        const next=pick(target);
+        assert.equal(next.evolutions,evolutions+1,p.name);
+        assert.equal(next.skillLevel,lv===cap?E.skillCap(target):Math.min(E.skillCap(target),lv+1),p.name);
+        assert.deepEqual(pick(p),{evolutions,skillLevel:lv});
+      }
+    }
+  }
+});
 
 // Use the same two controls as the browser without loading the entire rating page.
 function editor(p,config){

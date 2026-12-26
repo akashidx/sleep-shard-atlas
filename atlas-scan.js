@@ -746,7 +746,18 @@ window.AtlasScanReview=function(session){
       </div>
     </div>`;
   const scroll=()=>{content.scrollTop=0;};
-  const message=get('message');
+  const message=get('message'),locate=get('locate');
+  let lastCheck,returnScroll=0;
+  locate.onclick=()=>{
+    const rows=[...content.querySelectorAll('.sc-bad')];
+    if(!rows.length)rows.push(...content.querySelectorAll('.sc-low'));
+    const row=rows[(rows.indexOf(lastCheck)+1)%rows.length];
+    if(!row)return;
+    lastCheck=row;
+    const control=row.querySelector('input,select')||row;
+    control.focus({preventScroll:true});
+    row.scrollIntoView({block:'center',behavior:'instant'});
+  };
   const draftInput=id=>get(id).value;
   function update(){
     const bad=new Set();
@@ -763,9 +774,11 @@ window.AtlasScanReview=function(session){
     });
     const n=E.natures.find(n=>n.id===draft.nature);
     get('effects').textContent=n?.description||'性格无加减';
+    // A repeated level-up sub skill must not flag a second, fictitious error
+    // on the displayed Main Skill. Recheck the bonus once duplicates are fixed.
     const info=AtlasScanLayout.skillBase(draft.level,draft.skillLevel,draft.subskills,E.skillCap(p,draft.skillId));
-    if(!info.valid)bad.add('skill');
-    get('skill-hint').textContent=info.extra&&info.valid?'面板已含副技能 +'+info.extra+'，按基础 Lv.'+info.base+' 计算。':'';
+    if(!draft.skillLevel||(!repeated&&Number.isInteger(draft.level)&&!info.valid))bad.add('skill');
+    get('skill-hint').textContent=!repeated&&!bad.has('level')&&info.extra&&info.valid?'面板已含副技能 +'+info.extra+'，按基础 Lv.'+info.base+' 计算。':'';
     for(let i=0;i<3;i++){
       const field=get('food'+i).closest('label');
       const choice=p.ingredients[levels[i]][draft.slots[i]];
@@ -778,6 +791,9 @@ window.AtlasScanReview=function(session){
       el.classList.toggle('sc-bad',bad.has(key));
       const control=el.querySelector('select,input')||el;
       control.setAttribute('aria-invalid',String(bad.has(key)));
+      if(bad.has(key)||(!bad.size&&weak.has(key)))control.setAttribute('aria-describedby',key==='species'?'scan-name scan-message':'scan-message');
+      else if(key==='species')control.setAttribute('aria-describedby','scan-name');
+      else control.removeAttribute('aria-describedby');
     }
     const issue=bad.has('level')?'请输入 1 到 100 的整数等级':
       repeated?'副技能重复，请核对标红的栏位':
@@ -785,6 +801,7 @@ window.AtlasScanReview=function(session){
       bad.size?'请补全标红的栏位后再评级':'';
     message.dataset.state=bad.size?'error':weak.size?'warn':'ok';
     message.textContent=issue||(weak.size===1&&weak.has('shiny')?'颜色相近，请对照原图确认是否为异色':weak.size?'有 '+weak.size+' 项标黄，请对照原图核对':'仅在本机处理，可直接修改下方信息');
+    locate.hidden=!(bad.size||weak.size);
     confirm.disabled=!!bad.size;
   }
   function refreshSkill(){
@@ -816,7 +833,7 @@ window.AtlasScanReview=function(session){
     draft.shiny=E.canShine(p)&&!!(first?matches[0]:matches.find(item=>String(item.id)===p.id))?.shiny;
     get('shiny').checked=draft.shiny;
     get('color').hidden=!E.canShine(p);
-    get('species').innerHTML='<span><small>#'+String(p.number).padStart(3,'0')+' · '+p.type+'系</small><strong>'+p.name+'</strong></span><b>更换 ›</b>';
+    get('species').innerHTML='<span id="scan-name"><small>#'+String(p.number).padStart(3,'0')+' · '+p.type+'系</small><strong>'+p.name+'</strong></span><b>更换 ›</b>';
     updatePortrait();
     get('main').innerHTML=p.id==='151'?'主技能 '+select('mew','梦幻主技能',E.mew.map(m=>opt(m.id,m.name)).join('')):'主技能 · '+p.skill;
     if(!first)weak.delete('shiny');
@@ -841,7 +858,7 @@ window.AtlasScanReview=function(session){
     const filter=s=>String(s).normalize('NFKC').replace(/[\s#()]/g,'').toLowerCase();
     const q=filter(draftInput('query'));
     const candidates=[...new Set([...matches.map(m=>species(m.id)),...AtlasDex])].filter(Boolean);
-    const rows=candidates.filter(m=>[m.name,m.traditional,m.english,...(m.aliases||[]),m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
+    const rows=candidates.filter(m=>[m.name,m.traditional,m.english,window.AtlasLocale?.t(m.name),...(m.aliases||[]),m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
     get('list').innerHTML=rows.map(m=>'<button type="button" data-mon="'+m.id+'" aria-pressed="'+(m===p)+'">'+portrait(m)+'<span>'+m.name+'</span></button>').join('')||'<p>未找到匹配的宝可梦</p>';
   }
   function picker(on){
@@ -864,11 +881,12 @@ window.AtlasScanReview=function(session){
     if(btn===get('species'))picker(true);
     if(btn===get('back'))picker(false);
     if(btn===get('zoom')){
+      if(!dialog.classList.contains('sc-zoom'))returnScroll=content.scrollTop;
       const expanded=dialog.classList.toggle('sc-zoom');
       btn.setAttribute('aria-expanded',String(expanded));
       btn.querySelector('span').textContent=expanded?'返回核对':'查看原图';
       btn.setAttribute('aria-label',btn.querySelector('span').textContent);
-      scroll();
+      content.scrollTop=expanded?0:returnScroll;
     }
     if(btn.dataset.mon){
       const next=species(btn.dataset.mon);

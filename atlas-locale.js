@@ -132,6 +132,10 @@
  // species, skill names or formatted numbers through a second translation.
  function ratingSentence(s,scope,local){
    const fill=(key,...slots)=>(local?.[key]||dict[key])?.replace(/\{(\d)\}/g,(_,i)=>slots[i]);
+   const review=s.match(/^有 (\d+) 项标黄，请对照原图核对$/);
+   if(review)return fill('有 {0} 项标黄，请对照原图核对',review[1]);
+   const bonus=s.match(/^面板已含副技能 \+(\d+)，按基础 Lv\.(\d+) 计算。$/);
+   if(bonus)return fill('面板已含副技能 +{0}，按基础 Lv.{1} 计算。',bonus[1],bonus[2]);
    const gain=s.match(/^若 Lv\.(\d+) 持有「([^」]+)」，(.+)可提升约 ([\d,.]+)%。$/);
    if(gain)return fill('若 Lv.{0} 持有「{1}」，{2}可提升约 {3}%。',gain[1],t(gain[2],scope),t(gain[3],scope),gain[4]);
    const group=s.match(/^只比较 Lv\.(\d+) 的(.+?)，固定食材和计算环境。(性格无加减，每组副技能只计一次。共|25 种性格 ×) ([\d,]+) 组不重复的已解锁副技能(?:（前 (\d+) 槽锁金）)?。副技能顺序不影响当前产出。$/);
@@ -174,7 +178,7 @@
      v=punctuate(s);
      if((lang==='en'||lang==='ko')&&s!=='。'&&!/\s$/.test(source))v+=' ';
    }
-   if(v==null&&lang!=='zh-Hant'&&/^(?:若|只比较) Lv\./.test(s))v=ratingSentence(s,scope,local);
+   if(v==null&&lang!=='zh-Hant'&&/^(?:(?:若|只比较) Lv\.|有 \d+ 项标黄|面板已含副技能)/.test(s))v=ratingSentence(s,scope,local);
    const numbered=s.match(/^(.+?) · (\d+) 号$/);
    if(numbered&&lang==='en')v=t(numbered[1],scope)+' · No. '+numbered[2];
    const target=scope&&s.match(/^给(.+)评级$/);

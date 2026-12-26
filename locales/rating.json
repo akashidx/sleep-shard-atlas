@@ -1,4 +1,8 @@
 {
+  "有 {0} 项标黄，请对照原图核对":["Check the highlighted fields against the original ({0}).","黄色の{0}項目を元画像と照らし合わせてください。","노란색으로 표시된 {0}개 항목을 원본과 대조하세요."],
+  "面板已含副技能 +{0}，按基础 Lv.{1} 计算。":["The screenshot includes a +{0} sub skill bonus. Base level used for rating is Lv.{1}.","表示値にはサブスキルの +{0} が含まれます。基本の Lv.{1} で計算します。","표시 레벨에 서브 스킬 보너스 +{0}이 포함돼요. 기본 Lv.{1}로 계산해요."],
+  "定位待核对项":["Go to field","要確認欄へ","확인할 항목"],
+  "有 1 项标黄，请对照原图核对":["Check the highlighted field against the original.","黄色の1項目を元画像と照らし合わせてください。","노란색으로 표시된 한 항목을 원본과 대조하세요."],
   "最多选择 5 项，须在同一只伙伴上同时解锁。顺序不限。":["Choose up to five. One helper must unlock all of them, in any order.","最大5個まで選べます。順序を問わず、同じ1匹ですべて解放する確率を計算します。","최대 5개를 선택하세요. 한 마리가 순서에 상관없이 모두 해금할 확률이에요."],
   "沿用当前副技能":["Use current sub skills","現在のサブスキルを反映","현재 서브 스킬 적용"],
   "清空选择":["Clear selection","選択を解除","선택 해제"],

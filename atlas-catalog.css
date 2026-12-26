@@ -1298,6 +1298,17 @@ body:has(#dex-sheet[open]) {overflow:hidden}
   #dex .dex-duration svg {display:none}
   #dex .dex-fields select, #dex #dex-sort {font-size:13px;padding-left:7px}
 }
+/* Native selects do not wrap their selected value. Give longer labels room. */
+@media(max-width:500px) {
+  #dex #dex-results {flex-wrap:wrap}
+  #dex #dex-results #dex-sort {max-width:100%;flex:1 1 auto}
+  :is(html:lang(en),html:lang(ja),html:lang(ko)) #dex .dex-fields label:is(:first-child,:last-child) {
+    grid-column:1/-1;
+    grid-template-columns:minmax(0,28%) minmax(0,1fr);
+    align-items:center;
+    overflow-wrap:anywhere;
+  }
+}
 
 /* Detail sheet may also be a direct body child above an open lab. */
 #dex-sheet.dex-portal .dex-ranks{border-collapse:collapse;table-layout:fixed;width:100%;text-align:center;margin:8px 0}

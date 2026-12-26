@@ -27,8 +27,20 @@
     const status=change===0?'same':change<0?'loss':rows.some(row=>row.delta<0)?'mixed':'gain';
     return {...context,after,rows,status};
   }
+  // Compare branches against the same investment. A temporary cap on a
+  // previewed form does not mean the player chose maximum skill investment.
+  function evolutionPreview(E,mon,c) {
+    const caughtAt=E.defaultConfig(mon).evolutions-c.evolutions;
+    const base=Math.max(1,c.skillLevel-c.evolutions);
+    const maxed=c.skillLevel>=E.skillCap(mon,c.skillId);
+    return target=>{
+      const evolutions=Math.max(0,E.defaultConfig(target).evolutions-caughtAt);
+      const cap=E.skillCap(target,c.skillId);
+      return {evolutions,skillLevel:maxed?cap:Math.min(cap,base+evolutions)};
+    };
+  }
   if (typeof document==='undefined'&&typeof module==='object'&&module.exports) {
-    module.exports={mintTrial};
+    module.exports={mintTrial,evolutionPreview};
     return;
   }
   const root = document.getElementById('rating');
@@ -146,8 +158,19 @@
   const recentIds = new Set(['9009','7045','7046','872','873']);
   const browse = [...recentIds].map(id=>byId.get(id)).filter(Boolean).concat(dex.filter(m=>!recentIds.has(m.id)));
   const inputFields = [...root.querySelectorAll('[data-key]')];
-  let p, config, uid, boundId, specialty = '', saveTimer;
-  const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();},glyph);
+  let p, config, uid, boundId, specialty = '', saveTimer, previewForm;
+  const settings=installRatingSettings(root,patch=>{
+    if ('skillLevel' in patch || 'evolutions' in patch) previewForm=null;
+    const previous=config.evolutions;
+    Object.assign(config,patch);
+    // The advanced control sets the base level without sub skill bonuses.
+    if ('skillLevel' in patch && !('evolutions' in patch)) {
+      config.evolutions=Math.min(previous,config.skillLevel-1);
+    }
+    update();
+    if (config.evolutions<previous && !('evolutions' in patch))
+      get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
+  },glyph);
   presentEditor();
   const snapshot = () => ({id:String(p.id),config:copy(config)});
   const sameEntry = () => !!uid && p.id===boundId;
@@ -447,6 +470,7 @@
   function changeForm(id, c, boxUid) {
     const mon=byId.get(String(id));
     if (!mon) return false;
+    previewForm=null;
     p=mon;
     config=engine.normalize(p,{...source(),...c,skillLevel:c?.skillLevel??engine.skillCap(p,c?.skillId)});
     uid=boxUid; boundId=uid?p.id:null;
@@ -456,12 +480,8 @@
   function evolve(id) {
     const mon=byId.get(id);
     if (!mon||mon===p) return;
-    const delta=engine.defaultConfig(mon).evolutions - source().evolutions;
-    const evo=Math.max(0,config.evolutions+delta);
-    const cap=engine.skillCap(mon,config.skillId);
-    const atMax=config.skillLevel>=engine.skillCap(p,config.skillId);
-    const skillLevel=atMax?cap:Math.min(cap,config.skillLevel+evo-config.evolutions);
-    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel});
+    previewForm??=evolutionPreview(engine,p,config);
+    config=engine.normalize(mon,{...config,carryBase:0,...previewForm(mon)});
     p=mon;
     renderPokemon(); update();
   }
@@ -759,7 +779,7 @@
   get('query').onkeydown=e=>{if (e.key==='Enter'&&!e.isComposing) get('grid').querySelector('button')?.click();};
   get('save').onclick=()=>save(false);
   get('copy').onclick=()=>save(true);
-  get('reset').onclick=()=>{config=source(); renderPokemon(); update();};
+  get('reset').onclick=()=>{previewForm=null;config=source(); renderPokemon(); update();};
   root.addEventListener('click',e=>{
     const btn=e.target.closest('button');
     if(!btn) return;
@@ -811,7 +831,10 @@
     }
   });
   function edit(el, commit) {
-    if(el===get('skill-level'))return setSkillLevel(Number(el.value));
+    if(el===get('skill-level')){
+      previewForm=null;
+      return setSkillLevel(Number(el.value));
+    }
     const {key,sub}=el.dataset;
     if (sub!==undefined) config.subskills[Number(sub)]=el.value;
     else if (key) {

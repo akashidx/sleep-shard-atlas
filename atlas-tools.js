@@ -3125,8 +3125,20 @@ window.AtlasGradeEffects={decorate,share};
     const status=change===0?'same':change<0?'loss':rows.some(row=>row.delta<0)?'mixed':'gain';
     return {...context,after,rows,status};
   }
+  // Compare branches against the same investment. A temporary cap on a
+  // previewed form does not mean the player chose maximum skill investment.
+  function evolutionPreview(E,mon,c) {
+    const caughtAt=E.defaultConfig(mon).evolutions-c.evolutions;
+    const base=Math.max(1,c.skillLevel-c.evolutions);
+    const maxed=c.skillLevel>=E.skillCap(mon,c.skillId);
+    return target=>{
+      const evolutions=Math.max(0,E.defaultConfig(target).evolutions-caughtAt);
+      const cap=E.skillCap(target,c.skillId);
+      return {evolutions,skillLevel:maxed?cap:Math.min(cap,base+evolutions)};
+    };
+  }
   if (typeof document==='undefined'&&typeof module==='object'&&module.exports) {
-    module.exports={mintTrial};
+    module.exports={mintTrial,evolutionPreview};
     return;
   }
   const root = document.getElementById('rating');
@@ -3244,8 +3256,19 @@ window.AtlasGradeEffects={decorate,share};
   const recentIds = new Set(['9009','7045','7046','872','873']);
   const browse = [...recentIds].map(id=>byId.get(id)).filter(Boolean).concat(dex.filter(m=>!recentIds.has(m.id)));
   const inputFields = [...root.querySelectorAll('[data-key]')];
-  let p, config, uid, boundId, specialty = '', saveTimer;
-  const settings=installRatingSettings(root,patch=>{Object.assign(config,patch);update();},glyph);
+  let p, config, uid, boundId, specialty = '', saveTimer, previewForm;
+  const settings=installRatingSettings(root,patch=>{
+    if ('skillLevel' in patch || 'evolutions' in patch) previewForm=null;
+    const previous=config.evolutions;
+    Object.assign(config,patch);
+    // The advanced control sets the base level without sub skill bonuses.
+    if ('skillLevel' in patch && !('evolutions' in patch)) {
+      config.evolutions=Math.min(previous,config.skillLevel-1);
+    }
+    update();
+    if (config.evolutions<previous && !('evolutions' in patch))
+      get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
+  },glyph);
   presentEditor();
   const snapshot = () => ({id:String(p.id),config:copy(config)});
   const sameEntry = () => !!uid && p.id===boundId;
@@ -3545,6 +3568,7 @@ window.AtlasGradeEffects={decorate,share};
   function changeForm(id, c, boxUid) {
     const mon=byId.get(String(id));
     if (!mon) return false;
+    previewForm=null;
     p=mon;
     config=engine.normalize(p,{...source(),...c,skillLevel:c?.skillLevel??engine.skillCap(p,c?.skillId)});
     uid=boxUid; boundId=uid?p.id:null;
@@ -3554,12 +3578,8 @@ window.AtlasGradeEffects={decorate,share};
   function evolve(id) {
     const mon=byId.get(id);
     if (!mon||mon===p) return;
-    const delta=engine.defaultConfig(mon).evolutions - source().evolutions;
-    const evo=Math.max(0,config.evolutions+delta);
-    const cap=engine.skillCap(mon,config.skillId);
-    const atMax=config.skillLevel>=engine.skillCap(p,config.skillId);
-    const skillLevel=atMax?cap:Math.min(cap,config.skillLevel+evo-config.evolutions);
-    config=engine.normalize(mon,{...config,carryBase:0,evolutions:evo,skillLevel});
+    previewForm??=evolutionPreview(engine,p,config);
+    config=engine.normalize(mon,{...config,carryBase:0,...previewForm(mon)});
     p=mon;
     renderPokemon(); update();
   }
@@ -3857,7 +3877,7 @@ window.AtlasGradeEffects={decorate,share};
   get('query').onkeydown=e=>{if (e.key==='Enter'&&!e.isComposing) get('grid').querySelector('button')?.click();};
   get('save').onclick=()=>save(false);
   get('copy').onclick=()=>save(true);
-  get('reset').onclick=()=>{config=source(); renderPokemon(); update();};
+  get('reset').onclick=()=>{previewForm=null;config=source(); renderPokemon(); update();};
   root.addEventListener('click',e=>{
     const btn=e.target.closest('button');
     if(!btn) return;
@@ -3909,7 +3929,10 @@ window.AtlasGradeEffects={decorate,share};
     }
   });
   function edit(el, commit) {
-    if(el===get('skill-level'))return setSkillLevel(Number(el.value));
+    if(el===get('skill-level')){
+      previewForm=null;
+      return setSkillLevel(Number(el.value));
+    }
     const {key,sub}=el.dataset;
     if (sub!==undefined) config.subskills[Number(sub)]=el.value;
     else if (key) {
@@ -3965,6 +3988,7 @@ window.AtlasGradeEffects={decorate,share};
   dialog.innerHTML=`
     <div class="scan-bar">
       <div><h2 id="scan-title">截图识别</h2><p id="scan-message" role="status">仅在本机处理</p></div>
+      <button type="button" id="scan-locate" hidden aria-controls="scan-content">定位待核对项</button>
       <button type="button" id="scan-close" aria-label="关闭识图"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></button>
     </div>
     <div id="scan-content"></div>
@@ -3980,6 +4004,8 @@ window.AtlasGradeEffects={decorate,share};
     dialog.classList.remove('sc-zoom');
     if(source)URL.revokeObjectURL(source);
     source=null;
+    get('locate').hidden=true;
+    get('locate').onclick=null;
     confirm.onclick=content.onclick=content.onchange=content.oninput=null;
     content.replaceChildren();
   }

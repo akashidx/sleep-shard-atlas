@@ -10,6 +10,7 @@
   dialog.innerHTML=`
     <div class="scan-bar">
       <div><h2 id="scan-title">截图识别</h2><p id="scan-message" role="status">仅在本机处理</p></div>
+      <button type="button" id="scan-locate" hidden aria-controls="scan-content">定位待核对项</button>
       <button type="button" id="scan-close" aria-label="关闭识图"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></button>
     </div>
     <div id="scan-content"></div>
@@ -25,6 +26,8 @@
     dialog.classList.remove('sc-zoom');
     if(source)URL.revokeObjectURL(source);
     source=null;
+    get('locate').hidden=true;
+    get('locate').onclick=null;
     confirm.onclick=content.onclick=content.onchange=content.oninput=null;
     content.replaceChildren();
   }
