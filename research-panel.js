@@ -543,7 +543,17 @@
       const change=window.atlasResearchTarget,other=window.atlasResearchCarry,night=window.atlasFinderPreset;
       window.atlasFinderPreset=null;
       window.atlasResearchTarget=null;window.atlasResearchCarry=null;
-      if(spawn&&change&&byId.has(+change)&&+change!==target){abort();chooseTarget(change);sync();calculate(false)}
+      const pose=spawn&&window.atlasStylePreset;
+      if(spawn)window.atlasStylePreset=null;
+      if(pose&&byId.has(pose.target)&&info[pose.target].common.includes(pose.island)&&
+         Number.isSafeInteger(pose.energy)&&pose.energy>=0&&pose.energy<=1e9&&[1,2,3,4].includes(pose.star)){
+        // The style book supplies a species and star tier. Keep the player's
+        // other research options, including their sleep scores and bonuses.
+        abort();chooseTarget(pose.target);pickedMap=pose.island;
+        point=true;set('min',pose.energy);set('star',pose.star);
+        sync();calculate(false);
+      }
+      else if(spawn&&change&&byId.has(+change)&&+change!==target){abort();chooseTarget(change);sync();calculate(false)}
       else if(!spawn&&night){
         abort();defaults();
         pickedMap=night.island===8?10001:night.island;

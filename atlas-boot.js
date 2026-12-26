@@ -5,13 +5,13 @@
   const urls = window.AtlasModules;
   const deps = {
     'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
-    core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
     xp:['art','training'], rewards:['stylebook','index'], events:['core'],
     catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['engine'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
+  const modules = {today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'events',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const styles=new Map();
   function sheet(key){
@@ -47,9 +47,16 @@
   // Warm only on intent. Unused tools should never compete for bandwidth.
   // Preload all dependencies at once. Fetch order never determines execution order.
   const id=location.hash.slice(1).split(/[/?]/)[0];
-  const direct = /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
-    /^xp-/.test(id)?'xp':/^enc-|^hunt$/.test(id)||(!id && new URLSearchParams(location.search).has('pokemon'))?'matches':
+  function routeModule(id){
+    if(!id){
+      const query=new URLSearchParams(location.search);
+      return query.has('pokemon')?'matches':query.has('squad')?'squads':'today';
+    }
+    return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
+    /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$/.test(id)?'matches':/^meal-/.test(id)?'catalog':
     /^cal-/.test(id)||/^sh-/.test(id)?'events':main(id);
+  }
+  const direct=routeModule(id);
   sheet(direct);
   preload(direct);
   if (id==='hunt') preload('rewards');
@@ -147,6 +154,7 @@
         window.AtlasDrawPreset?.(opts);
       }
       if(key==='learn')window.AtlasLearn?.mount();
+      if(key==='today')window.AtlasToday?.mount();
       if(key==='research')window.AtlasResearchPanel?.activate(view==='spawn'?'spawn':'map-rewards');
       done();
     };
@@ -228,11 +236,12 @@
     }
   },true);
   function hint(e){
-    const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search');
+    const t=e.target.closest?.('#atlas-navigation a,#lab-nav a,.night-tabs a,#all-search,.isle-brand,#today a');
     if(!t)return;
     if(t.id==='all-search')preload('search');
     else if(t.matches('#lab-nav a'))preload(t.hash==='#team'?'squads':'tools');
-    else preload(main(t.hash.slice(1)));
+    else if(t.hash==='#site-search')preload('search');
+    else if(t.hash)preload(routeModule(t.hash.slice(1).split(/[/?]/)[0]));
   }
   document.addEventListener('pointerdown',hint,{passive:true,capture:true});
   let hovering;

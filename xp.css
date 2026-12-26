@@ -317,3 +317,183 @@
   #experience .xm summary small{order:1;flex-basis:100%;padding-left:28px}
   #experience .xm summary small:empty{display:none}
 }
+
+/* Batch training budget. Keep the original calculators immediately available while folded. */
+#experience .xb{
+  --xb-line:#d4e1fb;--xb-plum:#5a43b4;--xb-slate:#4e648b;
+  color:#183465;background:#fff;margin:0 0 var(--tool-gap,18px);
+  border:1px solid #cdd6fa;border-radius:18px;
+  box-shadow:0 3px 0 #dce6fa,0 7px 18px #274a9308;
+  container-type:inline-size;scroll-margin-top:160px;
+  font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere
+}
+#experience .xb :is(h4,h5,p,ol,dl,dd,dt,details,li){margin:0;padding:0}
+#experience .xb ol{list-style:none}
+#experience .xb [hidden]{display:none!important}
+#experience .xb summary{
+  display:flex;align-items:center;gap:11px;cursor:pointer;
+  border:0;list-style:none;min-height:46px;line-height:1.4;font:inherit;font-weight:700
+}
+#experience .xb summary::-webkit-details-marker{display:none}
+#experience .xb summary::after{
+  content:"";flex:none;margin-right:6px;width:8px;height:8px;
+  border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)
+}
+#experience .xb[open]>.xb-summary::after,#experience .xb details[open]>summary::after{transform:rotate(225deg)}
+#experience .xb .xb-summary{
+  padding:14px clamp(12px,2vw,22px);
+  border-radius:inherit;background:linear-gradient(103deg,#f3eeff,#eef4ff);
+  color:#452f96
+}
+#experience .xb[open]>.xb-summary{border-radius:17px 17px 0 0;border-bottom:1px solid var(--xb-line)}
+#experience .xb .xb-art{
+  display:grid;place-items:center;flex:none;width:38px;height:38px;
+  background:var(--xb-plum);color:white;border-radius:13px
+}
+#experience .xb :is(.xb-title,.xb-about){min-width:0;flex:1;display:grid;gap:2px}
+#experience .xb .xb-title strong{font-size:18px;line-height:1.35;font-weight:800}
+#experience .xb small,#experience .xb-assist{
+  color:var(--xb-slate);font-size:13px;font-weight:570;line-height:1.5
+}
+#experience .xb :is(.xb-total,.xb-num,.xb-rank){
+  display:grid;place-items:center;flex:none;border-radius:50%;
+  min-width:25px;min-height:25px;font-weight:750;
+  color:var(--xb-plum);background:#ece7fe;font-size:13px
+}
+#experience .xb .xb-total{background:white}
+#experience .xb .xb-body{padding:clamp(12px,2vw,22px)}
+#experience .xb :is(.xb-buttons,.xb-picker-head,.xb-out-heading,.xb-row-actions){display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#experience .xb button{
+  min-height:42px;font:inherit;font-weight:750;line-height:1.35;
+  min-width:0;background:white;border:1px solid #c2d3fa;
+  border-radius:11px;color:#244694;padding:9px 13px;white-space:normal
+}
+#experience .xb button.xb-primary{background:#3156c6;color:white;border-color:#3156c6}
+#experience .xb button:disabled{opacity:.5;cursor:default}
+#experience .xb :is(button,input,select,summary,a):focus-visible{outline:3px solid #759eff;outline-offset:2px}
+#experience .xb .xb-label{display:flex;flex-direction:column;gap:5px;color:#1b3563;font-size:13px;font-weight:700;min-width:0}
+#experience .xb :is(input:not([type=checkbox]),select){
+  display:block;min-width:0;width:100%;min-height:42px;background-color:#fff;
+  color:#1c3870;border-radius:10px;border:1px solid #bcd0f7;
+  padding:8px 10px;font-weight:600;font-size:16px;line-height:1.25
+}
+#experience .xb select{padding-inline-end:27px;text-overflow:ellipsis}
+#experience .xb input::placeholder{font-weight:500;color:#7281a5}
+#experience .xb input[aria-invalid=true]{border-color:#c34650;background:#fff6f6}
+#experience .xb .xb-danger{color:#a13825;font-weight:720}
+#experience .xb .xb-status:not(:empty){margin-top:10px;padding:11px;background:#f5f7fe;border-radius:10px}
+#experience .xb :is(.xb-picker:not(:empty),.xb-editor,.xb-group){
+  margin-top:18px;padding-top:16px;border-top:1px solid var(--xb-line)
+}
+#experience .xb .xb-picker-head{align-items:flex-end}
+#experience .xb .xb-picker-head label{flex:1}
+#experience .xb .xb-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0
+}
+#experience .xb .xb-choice{
+  display:flex;flex-direction:row;align-items:center;gap:8px;
+  cursor:pointer;padding:10px;border:1px solid var(--xb-line);border-radius:12px;
+  min-height:68px;min-width:0;font-size:14px
+}
+#experience .xb .xb-choice:has(:checked){background:#eef4ff;border-color:#6692f5}
+#experience .xb .xb-choice:has(:disabled){opacity:.62;cursor:default}
+#experience .xb .xb-choice input{width:19px;height:19px;min-height:0;margin:0;accent-color:#365ad0;flex:none}
+#experience .xb .xb-picker .xb-primary{margin-inline-start:auto}
+#experience .xb .xb-avatar{display:block;flex:none;border-radius:50%;object-fit:contain;background:#eff4ff}
+#experience .xb .xb-heading{display:flex;align-items:center;gap:8px;color:#173468;font-size:17px;font-weight:800}
+#experience .xb :is(.xb-heading,.xb-note,.xb-group h5)+*{margin-top:10px}
+#experience .xb .xb-note{font-size:13px;color:var(--xb-slate);margin-top:9px;line-height:1.55}
+#experience .xb .xb-note a{color:#244aa7;text-decoration:underline}
+#experience .xb .xb-list{display:grid;gap:9px}
+#experience .xb :is(.xb-row,.xb-result){border:1px solid var(--xb-line);border-radius:14px;background:#fff;min-width:0;overflow:hidden}
+#experience .xb .xb-row{position:relative}
+#experience .xb .xb-row-actions{position:absolute;top:12px;inset-inline-end:12px;gap:5px}
+#experience .xb .xb-row-actions button{padding:0;width:40px;min-height:40px;font-size:19px;border-radius:10px}
+#experience .xb .xb-row-actions button:last-child{color:#93415a;border-color:#edd9e2}
+#experience .xb .xb-identity{padding:10px 12px;min-height:64px}
+#experience .xb .xb-row .xb-identity{padding-inline-end:157px}
+#experience .xb .xb-detail[open]>.xb-identity{background:#f3f7ff;border-bottom:1px solid var(--xb-line)}
+#experience .xb .xb-fields,#experience .xb .xb-settings,#experience .xb .xb-pool-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 13px;align-items:end
+}
+#experience .xb .xb-fields{padding:14px}
+#experience .xb .xb-fields .xb-assist{align-self:center}
+#experience .xb .xb-settings+.xb-assist{margin-top:9px}
+#experience .xb h5{margin-top:15px;font-size:15px;font-weight:800;color:#273d68}
+#experience .xb .xb-output:not(:empty){margin-top:16px}
+#experience .xb .xb-out-heading{
+  background:linear-gradient(111deg,#213976,#414eb0);padding:15px;
+  color:white;gap:12px;border-radius:14px 14px 0 0;font-size:16px
+}
+#experience .xb .xb-out-heading strong{font-size:18px}
+#experience .xb .xb-out-heading small{color:#d9e7ff}
+#experience .xb .xb-ring{
+  width:59px;height:59px;border-radius:50%;display:grid;place-items:center;
+  font-weight:800;background:conic-gradient(#77edd0 var(--xb-fill),#ffffff42 0)
+}
+#experience .xb .xb-ring span{display:grid;place-items:center;border-radius:50%;width:49px;height:49px;background:#233d7b;font-size:13px}
+#experience .xb .xb-metrics{
+  display:flex;flex-wrap:wrap;gap:12px;background:#edf4ff;
+  border-radius:0 0 14px 14px;padding:14px
+}
+#experience .xb .xb-metrics div{flex:1 1 155px;min-width:0}
+#experience .xb .xb-metrics small{display:block}
+#experience .xb .xb-metrics dt{font-weight:720;color:#405a87}
+#experience .xb .xb-metrics dd{font-size:21px;color:#2348ac;font-weight:820}
+#experience .xb .xb-stock-report{margin-top:8px}
+#experience .xb .xb-stock-report summary{color:#2e4fa0;justify-content:space-between}
+#experience .xb .xb-stock-line{
+  display:grid;align-items:center;grid-template-columns:1.2fr 1fr 1fr .7fr;gap:8px;
+  font-size:13px;color:#425b82;padding:9px 0;border-bottom:1px solid var(--xb-line)
+}
+#experience .xb .xb-state{
+  background:#dcf6ee;color:#11674e;border-radius:9px;padding:5px 9px;
+  font-weight:750;font-size:13px;max-width:33%
+}
+#experience .xb .xb-wait{background:#fff2d9;color:#8e5109}
+#experience .xb .xb-breakdown{padding:13px}
+#experience .xb .xb-steps{display:grid;gap:6px;margin:9px 0}
+#experience .xb .xb-steps li{
+  display:grid;grid-template-columns:auto 1fr auto;align-items:center;
+  background:#f5f8ff;padding:8px;border-radius:9px;gap:5px 9px;color:#2a446e;font-size:13px
+}
+@media(hover:hover){
+  #experience .xb button:not(:disabled):hover{background:#eef3ff}
+  #experience .xb button.xb-primary:hover{background:#203d9c}
+}
+@container(max-width:930px){
+  #experience .xb .xb-grid,#experience .xb .xb-fields,#experience .xb .xb-settings,#experience .xb .xb-pool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #experience .xb .xb-stock-line{grid-template-columns:1fr 1fr}
+}
+@container(max-width:610px){
+  #experience .xb .xb-buttons button{flex:1 1 125px;font-size:13px;padding-inline:8px}
+  #experience .xb .xb-grid{grid-template-columns:1fr}
+  #experience .xb .xb-choice{min-height:54px;padding:6px 9px}
+  #experience .xb .xb-identity{gap:7px;padding:9px 8px;min-height:60px}
+  #experience .xb .xb-avatar{width:34px;height:34px}
+  #experience .xb .xb-row .xb-identity{padding-inline-end:9px}
+  #experience .xb .xb-row-actions{position:static;padding:0 9px 8px;gap:7px}
+  #experience .xb .xb-row-actions button{flex:1;min-height:36px;font-size:17px}
+  #experience .xb .xb-detail .xb-fields{padding:10px;gap:9px}
+  #experience .xb .xb-metrics div{display:grid;grid-template-columns:1fr auto;flex-basis:100%;gap:0 8px;align-items:center}
+  #experience .xb .xb-metrics div :nth-child(even){text-align:right}
+  #experience .xb .xb-metrics dd{font-size:18px}
+  #experience .xb .xb-out-heading button{width:100%;font-size:13px}
+  #experience .xb .xb-steps li{grid-template-columns:auto 1fr}
+  #experience .xb .xb-steps li>:first-child{grid-row:span 2}
+  #experience .xb .xb-steps li>:last-child{grid-column:2}
+  #experience .xb .xb-state{max-width:26%;padding:5px 7px;font-size:12px}
+  #experience .xb .xb-about small{font-size:12px}
+}
+@container(max-width:425px){
+  #experience .xb .xb-fields label:nth-child(1),#experience .xb .xb-fields label:nth-child(2),
+  #experience .xb .xb-fields label:nth-child(5),#experience .xb .xb-fields label:nth-child(6),
+  #experience .xb .xb-fields label:nth-child(7){grid-column:1/-1}
+  #experience .xb .xb-settings{grid-template-columns:minmax(0,1fr)}
+  #experience .xb .xb-assist{grid-column:1/-1}
+  #experience .xb .xb-summary{gap:8px}
+  #experience .xb .xb-stock-line strong{grid-column:1/-1}
+  #experience .xb .xb-result .xb-avatar{display:none}
+  #experience .xb .xb-identity .xb-about{font-size:13px}
+}

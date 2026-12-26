@@ -670,6 +670,7 @@
     $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
     renderSteps();calculate(false);
     window.AtlasXPInvest?.mount(root);
+    window.AtlasXPBudget?.mount(root);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

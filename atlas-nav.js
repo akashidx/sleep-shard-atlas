@@ -2,13 +2,25 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {today:'今日营地',learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {today:'today-notes',learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
   const pinKey='atlas.pinned-tools.v1'
-  const labels={finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
+  // Dynamic panels do not exist yet on a cold deep link. Resolve their
+  // static parents first, then reveal the panel once its module is ready.
+  const panels={
+    'sb-goals':['styles'],'rt-roadmap':['rating'],'rt-mint':['rating'],'rt-scan':['rating','#rt-scan'],
+    'tm-builder':['team','#team [data-tm="builder"]',true],'lb-analysis':['box','#lb-toggle-analysis,#lb-back-analysis',true],
+    'xp-budget':['experience'],'xi-load':['experience'],'xp-q-mix':['experience'],
+    'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
+  }
+  const labels={
+    'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-scan':'截图识别',
+    'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
+    'meal-journal':'料理记录','meal-stock-trial':'单餐试算','enc-multi':'多目标选岛','split-title':'按只数分睡',
+    finder:'单晚速查',explore:'八岛对比',weekly:'一周规划',styles:'睡姿解锁','map-rewards':'地图奖励',draw:'抽取睡姿',
     encounter:'相遇概率',spawn:'宝可梦出现率',rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子',
     calendar:'活动日历',shop:'道具与礼包',dex:'宝可梦图鉴',kitchen:'料理规划',experience:'经验计算器','xp-plan-panel':'培养计划',learn:'新手百科'}
   let pins=[]
@@ -33,18 +45,34 @@
     pin.querySelector('span').textContent=pins.includes(id)?'取消置顶':'置顶本页'
     displayPins(get('search-pins'))
   }
-  pin.onclick=()=>{
-    const id=document.body.dataset.tool
+  function togglePin(id){
     if(!Object.hasOwn(labels,id))return
     pins=pins.includes(id)?pins.filter(v=>v!==id):[id,...pins]
     try{localStorage.setItem(pinKey,JSON.stringify(pins))}catch{get('pin-note').hidden=false}
     updatePin()
+    document.dispatchEvent(new Event('atlas:pins'))
   }
+  pin.onclick=()=>togglePin(document.body.dataset.tool)
+  window.AtlasPins={list:()=>pins.slice(),toggle:togglePin,labels:Object.freeze(labels)}
+  window.addEventListener('storage',e=>{
+    if(e.key!==pinKey&&e.key!==null)return
+    try{
+      const list=JSON.parse(e.newValue||'[]')
+      if(!Array.isArray(list))return
+      pins=[...new Set(list.filter(id=>typeof id==='string'&&Object.hasOwn(labels,id)))]
+      updatePin()
+      document.dispatchEvent(new Event('atlas:pins'))
+    }catch{}
+  })
   get('search-pins').onclick=e=>{if(e.target.closest('a'))get('site-search').close()}
   document.addEventListener('atlas:search-open',updatePin)
   const menu=get('tools-menu')
   get('tools-open').onclick=()=>{
-    get('tools-list').replaceChildren(...links.map(link=>link.cloneNode(true)))
+    const home=document.createElement('a')
+    home.href='#today'
+    home.textContent=names.today
+    if(current==='today')home.setAttribute('aria-current','page')
+    get('tools-list').replaceChildren(home,...links.map(link=>link.cloneNode(true)))
     displayPins(get('tools-pins'))
     menu.showModal()
   }
@@ -67,10 +95,11 @@
   function resolve() {
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
-    const anchor = /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash === 'rt-roadmap' ? (get(hash)||get('rating')) : hash ? get(hash) : null
+    const panel=Object.hasOwn(panels,hash)?panels[hash]:null
+    const anchor = panel ? get(panel[0]) : /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash ? get(hash) : new URLSearchParams(location.search).has('squad') ? get('team') : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
-      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : 'rewards')
-    return {view, anchor}
+      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
+    return {view, anchor, panel, hash}
   }
   function route(first = false, fromHistory = false) {
     const key = history.state?.sleepAtlasEntry || newKey()
@@ -80,14 +109,14 @@
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','ga-dialog','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
     }
     if(get('cal-dialog')?.open && !/^#calendar(?:\/|$)/.test(location.hash))get('cal-dialog').close()
     const previousY = fromHistory ? positions.get(key) : undefined
-    const {view, anchor} = resolve()
+    const {view, anchor, panel, hash} = resolve()
     const next = view !== 'rewards' ? null : tabs.find(a=>get(a.hash.slice(1)).contains(anchor))?.hash || (anchor?.id==='notes' ? sub : null) || '#finder'
     const changed = current !== view || next !== sub
     sub = next
@@ -123,13 +152,16 @@
       }
     }
     for (const panel of pages) panel.hidden = panel.dataset.atlasView !== view
+    const home=document.querySelector('.isle-brand')
+    if(view==='today')home.setAttribute('aria-current','page')
+    else home.removeAttribute('aria-current')
     for (const a of links) {
       if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
     document.body.dataset.tool=view==='lab'?get('lab').dataset.panel:
       view==='rewards'?sub.slice(1):view==='experience'&&!get('xp-plan-panel').hidden?'xp-plan-panel':view
-    const extra = !['lab','rewards','spawn','encounter','learn'].includes(view)
+    const extra = !['today','lab','rewards','spawn','encounter','learn'].includes(view)
     get('atlas-navigation').classList.toggle('extra-active',extra)
     get('tools-open').classList.toggle('is-here',extra)
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
@@ -144,12 +176,19 @@
         scheduled = 0
         if (activeEntry !== key) return
         if (changed) window.dispatchEvent(new Event('resize'))
-        const focusAnchor=location.hash==='#rt-roadmap'?get('rt-roadmap'):anchor
+        const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
         if (focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
-        } else if (focusAnchor?.id==='rt-roadmap'){
-          focusAnchor.scrollIntoView({block:'start',behavior:'instant'})
+        } else if ((panel||hash==='today-notes') && focusAnchor){
+          const target=focusAnchor.querySelector('summary')||focusAnchor
+          if(target.getClientRects().length){
+            target.scrollIntoView({block:panel?.[1]?'center':'start',behavior:'instant'})
+            target.focus({preventScroll:true})
+          }
+          // The meal calculator has an additional trigger inside a collapsed
+          // inventory. Open the dialog directly without toggling that editor.
+          if(panel?.[2] && (!fromHistory || first) && target.getAttribute('aria-expanded')!=='true' && !document.querySelector('dialog[open]'))target.click()
         } else if (anchor?.id === 'atlas-navigation') {
           focusNavigation()
         } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
@@ -159,7 +198,7 @@
         } else if (!first || location.hash) {
           window.scrollTo({top:0,behavior:'instant'})
         }
-        if (changed && !first && previousY===undefined && (!anchor || anchor === page)) {
+        if (!panel && changed && !first && previousY===undefined && (!anchor || anchor === page)) {
           const title = page.querySelector('h1,h2')
           if (title) { title.tabIndex = -1; title.focus({preventScroll:true}) }
         } else if (changed && fromHistory && previousY!==undefined) focusNavigation()
@@ -185,7 +224,7 @@
       }else focusNavigation()
       return
     }
-    if (!get(a.hash.slice(1)) && !a.hash.startsWith('#learn?')) return
+    if (!get(a.hash.slice(1)) && !Object.hasOwn(panels,a.hash.slice(1)) && !a.hash.startsWith('#learn?')) return
     remember()
     if(a.hasAttribute('data-from-finder')){
       const read=k=>get('finder-'+k).value

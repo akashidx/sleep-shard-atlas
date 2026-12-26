@@ -7,6 +7,10 @@
   const catalog=fn=>window.AtlasBoot.run('catalog',fn);
   const calendar=fn=>window.AtlasBoot.run('events',fn);
   const pages = [
+    ['today','今日营地','主页 首页 常用 快捷 任务 每日 每周 home today camp daily checklist ホーム ホーム画面 홈 캠프'],
+    ['meal-journal','料理记录','记录 食谱等级 早餐 午餐 晚餐 膳食 餐单 meal journal diary log 料理記録 식사 기록'],
+    ['xp-budget','养成预算','培养预算 多只 共享 家族 糖果 碎片 candy budget training 育成予算 육성 예산'],
+    ['sb-goals','睡姿补全路线','图鉴 收集 缺少 睡姿地图 missing styles completion goals 寝顔 未登録 잠자는 모습 도감'],
     ['learn','新手百科','萌新 基础 第一天 入门 基本概念 基本玩法 Guide Basics Anfänger Beginner 가이드 初心者'],
     ['rt-roadmap','培养预览','升级预览 养成建议 培养路线 糖果开销 碎片成本 产出提升'],
     ['spawn','宝可梦出现率','相遇概率 计算 分睡 活动 概率树 期望'],

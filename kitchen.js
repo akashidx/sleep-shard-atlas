@@ -186,6 +186,15 @@
 
   // The two recipes are alternatives for one slot. Each sees the same unspent stock.
   let reserved={};
+  let journal;
+  function logButton(recipe){
+    const btn=create('button','mj-log','记一餐');
+    btn.type='button';
+    btn.setAttribute('aria-label','记一餐 · '+recipe.name);
+    btn.setAttribute('aria-controls','meal-journal');
+    btn.onclick=()=>journal.choose(recipe.id,btn);
+    return btn;
+  }
   function trialButton(recipe,replace=false) {
     const btn=create('button','mt-open');
     btn.type='button';
@@ -258,7 +267,7 @@
       if (key==='a') select.value=String(recipe.id);
       label.append(create('b','',key.toUpperCase()),select);
       row.append(label);
-      number(row,'level-'+key,'Lv.',1,1,70);
+      number(row,'level-'+key,'Lv.',journal?.levelFor(+select.value)||1,1,70);
       inputs['level-'+key].setAttribute('aria-label',key.toUpperCase()+' · 食谱等级');
       get('choices').append(row);
     }
@@ -276,6 +285,7 @@
     number(get('boosts'),'rate','基础大成功率 %',10,0,100,'any');
     number(get('boosts'),'extra','额外成功率（百分点）',0,0,70,'any');
     const rates=[10,30];
+    let transfer;
     function metric(parent,name,value) {
       const pair=create('div','mt-pair');
       pair.append(create('span','',name),create('b','',value));
@@ -310,10 +320,22 @@
       metric(figures,'用量 / 锅容量',fmt(r.size+m.filled)+' / '+fmt(m.capacity));
       box.append(figures);
       materials(box,'填锅食材',m.added);
+      if(journal){
+        const log=create('button','mj-log','带入料理记录');
+        log.type='button';
+        log.setAttribute('aria-label','带入料理记录 · '+r.name);
+        log.onclick=()=>{
+          transfer={id:r.id,level:m.level,energy:Math.round(m.potential),mode:'trial'};
+          dialog.close();
+        };
+        box.append(log);
+      }
       return box;
     }
     function update(e) {
       const sunday=get('sunday').checked,second=!!get('b').value;
+      for(const key of ['a','b'])if(e?.target===get(key)&&journal)
+        inputs['level-'+key].value=journal.levelFor(+get(key).value);
       inputs['level-b'].disabled=!second;
       if (e?.target===get('sunday')) inputs.rate.value=rates[+sunday];
       if (e?.target===inputs.rate) rates[+sunday]=inputs.rate.value;
@@ -360,6 +382,7 @@
     dialog.onclose=()=>{
       watch.disconnect();
       dialog.remove();
+      if(!root.hidden&&transfer)return journal.choose(transfer.id,source,transfer);
       if (!root.hidden && source.isConnected) source.focus({preventScroll:true});
     };
     update();
@@ -416,7 +439,9 @@
     label.setAttribute('aria-live','polite');
     const show = button('查看清单','show','查看备餐清单');
     const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
-    foot.append(label,show,trialButton(recipe),add);
+    foot.append(label,show,trialButton(recipe));
+    if(journal)foot.append(logButton(recipe));
+    foot.append(add);
     const supply = create('button','supply-start','这份食材谁来采集？');
     supply.type='button';supply.id='meal-supply-preview';
     supply.setAttribute('aria-haspopup','dialog');
@@ -525,7 +550,9 @@
     const foot = create('div','meal-card-foot');
     const link = button('查看备餐','show','查看备餐清单');
     const add = button('＋ 加入备餐','plus','加入一份'+recipe.name);
-    foot.append(create('small','meal-can-make'),link,trialButton(recipe),add);
+    foot.append(create('small','meal-can-make'),link,trialButton(recipe));
+    if(journal)foot.append(logButton(recipe));
+    foot.append(add);
     const title = create('h3');
     const open = button(recipe.name,'inspect','查看'+recipe.name+'食谱和库存');
     title.append(open);
@@ -621,6 +648,7 @@
         const content = create('div');
         const heading=create('div','mt-plan-name');
         heading.append(create('span','',recipe.name),trialButton(recipe,true));
+        if(journal)heading.append(logButton(recipe));
         content.append(heading,stepper(recipe));
         row.append(icon(id),content,button('×','remove','移除'+recipe.name));
         servings.set(id,row);
@@ -672,6 +700,7 @@
     el('stock-total').textContent = Number.isSafeInteger(totalStock)?fmt(totalStock):'超出范围';
     renderPlan(needed,portions,energy,overPot);
     renderRecipes(needed,totalStock);
+    journal?.stockChanged();
     if (persist) save();
     const messages=[];
     if (el('pot').getAttribute('aria-invalid')==='true') messages.push('锅容量需为正整数，暂用上次的有效设置。留空可查看全部容量。');
@@ -720,6 +749,9 @@
     control.addEventListener('blur',reset);
   }
   load();
+  journal=window.AtlasMealJournal?.mount({root,recipes,categories,foods,icon,create,fmt,
+    editStock:()=>toggleStock(true,true),
+    kitchen:()=>({inventory,plan,capacity,invalid:!!root.querySelector('#meal-stock-grid [aria-invalid=true],.meal-focus-row [aria-invalid=true],#meal-pot[aria-invalid=true]')})});
   if (recovery) {
     const link=create('a','meal-recovery','下载原存档');
     link.href=URL.createObjectURL(new Blob([recovery],{type:'application/json'}));

@@ -72,6 +72,12 @@
     return new Set();
   }
   function readChecks(period) {
+    if (w.AtlasCamp) {
+      const set = parseChecks(period, w.AtlasCamp.read(period));
+      if (w.AtlasCamp.temporary(period)) sessionLists.set(period, set);
+      else sessionLists.delete(period);
+      return set;
+    }
     if (sessionLists.has(period)) return sessionLists.get(period);
     try {
       return parseChecks(period, w.localStorage.getItem(routineKey(period)));
@@ -81,6 +87,7 @@
     }
   }
   function saveChecks(period, ids) {
+    if (w.AtlasCamp) return w.AtlasCamp.save(period, ids);
     try {
       w.localStorage.setItem(routineKey(period), JSON.stringify([...ids]));
       sessionLists.delete(period);
@@ -203,6 +210,11 @@
       }
       syncChecks();
     }
+    function refreshPractice() {
+      for (const name of routineKeys) checks[name] = readChecks(name);
+      cancelReset();
+      syncChecks();
+    }
     function storage(event) {
       if (event.key === null || event.key === storeKey) {
         read.clear();
@@ -210,7 +222,7 @@
         updateProgress();
       }
       for (const name of routineKeys) {
-        if (event.key !== null && event.key !== routineKey(name)) continue;
+        if (event.key !== null && event.key !== routineKey(name) && event.key !== routineKey(name) + '.start') continue;
         checks[name] = readChecks(name);
         if (period === name) cancelReset();
         syncChecks();
@@ -390,12 +402,14 @@
     host.addEventListener('keydown', keys);
     w.addEventListener('hashchange', sync);
     w.addEventListener('storage', storage);
+    w.addEventListener('atlas:practice', refreshPractice);
     active = { host, lang, sync, openPeriod: () => period, destroy() {
       host.removeEventListener('click', click);
       host.removeEventListener('input', input);
       host.removeEventListener('keydown', keys);
       w.removeEventListener('hashchange', sync);
       w.removeEventListener('storage', storage);
+      w.removeEventListener('atlas:practice', refreshPractice);
     } };
   }
   w.AtlasLearn = { mount, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };

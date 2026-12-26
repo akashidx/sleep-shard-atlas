@@ -8,7 +8,7 @@
     clear: 'Clear search', chapters: 'Chapters', topics: 'In this chapter', matches: 'Search results', empty: 'No matching articles', retry: 'Try a shorter term or browse the chapters.', all: 'Browse chapters', progress: 'Read', mark: 'Mark as read', unmark: 'Read · Undo', tip: 'Try this', sources: 'Sources', open: 'Open', next: 'Next', prev: 'Previous', mini: 'Try the numbers', first: 'Back to start', invalid: 'Enter whole numbers within the allowed range', top: 'Top {n}%',
     practice: {
       title: 'Starter checklist', daily: 'Daily', weekly: 'Weekly', guide: 'Guide',
-      note: 'Checks stay in this browser on this device. Reset each list by hand for a new day or week.', localOff: 'This browser cannot save progress. Checks may disappear on refresh.',
+      note: 'Checks stay on this device. Daily tasks reset at 4 a.m. local time and weekly tasks at 4 a.m. on Mondays.', localOff: 'This browser cannot save progress. Checks may disappear on refresh.',
       reset: 'Reset this list', confirm: 'Confirm reset', cancel: 'Cancel', ask: 'Clear all checks on this list?',
       wake: 'End tracking and research new sleep styles',
       snack: 'Choose a target and use your Bonus Biscuit',
