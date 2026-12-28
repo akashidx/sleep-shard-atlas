@@ -347,6 +347,7 @@
     const field=cfg.map?(window.AtlasLocale?.t(d.island,'rating')||d.island):tr(d.island);
     const stamp=[field,'+'+num(cfg.bonus,2)+'%',tr(cfg.favorite?'喜好树果':'非喜好树果')];
     if(cfg.camp)stamp.push(tr('好露营'));
+    if(cfg.newYearSkills&&cfg.hours!==3)stamp.push(tr('新年 · 技能 ×1.25 / Lv.+1'));
     if(d.r.fullBag)stamp.push(tr('全天满包'));
     backdrop('No. '+String(p.number).padStart(3,'0'),true,'✦   '+stamp.join('   ·   ')+'   ✦');
     const species=nameOf(p),shiny=cfg.shiny?' ✦':'',name=species+shiny;
@@ -398,12 +399,12 @@
     }
     return best;
   }
-  function teamReport(ctx,c,{t,v},{rows,images,foods,icons}){
+  function teamReport(ctx,c,{t,v,season},{rows,images,foods,icons}){
     const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
     const whistle=id==='whistle',totals=data.totals;
     const colours=['#809ff1','#57caab','#ffbb50'];
-    backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h');
+    backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h',false,season?'✦   '+tr(season)+'   ✦':'');
     // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
     function teamLabel(value,x,y,size,minSize,color,weight,width,species=false){
       const g=ctx.g;
@@ -636,6 +637,11 @@
   });
   window.AtlasGradeArt={
     open:solo,
-    team:(t,v)=>present({team:true,payload:{t,v}})
+    team:(t,v)=>{
+      const event=window.AtlasProductionEvent;
+      const season=v.id==='whistle'?'':event?.skills?'新年 · 技能 ×1.25 / Lv.+1':
+        event?.cooking&&v.cooked?'新年 · 料理 ×1.25':'';
+      present({team:true,payload:{t,v,season}});
+    }
   };
 })();

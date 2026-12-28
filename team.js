@@ -126,7 +126,7 @@ const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)
 const sessions=t=>t.sessions.map((x,i)=>({start:x.at,end:t.sessions[i+1]?.at??24,indices:x.idx}));
 function sim(t=team(),fast=false){
  const rows=t.env.dynamicEnergy?t.members:t.members.map(m=>({...m,startEnergy:undefined}));
- return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,sessions:sessions(t)});
+ return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,newYearSkills:!!window.AtlasProductionEvent?.skills,sessions:sessions(t)});
 }
 function duration(hours){
  const minutes=Math.round(hours*60), h=Math.floor(minutes/60), m=minutes%60;
@@ -235,7 +235,7 @@ function project(t,raw,planned,id=periodId,which=slot){
  const a=data.totals;
  const meals=[];
  if(cooked){
-   planned=planned||M.plan(raw,t.env,t.cook);
+   planned=planned||M.plan(raw,t.env,mealSettings(t));
    if(id==='day'){
      for(let i=0;i<3;i++){
        const expected=planned.slots.filter(x=>x.i%3===i).reduce((s,x)=>s+x.expected,0)/7;
@@ -322,8 +322,9 @@ function paint(){
  const render=api.views[tab];
  if(render)render();
 }
+function mealSettings(t){return window.AtlasProductionEvent?.meals(t.cook)||t.cook}
 function show(){
- report=sim();plan=M.plan(report,team().env,team().cook);
+ report=sim();plan=M.plan(report,team().env,mealSettings(team()));
  refreshPeriod();
 }
 function go(v){tab=v;paint()}
@@ -363,6 +364,7 @@ const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tin
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions,nameLock,nameHtml,nameOpt};
 // Team extensions install their actions later in this same bundle.
 const startTeam=()=>{
+  document.addEventListener('atlas:production-season',()=>{if(report)show()});
   // Loading the dex or opening search should not simulate 512 full days.
   const watch=new MutationObserver(reveal);
   function reveal(){

@@ -164,6 +164,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       '<button type="button" data-food-slot="'+value+'" aria-pressed="false">'+text+'</button>'
     ).join('')+'</div><p>下方按 Lv.1、30、60 显示每个槽位可选的数量。实际食材以个体为准。</p>';
   get('filters').append(slotBar);
+  const season = window.AtlasSeasonEncounter?.mount('dex-season',root.querySelector('.dex-fields'),'dex-grid',filter);
   let foodSlot='';
   function slotPreview(p,food) {
     if (!food) return '';
@@ -224,6 +225,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     if (!food) foodSlot='';
     for (const btn of slotBar.querySelectorAll('[data-food-slot]')) btn.setAttribute('aria-pressed',String(btn.dataset.foodSlot===foodSlot));
     matches = catalog.filter(p => {
+      if (season?.week && !season.matches(p.id,map || undefined)) return false;
       if (map && !p.maps.includes(map)) return false;
       if (sleep && p.sleep !== sleep || type && p.type !== type || specialty && p.specialty !== specialty) return false;
       if (food && !matchesSlot(p,food,foodSlot)) return false;
@@ -244,6 +246,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   }
 
   function reset() {
+    season?.set(0);
     for (const el of get('filters').querySelectorAll('input, select')) el.value = '';
     specialty = '';
     get('sort').value = 'number';
@@ -322,6 +325,12 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         '<a target="_blank" rel="noopener noreferrer" href="'+AtlasEvolution.reference(rule)+'">进化条件来源 ↗</a></div>';
     }).join('') + '</div>';
   }
+  function eventAreas(p) {
+    const event = window.AtlasSeasonEncounter;
+    if (!event?.available(window.AtlasSeason?.at().day)) return '';
+    if (p.id==='491') return '<p class="enc-season-moon">'+event.moonText+'</p>';
+    return event.notice(p.id,1)+event.notice(p.id,2);
+  }
   function details(p) {
     sheet.classList.remove('dex-compare-open');
     const id=encounterId(p), series=encounters.get(id)||[];
@@ -334,7 +343,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         '<div><h3>' + p.name + '</h3><p lang="en">' + p.english + '</p>' +
         '<div class="dex-tags"><span>' + p.type + '</span><span>' + p.specialty + '专长</span><span>' + p.sleep + '</span></div></div></div>' +
       (series.length?'':'<p class="dex-sub">'+(p.name.includes('万圣节')||p.name.includes('佳节')?'节日限定造型':'特殊获取的宝可梦')+'暂缺常规岛屿的相遇数据。</p>')+
-      '<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
+      eventAreas(p)+'<div class="dex-sheet-actions">'+rating+button+'<button type="button" data-pick="' + p.id + '"></button>' +
         '<button type="button" data-train="'+p.expType+'" title="在简易计算中使用该宝可梦的经验类型，保留已有培养计划">计算培养成本</button>'+
         '<a target="_blank" rel="noopener noreferrer" href="https://pks.raenonx.cc/zh/pokedex/' + p.id + '">查看原图鉴</a></div>' +
       '<dl class="dex-stats">' + stats.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + (label==='主技能'?'<button type="button" data-skill-jump title="查看逐级效果">'+value(p)+'</button>':value(p)) + '</dd></div>').join('') + '</dl>' +
@@ -1110,6 +1119,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
 
     function refresh(){
+      host.AtlasProductionEvent?.dishField(mult);
       const lv=level.valueAsNumber,goal=target.valueAsNumber;
       const levelOK=validate(level),closed=lv===cap;
       target.min=String(levelOK?lv:1);
@@ -1158,6 +1168,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     function reset(){
       area.value='0';mult.value='1';filler.value='0';critical.value='1';
     }
+    document.addEventListener('atlas:production-season',()=>{
+      if(initialized)refresh();
+    });
     get('reset').onclick=()=>{reset();refresh();};
     route.ontoggle=paintRoute;
     panel.ontoggle=()=>{if(panel.open){init();refresh();}};
@@ -1870,6 +1883,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     return;
   }
   root.dataset.ready = 'true';
+  const season=window.AtlasProductionEvent;
+  season?.mount(root.querySelector('.night-banner'));
+  const mealEnergy=recipe=>Math.floor(recipe.energy*(season?.dish||1));
   const { foods, recipes } = window.KitchenData;
   const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
   const categories = ['', '咖喱与浓汤', '沙拉', '点心与饮料'];
@@ -2183,9 +2199,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
         open.type='button';open.setAttribute('aria-controls','recipe-level');
         open.setAttribute('aria-label','食谱升级 · '+r.name);
         open.onclick=()=>{
-          const snapshot={a:get('a').value,b:get('b').value,settings,rates:[...rates],letter};
+          const manual=inputs.mult.dataset.manualDish??settings.mult;
+          const snapshot={a:get('a').value,b:get('b').value,settings:{...settings,mult:manual},rates:[...rates],letter};
           upgrade=()=>recipeLevel.choose(r,m.level,()=>openTrial(source,recipe,replace,snapshot),
-            {bonus:settings.bonus,mult:settings.mult,filler:m.filler});
+            {bonus:settings.bonus,mult:manual,filler:m.filler});
           dialog.close();
         };
         box.append(open);
@@ -2203,6 +2220,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       return box;
     }
     function update(e) {
+      season?.dishField(inputs.mult);
       const sunday=get('sunday').checked,second=!!get('b').value;
       for(const key of ['a','b'])if(e?.target===get(key)&&journal)
         inputs['level-'+key].value=journal.levelFor(+get(key).value);
@@ -2225,6 +2243,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       }
       const {capacity:pot,chance}=trial.conditions(settings);
       metric(get('applied'),'实际锅容量',fmt(pot));
+      if(season?.cooking)metric(get('applied'),'活动料理能量','×'+season.dish);
       metric(get('applied'),'本餐大成功率',fmt(chance*100)+'%');
       const entries=(second?['a','b']:['a']).map(key=>{
         const r=byId.get(+get(key).value);
@@ -2248,8 +2267,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const watch=new MutationObserver(()=>{if (root.hidden) dialog.close();});
     watch.observe(root,{attributes:true,attributeFilter:['hidden']});
     dialog.addEventListener('input',update);
+    document.addEventListener('atlas:production-season',update);
     get('close').onclick=()=>dialog.close();
     dialog.onclose=()=>{
+      document.removeEventListener('atlas:production-season',update);
       watch.disconnect();
       dialog.remove();
       if(!root.hidden&&upgrade)return upgrade();
@@ -2344,7 +2365,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     supply.setAttribute('aria-haspopup','dialog');
     body.append(note,status,foot,supply);
     card.append(picture,body);
-    preview = {recipe,rows,note,status,label,show,add,supply};
+    const boosted=create('strong');
+    heading.append(boosted);
+    preview = {recipe,rows,note,status,label,show,add,supply,boosted};
     el('list').replaceChildren(card);
     el('list').classList.add('is-preview');
     resultsTitle.firstChild.textContent='食谱详情 ';
@@ -2367,7 +2390,9 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     el('reset').textContent='重置筛选';
   }
   function renderPreview(needed) {
-    const {recipe,rows,note,status,label,show,add}=preview;
+    const {recipe,rows,note,status,label,show,add,boosted}=preview;
+    boosted.hidden=!season?.cooking;
+    if(!boosted.hidden)boosted.textContent='×'+season.dish+' → '+fmt(mealEnergy(recipe));
     const count=plan.get(recipe.id)||0;
     const {available,shortage}=nextServing(recipe,inventory,needed);
     const potGap=capacity?Math.max(0,recipe.size-capacity):0;
@@ -2435,7 +2460,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     picture.append(icon(recipe.id,true),create('span','',categories[recipe.type]));
     const body = create('div','meal-card-body');
     const stats = create('div','meal-stats');
-    stats.append(create('span','',fmt(recipe.energy)+' 能量'),create('span','',recipe.size+' 食材'));
+    stats.append(create('span','',fmt(mealEnergy(recipe))+' 能量'),create('span','',recipe.size+' 食材'));
     const ingredients = create('ul','meal-ingredients');
     for (const [id,n] of recipe.ingredients) {
       const part = create('li');
@@ -2531,6 +2556,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     el('servings').textContent = fmt(portions)+' 份';
     el('placeholder').hidden = !!portions;
     el('filled').hidden = !portions;
+    el('strength').parentNode.firstChild.textContent=season?.cooking?'活动料理能量':'基础能量';
     el('strength').textContent = Number.isSafeInteger(energy)?fmt(energy):'超出范围';
     el('required').textContent = fmt(Object.values(needed).reduce((a,b)=>a+b,0));
     el('plan-warning').textContent = overPot.length ? '锅容量不足，单份「'+overPot.join('」「')+'」需更大的锅。' : '';
@@ -2593,7 +2619,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     for (const [id,qty] of plan) {
       const recipe=byId.get(id);
       portions += qty;
-      energy += recipe.energy*qty;
+      energy += mealEnergy(recipe)*qty;
       if (capacity && recipe.size>capacity) overPot.push(recipe.name);
       for (const [food,n] of recipe.ingredients) needed[food]=(needed[food]||0)+n*qty;
     }
@@ -2732,6 +2758,10 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     }
     const qty=plan.get(recipe.id)||0;
     changeQuantity(recipe,action==='remove'?0:qty+(action==='plus'?1:-1));
+  });
+  document.addEventListener('atlas:production-season',()=>{
+    cards.clear();
+    render(false);
   });
   render(false);
 })();

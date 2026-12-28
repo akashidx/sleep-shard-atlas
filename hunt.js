@@ -23,6 +23,11 @@
   tag.id='hunt-origin';
   tag.className='ec-source-chip';
   get('title').append(tag);
+  const boost = document.createElement('p');
+  boost.className = 'enc-season-hunt';
+  boost.hidden = true;
+  boost.textContent = '新年活动 · 所选周在该岛的相遇概率小幅提升，下方仍按平时概率估算。';
+  get('explain').after(boost);
   const compare=document.createElement('a');
   compare.id='hunt-compare';
   compare.href='#enc-multi';
@@ -62,6 +67,9 @@
     if (!entry) return;
     const curve=entry.series.find(s=>s.island===island.value);
     if(!curve)return;
+    const monday=window.AtlasWeek?.dates?.()[0];
+    const week=monday && window.AtlasSeason?.at(monday).week;
+    boost.hidden=!window.AtlasSeasonEncounter?.boosted(week,entry.id,island.value);
     const token=++revision, key=AtlasBoot.sleep[entry.sleep];
     if(!AtlasBoot.has(key)){
       if(!powers.length||get('title').closest('[hidden]'))return;

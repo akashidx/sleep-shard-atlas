@@ -1606,3 +1606,85 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
 @media(max-height:460px){
   #site-search #search-results{flex:none;max-height:none;overflow:visible}
 }
+
+/* encounter-season.css */
+/* New Year encounter filters. Chart percentages remain the normal estimates. */
+:is(#encounter,#dex) .enc-season {
+  margin:14px 0; padding:10px 12px; background:#f1f5ff;
+  border:1px solid #d4dfff; border-radius:15px; color:#294ca8;
+}
+:is(#encounter,#dex) .enc-season-line {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
+}
+:is(#encounter,#dex) .enc-season-line strong {
+  font-size:14px; font-weight:800; line-height:1.4;
+}
+:is(#encounter,#dex) .enc-season-tabs {
+  display:grid; flex:1 1 305px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; max-width:570px;
+}
+:is(#encounter,#dex) .enc-season-tabs button {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; align-content:center;
+  min-width:0; min-height:44px; gap:1px 7px; padding:5px; font:inherit; font-size:14px; font-weight:700;
+  border:1px solid #cddafa; border-radius:10px; color:#345398; line-height:1.3;
+  background:#fff; cursor:pointer; overflow-wrap:anywhere; white-space:normal;
+}
+:is(#encounter,#dex) .enc-season-tabs button small {
+  font-size:12px; color:inherit; font-weight:550; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-current] span::before {
+  display:inline-block; content:""; border-radius:50%; width:6px; height:6px; margin:0 5px 2px 0; background:#138466;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] {
+  color:white; background:#3357c9; border-color:#3357c9; box-shadow:0 2px 5px #153b9c1f;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] span::before {background:#8ffbda}
+:is(#encounter,#dex) .enc-season-tabs button:focus-visible {outline:2px solid #2c4cbc;outline-offset:2px}
+:is(#encounter,#dex) .enc-season .enc-season-help,
+:is(#encounter,#dex) .enc-season .enc-season-moon,
+#dex-sheet .enc-season-moon {
+  margin:8px 0 0; color:#415b84; font-size:13px; line-height:1.55;
+}
+:is(#encounter,#dex) .enc-season .enc-season-moon,#dex-sheet .enc-season-moon {color:#5c429d}
+:is(#encounter,#dex,#dex-sheet) .enc-season-target {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:10px 0;
+  color:#3a536f; line-height:1.45; font-size:13px;
+}
+:is(#encounter,#dex,#dex-sheet) .enc-season-target b,
+#enc-multi .em-row .enc-season-boost, #hunt-explain + .enc-season-hunt {
+  border-radius:7px; padding:3px 6px; background:#def6ee; color:#086653; font-weight:700;
+}
+#enc-multi .em-row .enc-season-boost {align-self:flex-start; margin-block:2px; font-size:11px}
+#hunt-explain + .enc-season-hunt {font-size:13px; padding:8px 12px}
+@media (max-width:480px) {
+  :is(#encounter,#dex) .enc-season {padding:9px}
+  :is(#encounter,#dex) .enc-season-tabs button {font-size:13px; padding-inline:2px}
+  :is(#encounter,#dex) .enc-season-tabs button small {font-size:11px}
+}
+
+/* production-season.css */
+.production-season:not([hidden]){
+ display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 20px;
+ padding:13px 16px;margin:0 0 16px;border-radius:16px;
+ background:linear-gradient(106deg,#fff5da,#fffaf0 38%,#f2f6ff);border:1px solid #e8d9b2;
+ color:#253967;line-height:1.5;font-size:.9rem
+}
+.production-season strong{color:#8b5411;font-size:1rem}
+.production-season span{grid-area:1/2;font-size:.86rem}
+.production-season>div{grid-column:3;display:flex;padding:3px;gap:3px;border-radius:12px;background:#e4ebfa}
+.production-season button{
+ flex:auto;min-height:40px;padding:6px 13px;color:#355487;border:none;background:transparent;
+ border-radius:9px;line-height:1.35;font:inherit;font-weight:800;cursor:pointer;white-space:normal
+}
+.production-season button:hover{background:#f8fbff}
+.production-season button[aria-pressed="true"]{background:#3058c5;color:#fff;box-shadow:0 2px 4px #172e6e26}
+@media(max-width:1100px){
+ .production-season:not([hidden]){grid-template-columns:1fr auto}
+ .production-season>div{grid-column:2}
+ .production-season span{grid-area:2/1/auto/-1}
+}
+@media(max-width:680px){
+ .production-season:not([hidden]){grid-template-columns:1fr;padding:12px}
+ .production-season>div{grid-column:1}
+ .production-season span{grid-area:3/1;font-size:.81rem}
+ .production-season button{padding:5px;font-size:.82rem}
+}

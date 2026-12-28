@@ -443,6 +443,17 @@
  function packGroup(r,child){
    return '<div class="ca-bundle">'+(child?'<h3>'+esc(r.title)+'</h3><p>'+esc(range(r))+'</p>':'')+links(r.links,r)+cards(r.packs,r)+note(r.note)+'</div>';
  }
+ function seasonalLinks(id){
+   const routes={
+     n472178653577347077:['weekly','map-rewards','spawn','draw','encounter','rating','team','kitchen','experience','sh-cram','sh-dream'],
+     n472189004586942465:['encounter','friendship','dex','weekly'],
+     'holiday-incense-2026':['encounter','dex'],
+     'new-year-exchange-2027':['sh-dream']
+   }[id];
+   if(!routes||!window.AtlasSeason)return '';
+   const show=k=>k!=='experience'||window.AtlasSeason.at().week===1;
+   return '<div class="ca-tools">'+routes.filter(show).map(k=>'<a href="#'+k+'">'+esc(window.AtlasSeason.shortcuts[k])+'</a>').join('')+'</div>';
+ }
  function highlights(r){
    const moon=moonDate(r);
    const flags=badges(r,true);
@@ -498,7 +509,7 @@
    }else if(tab==='packs'){
      html=r.bundles.map(k=>packGroup(byID.get(k),true)).join('');
    }else{
-     html=highlights(r)+note(r.note)+links(r.links,r)+(r.kind==='event'&&!r.forecast&&!r.bundles?.length?note('截至资料更新日，暂未查到这场活动的专属礼包公告。'):'')+r.details.map(s=>{
+     html=highlights(r)+seasonalLinks(r.id)+note(r.note)+links(r.links,r)+(r.kind==='event'&&!r.forecast&&!r.bundles?.length?note('截至资料更新日，暂未查到这场活动的专属礼包公告。'):'')+r.details.map(s=>{
        const text='<ul>'+s.items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
        return '<div class="ca-section"><h3>'+esc(s.title)+'</h3>'+text+'</div>';
      }).join('');

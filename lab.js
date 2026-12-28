@@ -229,7 +229,7 @@
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
  });
  function result(item,config=item.config){
-   config={...config,hours:24};
+   config={...config,hours:24,newYearSkills:!!window.AtlasProductionEvent?.skills};
    const ckey=item.id+JSON.stringify(config);
    if(!cache.has(ckey)){
      if(cache.size>1800)cache.clear();
@@ -628,7 +628,7 @@
      // Ordinary output metrics don't require enumerating same-species combinations.
      const values=new Map();
      for(const item of shown){
-       const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24});
+       const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24,newYearSkills:!!window.AtlasProductionEvent?.skills});
        values.set(item,score[order]??-1);
        if(performance.now()-start>=12){
          if(order==='percentile'){
@@ -688,6 +688,10 @@
      if(save([...extras,...items],true))message('已导入 '+extras.length+' 只伙伴，原有记录已保留。',()=>{window.detachRating?.();save(before)});
    }catch{message('无法导入。请选择从眠岛手记导出的盒子 JSON 文件。')}
  };
+ document.addEventListener('atlas:production-season',()=>{
+   if($('box').closest('[hidden]'))boxDirty=true;
+   else render();
+ });
  document.addEventListener('atlas:rating',()=>{
    if(!picked.size)return;
    if($('box').closest('[hidden]'))boxDirty=true;

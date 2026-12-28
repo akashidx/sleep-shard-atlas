@@ -594,7 +594,7 @@
    message('盒子已和另一个窗口同步。');render();document.dispatchEvent(new Event('atlas:box'));
  });
  function result(item,config=item.config){
-   config={...config,hours:24};
+   config={...config,hours:24,newYearSkills:!!window.AtlasProductionEvent?.skills};
    const ckey=item.id+JSON.stringify(config);
    if(!cache.has(ckey)){
      if(cache.size>1800)cache.clear();
@@ -993,7 +993,7 @@
      // Ordinary output metrics don't require enumerating same-species combinations.
      const values=new Map();
      for(const item of shown){
-       const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24});
+       const score=order==='percentile'?result(item):engine.evaluate(mons.get(item.id),{...item.config,hours:24,newYearSkills:!!window.AtlasProductionEvent?.skills});
        values.set(item,score[order]??-1);
        if(performance.now()-start>=12){
          if(order==='percentile'){
@@ -1053,6 +1053,10 @@
      if(save([...extras,...items],true))message('已导入 '+extras.length+' 只伙伴，原有记录已保留。',()=>{window.detachRating?.();save(before)});
    }catch{message('无法导入。请选择从眠岛手记导出的盒子 JSON 文件。')}
  };
+ document.addEventListener('atlas:production-season',()=>{
+   if($('box').closest('[hidden]'))boxDirty=true;
+   else render();
+ });
  document.addEventListener('atlas:rating',()=>{
    if(!picked.size)return;
    if($('box').closest('[hidden]'))boxDirty=true;
@@ -1216,7 +1220,7 @@
     const box=get('berries');
     box.hidden=!island;
     if(!island)return;
-    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.exChance,c.hours,c.fullBag]);
+    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.exChance,c.hours,c.fullBag,c.newYearSkills]);
     if(lastBerries===key)return;
     lastBerries=key;
     const group=(name,items,text)=>{
@@ -1241,13 +1245,13 @@
 
   function exEffects(whistle){
     const whole=tags=>c.favTypes.every(t=>tags.includes(t));
-    const mode=c.exChance?'skill':c.exFood.length&&whole(c.exFood)&&!c.exBerry.length?'food':
+    const mode=c.exChance&&!c.newYearSkills?'skill':c.exFood.length&&whole(c.exFood)&&!c.exBerry.length?'food':
       c.exBerry.length&&whole(c.exBerry)&&!c.exFood.length?'berry':!c.exFood.length&&!c.exBerry.length?'none':'custom';
     const controls=[['none','无'],['berry','树果 ×2.4'],['food','食材 +1～2'],['skill','技能率 ×1.25']];
     const text={none:'',berry:'喜好树果从 2 倍改为 2.4 倍。',food:'每次食材 +1，食材专长按 50% 机会再加 1 估算。',
       skill:'活动已有同类加成时，EX 通常不会再抽到这项效果。',custom:'已保留原有自选条件。切换可统一三种喜好属性的加成。'};
     return '<div class="rs-caption">本周 EX 效果 · 仅限喜好属性</div><div class="rs-btns">'+
-      controls.map(([key,label])=>'<button type="button" data-ex="'+key+'" aria-pressed="'+(key===mode)+'">'+label+'</button>').join('')+
+      controls.map(([key,label])=>'<button type="button" data-ex="'+key+'"'+(c.newYearSkills&&key==='skill'?' disabled':'')+' aria-pressed="'+(key===mode)+'">'+label+'</button>').join('')+
       '</div><p>'+((whistle||c.fullBag)&&['skill','food'].includes(mode)?'当前收取方式不应用此加成。':text[mode])+'</p>';
   }
   function render(mon,config){
@@ -1297,6 +1301,7 @@
       else if(field!==document.activeElement||field.type!=='number')field.value=c[k];
       if(['camp','energy'].includes(k))field.disabled=whistle;
       if(['skillBoost','pityMode'].includes(k))field.disabled=whistle||r.fullBag;
+      if(k==='skillBoost'&&c.newYearSkills){field.value='1.25';field.disabled=true;}
       if(['checkHours','sleepHours'].includes(k))field.disabled=whistle||r.fullBag||r.instant;
     }
     for(const button of get('group').querySelectorAll('button')){
@@ -1857,6 +1862,8 @@ window.AtlasGradeGlyphs.script={
     ['自定岛屿','自訂島嶼','Custom area','カスタムフィールド','사용자 설정 필드'],
     ['喜好树果','喜好樹果','Favorite berry','好みのきのみ','선호 나무열매'],
     ['非喜好树果','非喜好樹果','Non-favorite berry','好み以外のきのみ','비선호 나무열매'],
+    ['新年 · 技能 ×1.25 / Lv.+1','新年 · 技能 ×1.25 / Lv.+1','New Year · Skill ×1.25 / Lv.+1','新年 · スキル ×1.25 / Lv.+1','새해 · 스킬 ×1.25 / Lv.+1'],
+    ['新年 · 料理 ×1.25','新年 · 料理 ×1.25','New Year · Dishes ×1.25','新年 · 料理 ×1.25','새해 · 요리 ×1.25'],
     ['好露营','好露營','Good Camp','いいキャンプ','좋은 캠프'],
     ['满包预览','滿包預覽','Full bag','満杯で試算','가득 참'],
     ['仅在分享图中预览全天满包','僅在分享圖中預覽全天滿包','Preview full inventory all day on this card only','この画像だけ常時満杯で試算','이 이미지에서만 종일 가득 찬 상태로 계산'],
@@ -2801,6 +2808,7 @@ window.AtlasGradeEffects={decorate,share};
     const field=cfg.map?(window.AtlasLocale?.t(d.island,'rating')||d.island):tr(d.island);
     const stamp=[field,'+'+num(cfg.bonus,2)+'%',tr(cfg.favorite?'喜好树果':'非喜好树果')];
     if(cfg.camp)stamp.push(tr('好露营'));
+    if(cfg.newYearSkills&&cfg.hours!==3)stamp.push(tr('新年 · 技能 ×1.25 / Lv.+1'));
     if(d.r.fullBag)stamp.push(tr('全天满包'));
     backdrop('No. '+String(p.number).padStart(3,'0'),true,'✦   '+stamp.join('   ·   ')+'   ✦');
     const species=nameOf(p),shiny=cfg.shiny?' ✦':'',name=species+shiny;
@@ -2852,12 +2860,12 @@ window.AtlasGradeEffects={decorate,share};
     }
     return best;
   }
-  function teamReport(ctx,c,{t,v},{rows,images,foods,icons}){
+  function teamReport(ctx,c,{t,v,season},{rows,images,foods,icons}){
     const {text,center,right,star,rect,dot,faceIn,backdrop,gradient}=ctx;
     const {id,label,n,data,cooked,parts,total,scores,hours}=v;
     const whistle=id==='whistle',totals=data.totals;
     const colours=['#809ff1','#57caab','#ffbb50'];
-    backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h');
+    backdrop(tr('队伍分析')+'    /    '+tr(label)+'  '+hours+'h',false,season?'✦   '+tr(season)+'   ✦':'');
     // Avoid canvas maxWidth compressing long nicknames into illegible glyphs.
     function teamLabel(value,x,y,size,minSize,color,weight,width,species=false){
       const g=ctx.g;
@@ -3090,7 +3098,12 @@ window.AtlasGradeEffects={decorate,share};
   });
   window.AtlasGradeArt={
     open:solo,
-    team:(t,v)=>present({team:true,payload:{t,v}})
+    team:(t,v)=>{
+      const event=window.AtlasProductionEvent;
+      const season=v.id==='whistle'?'':event?.skills?'新年 · 技能 ×1.25 / Lv.+1':
+        event?.cooking&&v.cooked?'新年 · 料理 ×1.25':'';
+      present({team:true,payload:{t,v,season}});
+    }
   };
 })();
 
@@ -3363,7 +3376,11 @@ window.AtlasGradeEffects={decorate,share};
       get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
   },glyph);
   presentEditor();
-  const snapshot = () => ({id:String(p.id),config:copy(config)});
+  const snapshot = () => {
+    const saved=copy(config);
+    delete saved.newYearSkills;
+    return {id:String(p.id),config:saved};
+  };
   const sameEntry = () => !!uid && p.id===boundId;
   const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
@@ -3635,7 +3652,7 @@ window.AtlasGradeEffects={decorate,share};
     const notes=[r.skillName||p.skill];
     if(extra)notes.push((config.skillLevel+extra>cap?'上限 Lv.'+cap:'基础 Lv.'+config.skillLevel)+'，副技能 +'+extra);
     if(config.hours===3||r.fullBag)notes.push('当前模式不发动');
-    else if(r.skillLevel>shown)notes.push('EX 发动 Lv.'+r.skillLevel);
+    else if(r.skillLevel>shown)notes.push((config.newYearSkills?'活动发动 Lv.':'EX 发动 Lv.')+r.skillLevel);
     get('skill-note').textContent=notes.join(' · ');
   }
   function setSkillLevel(shown) {
@@ -3688,7 +3705,7 @@ window.AtlasGradeEffects={decorate,share};
     get('status').textContent='';
   }
   function save(asCopy) {
-    const newUid=window.saveAtlasHelper?.(p.id,copy(config),asCopy||!sameEntry()?undefined:uid);
+    const newUid=window.saveAtlasHelper?.(p.id,snapshot().config,asCopy||!sameEntry()?undefined:uid);
     if (newUid) {
       uid=newUid; boundId=p.id;
       renderSave();
@@ -3954,7 +3971,7 @@ window.AtlasGradeEffects={decorate,share};
     const notes=[...new Set(r.warnings||[])].filter(note=>note&&!note.includes('副技能留空'));
     const rateNote=r.fullBag||config.hours===3?'':'<p>技能率 '+num(r.skillRate,3)+'% = 基础 '+num(r.skillName===p.skill?p.skillRate:engine.mew.find(m=>m.id===r.skillId)?.rate,3)+
       '% × 性格 '+engine.natures.find(n=>n.id===config.nature).proc+' × 副技能 '+
-      num(1+(r.active.includes('skillM')?.36:0)+(r.active.includes('skillS')?.18:0),2)+' × 活动 '+config.skillBoost+(r.exRate>1?' × EX '+r.exRate:'')+'。</p>'+
+      num(1+(r.active.includes('skillM')?.36:0)+(r.active.includes('skillS')?.18:0),2)+' × 活动 '+(config.newYearSkills?1.25:config.skillBoost)+(r.exRate>1?' × EX '+r.exRate:'')+'。</p>'+
       '<p>'+(config.pityMode?'保底按约 '+r.pity+' 次有效帮忙推算，长期均值 '+num(r.effectiveSkillRate,3)+'%。':'未计保底。')+
       (r.instant?'随产随收不受技能蓄积限制。':'每次收取最多发动 '+r.stock+' 次。')+
       '未模拟游戏的每日动态修正和预排帮忙队列。</p>';
@@ -3988,7 +4005,7 @@ window.AtlasGradeEffects={decorate,share};
     renderGrowth();
   }
   function update() {
-    config=engine.normalize(p,config);
+    config=engine.normalize(p,{...config,newYearSkills:!!window.AtlasProductionEvent?.skills});
     const nature=engine.natures.find(n=>n.id===config.nature);
     get('nature').title=nature?.description||'';
     renderChoices(); renderSP(); settings.render(p,config); renderSave(); renderResult();
@@ -4089,6 +4106,8 @@ window.AtlasGradeEffects={decorate,share};
   root.addEventListener('input',e=>{if (e.target.type==='number') edit(e.target,false);});
   root.addEventListener('change',e=>edit(e.target,true));
   root.addEventListener('focusout',e=>{if(e.target.type==='number') edit(e.target,true);});
+  window.AtlasProductionEvent?.mount(document.getElementById('lab-nav'));
+  document.addEventListener('atlas:production-season',update);
   window.openRating=changeForm;
   window.getRating=snapshot;
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};
@@ -4302,7 +4321,7 @@ function boot(){
  const axisTitle=()=>label+(fixed.has(measure)?'':' · '+durationName());
  const rounded=(n,d)=>Number(n.toFixed(d));
  const axisValue=(n,k)=>fmt(rounded(n,axes[k][1]),axes[k][1])+axes[k][2];
- const cur=()=>input?.config||engine.defaultConfig(dex[0]);
+ const cur=()=>({...input?.config||engine.defaultConfig(dex[0]),newYearSkills:!!window.AtlasProductionEvent?.skills});
  function options(open){
    by('options').hidden=!open;
    by('filter').setAttribute('aria-expanded',String(open));
@@ -4334,7 +4353,7 @@ function boot(){
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
-   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','exChance','instant','skillBoost','pityMode',
+   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','exChance','instant','skillBoost','newYearSkills','pityMode',
      'direction','dragonCount','latiasActive','psychicCount',
      ...(clone?['subskills','nature','skillLevel','skillId','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
    return env;
@@ -4416,7 +4435,7 @@ function boot(){
      const route=hunts.get(p.id)?.find(r=>!map||map===r.key);
      if(map&&!route)continue;
      const current=mode==='current'&&candidate?.id===p.id;
-     const r=h?build(p,engine.evaluate(p,{...h.config,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
+     const r=h?build(p,engine.evaluate(p,{...h.config,newYearSkills:cfg.newYearSkills,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
      if(!r||selectedFood&&r.n<=0)continue;
      if(target&&axis!=='foodCount'&&(skillAxes.has(axis)?target!==p.skill&&target!==r.out.skillName:target!==p.type))continue;
      data.push({...r,key:current?p.id:r.key,current,route});

@@ -10,14 +10,15 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
    if(id==='n474663079292960771'&&day>='2026-12-21'&&day<='2026-12-27'){
      return [day==='2026-12-25'||day==='2026-12-27'?'萌绿两岛 · 研究碎片 ×3':'萌绿两岛 · 研究碎片 ×2'];
    }
-   if(id==='n472178653577347077'&&day>='2026-12-28'&&day<='2027-01-10'){
-     if(day>='2027-01-04')return ['料理能量 ×1.25 · 研究碎片 ×1.5'];
+   const bonus=camp.season.at(day);
+   if(id==='n472178653577347077'&&bonus.week){
+     if(bonus.week===2)return ['料理能量 ×1.25 · 研究碎片 ×1.5'];
      const tips=['主技能等级 +1、概率 ×1.25 · 首次研究糖果 ×1.5'];
-     if(day==='2027-01-01')tips.unshift('睡意之力 ×3 · 伙伴睡眠经验 ×2');
-     else if(day>'2027-01-01')tips.unshift('睡意之力、伙伴睡眠经验 ×1.5');
+     if(bonus.power===3)tips.unshift('睡意之力 ×3 · 伙伴睡眠经验 ×2');
+     else if(bonus.power===1.5)tips.unshift('睡意之力、伙伴睡眠经验 ×1.5');
      return tips;
    }
-   if(id==='n472189004586942465'&&day>='2027-01-07'&&day<='2027-01-09')return ['首次研究有机会遇见达克莱伊'];
+   if(id==='n472189004586942465'&&bonus.newMoon)return ['首次研究有机会遇见达克莱伊'];
    return [];
  }
  function onDay(rows,day,next){
@@ -100,6 +101,14 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
    if(focused)$('days').children[+focused]?.focus({preventScroll:true});
    const selected=days[offset],now=Date.now(),active=document.activeElement?.closest('#tc-events a')?.hash;
    $('view').textContent=fmt(selected.day,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+   const {week,exchange,newMoon}=camp.season.at(camp.iso(selected.day));
+   const links=week?['weekly','encounter',week===1?'rating':'kitchen',newMoon?'spawn':'team',week===1?'experience':'sh-cram','sh-dream']:['sh-dream'];
+   const label=week===1?'新年 2027 · 第 1 周':week===2?'新年 2027 · 第 2 周':'新年 2027 · 兑换期';
+   const bar=$('season'),jump=bar.contains(document.activeElement)&&document.activeElement.hash;
+   bar.hidden=!exchange;
+   bar.innerHTML=exchange?'<strong>'+icon('moon')+esc(t(label))+'</strong><div>'+links.map(id=>
+     '<a href="#'+id+'">'+esc(t(camp.season.shortcuts[id]))+'</a>').join('')+'</div>':'';
+   if(jump)Array.from(bar.querySelectorAll('a')).find(a=>a.hash===jump)?.focus({preventScroll:true});
    let boundary=Infinity;
    $('events').innerHTML=selected.rows.map(([id,kind,title,s,e,b,forecast,row])=>{
      const begin=at(s,b,false),until=at(e,b,true);
@@ -156,7 +165,7 @@ window.AtlasTodayData={"routines":{"daily":{"wake":"styles","snack":"biscuits","
          '<div>'+ids.split(' ').map(id=>'<a href="#'+id+'">'+esc(t(pins.labels[id]))+icon('chevron')+'</a>').join('')+'</div></section>').join('')+'</div>'+
        '<details id="today-notes"><summary>'+t('关于今日营地')+'</summary><p>'+t('日期和餐次按设备时间计算，每个研究日从凌晨 4 点开始。日程不含礼包，推算日期以游戏公告为准。')+'</p><p>'+t('置顶和清单只保存在本机浏览器。清单与新手百科共用，料理记录单独保存。')+'</p></details></div>'+
        '<aside class="tc-side"><section class="tc-schedule"><div class="tc-heading"><h2>'+icon('calendar')+t('日程速览')+'</h2><a href="#calendar">'+t('完整日历')+icon('chevron')+'</a></div>'+
-       '<div id="tc-days" role="group" aria-label="'+t('研究日')+'"></div><div id="tc-view"></div><div id="tc-events" aria-live="polite"></div></section>'+
+       '<div id="tc-days" role="group" aria-label="'+t('研究日')+'"></div><div id="tc-view"></div><div id="tc-season"></div><div id="tc-events" aria-live="polite"></div></section>'+
        '<section class="tc-routine"><div class="tc-heading"><h2>'+icon('tasks')+t('本地清单')+'</h2><output id="tc-progress"></output></div>'+
        '<div id="tc-tabs"><button type="button" data-period="daily">'+t('每日')+'</button><button type="button" data-period="weekly">'+t('每周')+'</button></div>'+
        '<ul id="tc-tasks"></ul><p id="tc-note"></p></section></aside></div>';

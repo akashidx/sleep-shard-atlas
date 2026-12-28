@@ -52,13 +52,23 @@
       itemRates:previousCount?undefined:raw.itemRates,itemOverrides:previousCount?undefined:raw.itemOverrides};
   }
   function appearanceOptions(raw,holiday) {
-    const festive=holiday && [1,10001].includes(raw.map) && raw.holiday>0;
+    const event=raw.newYear;
+    const festive=!event && holiday && [1,10001].includes(raw.map) && [2,3].includes(raw.holiday);
     const boosts={},base=rewardOptions(raw);
     if(festive) for(const [key,rate] of [['small',4],['mid',6],['large',9]]) {
       for(const id of holiday[key] || []) boosts[id]=rate;
     }
-    return {map:raw.map,score:raw.score,strength:raw.strength,sleep:raw.sleep,multiplier:raw.multiplier,
-      mixed:!!raw.mixed && raw.sleep!==sleeps[3],profile:raw.profile || 'rice',asOf:raw.asOf,
+    if(event){
+      Object.assign(boosts,event.boosts);
+      base.shardMultiplier=Math.max(base.shardMultiplier,event.shards);
+      if(!base.previousCount){
+        base.itemId=event.itemId;
+        base.candyMultiplier=Math.max(base.candyMultiplier,event.candy);
+      }
+    }
+    return {map:raw.map,score:raw.score,strength:raw.strength,sleep:raw.sleep,
+      multiplier:event?Math.max(raw.multiplier,event.power):raw.multiplier,
+      mixed:!!(event||raw.mixed) && raw.sleep!==sleeps[3],profile:raw.profile || 'rice',asOf:raw.asOf,
       boosts:{...boosts,...raw.boosts},include:festive?holiday.include.slice():(raw.include || []).slice(),exclude:(raw.exclude || []).slice(),
       ...base,camp:!base.previousCount && !!raw.camp,incense:raw.incense||undefined,
       luck:!!raw.luck,focus:!!raw.focus,
@@ -163,6 +173,8 @@
   root.dataset.drawReady='1';
   const dex=new Map(window.AtlasDex.map(p=>[Number(p.id),p]));
   const holiday=window.AtlasResearchData?.holiday;
+  const {seasonPreset,seasonSettings}=window.AtlasSeries;
+  const newYearLabels={11:'新年 2027 · 第一周',12:'新年 2027 · 1 月 1 日',13:'新年 2027 · 1 月 2、3 日',14:'新年 2027 · 第二周'};
   const art=window.AtlasArt;
   const get=key=>root.querySelector('#draw-'+key);
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -237,11 +249,12 @@
         <label>副技能<select id="draw-lock">${['不锁金','锁 1 金','锁 2 金','锁 3 金'].map((n,i)=>opt(i,n)).join('')}</select></label>
         ${toggle('camp','露营券 +1')+toggle('field','地图模式')+toggle('shiny','闪率 UP')}
       </div>
+      <div class="dr-source" id="draw-season" hidden><span></span>${button('season','应用今日活动')}</div>
       <div class="dr-source" id="draw-source" hidden><span></span>${button('unlink','恢复独立抽取')}</div>
       <details id="draw-advanced"><summary>${starIcon}活动与模拟设置 <span id="draw-settings-note"></span>${down}</summary>
         <div class="dr-options">
           <div>
-            <label>活动预设<select id="draw-holiday">${opt(0,'常规研究')+opt(2,'佳节 2026 · 碎片 ×2')+opt(3,'佳节 2026 · 碎片 ×3')}</select></label>
+            <label>活动预设<select id="draw-holiday">${opt(0,'常规研究')+Object.entries(newYearLabels).map(([v,label])=>opt(v,label)).join('')+opt(2,'佳节 2026 · 碎片 ×2')+opt(3,'佳节 2026 · 碎片 ×3')}</select></label>
             <p id="draw-event"></p>
             <div class="dr-add">
               <label>自定出现权重<select id="draw-boost-id"></select></label>
@@ -303,8 +316,10 @@
     preset=null;
     get('rank').innerHTML=levels().map(([key,strength],i)=>opt(i,`${key} · ${num(strength)}`)).join('');
     const eligible=!!holiday && [1,10001].includes(valueOf('map'));
-    get('holiday').disabled=!eligible;
-    if(!eligible)get('holiday').value='0';
+    for(const option of get('holiday').options){
+      if([2,3].includes(+option.value))option.disabled=!eligible;
+    }
+    if(!eligible&&[2,3].includes(valueOf('holiday')))get('holiday').value='0';
     boosts={};
   }
   function available(r) {
@@ -312,12 +327,31 @@
     return (!r.extra || opts.include.includes(r.id)) && !opts.exclude.includes(r.id) &&
       !(opts.asOf && date && Date.parse(date)>Date.parse(opts.asOf));
   }
+  function renderSeason(){
+    const code=valueOf('holiday'),today=seasonPreset(),active=!!newYearLabels[code];
+    const panel=get('season');
+    panel.hidden=!!preset||(!today&&!active);
+    if(panel.hidden)return;
+    const title=panel.querySelector('span');
+    title.textContent=newYearLabels[active?code:today];
+    if(active){
+      title.append(' · 睡意之力 ×'+opts.multiplier+' · '+(code===14?'梦之碎片 ×1.5':'首睡糖果 ×1.5'));
+    }
+    panel.querySelector('button').textContent=active?'恢复常规研究':'应用今日活动';
+  }
+  document.addEventListener('atlas:camp-day',renderSeason);
   function setupActivity() {
     const unlocked = new Set(pool.rows.filter(available).map(r=>r.id));
     const choices = get('boost-id');
     choices.innerHTML=optionList(allSpecies.filter(id=>unlocked.has(id)));
     for(const id of Object.keys(boosts))if(!unlocked.has(+id))delete boosts[id];
     const names=ids=>ids.map(id=>esc(lookup(id)?.name)).filter(Boolean).join('、');
+    if(newYearLabels[valueOf('holiday')]){
+      const ids=Object.keys(seasonSettings(valueOf('holiday'),opts.map,'rice').boosts).filter(id=>unlocked.has(+id));
+      get('event').innerHTML='<span>美梦币只计首睡，按本岛睡姿掉落表估算。小幅提升按相对权重 ×4 模拟。</span>'+
+        (ids.length?'<br>'+names(ids):'');
+      return;
+    }
     get('event').innerHTML=preset ? '沿用研究分析条件。'+(preset.include.length?'添加 '+names(preset.include)+'。':'')+
       (preset.exclude.length?'排除 '+names(preset.exclude)+'。':'') : !valueOf('holiday') ? '佳节 2026 预设限萌绿之岛及其 EX。12 月 25 日、27 日为三倍碎片，其他活动日为两倍。' :
       [['small','小幅 ×4'],['mid','中幅 ×6'],['large','大幅 ×9']].map(([key,text])=>
@@ -357,14 +391,21 @@
   function refresh(changed) {
     run++; mc=draw=session=null;
     busy(false);
-    get('mixed').disabled=selectedSleep===3;
-    if(get('mixed').disabled)get('mixed').checked=false;
+    const newYear=seasonSettings(valueOf('holiday'),valueOf('map'),'rice');
+    const mixed=get('mixed');
+    if(newYear&&mixed.dataset.manual===undefined)mixed.dataset.manual=String(mixed.checked);
+    if(!newYear&&mixed.dataset.manual!==undefined){
+      mixed.checked=mixed.dataset.manual==='true';
+      delete mixed.dataset.manual;
+    }
+    mixed.disabled=selectedSleep===3||!!newYear;
+    if(mixed.disabled)mixed.checked=selectedSleep!==3;
     get('camp').disabled=!!preset?.previousCount;
     if(get('camp').disabled)get('camp').checked=false;
     const raw={
       ...preset,
       map:valueOf('map'),score:readScore(),strength:readStrength(),sleep:sleeps[selectedSleep],multiplier:valueOf('multiplier'),
-      mixed:on('mixed'),camp:on('camp'),incense:valueOf('incense'),luck:on('luck'),focus:on('focus'),boosts,holiday:valueOf('holiday')
+      mixed:on('mixed'),camp:on('camp'),incense:valueOf('incense'),luck:on('luck'),focus:on('focus'),boosts,holiday:valueOf('holiday'),newYear
     };
     opts=appearanceOptions(raw,holiday);
     pool=R.pool(opts);
@@ -385,7 +426,7 @@
       el.setAttribute('aria-pressed',String(i===selectedSleep));
       el.querySelector('small').textContent=count+' 种睡姿';
     });
-    const {points,split,total,keepNight}=scoreChoices(pool.starts,raw.strength,raw.multiplier);
+    const {points,split,total,keepNight}=scoreChoices(pool.starts,raw.strength,opts.multiplier);
     get('steps').innerHTML=points.map(([n,t])=>button('score',`${n} 分 · ${t} 只`,`data-i="${n}" aria-pressed="${n===raw.score}"`)).join('')
       +(opts.previousCount?'':button('score',`分睡 ${split}+${100-split} 分 · ${total} 只`,`data-i="${split}" title="套用第一觉分数，仅抽取第一觉"`))
       +(!opts.previousCount && keepNight>0 && keepNight<100 && keepNight!==split ? button('score',`保二睡 ${keepNight}+${100-keepNight} 分`,`data-i="${keepNight}" title="保留满分时的第二觉基础只数，套用第一觉分数"`):'');
@@ -397,7 +438,8 @@
       (next?` · 下档还差 ${num(next-pool.power)}`:' · 已达基础上限');
     get('boosts').innerHTML=Object.entries(boosts).map(([id,v])=>
       button('remove',`${esc(lookup(id).name)} ×${v}　×`,`data-i="${id}" aria-label="移除${esc(lookup(id).name)}的加成"`)).join('');
-    get('settings-note').textContent=[raw.holiday?'佳节 2026 ×'+raw.holiday:'',Object.keys(boosts).length?`自定 ${Object.keys(boosts).length} 种`:'',on('shiny')?'闪光模拟 '+rate('up')+'%':''].filter(Boolean).join(' · ');
+    renderSeason();
+    get('settings-note').textContent=[newYear?'新年 2027':raw.holiday?'佳节 2026 ×'+raw.holiday:'',Object.keys(boosts).length?`自定 ${Object.keys(boosts).length} 种`:'',on('shiny')?'闪光模拟 '+rate('up')+'%':''].filter(Boolean).join(' · ');
     get('source').hidden=!preset;
     get('holiday').options[0].textContent=preset?'沿用研究分析':'常规研究';
     bonus.forEach(([x,n],i)=>{
@@ -421,6 +463,7 @@
       else if(el.tagName==='SELECT')el.selectedIndex=0;
       else el.value=el.defaultValue;
     }
+    delete get('mixed').dataset.manual;
     selectedSleep=3;mode='pool';
     get('advanced').open=false;
     for(const el of [...get('multiplier').options].slice(bonus.length))el.remove();
@@ -679,6 +722,11 @@
     }
     if(task==='roll'||task==='mc')return calculate(task,!!b.closest('.dr-actions'));
     if(task==='reset')return reset();
+    if(task==='season'){
+      get('holiday').value=newYearLabels[valueOf('holiday')]?'0':String(seasonPreset());
+      refresh('holiday');
+      return;
+    }
     if(task==='unlink'){
       get('mixed').checked=false;
       setupMap();refresh('map');
@@ -781,6 +829,7 @@
     setStrength(input.strength || 0);
     setScore(input.score || 100);
     selectedSleep=sleeps.includes(input.sleep)?sleeps.indexOf(input.sleep):3;
+    delete get('mixed').dataset.manual;
     get('mixed').checked=!!input.mixed;
     refresh('preset');
     calculate('roll',false);

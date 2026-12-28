@@ -1,4 +1,7 @@
 {
+  "新年 2027 · 帮手睡眠 EXP":["New Year 2027 · Helper Sleep EXP","ニューイヤー2027・おてつだいポケモンの睡眠EXP","뉴 이어 2027 · 도우미 수면 EXP"],
+  "填入各研究日的睡眠分数，每天 0 至 100 分。按单只帮手估算，0 分可跳过当天。":["Enter each day’s sleep score (0–100) to estimate EXP for one helper. Use 0 to skip a day.","各リサーチ日の睡眠スコア（0～100）で1匹分のEXPを試算します。0でその日を除外できます。","리서치 날짜별 수면 점수(0~100)로 도우미 한 마리의 EXP를 계산합니다. 0은 해당 날짜를 제외합니다."],
+  "仅计活动倍率，保留未取整的估值。性格、副技能和熏香另计，不影响研究 EXP、喂糖或午睡岛。":["Unrounded estimates include only event multipliers. Nature, sub skills and incense are excluded. Research EXP, Candy and Nap Island stay unchanged.","イベント倍率のみの概算で、端数は丸めずに表示します。せいかく・サブスキル・おこうは別計算。リサーチEXPやアメ、おひるね島には影響しません。","이벤트 배율만 반영한 반올림 전 추정치입니다. 성격, 서브 스킬, 향로는 제외합니다. 리서치 EXP, 사탕, 낮잠섬에는 영향이 없습니다."],
   "进化路线与条件":["Evolution steps and requirements","進化ルートと条件","진화 경로 및 조건"],
   "预算按进化所需的最低等级上调，保留原输入。":["Using the minimum evolution level for the budget. Your entry stays as entered.","予算は進化に必要な最低レベルで計算します。入力値は保持されます。","진화에 필요한 최소 레벨을 기준으로 계산하며 입력값은 유지돼요."],
   "留空表示不限，填 0 表示没有。先为所选进化预留糖果，再按优先顺序升级。已选的进化费用不用手动扣除。":["Leave blank for unlimited resources, or enter 0 for none. We reserve Candy for all chosen evolutions before leveling in priority order. Enter stock before those reservations.","空欄は無制限、0 は在庫なしです。選んだ進化に必要なアメを先に確保し、優先順にレベルを上げます。進化分を引く前の所持数を入力してください。","빈칸은 무제한이며 0은 재고가 없다는 뜻이에요. 선택한 모든 진화에 필요한 사탕을 먼저 확보한 후 우선순위에 따라 레벨을 올려요. 진화분을 빼기 전 수량을 입력하세요."],

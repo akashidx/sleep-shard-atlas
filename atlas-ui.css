@@ -72,6 +72,17 @@
 .week-event{min-width:0}.week-event label+label{margin-top:5px}.week-custom-title{font-size:12px;color:var(--w-mute)}
 @media(max-width:790px){.week-row>.week-event{grid-column:span 3;align-self:start}.week-event label{gap:0}}
 
+#night-season[hidden],#night-season [hidden]{display:none}
+#night-season{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:14px 0;padding:12px 14px;border:1px solid #c3d5ff;border-radius:14px;background:#eff5ff;color:#203c78;font-size:14px;line-height:1.5}
+#night-season>div{display:flex;flex:1 1 280px;align-items:center;flex-wrap:wrap;gap:3px 10px}
+#night-season small{flex-basis:100%;font-size:13px}
+#night-season b,#night-season strong{color:#244dcc}
+#night-season :is(button,a):not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 12px;border-radius:11px;border:1px solid #2d56c9;background:#2d56c9;color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}
+#night-season button[aria-pressed=true]{background:white;border-color:#b1c8ff;color:#2247a8}
+#night-season :is(button,a):focus-visible{outline:3px solid #799de8;outline-offset:3px}
+
+#week-season-note{margin:8px 0 12px;padding:9px 13px;border-radius:10px;background:#edf4ff;color:#2a519f;font-size:14px;line-height:1.5}
+
 /* encounter.css */
 .encounter{margin:18px 0;--enc-color:#7856a1;--enc-ink:#352a48;--enc-muted:#655d73;color:var(--enc-ink);scroll-margin-top:12px}
 .encounter [hidden]{display:none!important}
@@ -836,6 +847,20 @@ body.field-guide{margin:0;color:var(--ink);background-color:#f3f1e5;background-i
 #experience .xb .xb-metrics dd.xb-danger{color:#a13825}
 
 #experience .xb :is(input,button,select,summary,a){scroll-margin-block:48px 88px}
+
+#xp-season[hidden]{display:none}
+#xp-season{margin:0 0 16px;padding:0 16px;border:1px solid #c5d6ff;border-radius:16px;background:#f3f7ff;color:#26447c;font-size:14px;line-height:1.6}
+#xp-season summary{padding:12px 0;cursor:pointer;font-weight:760;color:#214cb8}
+#xp-season output{display:inline-block;margin-inline-start:12px;font-variant-numeric:tabular-nums}
+#xp-season>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#xp-season label{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;justify-content:space-between;padding:10px;background:white;border:1px solid #d6e3ff;border-radius:12px}
+#xp-season .xp-season-today{border-color:#3362d1}
+#xp-season time{flex:1 0 100%;font-weight:700}
+#xp-season input{width:6em;max-width:100%;padding:7px;border-radius:8px;border:1px solid #cedaff;color:inherit;background:#fff;font-size:16px}
+#xp-season input[aria-invalid=true]{border-color:#b94227}
+#xp-season p{margin:0 0 10px}
+#xp-season small{display:block;font-size:13px;margin:10px 0 12px}
+@media(max-width:540px){#xp-season>div{grid-template-columns:minmax(0,1fr)}#xp-season time{flex-basis:auto}#xp-season input{width:4em}}
 
 /* atlas-nav.css */
 @font-face{font-family:Nunito;src:url("./nunito.woff2?v=ba344451eab2") format("woff2");font-weight:200 1000;font-display:swap}
@@ -7374,7 +7399,10 @@ body:has(#cal-dialog[open]){overflow:hidden}
  #calendar #cal-content{overflow:visible}
 }
 #calendar :is(.ca-date,#cal-view):focus-visible{outline:3px solid #3459d6;outline-offset:-2px;border-radius:8px}
-
+.ca-tools{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+#cal-dialog .ca-tools a{background:#edf3ff;color:#234ba9;font-size:14px;font-weight:750;text-decoration:none;padding:8px 10px;border:1px solid #cfddff;border-radius:10px}
+#cal-dialog .ca-tools a[href="#sh-dream"]{background:#fff5dc;color:#865100;border-color:#f5d384}
+#cal-dialog .ca-tools a:hover{border-color:currentColor}
 /* shop.css */
 /* Allow all eight tools to stay visible, including on compact screens. */
 @media(max-width:925px){
@@ -7612,7 +7640,47 @@ body:has(#cal-dialog[open]){overflow:hidden}
 @media(max-width:380px){
  #shop .sh-toolbar select{grid-column:1/-1}
 }
-
+/* Exchange budget — event tokens have no cash or diamond valuation. */
+:is(#sh-dream,#sh-cram){margin:12px 0;scroll-margin-top:100px;border:1px solid #e4cb8d;border-radius:18px;background:#fff;overflow:hidden;color:#193766}
+:is(#sh-dream,#sh-cram) summary{padding:15px 18px;cursor:pointer;font-weight:850;color:#774603;background:linear-gradient(110deg,#fff2cc,#fffcf5)}
+:is(#sh-dream-body,#sh-cram-body){padding:clamp(12px,2vw,22px);font-size:14px;line-height:1.45}
+:is(#sh-dream,#sh-cram) :is(.coin-top,.coin-mode,.coin-mode label){display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+:is(#sh-dream,#sh-cram) .coin-top b{color:#865105;background:#fff2ca;padding:4px 9px;border-radius:8px}
+:is(#sh-dream,#sh-cram) :is(.coin-top a,.coin-mode button){margin-inline-start:auto}
+:is(#sh-dream,#sh-cram) :is(a,button){color:#264aa5;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+:is(#sh-dream,#sh-cram) button{background:none;border:none;font-size:14px;min-height:34px;cursor:pointer}
+:is(#sh-dream,#sh-cram) .coin-overview{display:grid;grid-template-columns:1fr 3fr;gap:16px;align-items:center;margin:14px 0 8px;padding:14px;border-radius:14px;background:#edf3ff;font-weight:750}
+:is(#sh-dream,#sh-cram) [role=status]{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:6px;font-size:13px}
+:is(#sh-dream,#sh-cram) [role=status] b{display:block;font-size:22px;font-variant-numeric:tabular-nums;color:#2548a0}
+:is(#sh-dream,#sh-cram) [role=status] .coin-short{color:#b13527}
+:is(#sh-dream,#sh-cram) input[type=number]{box-sizing:border-box;padding:6px;width:100%;min-width:0;font-size:16px;font-weight:750;background:white;color:#193766;border-radius:9px;border:1px solid #c3d2ee;height:40px}
+:is(#sh-dream,#sh-cram) [data-coin=funds]{display:block;margin-top:4px;max-width:240px}
+:is(#sh-dream,#sh-cram) input[type=checkbox]{width:19px;height:19px;accent-color:#3156bb;margin:0;flex-shrink:0}
+:is(#sh-dream,#sh-cram) .coin-mode label{flex-wrap:nowrap;cursor:pointer}
+:is(#sh-dream,#sh-cram) .coin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(262px,100%),1fr));gap:9px;margin:10px 0}
+:is(#sh-dream,#sh-cram) .coin-grid label{display:grid;grid-template-columns:32px 1fr 66px;align-items:center;gap:8px;padding:10px;border:1px solid #d6e1f7;border-radius:13px;font-weight:750}
+:is(#sh-dream,#sh-cram) .coin-grid small{display:block;color:#50658a;font-size:13px;font-weight:600}
+:is(#sh-dream,#sh-cram) .coin-grid b{color:#03745b}
+:is(#sh-dream,#sh-cram) p{margin:12px 0 0;color:#536989;font-size:13px}
+@media(max-width:620px){
+ :is(#sh-dream,#sh-cram) .coin-overview{grid-template-columns:1fr;gap:12px;padding:12px}
+ :is(#sh-dream,#sh-cram) .coin-overview label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ :is(#sh-dream,#sh-cram) [data-coin=funds]{margin:0;max-width:108px}
+ :is(#sh-dream,#sh-cram) [role=status] b{font-size:18px}
+ :is(#sh-dream,#sh-cram) .coin-top a{margin-inline-start:0}
+}
+#sh-cram .cram-inputs,#sh-cram output{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0;font-weight:750}
+#sh-cram .cram-inputs label{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0}
+#sh-cram output{border-radius:14px;padding:12px;background:#edf3ff;text-align:center;font-size:13px}
+#sh-cram .cram-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(58px,1fr));gap:6px}
+#sh-cram .cram-days span{padding:7px 0;border-radius:10px;border:1px solid #dbe4f6;font-size:13px;text-align:center}
+#sh-cram :is(output,.cram-days) b{display:block;color:#264ba5;font-size:18px}
+@media(max-width:600px){
+ #sh-cram .cram-inputs{grid-template-columns:1fr}
+ #sh-cram .cram-inputs label{display:grid;grid-template-columns:1fr 110px;align-items:center}
+ #sh-cram output{gap:4px;font-size:12px;padding-inline:6px}
+ #sh-cram output b{font-size:16px}
+}
 /* research-panel.css */
 .rs-lab{min-width:0;--rs-b:#385acf;--rs-light:#eef3ff;--rs-ink:#1c3057;--rs-grey:#536888}
 .rs-shell,.rs-shell *,.rs-picker{box-sizing:border-box}
@@ -7870,6 +7938,9 @@ body:has(#cal-dialog[open]){overflow:hidden}
 /* One island and independent incense slots for each sleep session. */
 .rs-shell .rs-map-label{color:var(--rs-b);font-weight:800}
 .rs-season{padding:14px 0;border-bottom:1px solid var(--line)}
+.rs-season .rs-topline{flex-wrap:wrap}
+.rs-season .rs-topline button[aria-pressed="true"]{background:#254fc1;color:white}
+.rs-season .rs-topline button[hidden]{display:none}
 .rs-season .rs-preset-tip{margin:8px 0 0}
 .rs-season .rs-preset-tip.rs-outside,.rs-shell .rs-inc-note{color:#955209}
 .rs-scent-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;font-size:13px;color:#415780}
@@ -10925,7 +10996,13 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
 #today #tc-events [data-phase=ending] small{color:#a63831;font-weight:800}
 #today #tc-events [data-phase=soon] small{color:#344fba}
 #today #tc-events [data-phase=past] b{color:#617393}
-
+#tc-season:not([hidden]){margin:10px 0;padding:12px 14px;background:linear-gradient(110deg,#edf4ff,#f3f0ff);border-radius:14px;border:1px solid #d4e1fc}
+#tc-season strong{display:flex;align-items:center;gap:6px;color:#304e9c;font-size:14px}
+#tc-season strong svg{width:18px;height:18px}
+#tc-season div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#today #tc-season a{font-size:13px;line-height:1.35;font-weight:750;padding:7px 9px;background:#fff;color:var(--tc-link);border:1px solid #cbd9f9;border-radius:9px;min-height:32px}
+#today #tc-season a:last-child{background:#fff5dc;color:#865100;border-color:#f5d384}
+#today #tc-season a:hover{box-shadow:0 2px 6px #28438526;border-color:currentColor}
 /* ledger.css */
 /* Resource accounts live inside Shop, but have their own compact layout. */
 #ledger-body {
@@ -11241,7 +11318,7 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
  #friendship-body .fr-trial-start button{font-size:13px;padding-inline:5px}
  #friendship-body .fr-trial-result .fr-metric{padding:8px}
 }
-
+#friendship-body .fr-moon:not([hidden]){padding:12px 15px;color:#403578;background:#f2efff;border-inline-start:4px solid #7966d6;border-radius:8px;line-height:1.6}
 /* base-stats.css */
 #base-stats-body{
  --bs-border:#d7e2f5;--bs-ink:#193266;--bs-dim:#496083;--bs-accent:#3055c5;
@@ -11376,4 +11453,86 @@ html:not([lang^=zh]) #lab #team #tm-tabs button{white-space:normal;line-height:1
 }
 @media(max-width:640px){
  #base-stats-body{padding:10px}
+}
+
+/* encounter-season.css */
+/* New Year encounter filters. Chart percentages remain the normal estimates. */
+:is(#encounter,#dex) .enc-season {
+  margin:14px 0; padding:10px 12px; background:#f1f5ff;
+  border:1px solid #d4dfff; border-radius:15px; color:#294ca8;
+}
+:is(#encounter,#dex) .enc-season-line {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
+}
+:is(#encounter,#dex) .enc-season-line strong {
+  font-size:14px; font-weight:800; line-height:1.4;
+}
+:is(#encounter,#dex) .enc-season-tabs {
+  display:grid; flex:1 1 305px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; max-width:570px;
+}
+:is(#encounter,#dex) .enc-season-tabs button {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; align-content:center;
+  min-width:0; min-height:44px; gap:1px 7px; padding:5px; font:inherit; font-size:14px; font-weight:700;
+  border:1px solid #cddafa; border-radius:10px; color:#345398; line-height:1.3;
+  background:#fff; cursor:pointer; overflow-wrap:anywhere; white-space:normal;
+}
+:is(#encounter,#dex) .enc-season-tabs button small {
+  font-size:12px; color:inherit; font-weight:550; white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-current] span::before {
+  display:inline-block; content:""; border-radius:50%; width:6px; height:6px; margin:0 5px 2px 0; background:#138466;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] {
+  color:white; background:#3357c9; border-color:#3357c9; box-shadow:0 2px 5px #153b9c1f;
+}
+:is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] span::before {background:#8ffbda}
+:is(#encounter,#dex) .enc-season-tabs button:focus-visible {outline:2px solid #2c4cbc;outline-offset:2px}
+:is(#encounter,#dex) .enc-season .enc-season-help,
+:is(#encounter,#dex) .enc-season .enc-season-moon,
+#dex-sheet .enc-season-moon {
+  margin:8px 0 0; color:#415b84; font-size:13px; line-height:1.55;
+}
+:is(#encounter,#dex) .enc-season .enc-season-moon,#dex-sheet .enc-season-moon {color:#5c429d}
+:is(#encounter,#dex,#dex-sheet) .enc-season-target {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:10px 0;
+  color:#3a536f; line-height:1.45; font-size:13px;
+}
+:is(#encounter,#dex,#dex-sheet) .enc-season-target b,
+#enc-multi .em-row .enc-season-boost, #hunt-explain + .enc-season-hunt {
+  border-radius:7px; padding:3px 6px; background:#def6ee; color:#086653; font-weight:700;
+}
+#enc-multi .em-row .enc-season-boost {align-self:flex-start; margin-block:2px; font-size:11px}
+#hunt-explain + .enc-season-hunt {font-size:13px; padding:8px 12px}
+@media (max-width:480px) {
+  :is(#encounter,#dex) .enc-season {padding:9px}
+  :is(#encounter,#dex) .enc-season-tabs button {font-size:13px; padding-inline:2px}
+  :is(#encounter,#dex) .enc-season-tabs button small {font-size:11px}
+}
+
+/* production-season.css */
+.production-season:not([hidden]){
+ display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 20px;
+ padding:13px 16px;margin:0 0 16px;border-radius:16px;
+ background:linear-gradient(106deg,#fff5da,#fffaf0 38%,#f2f6ff);border:1px solid #e8d9b2;
+ color:#253967;line-height:1.5;font-size:.9rem
+}
+.production-season strong{color:#8b5411;font-size:1rem}
+.production-season span{grid-area:1/2;font-size:.86rem}
+.production-season>div{grid-column:3;display:flex;padding:3px;gap:3px;border-radius:12px;background:#e4ebfa}
+.production-season button{
+ flex:auto;min-height:40px;padding:6px 13px;color:#355487;border:none;background:transparent;
+ border-radius:9px;line-height:1.35;font:inherit;font-weight:800;cursor:pointer;white-space:normal
+}
+.production-season button:hover{background:#f8fbff}
+.production-season button[aria-pressed="true"]{background:#3058c5;color:#fff;box-shadow:0 2px 4px #172e6e26}
+@media(max-width:1100px){
+ .production-season:not([hidden]){grid-template-columns:1fr auto}
+ .production-season>div{grid-column:2}
+ .production-season span{grid-area:2/1/auto/-1}
+}
+@media(max-width:680px){
+ .production-season:not([hidden]){grid-template-columns:1fr;padding:12px}
+ .production-season>div{grid-column:1}
+ .production-season span{grid-area:3/1;font-size:.81rem}
+ .production-season button{padding:5px;font-size:.82rem}
 }

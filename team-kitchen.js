@@ -18,6 +18,7 @@
    <details><summary>初始库存</summary>${btn('pull-food','读取料理规划的背包')}<p id="tk-stock-status" role="status"></p><div class="tm-fields">${M.keys.map(k=>`<label>${KitchenData.foods[k]}<input name="food${k}" type="number" min="0" max="99999" value="${c.inventory[k]}" required></label>`).join('')}</div></details>
    <details><summary>指定各食谱等级</summary><p>留空沿用默认等级。本周可用食谱按类别筛选。</p><div class="tm-fields">${KitchenData.recipes.filter(r=>!c.type||r.type===c.type).map(r=>`<label>${r.name}<input name="lv${r.id}" type="number" min="1" max="70" value="${c.levels[r.id]||''}" placeholder="默认等级"></label>`).join('')}</div></details>
    <div class="tm-foot tm-opts">${btn('close','取消')}<button class="tm-primary" type="submit">应用设定</button></div></form>`);
+   window.AtlasProductionEvent?.dishField(by('options').elements.mult);
    by('options').addEventListener('invalid',e=>{
      const group=e.target.closest('details');
      if(group)group.open=true;
@@ -93,7 +94,7 @@
    return '<div class="tk-status" role="status">'+basis+warning+'</div>';
  }
  function render(){
-   const t=team(),c=t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
+   const t=team(),c=window.AtlasProductionEvent?.meals(t.cook)||t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
    const shortage=Object.fromEntries(p.short.map((n,i)=>[i+1,n]).filter(([,n])=>n>0));
    let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${A.periodView.id==='whistle'?'<small>帮手哨不计料理</small>':btn('basis',A.periodView.cooked?'改用食材原料':'将料理计入汇总','',A.periodView.cooked?'tm-primary':'')}</div></div>
    ${mealSummary(A.periodView,p,c)}

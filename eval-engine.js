@@ -185,6 +185,7 @@
       map,favTypes,exFood:exKeys('exFood'),exBerry:exKeys('exBerry'),exChance:!!island?.boost&&c.exChance===true,instant:c.instant===true,hours,shiny:canShine(p)&&!!c.shiny,
       fullBag,judge:metricAvailable(judge,{hours,fullBag})?judge:hours===3?'total':'auto',
       skillId:skillChoice(p,c.skillId).id,skillBoost:bound(c.skillBoost,1,1.5,1),
+      ...(c.newYearSkills===true?{newYearSkills:true}:{}),
       direction:c.direction==='reverse'?'reverse':'normal',latiasActive:!!c.latiasActive,
       psychicCount:int(c.psychicCount,1,5,1),dragonCount:int(c.dragonCount,c.latiasActive?2:1,5,c.latiasActive?2:1),pityOn:!!c.pityOn,seed:c.seed!==false,
       ribbon:ribbonHours.includes(+c.ribbon)?+c.ribbon:0,pityMode:c.pityMode!==false,carryBase:int(c.carryBase,0,150,0),
@@ -232,7 +233,8 @@
     // EX rules: https://wikiwiki.jp/poke_sleep/リサーチフィールド/EXモード
     const primary=!!ex&&c.favTypes[0]===p.type;
     const exCarry=primary?field.carry||0:0;
-    const exRate=ex&&c.exChance&&c.favorite?1.25:1;
+    // Week 1 replaces a manually selected skill boost, including the equivalent EX draw.
+    const exRate=ex&&c.exChance&&c.favorite&&!c.newYearSkills?1.25:1;
     const foodExtra=ex&&!fullBag&&c.exFood.includes(p.type)?(p.specialty==='食材'?1.5:1):0;
     // Whistles keep the EX berry value, but ignore its speed and food bonuses.
     // https://wikiwiki.jp/poke_sleep/どうぐ/おてつだいホイッスル
@@ -377,9 +379,9 @@
     const carry=c.camp&&!whistle?Math.ceil(bag*1.2):bag;
     const berryQty=p.berryQty+(b&bits.fruitS?1:0);
     const food=fullBag?0:Math.min(1,p.foodRate*.01*nature.food*(1+(b&bits.ingS?.18:0)+(b&bits.ingM?.36:0)));
-    const skill=whistle||fullBag?0:Math.min(1,ctx.choice.rate*.01*c.skillBoost*ctx.exRate*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
+    const skill=whistle||fullBag?0:Math.min(1,ctx.choice.rate*.01*(c.newYearSkills?1.25:c.skillBoost)*ctx.exRate*nature.proc*(1+(b&bits.skillS?.18:0)+(b&bits.skillM?.36:0)));
     const effective=skill&&c.pityMode?skill/(1-Math.pow(1-skill,pity)):skill;
-    const skillLevel=Math.min(ctx.cap,c.skillLevel+Number(ctx.primary)+(b&bits.lvM?2:0)+(b&bits.lvS?1:0));
+    const skillLevel=Math.min(ctx.cap,c.skillLevel+Number(ctx.primary)+(c.newYearSkills&&!whistle&&!fullBag?1:0)+(b&bits.lvM?2:0)+(b&bits.lvS?1:0));
     let normalHelps=fullBag?0:helps,skills=helps*effective;
     // Mimikyu may get a triple burst only once until the next sleep report.
     // The 18.5% chance is a community estimate, also used for team analysis.
@@ -580,7 +582,7 @@
     // Only context affecting production belongs in the key. Switching a
     // metric, nature or subskill must reuse the same species distribution.
     const key=JSON.stringify([p.id,p.type,p.seconds,p.carry,p.berryQty,p.foodRate,p.skillRate,p.skill,p.specialty,
-      ctx.foods,c.level,c.camp,c.bonus,c.skillLevel,c.sleepHours,c.checkHours,c.hb,locks,c.skillId,c.skillBoost,
+      ctx.foods,c.level,c.camp,c.bonus,c.skillLevel,c.sleepHours,c.checkHours,c.hb,locks,c.skillId,c.skillBoost,!!c.newYearSkills,
       c.hours,c.pityMode,ctx.fullBag,ctx.rawSeconds,ctx.pace,ctx.bag,ctx.unitBerry,ctx.burst,ctx.instant,ctx.primary,ctx.exRate,ctx.drops]);
     if(cache.has(key)){
       const row=cache.get(key);

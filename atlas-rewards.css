@@ -58,6 +58,17 @@
 .week-event{min-width:0}.week-event label+label{margin-top:5px}.week-custom-title{font-size:12px;color:var(--w-mute)}
 @media(max-width:790px){.week-row>.week-event{grid-column:span 3;align-self:start}.week-event label{gap:0}}
 
+#night-season[hidden],#night-season [hidden]{display:none}
+#night-season{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:14px 0;padding:12px 14px;border:1px solid #c3d5ff;border-radius:14px;background:#eff5ff;color:#203c78;font-size:14px;line-height:1.5}
+#night-season>div{display:flex;flex:1 1 280px;align-items:center;flex-wrap:wrap;gap:3px 10px}
+#night-season small{flex-basis:100%;font-size:13px}
+#night-season b,#night-season strong{color:#244dcc}
+#night-season :is(button,a):not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 12px;border-radius:11px;border:1px solid #2d56c9;background:#2d56c9;color:white;font:inherit;font-weight:750;cursor:pointer;text-decoration:none}
+#night-season button[aria-pressed=true]{background:white;border-color:#b1c8ff;color:#2247a8}
+#night-season :is(button,a):focus-visible{outline:3px solid #799de8;outline-offset:3px}
+
+#week-season-note{margin:8px 0 12px;padding:9px 13px;border-radius:10px;background:#edf4ff;color:#2a519f;font-size:14px;line-height:1.5}
+
 /* weekly-view.css */
 body.field-guide #weekly {
   --w-purple: #3957c3;

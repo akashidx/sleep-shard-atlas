@@ -172,7 +172,11 @@
       get('skill-note').textContent+=' · 实际进化次数已调为 '+config.evolutions;
   },glyph);
   presentEditor();
-  const snapshot = () => ({id:String(p.id),config:copy(config)});
+  const snapshot = () => {
+    const saved=copy(config);
+    delete saved.newYearSkills;
+    return {id:String(p.id),config:saved};
+  };
   const sameEntry = () => !!uid && p.id===boundId;
   const source = () => engine.ratingDefaults(p);
   const checkedSub = i => engine.levels[i] <= config.level;
@@ -444,7 +448,7 @@
     const notes=[r.skillName||p.skill];
     if(extra)notes.push((config.skillLevel+extra>cap?'上限 Lv.'+cap:'基础 Lv.'+config.skillLevel)+'，副技能 +'+extra);
     if(config.hours===3||r.fullBag)notes.push('当前模式不发动');
-    else if(r.skillLevel>shown)notes.push('EX 发动 Lv.'+r.skillLevel);
+    else if(r.skillLevel>shown)notes.push((config.newYearSkills?'活动发动 Lv.':'EX 发动 Lv.')+r.skillLevel);
     get('skill-note').textContent=notes.join(' · ');
   }
   function setSkillLevel(shown) {
@@ -497,7 +501,7 @@
     get('status').textContent='';
   }
   function save(asCopy) {
-    const newUid=window.saveAtlasHelper?.(p.id,copy(config),asCopy||!sameEntry()?undefined:uid);
+    const newUid=window.saveAtlasHelper?.(p.id,snapshot().config,asCopy||!sameEntry()?undefined:uid);
     if (newUid) {
       uid=newUid; boundId=p.id;
       renderSave();
@@ -763,7 +767,7 @@
     const notes=[...new Set(r.warnings||[])].filter(note=>note&&!note.includes('副技能留空'));
     const rateNote=r.fullBag||config.hours===3?'':'<p>技能率 '+num(r.skillRate,3)+'% = 基础 '+num(r.skillName===p.skill?p.skillRate:engine.mew.find(m=>m.id===r.skillId)?.rate,3)+
       '% × 性格 '+engine.natures.find(n=>n.id===config.nature).proc+' × 副技能 '+
-      num(1+(r.active.includes('skillM')?.36:0)+(r.active.includes('skillS')?.18:0),2)+' × 活动 '+config.skillBoost+(r.exRate>1?' × EX '+r.exRate:'')+'。</p>'+
+      num(1+(r.active.includes('skillM')?.36:0)+(r.active.includes('skillS')?.18:0),2)+' × 活动 '+(config.newYearSkills?1.25:config.skillBoost)+(r.exRate>1?' × EX '+r.exRate:'')+'。</p>'+
       '<p>'+(config.pityMode?'保底按约 '+r.pity+' 次有效帮忙推算，长期均值 '+num(r.effectiveSkillRate,3)+'%。':'未计保底。')+
       (r.instant?'随产随收不受技能蓄积限制。':'每次收取最多发动 '+r.stock+' 次。')+
       '未模拟游戏的每日动态修正和预排帮忙队列。</p>';
@@ -797,7 +801,7 @@
     renderGrowth();
   }
   function update() {
-    config=engine.normalize(p,config);
+    config=engine.normalize(p,{...config,newYearSkills:!!window.AtlasProductionEvent?.skills});
     const nature=engine.natures.find(n=>n.id===config.nature);
     get('nature').title=nature?.description||'';
     renderChoices(); renderSP(); settings.render(p,config); renderSave(); renderResult();
@@ -898,6 +902,8 @@
   root.addEventListener('input',e=>{if (e.target.type==='number') edit(e.target,false);});
   root.addEventListener('change',e=>edit(e.target,true));
   root.addEventListener('focusout',e=>{if(e.target.type==='number') edit(e.target,true);});
+  window.AtlasProductionEvent?.mount(document.getElementById('lab-nav'));
+  document.addEventListener('atlas:production-season',update);
   window.openRating=changeForm;
   window.getRating=snapshot;
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};

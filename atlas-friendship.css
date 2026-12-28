@@ -161,3 +161,4 @@
  #friendship-body .fr-trial-start button{font-size:13px;padding-inline:5px}
  #friendship-body .fr-trial-result .fr-metric{padding:8px}
 }
+#friendship-body .fr-moon:not([hidden]){padding:12px 15px;color:#403578;background:#f2efff;border-inline-start:4px solid #7966d6;border-radius:8px;line-height:1.6}

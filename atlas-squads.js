@@ -728,7 +728,7 @@
     const foods=[...new Set((Array.isArray(opts.unlockedFoods)?opts.unlockedFoods:[]).map(Number).filter(i=>E.foodBase[i]))];
     const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false};
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
-    for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
+    for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost','newYearSkills'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
     ctx.traced=!!opts.vitality;
     const model=ctx.traced?dayModel(helpers,awake,ctx,spans):null;
@@ -946,7 +946,7 @@ const clock=(hr,s=team().env)=>{const minutes=Math.round(((hr+s.wake+24)%24)*60)
 const sessions=t=>t.sessions.map((x,i)=>({start:x.at,end:t.sessions[i+1]?.at??24,indices:x.idx}));
 function sim(t=team(),fast=false){
  const rows=t.env.dynamicEnergy?t.members:t.members.map(m=>({...m,startEnergy:undefined}));
- return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,sessions:sessions(t)});
+ return (fast?AtlasTeam.analyze:AtlasTeam.analyzeDay)(rows,{...t.env,newYearSkills:!!window.AtlasProductionEvent?.skills,sessions:sessions(t)});
 }
 function duration(hours){
  const minutes=Math.round(hours*60), h=Math.floor(minutes/60), m=minutes%60;
@@ -1055,7 +1055,7 @@ function project(t,raw,planned,id=periodId,which=slot){
  const a=data.totals;
  const meals=[];
  if(cooked){
-   planned=planned||M.plan(raw,t.env,t.cook);
+   planned=planned||M.plan(raw,t.env,mealSettings(t));
    if(id==='day'){
      for(let i=0;i<3;i++){
        const expected=planned.slots.filter(x=>x.i%3===i).reduce((s,x)=>s+x.expected,0)/7;
@@ -1142,8 +1142,9 @@ function paint(){
  const render=api.views[tab];
  if(render)render();
 }
+function mealSettings(t){return window.AtlasProductionEvent?.meals(t.cook)||t.cook}
 function show(){
- report=sim();plan=M.plan(report,team().env,team().cook);
+ report=sim();plan=M.plan(report,team().env,mealSettings(team()));
  refreshPeriod();
 }
 function go(v){tab=v;paint()}
@@ -1183,6 +1184,7 @@ const api=window.TeamUI={tm,root,E,M,dex,art,esc,f,clamp,btn,opt,options,img,tin
  setSlot:v=>slot=v,fields,inventoryModes,inventoryOptions,nameLock,nameHtml,nameOpt};
 // Team extensions install their actions later in this same bundle.
 const startTeam=()=>{
+  document.addEventListener('atlas:production-season',()=>{if(report)show()});
   // Loading the dex or opening search should not simulate 512 full days.
   const watch=new MutationObserver(reveal);
   function reveal(){
@@ -1361,6 +1363,10 @@ function environment(a){
    }
  }
  by('map').onchange=fruit;fruit();
+ if(window.AtlasProductionEvent?.skills){
+   by('skillBoost').value='1.25';
+   by('skillBoost').disabled=true;
+ }
  by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;const reset=by('reset-bags')?.checked;close();edit(t=>{
    t.env=env(draft);
    if(reset)t.members.forEach(h=>{h.inventory=undefined});
@@ -1370,7 +1376,7 @@ function collect(){
  if(!by('env').reportValidity())return false;
  draft.unlockedFoods=M.keys.filter(k=>by('unlock'+k).checked).map(Number);
  if(!draft.unlockedFoods.length){by('unlocked').closest('details').open=true;by('unlock1').focus();by('unlock1').setCustomValidity('请至少选择一种食材');by('unlock1').reportValidity();by('unlocked').onchange=()=>by('unlock1').setCustomValidity('');return false}
- for(const k of ['map','bonus','berryBonus','foodBonus','startEnergy','skillBoost'])draft[k]=+by(k).value;
+ for(const k of ['map','bonus','berryBonus','foodBonus','startEnergy','skillBoost'])if(!by(k).disabled)draft[k]=+by(k).value;
  // Preserve exact minute fractions unless the duration itself has changed.
  for(const k of ['sleepHours','checkHours'])if(hours(draft[k])!==+by(k).value)draft[k]=+by(k).value;
  draft.dynamicEnergy=!!+by('dynamicEnergy').value;draft.energy=draft.startEnergy;
@@ -2027,6 +2033,7 @@ Object.assign(actions,{
    <details><summary>初始库存</summary>${btn('pull-food','读取料理规划的背包')}<p id="tk-stock-status" role="status"></p><div class="tm-fields">${M.keys.map(k=>`<label>${KitchenData.foods[k]}<input name="food${k}" type="number" min="0" max="99999" value="${c.inventory[k]}" required></label>`).join('')}</div></details>
    <details><summary>指定各食谱等级</summary><p>留空沿用默认等级。本周可用食谱按类别筛选。</p><div class="tm-fields">${KitchenData.recipes.filter(r=>!c.type||r.type===c.type).map(r=>`<label>${r.name}<input name="lv${r.id}" type="number" min="1" max="70" value="${c.levels[r.id]||''}" placeholder="默认等级"></label>`).join('')}</div></details>
    <div class="tm-foot tm-opts">${btn('close','取消')}<button class="tm-primary" type="submit">应用设定</button></div></form>`);
+   window.AtlasProductionEvent?.dishField(by('options').elements.mult);
    by('options').addEventListener('invalid',e=>{
      const group=e.target.closest('details');
      if(group)group.open=true;
@@ -2102,7 +2109,7 @@ Object.assign(actions,{
    return '<div class="tk-status" role="status">'+basis+warning+'</div>';
  }
  function render(){
-   const t=team(),c=t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
+   const t=team(),c=window.AtlasProductionEvent?.meals(t.cook)||t.cook,p=A.plan,a=A.data.totals,cap=i=>c.bottomless?'不限':f(p.cap(i)), ingredients=p.rawSpent*p.area;
    const shortage=Object.fromEntries(p.short.map((n,i)=>[i+1,n]).filter(([,n])=>n>0));
    let html=`<div class="tm-row"><select id="tk-type" aria-label="料理类型">${options(names,c.type)}</select><div class="tm-opts">${btn('meal-settings','料理设定')}${A.periodView.id==='whistle'?'<small>帮手哨不计料理</small>':btn('basis',A.periodView.cooked?'改用食材原料':'将料理计入汇总','',A.periodView.cooked?'tm-primary':'')}</div></div>
    ${mealSummary(A.periodView,p,c)}

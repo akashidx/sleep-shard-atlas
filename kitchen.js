@@ -12,6 +12,9 @@
     return;
   }
   root.dataset.ready = 'true';
+  const season=window.AtlasProductionEvent;
+  season?.mount(root.querySelector('.night-banner'));
+  const mealEnergy=recipe=>Math.floor(recipe.energy*(season?.dish||1));
   const { foods, recipes } = window.KitchenData;
   const byId = new Map(recipes.map(recipe => [recipe.id, recipe]));
   const categories = ['', '咖喱与浓汤', '沙拉', '点心与饮料'];
@@ -325,9 +328,10 @@
         open.type='button';open.setAttribute('aria-controls','recipe-level');
         open.setAttribute('aria-label','食谱升级 · '+r.name);
         open.onclick=()=>{
-          const snapshot={a:get('a').value,b:get('b').value,settings,rates:[...rates],letter};
+          const manual=inputs.mult.dataset.manualDish??settings.mult;
+          const snapshot={a:get('a').value,b:get('b').value,settings:{...settings,mult:manual},rates:[...rates],letter};
           upgrade=()=>recipeLevel.choose(r,m.level,()=>openTrial(source,recipe,replace,snapshot),
-            {bonus:settings.bonus,mult:settings.mult,filler:m.filler});
+            {bonus:settings.bonus,mult:manual,filler:m.filler});
           dialog.close();
         };
         box.append(open);
@@ -345,6 +349,7 @@
       return box;
     }
     function update(e) {
+      season?.dishField(inputs.mult);
       const sunday=get('sunday').checked,second=!!get('b').value;
       for(const key of ['a','b'])if(e?.target===get(key)&&journal)
         inputs['level-'+key].value=journal.levelFor(+get(key).value);
@@ -367,6 +372,7 @@
       }
       const {capacity:pot,chance}=trial.conditions(settings);
       metric(get('applied'),'实际锅容量',fmt(pot));
+      if(season?.cooking)metric(get('applied'),'活动料理能量','×'+season.dish);
       metric(get('applied'),'本餐大成功率',fmt(chance*100)+'%');
       const entries=(second?['a','b']:['a']).map(key=>{
         const r=byId.get(+get(key).value);
@@ -390,8 +396,10 @@
     const watch=new MutationObserver(()=>{if (root.hidden) dialog.close();});
     watch.observe(root,{attributes:true,attributeFilter:['hidden']});
     dialog.addEventListener('input',update);
+    document.addEventListener('atlas:production-season',update);
     get('close').onclick=()=>dialog.close();
     dialog.onclose=()=>{
+      document.removeEventListener('atlas:production-season',update);
       watch.disconnect();
       dialog.remove();
       if(!root.hidden&&upgrade)return upgrade();
@@ -486,7 +494,9 @@
     supply.setAttribute('aria-haspopup','dialog');
     body.append(note,status,foot,supply);
     card.append(picture,body);
-    preview = {recipe,rows,note,status,label,show,add,supply};
+    const boosted=create('strong');
+    heading.append(boosted);
+    preview = {recipe,rows,note,status,label,show,add,supply,boosted};
     el('list').replaceChildren(card);
     el('list').classList.add('is-preview');
     resultsTitle.firstChild.textContent='食谱详情 ';
@@ -509,7 +519,9 @@
     el('reset').textContent='重置筛选';
   }
   function renderPreview(needed) {
-    const {recipe,rows,note,status,label,show,add}=preview;
+    const {recipe,rows,note,status,label,show,add,boosted}=preview;
+    boosted.hidden=!season?.cooking;
+    if(!boosted.hidden)boosted.textContent='×'+season.dish+' → '+fmt(mealEnergy(recipe));
     const count=plan.get(recipe.id)||0;
     const {available,shortage}=nextServing(recipe,inventory,needed);
     const potGap=capacity?Math.max(0,recipe.size-capacity):0;
@@ -577,7 +589,7 @@
     picture.append(icon(recipe.id,true),create('span','',categories[recipe.type]));
     const body = create('div','meal-card-body');
     const stats = create('div','meal-stats');
-    stats.append(create('span','',fmt(recipe.energy)+' 能量'),create('span','',recipe.size+' 食材'));
+    stats.append(create('span','',fmt(mealEnergy(recipe))+' 能量'),create('span','',recipe.size+' 食材'));
     const ingredients = create('ul','meal-ingredients');
     for (const [id,n] of recipe.ingredients) {
       const part = create('li');
@@ -673,6 +685,7 @@
     el('servings').textContent = fmt(portions)+' 份';
     el('placeholder').hidden = !!portions;
     el('filled').hidden = !portions;
+    el('strength').parentNode.firstChild.textContent=season?.cooking?'活动料理能量':'基础能量';
     el('strength').textContent = Number.isSafeInteger(energy)?fmt(energy):'超出范围';
     el('required').textContent = fmt(Object.values(needed).reduce((a,b)=>a+b,0));
     el('plan-warning').textContent = overPot.length ? '锅容量不足，单份「'+overPot.join('」「')+'」需更大的锅。' : '';
@@ -735,7 +748,7 @@
     for (const [id,qty] of plan) {
       const recipe=byId.get(id);
       portions += qty;
-      energy += recipe.energy*qty;
+      energy += mealEnergy(recipe)*qty;
       if (capacity && recipe.size>capacity) overPot.push(recipe.name);
       for (const [food,n] of recipe.ingredients) needed[food]=(needed[food]||0)+n*qty;
     }
@@ -874,6 +887,10 @@
     }
     const qty=plan.get(recipe.id)||0;
     changeQuantity(recipe,action==='remove'?0:qty+(action==='plus'?1:-1));
+  });
+  document.addEventListener('atlas:production-season',()=>{
+    cards.clear();
+    render(false);
   });
   render(false);
 })();

@@ -573,7 +573,7 @@
     const foods=[...new Set((Array.isArray(opts.unlockedFoods)?opts.unlockedFoods:[]).map(Number).filter(i=>E.foodBase[i]))];
     const ctx={foods:foods.length?foods:randomFoods,zone:0,dynamic:opts.dynamicEnergy!==false};
     const env={sleepHours:sleep,checkHours:every/perHour,pityMode:(opts.pity??opts.pityMode)!==false};
-    for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost'])if(opts[k]!=null)env[k]=opts[k];
+    for(const k of ['camp','favorite','map','favTypes','exFood','exBerry','bonus','skillBoost','newYearSkills'])if(opts[k]!=null)env[k]=opts[k];
     const helpers=input.map((row,i)=>prepare(row,i,opts,env)),spans=buildSchedule(opts,helpers,warnings);
     ctx.traced=!!opts.vitality;
     const model=ctx.traced?dayModel(helpers,awake,ctx,spans):null;

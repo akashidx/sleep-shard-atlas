@@ -335,7 +335,11 @@
     notice.setAttribute('role','status');
     banner.tabIndex=-1;tools.append(query,modes);
     picker.append(toggle,tools,choices,pages);main.append(editor,reports);
-    root.replaceChildren(picker,banner,trialView.panel,main,history,reference());
+    const moon=node('p','fr-note fr-moon','1/7–1/9 新月日 · 每天第一次点心时间更不容易吃饱，达克莱伊也只在首次研究时有机会出现。沙布蕾仍按基础点数试算。');
+    const refreshMoon=()=>{moon.hidden=window.AtlasSeason?.at()?.week!==2};
+    refreshMoon();
+    document.addEventListener('atlas:camp-day',refreshMoon);
+    root.replaceChildren(moon,picker,banner,trialView.panel,main,history,reference());
     const previous=()=>book.entries[id]||[];
     const current=()=>dexById.get(id);
     function notify(message){

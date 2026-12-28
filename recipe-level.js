@@ -265,6 +265,7 @@
     }
 
     function refresh(){
+      host.AtlasProductionEvent?.dishField(mult);
       const lv=level.valueAsNumber,goal=target.valueAsNumber;
       const levelOK=validate(level),closed=lv===cap;
       target.min=String(levelOK?lv:1);
@@ -313,6 +314,9 @@
     function reset(){
       area.value='0';mult.value='1';filler.value='0';critical.value='1';
     }
+    document.addEventListener('atlas:production-season',()=>{
+      if(initialized)refresh();
+    });
     get('reset').onclick=()=>{reset();refresh();};
     route.ontoggle=paintRoute;
     panel.ontoggle=()=>{if(panel.open){init();refresh();}};

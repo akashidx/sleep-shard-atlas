@@ -13,8 +13,47 @@
     });
     return rows.map(row=>({...row,deltaCandy:row.count-rows[0].count,deltaShards:row.cost-rows[0].cost}));
   }
+  // Keep the unrounded, neutral helper estimate separate from feeding and Nap Island.
+  function helperSleepExp(scores,season) {
+    if(scores.length!==3||scores.some(s=>!Number.isInteger(s)||s<0||s>100))return null;
+    const days=scores.map((score,i)=>{
+      const day='2027-01-0'+(i+1), rate=season.at(day).sleepExp;
+      return {day,score,rate,exp:score*rate};
+    });
+    const total=days.reduce((sum,d)=>sum+d.exp,0);
+    return {days,total,extra:total-scores.reduce((a,b)=>a+b,0)};
+  }
+  function mountHelperExp(root,season) {
+    if(!season)return;
+    const panel=document.createElement('details');
+    panel.id='xp-season';
+    const preview=helperSleepExp([100,100,100],season);
+    panel.innerHTML='<summary><span>新年 2027 · 帮手睡眠 EXP</span><output aria-live="polite"></output></summary>'+
+      '<p>填入各研究日的睡眠分数，每天 0 至 100 分。按单只帮手估算，0 分可跳过当天。</p>'+
+      '<div>'+preview.days.map(({day,rate})=>
+        '<label><time datetime="'+day+'">'+day.slice(5).replace('-','/')+' · ×'+rate+'</time>'+
+        '<input min="0" max="100" type="number" step="1" required inputmode="numeric" value="100"><b></b></label>').join('')+'</div>'+
+      '<small>仅计活动倍率，保留未取整的估值。性格、副技能和熏香另计，不影响研究 EXP、喂糖或午睡岛。</small>';
+    root.querySelector('.xp-switch').after(panel);
+    const fields=Array.from(panel.querySelectorAll('input'));
+    const refresh=()=>{
+      const today=season.at();
+      panel.hidden=today.week!==1;
+      const result=helperSleepExp(fields.map(f=>f.valueAsNumber),season);
+      fields.forEach((field,i)=>{
+        field.setAttribute('aria-invalid',String(!field.validity.valid));
+        field.parentElement.classList.toggle('xp-season-today',today.day===preview.days[i].day);
+        field.nextElementSibling.textContent=field.validity.valid?field.valueAsNumber*preview.days[i].rate+' EXP':'—';
+      });
+      panel.querySelector('output').textContent=result?result.total+' EXP (+'+result.extra+')':'—';
+    };
+    panel.addEventListener('input',refresh);
+    root.querySelector('#xp-reset-quick').addEventListener('click',()=>{fields.forEach(f=>{f.value='100'});refresh();});
+    document.addEventListener('atlas:camp-day',refresh);
+    refresh();
+  }
   if (typeof document==='undefined' && typeof module==='object' && module.exports) {
-    module.exports={compareCandy};
+    module.exports={compareCandy,helperSleepExp};
     return;
   }
   function init() {
@@ -670,6 +709,7 @@
     +'<p>如果已领取的经验已经反映在当前等级与经验条中，请将「午睡岛已获得经验」留空。仍在岛上时可勾选「继续当前寄放」，输入面板累计值和已经过的天数，再用首段午睡模拟延后取回。<a href="https://skypenguin.net/2026/07/20/post-159252/" target="_blank" rel="noopener">查看岛上累计值示例</a></p>';
     $('rules-copy').insertAdjacentHTML('beforeend','<p>库存为选填项，留空表示不限。汇总仍显示完整计划的花费。若库存不够，另按步骤顺序计算首次无法继续喂糖时的等级，不会跳过这一步或自动调整计划。</p>');
     renderSteps();calculate(false);
+    mountHelperExp(root,window.AtlasSeason);
     window.AtlasXPInvest?.mount(root);
     window.AtlasXPBudget?.mount(root);
   }

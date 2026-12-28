@@ -52,7 +52,7 @@ function boot(){
  const axisTitle=()=>label+(fixed.has(measure)?'':' · '+durationName());
  const rounded=(n,d)=>Number(n.toFixed(d));
  const axisValue=(n,k)=>fmt(rounded(n,axes[k][1]),axes[k][1])+axes[k][2];
- const cur=()=>input?.config||engine.defaultConfig(dex[0]);
+ const cur=()=>({...input?.config||engine.defaultConfig(dex[0]),newYearSkills:!!window.AtlasProductionEvent?.skills});
  function options(open){
    by('options').hidden=!open;
    by('filter').setAttribute('aria-expanded',String(open));
@@ -84,7 +84,7 @@ function boot(){
  // Individual choices stay on the focused species unless 'clone' is requested.
  function environment(lv,clone){
    const cfg=cur(),env={level:lv,hours:duration()};
-   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','exChance','instant','skillBoost','pityMode',
+   for(const k of ['camp','favorite','bonus','energy','sleepHours','checkHours','hb','map','favTypes','exFood','exBerry','exChance','instant','skillBoost','newYearSkills','pityMode',
      'direction','dragonCount','latiasActive','psychicCount',
      ...(clone?['subskills','nature','skillLevel','skillId','shiny','ribbon']:[])])if(cfg[k]!==undefined)env[k]=cfg[k];
    return env;
@@ -166,7 +166,7 @@ function boot(){
      const route=hunts.get(p.id)?.find(r=>!map||map===r.key);
      if(map&&!route)continue;
      const current=mode==='current'&&candidate?.id===p.id;
-     const r=h?build(p,engine.evaluate(p,{...h.config,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
+     const r=h?build(p,engine.evaluate(p,{...h.config,newYearSkills:cfg.newYearSkills,hours:duration()}),h.uid,h):current?focus:best(p,populationById.get(p.id));
      if(!r||selectedFood&&r.n<=0)continue;
      if(target&&axis!=='foodCount'&&(skillAxes.has(axis)?target!==p.skill&&target!==r.out.skillName:target!==p.type))continue;
      data.push({...r,key:current?p.id:r.key,current,route});

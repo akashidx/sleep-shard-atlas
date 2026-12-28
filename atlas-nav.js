@@ -203,6 +203,9 @@
           focusNavigation()
         } else if (view==='experience' && ['xp-plan-panel','xp-target-panel'].includes(anchor?.id)) {
           get('xp-simple-tab').closest('nav').scrollIntoView({block:'start',behavior:'instant'})
+        } else if (view==='lab' && ['rating','strength','team','box'].includes(hash) && page.querySelector('.production-season:not([hidden])')) {
+          // Keep the shared preview selector in view. Deeper anchors still scroll to the requested control.
+          window.scrollTo({top:0,behavior:'instant'})
         } else if (anchor && page.contains(anchor) && anchor !== page && '#' + anchor.id !== sub) {
           anchor.scrollIntoView({block:'start',behavior:'instant'})
         } else if (!first || location.hash) {

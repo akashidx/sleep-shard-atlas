@@ -59,18 +59,40 @@
    ['料理与养成','pot','kitchen meal-stock-trial meal-journal recipe-level experience xp-budget xp-plan-panel xi-load xp-q-mix'],
    ['图鉴与活动','book','learn dex base-stats calendar shop ledger']
  ];
- const core={groups,iso,shift,dates,routineStore,eventTime,researchWindow};
+ // Research dates, inclusive. Exchange hours continue beyond both research weeks.
+ // https://www.pokemonsleep.net/zh/news/343732313738363533353737333437303737/
+ // https://www.pokemonsleep.net/zh/news/343732313839303034353836393432343635/
+ function seasonAt(input=new Date()){
+   const day=typeof input==='string'?input:dates(input).daily;
+   const inRange=(a,b)=>day>=a&&day<=b;
+   const week=inRange('2026-12-28','2027-01-03')?1:inRange('2027-01-04','2027-01-10')?2:0;
+   const first=week===1,second=week===2,jan1=day==='2027-01-01',weekend=inRange('2027-01-02','2027-01-03');
+   return {day,week,skillRate:first?1.25:1,skillLevel:first?1:0,candy:first?1.5:1,
+     dish:second?1.25:1,shards:second?1.5:1,power:jan1?3:weekend?1.5:1,sleepExp:jan1?2:weekend?1.5:1,
+     newMoon:inRange('2027-01-07','2027-01-09'),exchange:inRange('2026-12-28','2027-01-14')};
+ }
+ // A shortcut is navigation only. Do not silently enable a preview on another page.
+ const shortcuts={
+   weekly:'分日收益',spawn:'单晚研究',rating:'个体评级',team:'队伍分析',kitchen:'料理规划',
+   encounter:'相遇名单',dex:'宝可梦图鉴','sh-dream':'美梦币预算','sh-cram':'扭糖机',experience:'睡眠经验',
+   friendship:'友情手账',draw:'抽取睡姿','map-rewards':'地图奖励'
+ };
+ const season={at:seasonAt,shortcuts};
+ const core={groups,iso,shift,dates,routineStore,eventTime,researchWindow,season};
  if(!w){module.exports=core;return}
+ w.AtlasSeason=season;
  const store=routineStore(()=>w.localStorage);
  let today=dates(),timer;
  function tick(){
    const now=new Date(),current=dates(now);
-   const changed=current.daily!==today.daily||current.meal!==today.meal;
+   const newDay=current.daily!==today.daily;
+   const changed=newDay||current.meal!==today.meal;
    today=current;
    clearTimeout(timer);
    const next=new Date(current.next);
    if(current.meal!==2)next.setTime(new Date(now.getFullYear(),now.getMonth(),now.getDate(),current.meal?18:12).getTime());
    timer=setTimeout(tick,Math.max(250,next-now+80));
+   if(newDay)document.dispatchEvent(new CustomEvent('atlas:camp-day',{detail:seasonAt(current.daily)}));
    if(changed)w.dispatchEvent(new Event('atlas:practice'));
  }
  w.AtlasCamp={...core,...store,save(period,ids){

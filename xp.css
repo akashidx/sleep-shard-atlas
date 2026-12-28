@@ -511,3 +511,17 @@
 #experience .xb .xb-metrics dd.xb-danger{color:#a13825}
 
 #experience .xb :is(input,button,select,summary,a){scroll-margin-block:48px 88px}
+
+#xp-season[hidden]{display:none}
+#xp-season{margin:0 0 16px;padding:0 16px;border:1px solid #c5d6ff;border-radius:16px;background:#f3f7ff;color:#26447c;font-size:14px;line-height:1.6}
+#xp-season summary{padding:12px 0;cursor:pointer;font-weight:760;color:#214cb8}
+#xp-season output{display:inline-block;margin-inline-start:12px;font-variant-numeric:tabular-nums}
+#xp-season>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#xp-season label{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;justify-content:space-between;padding:10px;background:white;border:1px solid #d6e3ff;border-radius:12px}
+#xp-season .xp-season-today{border-color:#3362d1}
+#xp-season time{flex:1 0 100%;font-weight:700}
+#xp-season input{width:6em;max-width:100%;padding:7px;border-radius:8px;border:1px solid #cedaff;color:inherit;background:#fff;font-size:16px}
+#xp-season input[aria-invalid=true]{border-color:#b94227}
+#xp-season p{margin:0 0 10px}
+#xp-season small{display:block;font-size:13px;margin:10px 0 12px}
+@media(max-width:540px){#xp-season>div{grid-template-columns:minmax(0,1fr)}#xp-season time{flex-basis:auto}#xp-season input{width:4em}}

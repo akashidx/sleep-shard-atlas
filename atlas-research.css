@@ -255,6 +255,9 @@
 /* One island and independent incense slots for each sleep session. */
 .rs-shell .rs-map-label{color:var(--rs-b);font-weight:800}
 .rs-season{padding:14px 0;border-bottom:1px solid var(--line)}
+.rs-season .rs-topline{flex-wrap:wrap}
+.rs-season .rs-topline button[aria-pressed="true"]{background:#254fc1;color:white}
+.rs-season .rs-topline button[hidden]{display:none}
 .rs-season .rs-preset-tip{margin:8px 0 0}
 .rs-season .rs-preset-tip.rs-outside,.rs-shell .rs-inc-note{color:#955209}
 .rs-scent-head{display:flex;align-items:center;justify-content:space-between;min-height:30px;font-size:13px;color:#415780}

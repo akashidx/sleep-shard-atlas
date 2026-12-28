@@ -104,7 +104,7 @@
       '<p class="rs-hint rs-score-tip"></p>'+stepper('dp','睡意之力倍率 (%)',1,1000,100,1,true)+
       '<div class="rs-presets">'+[100,150,200,250,300,400].map(v=>tab('dp:'+v,'×'+v/100)).join('')+'</div></div>'+
       '<div class="rs-toggles">'+toggle('camp','好露营券额外抽选')+toggle('mixed','活动混池')+(spawn?'':toggle('weekly','每周奖励 · 线性增长'))+'</div>'+
-      '<div class="rs-season"><div class="rs-topline"><b>'+svg('star')+'活动加成</b></div>'+select('holiday','活动预设',opt(0,'自定义 / 无活动')+opt(2,'佳节 2026 · 碎片 ×2')+opt(3,'佳节 2026 · 碎片 ×3')+opt(11,'新年 2027 · 第一周')+opt(12,'新年 2027 · 1 月 1 日')+opt(13,'新年 2027 · 1 月 2、3 日')+opt(14,'新年 2027 · 第二周'))+
+      '<div class="rs-season"><div class="rs-topline"><b>'+svg('star')+'活动加成</b>'+tab('season','应用今日活动')+'</div>'+select('holiday','活动预设',opt(0,'自定义 / 无活动')+opt(2,'佳节 2026 · 碎片 ×2')+opt(3,'佳节 2026 · 碎片 ×3')+opt(11,'新年 2027 · 第一周')+opt(12,'新年 2027 · 1 月 1 日')+opt(13,'新年 2027 · 1 月 2、3 日')+opt(14,'新年 2027 · 第二周'))+
         '<p class="rs-hint rs-preset-tip" hidden></p></div>'+
       '<div class="rs-perfumes"><div class="rs-topline"><b>'+svg('event')+'使用熏香</b><span class="rs-consumption"></span></div>'+scents(0)+scents(1)+'</div>'+
       '<div class="rs-impact" role="status"></div>'+
@@ -201,14 +201,24 @@
       txt('[data-more="event"]',+input('holiday')?(+input('holiday')>10?'新年 2027':'佳节 2026'):Object.keys(boosts).length||availableExtras().length?'已自定义':'');
       txt('[data-more="plus"]',+input('itemIdType')||Object.keys(itemOverrides).length||[1,2,3,4].some(i=>input('item'+i))||['shard','exp','candy'].some(v=>input(v+'Bonus')!==1)?'已自定义':'');
     }
+    const {seasonPreset,seasonSettings}=window.AtlasSeries;
+    function seasonAction(){
+      const preset=seasonPreset();
+      const button=$('[data-cmd="season"]');
+      button.hidden=!preset;
+      button.setAttribute('aria-pressed',String(!!preset&&preset===+input('holiday')));
+    }
+    document.addEventListener('atlas:camp-day',seasonAction);
+    function seasonBoosts(v){
+      const rows=seasonSettings(v,pickedMap,input('profile')).boosts;
+      return Object.fromEntries(Object.entries(rows).filter(([id])=>byId.has(+id)));
+    }
     function holiday(){
       const v=+input('holiday'),{small,mid,large,include}=extra.holiday;
       const w=input('profile')==='rice'?[4,6,9]:[3,6,12];
       boosts={};
       if(v>10){
-        const starters=[387,388,389,390,391,392,393,394,395];
-        const ids=v===14?[7045,7046,200,429,546,547,590,591,701,957,958,959]:[27,28,213,696,697,714,715,742,743,780];
-        [...starters,...ids].forEach(k=>boosts[k]=w[0]);
+        boosts=seasonBoosts(v);
       }else if(v)[small,mid,large].forEach((ids,i)=>ids.forEach(k=>boosts[k]=w[i]));
       all('[data-extra]').forEach(b=>b.checked=v&&v<=3&&include.includes(+b.dataset.extra));
       set('mixed',!!v);
@@ -257,13 +267,15 @@
       $('[data-cmd="point"]').innerHTML=point?svg('chart')+'切换区间':svg('target')+'切换单点';
       el('min').closest('.rs-stepper').querySelector('b').textContent=point?'当前能量':'最小';
       const event=+input('holiday');
+      seasonAction();
+      if(event>10&&(!k||k==='map'||k==='target'))boosts=seasonBoosts(event);
       const weekly=!spawn&&input('weekly');
       show('.rs-preset-tip',!!event);
       const festive=event>0&&event<=3,validMap=[1,10001].includes(pickedMap);
       const area=validMap?(weekly?'周五、周日碎片 ×3，其余 ×2。':'佳节碎片 ×'+event+'，可与好眠日叠加。'):'佳节加成仅在萌绿之岛与萌绿 EX 生效，本岛只计独立加成。';
       txt('.rs-preset-tip',festive?area+(weekly?'已计好眠日，周三、周五睡意 ×1.5，周四 ×2。':''):
         '美梦币仅计首场。'+(event===14?'第二周碎片 ×1.5。':'第一周首场糖果 ×1.5。'+(weekly?'周五睡意 ×3，周末 ×1.5。':event===12?'睡意 ×3。':event===13?'睡意 ×1.5。':''))+
-        '相同加成取较高倍率。');
+        '相同加成取较高倍率。相遇提升按模型权重模拟，官方未公布具体倍率。');
       $('.rs-preset-tip').classList.toggle('rs-outside',festive&&!validMap);
       show('.rs-mc',input('model')==='mc');
       el('shardBonus').disabled=!!event;
@@ -498,6 +510,11 @@
         case 'results':jumpTo($('.rs-results'));return;
         case 'edit':jumpTo(form);return;
         case 'reset':defaults();calculate(false);return;
+        case 'season':{
+          const preset=seasonPreset();
+          if(preset){set('holiday',preset);update('holiday');calculate(false);}
+          return;
+        }
         case 'again':calculate();return;
         case 'stop':abort();return;
         case 'pick':openPicker(-1);return;
@@ -558,7 +575,11 @@
         abort();defaults();
         pickedMap=night.island===8?10001:night.island;
         point=true;sleep=types[['dozing','snoozing','slumbering','balanced'].indexOf(night.type)]||types[3];
-        set('min',night.energy);set('score',night.score);set('shardBonus',night.bonus);
+        set('min',night.energy);set('score',night.score);
+        if(document.querySelector('#night-season-apply[aria-pressed="true"],#night-season:not([hidden]) #night-season-open:not([hidden])')&&seasonPreset()){
+          set('holiday',seasonPreset());holiday();
+          set('shardBonus',Math.max(input('shardBonus'),night.bonus));
+        }else set('shardBonus',night.bonus);
         plans[0].luck=['luck','both'].includes(night.incense);
         plans[0].focus=['focus','both'].includes(night.incense);
         sync();calculate(false);

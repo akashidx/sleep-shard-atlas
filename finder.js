@@ -21,7 +21,42 @@
   let firstPreference=Number(slider.value);
   const metric = get('rank-metric');
   const count = (id,p) => thresholds[id].findLast(entry=>p>=entry[0])[1];
-  const base = {incense:'none',event:1};
+  // Today's bonuses are an opt-in overlay. They never replace a saved manual plan.
+  let seasonActive=false;
+  f('form').insertAdjacentHTML('beforebegin',
+    '<div id="night-season" hidden><div><strong>新年 2027</strong> <time></time>'+
+    '<span id="night-season-power">睡意之力 <b></b></span><span id="night-season-shards">梦之碎片 <b></b></span>'+
+    '<small id="night-season-first">首睡糖果 ×1.5 和美梦币在地图奖励中计算。</small></div>'+
+    '<button type="button" id="night-season-apply" aria-pressed="false"></button>'+
+    '<a href="#map-rewards" data-from-finder id="night-season-open">按活动计算地图奖励</a></div>');
+  const seasonButton=get('night-season-apply'),seasonLink=get('night-season-open');
+  const splitNote=document.querySelector('.split-sleep > p');
+  const manualNote=source(splitNote);
+  function currentSeason(){
+    const today=window.AtlasSeason?.at();
+    const visible=!!today?.week;
+    get('night-season').hidden=!visible;
+    if(!visible){seasonActive=false;seasonButton.setAttribute('aria-pressed','false');return null;}
+    get('night-season-first').hidden=today.week!==1;
+    const date=get('night-season').querySelector('time');
+    date.dateTime=today.day;
+    date.textContent=today.day.slice(5).replace('-','/');
+    for(const key of ['power','shards']){
+      const label=get('night-season-'+key);
+      label.hidden=today[key]<=1;
+      label.querySelector('b').textContent='×'+today[key];
+    }
+    const onlyMap=today.power===1&&today.shards===1;
+    seasonButton.hidden=onlyMap;
+    seasonLink.hidden=!onlyMap;
+    if(onlyMap)seasonActive=false;
+    seasonButton.setAttribute('aria-pressed',String(seasonActive));
+    seasonButton.textContent=seasonActive?'恢复手动设置':'应用今日活动';
+    return seasonActive?today:null;
+  }
+  const splitValues=()=>splitFields.map((el,i)=>i===2?+el.value:Math.max(+el.value,10*model.powerRate));
+  seasonButton.onclick=()=>{seasonActive=!seasonActive;render();};
+  document.addEventListener('atlas:camp-day',()=>{if(model)render();else currentSeason();});
   const snorlax = new Image(110,100);
   snorlax.loading='lazy';snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
   document.querySelector('.rank-progress').append(snorlax);
@@ -160,7 +195,7 @@
   }
   function showBands(){
     const {map,score,energy}=model;
-    const rows=visitorBands(map,score,energy);
+    const rows=visitorBands(map,score*model.powerRate,energy);
     const current=rows.findIndex(r=>r.current),next=rows[current+1];
     f('steps').hidden=false;
     f('visitors').textContent=rows[current].visitors+' / '+rows.at(-1).visitors;
@@ -246,7 +281,7 @@
     const details=get('split-maps');
     if(!model||!details.open||model.score<2)return;
     const {energy,score,map}=model,first=Number(slider.value);
-    const [x,y]=splitFields.map(el=>Number(el.value));
+    const [x,y]=splitValues();
     const data=window.AtlasStyles.islands;
     const key=[score,energy,x,y].join('/');
     const body=get('split-map-list');
@@ -294,7 +329,10 @@
     slider.value=Math.min(score-1,firstPreference);
     const first=Number(slider.value),second=score-first;
     text('split-first',first+' 分');text('split-second',second+' 分');
-    const [boost1,boost2,full]=splitFields.map(el=>Number(el.value));
+    const [boost1,boost2,full]=splitValues();
+    if(model.season){
+      text('split-basis',names[island-1]+' · ×'+boost1/10+' / ×'+boost2/10+' · 碎片 ×'+model.bonus.event);
+    }
     displaySplitRanges(map,energy,score,boost1,boost2,first);
     compareIslands();
     const estimate=(prefix,points,boost)=>{
@@ -308,7 +346,7 @@
       // A boosted session can leave the reward table. Counts still use known thresholds.
       const samples=sets[model.type].shards;
       if(power<samples[0][0]*100||power>samples.at(-1)[0]*100)return [visitors,null,null,null];
-      const r=reward(power,island,base);
+      const r=reward(power,island,{incense:'none',event:model.season?model.bonus.event:1});
       return [visitors,Number(r.shards),Number(r.research),Number(r.combined)];
     };
     const one=estimate(null,score,boost1),a=estimate('split-a',first,boost1),b=estimate('split-b',second,boost2);
@@ -325,9 +363,12 @@
   }
   function render() {
     const energy=parse(f('strength')), score=parse(f('score')), island=+f('island').value;
-    const type=f('type').value, power=score*energy, map=island===8?10001:island;
-    const bonus={incense:f('incense').value,event:Number(f('event').value)};
-    model={energy,score,island,type,power,map,bonus};
+    const season=currentSeason(),powerRate=season?.power||1;
+    const type=f('type').value, power=Math.floor(score*energy*powerRate), map=island===8?10001:island;
+    const manual=Number(f('event').value);
+    const bonus={incense:f('incense').value,event:season&&manual>=1?Math.max(manual,season.shards):manual};
+    model={energy,score,island,type,power,map,bonus,season,powerRate};
+    splitNote.textContent=season?'本次分睡已计入活动。睡意和碎片各取较高倍率，不计熏香和露营券。':manualNote;
     const sections=[document.querySelector('.night-columns'),document.querySelector('.split-sleep')];
     const validScore=score>=1&&score<=100;
     f('strength').setAttribute('aria-invalid',String(!Number.isFinite(energy)));
@@ -336,7 +377,7 @@
     const valid=validScore && Number.isSafeInteger(power);
     text('finder-power',valid?fmt(power):'—');
     text('finder-equiv',valid?fmt(power/100):'—');
-    const mod=[bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
+    const mod=[powerRate>1?'睡意之力 ×'+powerRate:'',bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
     text('night-modifiers',mod);
     try {
       if(!Number.isFinite(energy))throw Error('请输入非负整数能量。');
@@ -366,6 +407,7 @@
   f('form').addEventListener('input',render);
   f('strength').onblur=()=>{if(Number.isFinite(parse(f('strength')))){ f('strength').value=fmt(parse(f('strength'))); if(model)persist(); }};
   get('night-reset').onclick=()=>{
+    seasonActive=false;
     f('form').reset();for(const el of splitFields)el.selectedIndex=0;
     get('split-more').setAttribute('aria-expanded','false');
     firstPreference=30;metric.selectedIndex=0;

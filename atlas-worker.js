@@ -702,6 +702,17 @@ window.AtlasResearchData={"islands":{"1":{"starts":[0,965232,2073695,4626380,833
   }
   const keys=['shards','exp','candy','items','used','power','count','targetCandy','targetCount'];
   const holidayMap=id=>[1,10001].includes(Number(id));
+  // Shared by the research controls and the independent Draw simulator.
+  function seasonPreset(today=host.AtlasSeason?.at()){
+    return !today?.week?0:today.week===2?14:today.power===3?12:today.power===1.5?13:11;
+  }
+  function seasonSettings(code,map,profile){
+    if(![11,12,13,14].includes(code))return null;
+    const q={newYear:code,opts:{}};
+    const ids=host.AtlasSeasonEncounter?.ids(code===14?2:1,map)||[];
+    return {itemId:107,power:dayMultiplier(q,1),shards:shardRate(q,map,1),candy:code===14?1:1.5,
+      boosts:Object.fromEntries(ids.map(id=>[id,profile==='rice'?4:3]))};
+  }
   function dayMultiplier(q,d){
     // Bonuses of the same kind use the larger factor. A shard event never
     // clears an independent Drowsy Power setting. Use the actual calendar
@@ -716,6 +727,7 @@ window.AtlasResearchData={"islands":{"1":{"starts":[0,965232,2073695,4626380,833
     return Math.max(requested,event||0);
   }
   function shardRate(q,map,d){
+    if(q.newYear===14)return Math.max(q.shardBonus??1,1.5);
     if(!q.holiday)return q.shardBonus??1;
     if(!holidayMap(map))return 1;
     return q.weekly?([5,7].includes(d)?3:2):q.holiday;
@@ -794,7 +806,7 @@ window.AtlasResearchData={"islands":{"1":{"starts":[0,965232,2073695,4626380,833
       }
     }
   }
-  host.AtlasSeries={grid,plans,strengths,run,makeCell,drawOptions,dayMultiplier,sessionRates,incenseAt};
+  host.AtlasSeries={grid,plans,strengths,run,makeCell,drawOptions,dayMultiplier,sessionRates,incenseAt,seasonPreset,seasonSettings};
 })(typeof window==='undefined'?self:window);
 
 ;

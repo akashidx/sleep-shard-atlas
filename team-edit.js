@@ -157,6 +157,10 @@ function environment(a){
    }
  }
  by('map').onchange=fruit;fruit();
+ if(window.AtlasProductionEvent?.skills){
+   by('skillBoost').value='1.25';
+   by('skillBoost').disabled=true;
+ }
  by('env').onsubmit=e=>{e.preventDefault();if(!collect())return;const reset=by('reset-bags')?.checked;close();edit(t=>{
    t.env=env(draft);
    if(reset)t.members.forEach(h=>{h.inventory=undefined});
@@ -166,7 +170,7 @@ function collect(){
  if(!by('env').reportValidity())return false;
  draft.unlockedFoods=M.keys.filter(k=>by('unlock'+k).checked).map(Number);
  if(!draft.unlockedFoods.length){by('unlocked').closest('details').open=true;by('unlock1').focus();by('unlock1').setCustomValidity('请至少选择一种食材');by('unlock1').reportValidity();by('unlocked').onchange=()=>by('unlock1').setCustomValidity('');return false}
- for(const k of ['map','bonus','berryBonus','foodBonus','startEnergy','skillBoost'])draft[k]=+by(k).value;
+ for(const k of ['map','bonus','berryBonus','foodBonus','startEnergy','skillBoost'])if(!by(k).disabled)draft[k]=+by(k).value;
  // Preserve exact minute fractions unless the duration itself has changed.
  for(const k of ['sleepHours','checkHours'])if(hours(draft[k])!==+by(k).value)draft[k]=+by(k).value;
  draft.dynamicEnergy=!!+by('dynamicEnergy').value;draft.energy=draft.startEnergy;

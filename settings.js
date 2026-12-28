@@ -52,7 +52,7 @@
     const box=get('berries');
     box.hidden=!island;
     if(!island)return;
-    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.exChance,c.hours,c.fullBag]);
+    const key=JSON.stringify([c.map,c.favTypes,c.exBerry,c.exFood,c.exChance,c.hours,c.fullBag,c.newYearSkills]);
     if(lastBerries===key)return;
     lastBerries=key;
     const group=(name,items,text)=>{
@@ -77,13 +77,13 @@
 
   function exEffects(whistle){
     const whole=tags=>c.favTypes.every(t=>tags.includes(t));
-    const mode=c.exChance?'skill':c.exFood.length&&whole(c.exFood)&&!c.exBerry.length?'food':
+    const mode=c.exChance&&!c.newYearSkills?'skill':c.exFood.length&&whole(c.exFood)&&!c.exBerry.length?'food':
       c.exBerry.length&&whole(c.exBerry)&&!c.exFood.length?'berry':!c.exFood.length&&!c.exBerry.length?'none':'custom';
     const controls=[['none','无'],['berry','树果 ×2.4'],['food','食材 +1～2'],['skill','技能率 ×1.25']];
     const text={none:'',berry:'喜好树果从 2 倍改为 2.4 倍。',food:'每次食材 +1，食材专长按 50% 机会再加 1 估算。',
       skill:'活动已有同类加成时，EX 通常不会再抽到这项效果。',custom:'已保留原有自选条件。切换可统一三种喜好属性的加成。'};
     return '<div class="rs-caption">本周 EX 效果 · 仅限喜好属性</div><div class="rs-btns">'+
-      controls.map(([key,label])=>'<button type="button" data-ex="'+key+'" aria-pressed="'+(key===mode)+'">'+label+'</button>').join('')+
+      controls.map(([key,label])=>'<button type="button" data-ex="'+key+'"'+(c.newYearSkills&&key==='skill'?' disabled':'')+' aria-pressed="'+(key===mode)+'">'+label+'</button>').join('')+
       '</div><p>'+((whistle||c.fullBag)&&['skill','food'].includes(mode)?'当前收取方式不应用此加成。':text[mode])+'</p>';
   }
   function render(mon,config){
@@ -133,6 +133,7 @@
       else if(field!==document.activeElement||field.type!=='number')field.value=c[k];
       if(['camp','energy'].includes(k))field.disabled=whistle;
       if(['skillBoost','pityMode'].includes(k))field.disabled=whistle||r.fullBag;
+      if(k==='skillBoost'&&c.newYearSkills){field.value='1.25';field.disabled=true;}
       if(['checkHours','sleepHours'].includes(k))field.disabled=whistle||r.fullBag||r.instant;
     }
     for(const button of get('group').querySelectorAll('button')){

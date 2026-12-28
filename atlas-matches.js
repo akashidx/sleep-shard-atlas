@@ -324,6 +324,9 @@
     let favorites = new Set();
     let expanded = false;
     let starredOnly = false;
+    const season = window.AtlasSeasonEncounter?.mount('enc-season',grid,'fg-starters',applyFilter);
+    const seasonTarget = document.createElement('div');
+    grid.before(seasonTarget);
     const starRecords = AtlasCollection(starKey, id => byId.has(id),get('enc-save-error'),'相遇收藏');
     function loadStars() { favorites = starRecords.load(); }
     loadStars();
@@ -417,6 +420,7 @@
       const input = get('enc-value'), unit = get('enc-unit'), island = get('enc-island');
       const islands = Array.from(islandFilter.options,o=>o.value).filter(Boolean);
       const selected = new Set(), limit = 4;
+      const multiSeason = window.AtlasSeasonEncounter?.mount('em-season',search.parentElement,'em-choices',refresh);
       const fmt = n => n.toLocaleString('en-US');
       const compact = n => window.AtlasLocale?.lang==='en' ?
         n>=1e6 && n%1e3===0 ? n/1e6+'M' : n>=1e3 && n%100===0 ? n/1e3+'K' : fmt(n) :
@@ -560,7 +564,8 @@
         const searching = !!search.value.trim();
         const candidate=queuedTarget||select.value;
         const entry=byId.get(candidate);
-        current.hidden = full || !entry || selected.has(candidate);
+        current.hidden = full || !entry || selected.has(candidate) ||
+          (!queuedTarget && multiSeason?.week && !multiSeason.matches(candidate));
         if (!current.hidden) current.textContent = (queuedTarget?'＋ 周计划目标 · ':'＋ 当前 · ') + entry.name;
         if (queuedTarget) {
           field('import').textContent='已选满四种。移除一个目标后，再加入周计划的宝可梦。';
@@ -568,10 +573,11 @@
         }
         search.parentElement.hidden = full;
         stars.setAttribute('aria-pressed',String(onlySaved));
-        choices.hidden = full || !(searching || onlySaved);
+        choices.hidden = full || !(searching || onlySaved || multiSeason?.week);
         choices.replaceChildren();
         if (choices.hidden) return;
         const found = sorted.filter(p => (!onlySaved || favorites.has(String(p.id))) &&
+          (!multiSeason?.week || multiSeason.matches(p.id)) &&
           !selected.has(String(p.id)) && matches(p,search.value));
         if (!found.length) {
           choices.append(make('span',onlySaved && !favorites.size ? '还没有相遇收藏。点上方星标即可收藏。' :
@@ -725,6 +731,15 @@
           line.dataset.best = !!top.coverage && ties.includes(row);
           const label = make('div');
           label.append(make('b',row.island),make('small','覆盖 '+row.coverage+'/'+targets.length));
+          if (multiSeason?.week) {
+            const count = targets.filter(p=>multiSeason.matches(p.id,row.island)).length;
+            if (count) {
+              const badge = make('small');
+              badge.className = 'enc-season-boost';
+              badge.append(make('span','小幅提升'),' '+count+'/'+targets.length);
+              label.append(badge);
+            }
+          }
           line.append(label);
           for (const [i,c] of row.cells.entries()) {
             const target = targets[i];
@@ -838,6 +853,7 @@
     }
     function include(p) {
       return (!starredOnly || favorites.has(String(p.id))) &&
+        (!season?.week || season.matches(p.id,islandFilter.value)) &&
         (!sleepFilter.value || p.sleep === sleepFilter.value) &&
         p.series.some(seriesMatch) &&
         matches(p, query.value);
@@ -866,13 +882,16 @@
         }
       }
       onlyStars.setAttribute('aria-pressed', String(starredOnly));
-      clear.hidden = !(query.value || sleepFilter.value || islandFilter.value || sourceFilter.value || starredOnly);
+      clear.hidden = !(query.value || sleepFilter.value || islandFilter.value || sourceFilter.value || starredOnly || season?.week);
       expand.hidden = filtered.length <= limit;
       expand.setAttribute('aria-expanded',String(expanded));
       expand.querySelector('span').textContent = expanded ? '收起图鉴' : '展开全部 ' + filtered.length + ' 种';
       const empty = get('fg-gallery-empty');
       empty.hidden = filtered.length > 0;
-      empty.textContent = starredOnly && !favorites.size ? '还没有收藏。点宝可梦名称旁的星星即可收藏。' : '没有匹配的宝可梦，请换个关键词或清除筛选。';
+      seasonTarget.hidden = !season?.week || active < 0;
+      if (!seasonTarget.hidden) seasonTarget.innerHTML = window.AtlasSeasonEncounter.notice(select.value,season.week);
+      empty.textContent = season?.week && !window.AtlasSeasonEncounter.ids(season.week,islandFilter.value).length ?
+        '本周该岛无概率提升对象，可切换活动周或岛屿。' : starredOnly && !favorites.size ? '还没有收藏。点宝可梦名称旁的星星即可收藏。' : '没有匹配的宝可梦，请换个关键词或清除筛选。';
       get('fg-gallery-count').textContent = clear.hidden ? '共 ' + sorted.length + ' 种' : '找到 ' + filtered.length + ' 种';
       setTab(select.value);
     }
@@ -917,6 +936,7 @@
       if (sleepFilter.value !== p.sleep) sleepFilter.value = '';
       if (!p.series.some(sourceMatch)) sourceFilter.value='';
       if (!p.series.some(seriesMatch)) islandFilter.value = '';
+      if (season?.week && !season.matches(p.id,islandFilter.value)) season.set(0);
       if (!favorites.has(select.value)) starredOnly = false;
       for (const [id,btn] of cards) btn.setAttribute('aria-pressed', String(id === select.value));
       get('fg-gallery-selection').textContent = '已选 · ' + p.name;
@@ -924,6 +944,7 @@
       filter();
     }
     function reset() {
+      season?.set(0);
       query.value = sleepFilter.value = islandFilter.value = sourceFilter.value = '';
       starredOnly = false;
       expanded = false;
@@ -1021,6 +1042,11 @@
   tag.id='hunt-origin';
   tag.className='ec-source-chip';
   get('title').append(tag);
+  const boost = document.createElement('p');
+  boost.className = 'enc-season-hunt';
+  boost.hidden = true;
+  boost.textContent = '新年活动 · 所选周在该岛的相遇概率小幅提升，下方仍按平时概率估算。';
+  get('explain').after(boost);
   const compare=document.createElement('a');
   compare.id='hunt-compare';
   compare.href='#enc-multi';
@@ -1060,6 +1086,9 @@
     if (!entry) return;
     const curve=entry.series.find(s=>s.island===island.value);
     if(!curve)return;
+    const monday=window.AtlasWeek?.dates?.()[0];
+    const week=monday && window.AtlasSeason?.at(monday).week;
+    boost.hidden=!window.AtlasSeasonEncounter?.boosted(week,entry.id,island.value);
     const token=++revision, key=AtlasBoot.sleep[entry.sleep];
     if(!AtlasBoot.has(key)){
       if(!powers.length||get('title').closest('[hidden]'))return;

@@ -510,26 +510,27 @@ const WEEK_ENGINE = (() => {
     const names=['周一','周二','周三','周四','周五','周六','周日'];
     const measures=[['shards','梦之碎片'],['research','研究 EXP'],['combined','碎片 ＋ EXP']];
     const options=entries=>entries.map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('');
-    const factors=options(['1','1.5','2','2.5','3','4'].map(v=>[v,v+' 倍']).concat([['custom','自定义']]));
+    const factors=options([['auto','自动 ×1']])+options(['1','1.5','2','2.5','3','4'].map(v=>[v,v+' 倍']).concat([['custom','自定义']]));
     if(typeof WEEK_ENGINE==='undefined'||typeof WEEK_ENGINE.compute!=='function'){
       el('status').textContent='预测模块未加载，请刷新页面重试。';return;
     }
     const {gameDate,weekDates,moonFactors}=WEEK_ENGINE;
     const moonOptions=options([['auto','自动 ×1'],...moonFactors.map(v=>[v,(v===1?'普通':v===1.5?'前后夜':'满月')+' ×'+v])]);
     const moonIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13.9A9.15 9.15 0 1 1 10.1 3.2a7.2 7.2 0 0 0 10.7 10.7Z"/><path d="M17.5 2v6M14.5 5h6"/></svg>';
-    el('moon').innerHTML='<div class="week-moon-info">'+moonIcon+'<div><b>好眠日 · 睡意之力</b><span id="week-moon-status" role="status"></span></div></div>'+
+    el('moon').innerHTML='<div class="week-moon-info">'+moonIcon+'<div><b>活动 · 睡意之力</b><span id="week-moon-status" role="status"></span></div></div>'+
       '<div class="week-moon-actions"><button id="week-moon-reset" hidden type="button">恢复自动</button>'+
       '<div class="week-date-picker"><button type="button" id="week-previous" aria-label="上一周"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>'+
       '<input id="week-anchor" type="date" aria-label="选择计划周内任一天" title="选择计划周内任一天">'+
       '<button type="button" id="week-next" aria-label="下一周"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div>'+
       '<button id="week-current" type="button">本周</button></div>';
-    const header='<div class="week-headrow" aria-hidden="true"><span>日期</span><span>睡前能量</span><span>好眠日倍率</span><span>使用熏香</span><span>活动碎片倍率</span>'+measures.map(m=>'<span class="week-headnum">'+m[1]+'</span>').join('')+'</div>';
+    el('moon').insertAdjacentHTML('afterend','<p id="week-season-note" hidden>新年 2027 · 按研究日自动调整睡意和碎片倍率。同类活动取较高值，手动选择可覆盖。</p>');
+    const header='<div class="week-headrow" aria-hidden="true"><span>日期</span><span>睡前能量</span><span>睡意倍率</span><span>使用熏香</span><span>活动碎片倍率</span>'+measures.map(m=>'<span class="week-headnum">'+m[1]+'</span>').join('')+'</div>';
     el('days').innerHTML=header+names.map((day,i)=>{
       const prefix='week-d'+(i+1)+'-';
       return '<article class="week-row" id="'+prefix+'row" aria-labelledby="'+prefix+'name">'+
         '<div class="week-day"><h4 id="'+prefix+'name">'+day+'<time id="'+prefix+'date"></time></h4><button id="'+prefix+'edit" class="week-edit" type="button" aria-label="'+day+'单日设置" aria-controls="'+prefix+'extra" aria-expanded="false">单日设置</button></div>'+
         '<div class="week-energy"><span class="week-col-label">睡前能量</span><strong id="'+prefix+'energy">—</strong><small>睡意之力 <span id="'+prefix+'power">—</span></small><small class="week-day-bonus" id="'+prefix+'bonus"></small></div>'+
-        '<div class="week-moon-picker"><label><span class="week-col-label">好眠日倍率</span><select id="'+prefix+'moon" aria-label="'+day+'好眠日睡意之力倍率">'+moonOptions+'</select></label></div>'+
+        '<div class="week-moon-picker"><label><span class="week-col-label">睡意倍率</span><select id="'+prefix+'moon" aria-label="'+day+'睡意之力倍率">'+moonOptions+'</select></label></div>'+
         '<label><span class="week-col-label">使用熏香</span><select aria-label="'+day+'使用熏香" id="'+prefix+'incense">'+options(incense)+'</select></label>'+
         '<div class="week-event"><label><span class="week-col-label">活动碎片倍率</span><select aria-label="'+day+'活动碎片倍率" id="'+prefix+'event">'+factors+'</select></label>'+
         '<label id="'+prefix+'custom-wrap" hidden><span class="week-custom-title">自定义倍率</span><span class="week-multi"><input aria-label="'+day+'自定义活动碎片倍率" id="'+prefix+'custom" type="number" min="1" step="any" inputmode="decimal" value="1" disabled required></span></label></div>'+
@@ -550,36 +551,44 @@ const WEEK_ENGINE = (() => {
       if(valid)input.removeAttribute('aria-invalid');else input.setAttribute('aria-invalid','true');
       return valid?n:NaN;
     }
-    function eventFactor(p){
+    function eventFactor(p,i){
       const value=el(p+'event').value,custom=value==='custom',input=el(p+'custom');
       el(p+'custom-wrap').hidden=!custom;
       input.disabled=!custom;
-      return custom?numeric(p+'custom'):Number(value);
+      return value==='auto'?autoShards(dates[i]):custom?numeric(p+'custom'):Number(value);
     }
     function readPlan(){
       return {island:Number(el('island').value),initial:numeric('initial'),dailyGain:numeric('gain'),score:numeric('score'),type:el('type').value,
-        days:names.map((_,i)=>{const p='d'+(i+1)+'-';return {gain:numeric(p+'gain',true),score:numeric(p+'score',true),type:el(p+'type').value||null,incense:el(p+'incense').value,event:eventFactor(p),moon:factorAt(i)};})
+        days:names.map((_,i)=>{const p='d'+(i+1)+'-';return {gain:numeric(p+'gain',true),score:numeric(p+'score',true),type:el(p+'type').value||null,incense:el(p+'incense').value,event:eventFactor(p,i),moon:factorAt(i)};})
       };
     }
     const storageKey='sleep-atlas.week.v1';
     // The target species has its own island options. It isn't part of a yield comparison.
-    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt,#week-moon,.week-moon-picker'));
+    const fields=Array.from(section.querySelectorAll('input,select')).filter(el=>!el.closest('#hunt,#week-moon,.week-moon-picker,.week-event'));
     const anchorInput=el('anchor');
-    let followToday=true, anchor=gameDate(), dates=weekDates(anchor), manual=new Map();
+    let followToday=true, anchor=gameDate(), dates=weekDates(anchor), manual=new Map(), shardOverrides=new Map();
     const shortDate=iso=>Number(iso.slice(5,7))+'/'+Number(iso.slice(8));
-    const automatic=iso=>window.AtlasMoon?.bonus(iso)||1;
+    const season=iso=>window.AtlasSeason?.at(iso);
+    const automatic=iso=>Math.max(window.AtlasMoon?.bonus(iso)||1,season(iso)?.power||1);
+    const autoShards=iso=>season(iso)?.shards||1;
     const factorAt=i=>manual.get(dates[i])??automatic(dates[i]);
     // Overrides belong to actual dates, never to the same weekday of another week.
     // Keep them in each plan, including the comparison snapshot, across navigation.
     function capture(){
       return {...Object.fromEntries(fields.map(field=>[field.id,field.value])),
-        'week-anchor':anchor,'week-moon-overrides':Object.fromEntries(manual)};
+        'week-anchor':anchor,'week-moon-overrides':Object.fromEntries(manual),'week-shard-overrides':Object.fromEntries(shardOverrides)};
     }
     function apply(values,follow=false){
       followToday=follow||!weekDates(values['week-anchor']);
       anchor=followToday?gameDate():values['week-anchor'];
       dates=weekDates(anchor);
       manual=new Map(Object.entries(values['week-moon-overrides']||{}).filter(([iso,v])=>moonFactors.includes(v)&&weekDates(iso)));
+      shardOverrides=new Map(Object.entries(values['week-shard-overrides']||{}).filter(([iso,v])=>weekDates(iso)&&Array.isArray(v)));
+      // Older plans stored the default ×1 on every row. Keep custom rates on their original dates.
+      if(!values['week-shard-overrides'])weekDates(values['week-anchor'])?.forEach((iso,i)=>{
+        const p='week-d'+(i+1)+'-',v=values[p+'event'];
+        if(v&&v!=='1')shardOverrides.set(iso,[v,values[p+'custom']||'1']);
+      });
       drawMoon();
       for(const field of fields){
         const value=values[field.id];
@@ -592,20 +601,26 @@ const WEEK_ENGINE = (() => {
     function drawMoon(){
       anchorInput.value=anchor;
       const today=gameDate(),peak=Math.max(...dates.map((_,i)=>factorAt(i))), boosted=dates.filter((_,i)=>factorAt(i)>1);
-      const predicted=dates.some(d=>!manual.has(d)&&automatic(d)>1&&window.AtlasMoon?.at(d)?.official===false);
-      const anyManual=dates.some(d=>manual.has(d));
+      const predicted=dates.some(d=>!manual.has(d)&&(window.AtlasMoon?.bonus(d)||1)>1&&window.AtlasMoon?.at(d)?.official===false);
+      const anyManual=dates.some(d=>manual.has(d)||shardOverrides.has(d));
       el('moon-reset').hidden=!anyManual;
+      el('season-note').hidden=!dates.some(d=>season(d)?.week);
       el('moon-status').textContent=(predicted?'月相推算':anyManual?'手动调整':'跟随日历')+' · '+
-        (boosted.length?boosted.length+' 晚加成，最高 ×'+peak:'这周无加成');
+        (boosted.length?boosted.length+' 晚加成，最高 ×'+peak:'本周无睡意加成');
       dates.forEach((iso,i)=>{
         const p='d'+(i+1)+'-',picker=el(p+'moon'),rate=factorAt(i);
         const date=el(p+'date');
         date.dateTime=iso;
         date.textContent=iso===today?'今天':shortDate(iso);
         date.title=iso;
+        const event=el(p+'event'),custom=el(p+'custom'),[value,rateText]=shardOverrides.get(iso)||['auto','1'];
+        event.options[0].textContent='自动 ×'+autoShards(iso);
+        event.value=value;
+        if(!event.value)event.value='auto';
+        custom.value=rateText;
         picker.options[0].textContent='自动 ×'+automatic(iso);
         picker.value=manual.has(iso)?String(rate):'auto';
-        picker.title=iso+' · '+(manual.has(iso)?'手动设置':automatic(iso)>1?'好眠日':'普通日')+' · 睡意之力 ×'+rate;
+        picker.title=iso+' · '+(manual.has(iso)?'手动设置':season(iso)?.power===rate&&rate>1?'新年 2027':automatic(iso)>1?'好眠日':'普通日')+' · 睡意之力 ×'+rate;
         el(p+'row').dataset.moon=rate>1?'boost':'normal';
         el(p+'row').dataset.anchor=String(iso===anchor);
       });
@@ -621,7 +636,7 @@ const WEEK_ENGINE = (() => {
       update();
       return true;
     }
-    window.AtlasWeek={goToDate:iso=>goToDate(iso)};
+    window.AtlasWeek={goToDate:iso=>goToDate(iso),dates:()=>dates.slice()};
     function offsetWeek(delta){
       const day=new Date(anchor+'T00:00:00Z');
       day.setUTCDate(day.getUTCDate()+delta*7);
@@ -632,11 +647,21 @@ const WEEK_ENGINE = (() => {
     el('current').onclick=()=>goToDate(gameDate(),true);
     anchorInput.addEventListener('change',()=>goToDate(anchorInput.value));
     el('moon-reset').onclick=()=>{
-      for(const d of dates)manual.delete(d);
+      for(const d of dates){manual.delete(d);shardOverrides.delete(d);}
       drawMoon();update();
     };
     names.forEach((_,i)=>{
-      const field=el('d'+(i+1)+'-moon');
+      const p='d'+(i+1)+'-',field=el(p+'moon');
+      const setShards=()=>{
+        const value=el(p+'event').value;
+        if(value==='auto')shardOverrides.delete(dates[i]);
+        else shardOverrides.set(dates[i],[value,el(p+'custom').value]);
+        el('moon-reset').hidden=!dates.some(d=>manual.has(d)||shardOverrides.has(d));
+      };
+      for(const control of [el(p+'event'),el(p+'custom')]){
+        control.addEventListener('input',setShards);
+        control.addEventListener('change',()=>{setShards();drawMoon();});
+      }
       field.addEventListener('change',()=>{
         if(field.value==='auto')manual.delete(dates[i]);
         else manual.set(dates[i],Number(field.value));
@@ -819,6 +844,7 @@ const WEEK_ENGINE = (() => {
       if(followToday)goToDate(today,true);
       else drawMoon();
     }
+    document.addEventListener('atlas:camp-day',checkGameDay);
     document.addEventListener('visibilitychange',checkGameDay);
     window.addEventListener('pageshow',checkGameDay);
     setInterval(checkGameDay,60000);
@@ -851,7 +877,42 @@ const WEEK_ENGINE = (() => {
   let firstPreference=Number(slider.value);
   const metric = get('rank-metric');
   const count = (id,p) => thresholds[id].findLast(entry=>p>=entry[0])[1];
-  const base = {incense:'none',event:1};
+  // Today's bonuses are an opt-in overlay. They never replace a saved manual plan.
+  let seasonActive=false;
+  f('form').insertAdjacentHTML('beforebegin',
+    '<div id="night-season" hidden><div><strong>新年 2027</strong> <time></time>'+
+    '<span id="night-season-power">睡意之力 <b></b></span><span id="night-season-shards">梦之碎片 <b></b></span>'+
+    '<small id="night-season-first">首睡糖果 ×1.5 和美梦币在地图奖励中计算。</small></div>'+
+    '<button type="button" id="night-season-apply" aria-pressed="false"></button>'+
+    '<a href="#map-rewards" data-from-finder id="night-season-open">按活动计算地图奖励</a></div>');
+  const seasonButton=get('night-season-apply'),seasonLink=get('night-season-open');
+  const splitNote=document.querySelector('.split-sleep > p');
+  const manualNote=source(splitNote);
+  function currentSeason(){
+    const today=window.AtlasSeason?.at();
+    const visible=!!today?.week;
+    get('night-season').hidden=!visible;
+    if(!visible){seasonActive=false;seasonButton.setAttribute('aria-pressed','false');return null;}
+    get('night-season-first').hidden=today.week!==1;
+    const date=get('night-season').querySelector('time');
+    date.dateTime=today.day;
+    date.textContent=today.day.slice(5).replace('-','/');
+    for(const key of ['power','shards']){
+      const label=get('night-season-'+key);
+      label.hidden=today[key]<=1;
+      label.querySelector('b').textContent='×'+today[key];
+    }
+    const onlyMap=today.power===1&&today.shards===1;
+    seasonButton.hidden=onlyMap;
+    seasonLink.hidden=!onlyMap;
+    if(onlyMap)seasonActive=false;
+    seasonButton.setAttribute('aria-pressed',String(seasonActive));
+    seasonButton.textContent=seasonActive?'恢复手动设置':'应用今日活动';
+    return seasonActive?today:null;
+  }
+  const splitValues=()=>splitFields.map((el,i)=>i===2?+el.value:Math.max(+el.value,10*model.powerRate));
+  seasonButton.onclick=()=>{seasonActive=!seasonActive;render();};
+  document.addEventListener('atlas:camp-day',()=>{if(model)render();else currentSeason();});
   const snorlax = new Image(110,100);
   snorlax.loading='lazy';snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
   document.querySelector('.rank-progress').append(snorlax);
@@ -990,7 +1051,7 @@ const WEEK_ENGINE = (() => {
   }
   function showBands(){
     const {map,score,energy}=model;
-    const rows=visitorBands(map,score,energy);
+    const rows=visitorBands(map,score*model.powerRate,energy);
     const current=rows.findIndex(r=>r.current),next=rows[current+1];
     f('steps').hidden=false;
     f('visitors').textContent=rows[current].visitors+' / '+rows.at(-1).visitors;
@@ -1076,7 +1137,7 @@ const WEEK_ENGINE = (() => {
     const details=get('split-maps');
     if(!model||!details.open||model.score<2)return;
     const {energy,score,map}=model,first=Number(slider.value);
-    const [x,y]=splitFields.map(el=>Number(el.value));
+    const [x,y]=splitValues();
     const data=window.AtlasStyles.islands;
     const key=[score,energy,x,y].join('/');
     const body=get('split-map-list');
@@ -1124,7 +1185,10 @@ const WEEK_ENGINE = (() => {
     slider.value=Math.min(score-1,firstPreference);
     const first=Number(slider.value),second=score-first;
     text('split-first',first+' 分');text('split-second',second+' 分');
-    const [boost1,boost2,full]=splitFields.map(el=>Number(el.value));
+    const [boost1,boost2,full]=splitValues();
+    if(model.season){
+      text('split-basis',names[island-1]+' · ×'+boost1/10+' / ×'+boost2/10+' · 碎片 ×'+model.bonus.event);
+    }
     displaySplitRanges(map,energy,score,boost1,boost2,first);
     compareIslands();
     const estimate=(prefix,points,boost)=>{
@@ -1138,7 +1202,7 @@ const WEEK_ENGINE = (() => {
       // A boosted session can leave the reward table. Counts still use known thresholds.
       const samples=sets[model.type].shards;
       if(power<samples[0][0]*100||power>samples.at(-1)[0]*100)return [visitors,null,null,null];
-      const r=reward(power,island,base);
+      const r=reward(power,island,{incense:'none',event:model.season?model.bonus.event:1});
       return [visitors,Number(r.shards),Number(r.research),Number(r.combined)];
     };
     const one=estimate(null,score,boost1),a=estimate('split-a',first,boost1),b=estimate('split-b',second,boost2);
@@ -1155,9 +1219,12 @@ const WEEK_ENGINE = (() => {
   }
   function render() {
     const energy=parse(f('strength')), score=parse(f('score')), island=+f('island').value;
-    const type=f('type').value, power=score*energy, map=island===8?10001:island;
-    const bonus={incense:f('incense').value,event:Number(f('event').value)};
-    model={energy,score,island,type,power,map,bonus};
+    const season=currentSeason(),powerRate=season?.power||1;
+    const type=f('type').value, power=Math.floor(score*energy*powerRate), map=island===8?10001:island;
+    const manual=Number(f('event').value);
+    const bonus={incense:f('incense').value,event:season&&manual>=1?Math.max(manual,season.shards):manual};
+    model={energy,score,island,type,power,map,bonus,season,powerRate};
+    splitNote.textContent=season?'本次分睡已计入活动。睡意和碎片各取较高倍率，不计熏香和露营券。':manualNote;
     const sections=[document.querySelector('.night-columns'),document.querySelector('.split-sleep')];
     const validScore=score>=1&&score<=100;
     f('strength').setAttribute('aria-invalid',String(!Number.isFinite(energy)));
@@ -1166,7 +1233,7 @@ const WEEK_ENGINE = (() => {
     const valid=validScore && Number.isSafeInteger(power);
     text('finder-power',valid?fmt(power):'—');
     text('finder-equiv',valid?fmt(power/100):'—');
-    const mod=[bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
+    const mod=[powerRate>1?'睡意之力 ×'+powerRate:'',bonus.incense==='none'?'':source(f('incense').selectedOptions[0]),bonus.event===1?'':'碎片活动 ×'+bonus.event].filter(Boolean).join(' · ');
     text('night-modifiers',mod);
     try {
       if(!Number.isFinite(energy))throw Error('请输入非负整数能量。');
@@ -1196,6 +1263,7 @@ const WEEK_ENGINE = (() => {
   f('form').addEventListener('input',render);
   f('strength').onblur=()=>{if(Number.isFinite(parse(f('strength')))){ f('strength').value=fmt(parse(f('strength'))); if(model)persist(); }};
   get('night-reset').onclick=()=>{
+    seasonActive=false;
     f('form').reset();for(const el of splitFields)el.selectedIndex=0;
     get('split-more').setAttribute('aria-expanded','false');
     firstPreference=30;metric.selectedIndex=0;

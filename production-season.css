@@ -1,0 +1,26 @@
+.production-season:not([hidden]){
+ display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 20px;
+ padding:13px 16px;margin:0 0 16px;border-radius:16px;
+ background:linear-gradient(106deg,#fff5da,#fffaf0 38%,#f2f6ff);border:1px solid #e8d9b2;
+ color:#253967;line-height:1.5;font-size:.9rem
+}
+.production-season strong{color:#8b5411;font-size:1rem}
+.production-season span{grid-area:1/2;font-size:.86rem}
+.production-season>div{grid-column:3;display:flex;padding:3px;gap:3px;border-radius:12px;background:#e4ebfa}
+.production-season button{
+ flex:auto;min-height:40px;padding:6px 13px;color:#355487;border:none;background:transparent;
+ border-radius:9px;line-height:1.35;font:inherit;font-weight:800;cursor:pointer;white-space:normal
+}
+.production-season button:hover{background:#f8fbff}
+.production-season button[aria-pressed="true"]{background:#3058c5;color:#fff;box-shadow:0 2px 4px #172e6e26}
+@media(max-width:1100px){
+ .production-season:not([hidden]){grid-template-columns:1fr auto}
+ .production-season>div{grid-column:2}
+ .production-season span{grid-area:2/1/auto/-1}
+}
+@media(max-width:680px){
+ .production-season:not([hidden]){grid-template-columns:1fr;padding:12px}
+ .production-season>div{grid-column:1}
+ .production-season span{grid-area:3/1;font-size:.81rem}
+ .production-season button{padding:5px;font-size:.82rem}
+}
