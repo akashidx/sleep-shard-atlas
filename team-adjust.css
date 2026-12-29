@@ -1,5 +1,5 @@
 /* Box builder shares the team's modal and simulation settings. */
-#lab #team .tm-lineup>.tm-row .tm-opts [data-tm="builder"]{background:#edf3ff;color:#274bbd;border-color:#b6cbff}
+#lab #team .tm-lineup>.tm-row .tm-opts [data-tm="builder"]{background:#f6f5f0;color:#a94e31;border-color:#dbd9d1}
 #team .tb-panel{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 #team .tb-panel :is(p,h4,.tm-fields){margin:0}
 #team .tb-panel button{white-space:normal;line-height:1.4}
@@ -8,8 +8,8 @@
 #team .tb-panel label[hidden]{display:none}
 #team .tb-panel select,#team .tb-panel input{width:100%;font-size:16px}
 #team .tb-head{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:13px}
-#team .tb-head>*{padding:4px 9px;border-radius:8px;font-weight:700;background:var(--tm-soft);color:#284eb8}
-#team .tb-head b{background:#244dc3;color:white}
+#team .tb-head>*{padding:4px 9px;border-radius:8px;font-weight:600;background:var(--tm-soft);color:#a94e31}
+#team .tb-head b{background:#33322e;color:white}
 #team :is(#te-pins,#te-basis-note):empty{display:none}
 #team #te-lock-panel{margin:0}
 #team #te-lock-panel>.tm-opts,#team #te-pins{margin-bottom:10px}
@@ -32,12 +32,12 @@
 #team .tb-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;background:var(--tm-soft);border-radius:12px;padding:10px 8px;gap:10px 2px}
 #team .tb-counts>div{display:flex;flex-direction:column;justify-content:space-between}
 #team #te-results{display:grid;gap:14px;min-width:0}
-#team .tb-result{border:1px solid #cbd9f6;border-radius:16px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-#team .tb-result:first-child{background:linear-gradient(156deg,#eff5ff,white 80%);border-color:#8eadf7}
+#team .tb-result{border:1px solid #dbd9d1;border-radius:16px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#team .tb-result:first-child{background:linear-gradient(156deg,#f6f5f0,white 80%);border-color:#bdafa2}
 #team .tb-result strong{font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
-#team .tb-place{background:var(--tm-soft);color:#2a4fba;border-radius:8px;padding:3px 8px}
-#team .tb-result:first-child .tb-place{color:white;background:#3159ca}
-#team .tb-delta{font-size:13px;font-weight:700;color:#8a3623;background:#fff0ec;padding:4px 8px;border-radius:7px}
+#team .tb-place{background:var(--tm-soft);color:#a94e31;border-radius:8px;padding:3px 8px}
+#team .tb-result:first-child .tb-place{color:white;background:#383532}
+#team .tb-delta{font-size:13px;font-weight:600;color:#8a3623;background:#fff0ec;padding:4px 8px;border-radius:7px}
 #team .tb-delta[data-up=true]{color:#066654;background:#e1f7f1}
 #team .tb-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 #team .tb-roster>div{display:flex;align-items:center;flex-direction:column;gap:3px;text-align:center;font-size:14px;line-height:1.35}
@@ -107,7 +107,7 @@
   grid-template-columns:repeat(2,minmax(0,1fr));
   align-items:stretch;
   border-top:1px solid var(--tm-border);
-  background:white;
+  background:#fffffd;
 }
 #team .tm-adjust label {
   display:flex;
@@ -136,7 +136,7 @@
   opacity:.7;
 }
 #team .tm-adjust .tm-bag {border-left:1px solid var(--tm-border)}
-#team .tm-adjust .tm-own-bag {background:#f1f5ff;color:#234ab4}
+#team .tm-adjust .tm-own-bag {background:#f6f5f0;color:#373632}
 #team .tm-adjust .tm-bag-full {color:#924c0f;background:#fff3d9}
 #team .tm-adjust .tm-bag-infinite {color:#067565;background:#e8f8f3}
 #team .tm-adjust svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
@@ -156,7 +156,7 @@
 }
 #team .tm-adjust label:focus-within {box-shadow:inset 0 0 0 2px var(--tm-accent)}
 @media (hover:hover) {
-  #team .tm-adjust label:hover {background:#e7eeff;color:#2449b4}
+  #team .tm-adjust label:hover {background:#f6f5f0;color:#373632}
 }
 @media (max-width:940px) {
   #tm-cards .tm-adjust {grid-template-columns:minmax(0,1fr)}
@@ -174,10 +174,10 @@
 }
 @media (max-width:460px) {
   html:lang(en) #team .tm-adjust .tm-bag svg {display:none}
-  html:lang(en) #team .tm-adjust .tm-bag {gap:2px;font-size:11px}
+  html:lang(en) #team .tm-adjust .tm-bag {gap:2px;font-size:11.5px}
   #team #tm-cards .tm-card strong {font-size:clamp(11px,2.85vw,12px)}
 }
 @media (max-width:380px) {
-  #team .tm-adjust label {font-size:11px;gap:2px}
+  #team .tm-adjust label {font-size:11.5px;gap:2px}
   #team .tm-adjust svg {width:12px;height:12px}
 }

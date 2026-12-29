@@ -11,7 +11,13 @@
     bar.hidden=!actual;
     if(!actual)return;
     bar.querySelector('strong').textContent=actual===1?'新年 2027 · 本周为第 1 周':'新年 2027 · 本周为第 2 周';
-    for(const button of bar.querySelectorAll('button')){
+    const compact=bar.querySelector('.ps-summary')
+    if(compact){
+      compact.querySelector('b').textContent=bar.querySelector('strong').textContent
+      compact.querySelector('em').textContent=['常规','第 1 周 · 技能','第 2 周 · 料理'][week]
+      compact.classList.toggle('is-event',!!week)
+    }
+    for(const button of bar.querySelectorAll('button[value]')){
       button.setAttribute('aria-pressed',String(+button.value===week));
     }
     bar.querySelector('span').textContent=week===1?
@@ -38,7 +44,15 @@
     bar.innerHTML='<strong></strong><div role="group" aria-label="活动试算">'+
       '<button type="button" value="0">常规</button><button type="button" value="1">第 1 周 · 技能</button>'+
       '<button type="button" value="2">第 2 周 · 料理</button></div><span role="status"></span>';
-    bar.addEventListener('click',e=>{if(e.target.matches('button'))select(+e.target.value)});
+    const summary=doc.createElement('button')
+    summary.type='button';summary.className='ps-summary'
+    summary.setAttribute('aria-expanded','false')
+    summary.innerHTML='<b></b><em></em><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m5 7.5 5 5 5-5"/></svg>'
+    bar.append(summary)
+    summary.addEventListener('click',()=>{
+      summary.setAttribute('aria-expanded',String(bar.classList.toggle('ps-open')))
+    })
+    bar.addEventListener('click',e=>{if(e.target.matches('button[value]'))select(+e.target.value)});
     controls.add(bar);
     paint(bar);
     anchor.after(bar);

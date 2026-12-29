@@ -5,9 +5,9 @@
   const engine=AtlasEval, maps=engine.maps;
   const option=(v,n)=>'<option value="'+v+'">'+n+'</option>';
   const list=(obj,f)=>Object.entries(obj).map(([id,v])=>option(id,f(v))).join('');
-  const types=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
+  const types=Object.keys(AtlasArt.berryByType);
   const berries=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
-  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
+  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berryByType[t]+'">';
   const pack=get('pack'),interval=s=>Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒';
   const groups=[
     ['树果与速度',['fruitS','helperBonus','speedM','speedS']],
@@ -57,16 +57,16 @@
     lastBerries=key;
     const group=(name,items,text)=>{
       const enabled=c[name],full=enabled.length===3;
-      return '<div class="rs-caption">'+text+'</div><div class="rs-btns">'+items.map(t=>{
+      return '<div class="rs-caption">'+text+'</div><div class="rs-btns rs-fruit-list">'+items.map(t=>{
         const k=enabled.indexOf(t);
         const invalid=name==='favTypes'&&!enabled.length&&island.primary&&!island.primary.includes(t);
-        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(invalid||name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+t+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
+        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(invalid||name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+'<span><b>'+berries[t]+'</b><small>'+t+'系</small></span>'+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
       }).join('')+'</div>';
     };
     const fixed=island.types.length>0;
     const ex=island.boost,whistle=c.hours===3;
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
-     group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
+     group('favTypes',types,'喜好树果 · '+c.favTypes.length+'/3')+
      (ex?'<p>'+(island.primary?'首选水、飞行或妖精。':'')+
        (whistle?'帮手哨仅保留树果倍率。':'首选属性间隔 −'+island.boost+'%，技能等级 +1'+(island.carry?'，持有 +'+island.carry:'')+'。非喜好属性间隔 +'+island.penalty+'%。')+'</p>':'')+
      (ex&&c.favTypes.length?exEffects(whistle):'');

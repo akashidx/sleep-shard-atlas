@@ -8,7 +8,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const {lookup,table}=window.SleepSkills;
   const record=id=>table[lookup[id]];
   const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const pins='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 1 8.3 8.3 1 11l7.3 2.7L11 21l2.7-7.3L21 11l-7.3-2.7L11 1ZM20 14l-1.4 3.6L15 19l3.6 1.4L20 24l1.4-3.6L25 19l-3.6-1.4Z"/></svg>';
+  const pins='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 1 8.3 8.3 1 11l7.3 2.7L11 21l2.7-7.3L21 11l-7.3-2.7L11 1ZM20 14l-1.4 3.6L15 19l3.6 1.4L20 24l1.4-3.6L25 19l-3.6-1.4Z"/></svg>';
   const conditional=s=>/^(蓄力|帮手加速|新月祈祷|流星群)/.test(s.name);
   function conditionalEffect(s,text,n){
     if(!conditional(s))return text;
@@ -298,7 +298,8 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const stats = [
     ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', carry],
     ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
-    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+p.fruit + ' ×' + p.berryQty+'</button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
+    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+
+      '<img alt="" decoding="async" width="25" height="25" src="'+art.berryByType[p.type]+'"><span>'+p.fruit + ' ×' + p.berryQty+'</span></button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
     ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
   ];
   function showSheet(title, content) {
@@ -522,7 +523,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const {AtlasDex:dex, AtlasArt:art, KitchenData:kitchen, AtlasEval:engine}=window;
   if (!root || !title || !dex || !art || !kitchen || !engine) return;
   const short=title.nextElementSibling, intro=window.AtlasLocale?.source?.(short) ?? short.textContent;
-  const types=['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
+  const types=Object.keys(art.berryByType);
   const colors=['#f7edda','#ffe4d8','#d9edff','#fff0b9','#dcf4d7','#dcf3fb','#ffdfdc','#f1e2ff','#f6e6d8','#deebff','#fce2eb','#ebf3ce','#f7e8d1','#e9e2ff','#dce7ff','#e8e7f5','#dfedf4','#ffe4ef'];
   const aliases=['','','','','土豆 马铃薯','','','香肠 豆肉','牛奶','蜂蜜','','','西红柿','','','','','','','牛油果 鳄梨'];
   const groups=['全部','咖喱与浓汤','沙拉','点心与饮料'];
@@ -536,7 +537,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   const lists={
     berry:types.map((type,i)=>{
       const sources=dex.filter(p=>p.type===type).sort(helperOrder);
-      return {id:type,type,art:art.berry[i+1],name:sources[0].fruit,base:engine.berryBase[type],sources,color:colors[i]};
+      return {id:type,type,art:art.berryByType[type],name:sources[0].fruit,base:engine.berryBase[type],sources,color:colors[i]};
     }),
     food:Object.entries(kitchen.foods).map(([key,name])=>{
       const id=Number(key);
@@ -557,7 +558,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
   tabs.setAttribute('role','group');
   tabs.setAttribute('aria-label','切换图鉴');
   tabs.innerHTML=Object.entries(books).map(([key,[name,count]],i)=>
-    button('data-book="'+key+'" aria-pressed="'+(i===0)+'"',photo([art.pokemon['25'],art.berry[4],art.food[5]][i],30)+
+    button('data-book="'+key+'" aria-pressed="'+(i===0)+'"',photo([art.pokemon['25'],art.berryByType['电'],art.food[5]][i],30)+
       '<span>'+name+'</span><small>'+count+'</small>')).join('');
   const panel=document.createElement('div');
   panel.id='dr-panel';
@@ -602,7 +603,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
       '</small></span>')).join('') ||
       '<p class="dr-none">没有匹配项。'+button('data-reset-resources','清除搜索')+'</p>';
     const current=selected[book], matched=rows.includes(current);
-    picker.innerHTML=rows.map(x=>'<option value="'+x.id+'">'+x.name+(x.type?' · '+x.type+'属性':'')+'</option>').join('');
+    picker.innerHTML=rows.map(x=>'<option value="'+x.id+'">'+x.name+'</option>').join('');
     if (!matched) {
       const opt=new Option(current.name,current.id);
       opt.disabled=true;
@@ -707,6 +708,7 @@ window.SleepSkills= {"table":[{"name":"能量填充S(X)","summary":"直接增加
     const item=lists[key]?.find(x=>x.id===String(id)||x.name===id);
     book=key;root.dataset.drBook=book;
     show(book);
+    if (!root.hidden) root.dispatchEvent(new Event('atlas:dex-book'));
     title.textContent=books[book][0]+'图鉴';
     short.textContent=book==='pokemon'?intro:book==='berry'?'按帮手等级查单颗能量，找到采集它的宝可梦。':'查找食材来源和可用食谱。';
     panel.hidden=book==='pokemon';

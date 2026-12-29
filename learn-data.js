@@ -147,43 +147,13 @@
       return [key, content];
     }));
   }
-  // A stable task key survives translations and article reordering.
-  const routines = {
-    daily: {
-      wake: 'styles', snack: 'biscuits', harvest: 'bag', breakfast: 'meals',
-      lunch: 'stock', dinner: 'preview', track: 'sleep'
-    },
-    weekly: {
-      schedule: 'events', area: 'islands', goal: 'week', roster: 'roles',
-      recipes: 'stock', train: 'experience', collect: 'missions'
-    }
-  };
-  const data = w.AtlasLearnData = { sources, sections, articles, routines, editions: {} };
+  const data = w.AtlasLearnData = { sources, sections, articles, editions: {} };
   data.editions['zh-Hans'] = {
     title: '新手百科', subtitle: '从第一晚到独立配队', search: '搜满包、食材、睡意之力…',
     categories: ['第一周', '睡眠研究', '帮手运作', '挑选与培养', '料理与备料', '进阶规划', '成长与收藏', '设备与工具'],
     tools: { 'recipe-level': '食谱升级', 'sb-goals': '睡姿补全路线', 'xi-load': '糖果投资比较', 'meal-journal': '料理记录', ledger: '资源收支', 'tm-builder': '盒子自动组队', friendship: '友情手账', 'xp-q-mix': '糖果增强优化', 'xp-budget': '批量培养预算', weekly: '一周规划', 'map-rewards': '地图奖励', rewards: '睡眠收益', finder: '单晚速查', dex: '宝可梦图鉴', styles: '睡姿解锁', encounter: '相遇概率', team: '队伍分析', rating: '个体评级', box: '我的盒子', experience: '经验计算器', kitchen: '料理规划', calendar: '活动日历', shop: '道具礼包' },
     refs: { whistle: '帮手哨 · 日', devices: '配对与数据继承 · 英', mini: '迷你增强示例 · 英', latios: '拉帝欧斯公告', official: '官方玩法', support: '官方帮助 · 英', watch: '手表兼容性 · 英', event: '好眠日公告', expert: 'EX 模式公告', badges: '友情徽章公告', nap: '午睡岛公告', community: '社群研究公告', items: '道具资料 · 英', goals: '图鉴目标 · 日', scoring: '官方计分说明', tracking: '测量规则 · 日', slots: '官方更新 3.6.0', carry: '持有上限调整', pot: '锅子容量 · 日', mew: '梦幻公告', darkrai: '达克莱伊公告', wiki: '攻略验证 Wiki · 日', dex: 'Serebii · 英' },
     clear: '清空搜索', chapters: '章节', topics: '本章问题', matches: '搜索结果', empty: '没有匹配的问题', retry: '换个短一点的关键词，或从章节浏览。', all: '查看全部章节', progress: '已读', mark: '标为已读', unmark: '已读，点击可取消', tip: '试着这样做', sources: '参考资料', open: '打开', next: '下一篇', prev: '上一篇', mini: '动手算一算', first: '回到第一篇', invalid: '请输入范围内的整数', top: '前 {n}%',
-    practice: {
-      title: '新手清单', daily: '每日', weekly: '每周', guide: '看说明',
-      note: '勾选保存在本机。每日清单在本地时间凌晨 4 点重置，每周清单在周一凌晨 4 点重置。', localOff: '当前浏览器无法保存进度。刷新后勾选可能丢失。',
-      reset: '重置此清单', confirm: '确认重置', cancel: '取消', ask: '清除这份清单里所有勾选吗？',
-      wake: '醒来后结束测量，研究新睡姿',
-      snack: '点心时间选好目标，用掉奖励饼干',
-      harvest: '收取帮手产物，换队前先领取技能',
-      breakfast: '早餐前核对菜系，完成第一餐',
-      lunch: '午餐后留出晚餐所需食材',
-      dinner: '确认晚餐预览，留意明天的库存',
-      track: '睡前检查队伍、熏香和测量状态',
-      schedule: '先看活动日期、奖励和适用岛屿',
-      area: '选研究营地，检查目标睡姿',
-      goal: '查看喜好树果，定本周卡比兽目标',
-      roster: '安排树果、食材和技能帮手',
-      recipes: '选一道主菜和一道备用菜',
-      train: '选一位伙伴，预算糖果和梦之碎片',
-      collect: '周末检查并领取任务和活动奖励'
-    },
     live: {sample: '采样点', shared: '其他料理用量不变。先合计所有料理的需求，再扣掉背包里的数量。', surplus: '升级后结余', use: '带入这组数字试算', back: '返回原工具', source: '原始数据', apply: '重新代入', other: '其他料理另需', gap: '清单中缺口最大', ready: '清单已备齐', hint: '试算不会改动原工具的数据。'},
     follow: '接着看', restoreExample: '还原例子', enough: '足够结交', rateHint: '输入 0 到 100 的百分数，最多两位小数。',
     choices: { biscuit: { 1: '宝可饼干 +1', 3: '奖励饼干 +3' }, appetite: { 1: '普通', 3: '饥饿 ×3' } },

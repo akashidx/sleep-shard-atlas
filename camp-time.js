@@ -16,33 +16,6 @@
    const h=at.getHours();
    return {daily,weekly,next,meal:h>=4&&h<12?0:h>=12&&h<18?1:2};
  }
- function routineStore(storage,clock=()=>new Date()){
-   const session=new Map();
-   const key=period=>'atlas.learn.practice.'+period+'.v1';
-   function read(period){
-     const stamp=dates(clock())[period];
-     if(session.has(period)){
-       const v=session.get(period);
-       return v.stamp===stamp?v.raw:null;
-     }
-     try{
-       const k=key(period), saved=storage().getItem(k+'.start');
-       // Keep undated lists from older builds until the first user edit.
-       return !saved||saved===stamp?storage().getItem(k):null;
-     }catch{session.set(period,{stamp,raw:null});return null}
-   }
-   function save(period,ids){
-     const stamp=dates(clock())[period],raw=JSON.stringify([...ids]);
-     try{
-       const k=key(period);
-       storage().setItem(k,raw);
-       storage().setItem(k+'.start',stamp);
-       session.delete(period);
-     }catch{session.set(period,{stamp,raw})}
-     return !session.has(period);
-   }
-   return {read,save,temporary:period=>session.has(period),key};
- }
  // Civil event times use the viewer's device. A Beijing shop time is a
  // single global instant. The announced closing minute is inclusive.
  function eventTime(value,beijing,end=false){
@@ -57,7 +30,7 @@
    ['睡眠与相遇','moon','finder split-title explore weekly styles sb-goals map-rewards draw encounter spawn enc-multi friendship'],
    ['伙伴与队伍','box','rating rt-scan rt-roadmap rt-mint rt-odds strength team tm-builder box lb-analysis'],
    ['料理与养成','pot','kitchen meal-stock-trial meal-journal recipe-level experience xp-budget xp-plan-panel xi-load xp-q-mix'],
-   ['图鉴与活动','book','learn dex base-stats calendar shop ledger']
+   ['图鉴与活动','book','learn dex base-stats calendar shop ledger feedback']
  ];
  // Research dates, inclusive. Exchange hours continue beyond both research weeks.
  // https://www.pokemonsleep.net/zh/news/343732313738363533353737333437303737/
@@ -78,10 +51,9 @@
    friendship:'友情手账',draw:'抽取睡姿','map-rewards':'地图奖励'
  };
  const season={at:seasonAt,shortcuts};
- const core={groups,iso,shift,dates,routineStore,eventTime,researchWindow,season};
+ const core={groups,iso,shift,dates,eventTime,researchWindow,season};
  if(!w){module.exports=core;return}
  w.AtlasSeason=season;
- const store=routineStore(()=>w.localStorage);
  let today=dates(),timer;
  function tick(){
    const now=new Date(),current=dates(now);
@@ -93,13 +65,9 @@
    if(current.meal!==2)next.setTime(new Date(now.getFullYear(),now.getMonth(),now.getDate(),current.meal?18:12).getTime());
    timer=setTimeout(tick,Math.max(250,next-now+80));
    if(newDay)document.dispatchEvent(new CustomEvent('atlas:camp-day',{detail:seasonAt(current.daily)}));
-   if(changed)w.dispatchEvent(new Event('atlas:practice'));
+   if(changed)w.dispatchEvent(new Event('atlas:camp-clock'));
  }
- w.AtlasCamp={...core,...store,save(period,ids){
-   const ok=store.save(period,ids);
-   w.dispatchEvent(new Event('atlas:practice'));
-   return ok;
- }};
+ w.AtlasCamp=core;
  w.addEventListener('pageshow',tick);
  w.addEventListener('focus',tick);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});

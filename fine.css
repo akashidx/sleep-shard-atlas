@@ -1,0 +1,185 @@
+/* Rating, comparison and training. The charcoal summary is the focal result.
+   Do not recolor the grade artwork, berry/type keys, or share canvases. */
+#rating{--rt-muted:var(--secondary);--rt-line:var(--line);--rt-bg:var(--wash);--rt-blue:var(--link)}
+#rating .rt-layout{--panel-gap:20px;--pad:20px}
+#rating .rt-panel>.rt-top :is(#rs-shine,#rt-reset),#rating .rt-report-nav button{
+ border:0;box-shadow:none;background:#f4f3ef;color:#494842;min-height:36px;padding:0 12px;border-radius:30px;font-weight:500
+}
+#rating .rt-panel>.rt-top #rs-shine:has(input:checked){background:#fff1c6;color:#75490c}
+#rating .rt-panel>.rt-top #rs-shine svg,#rating #rt-reset svg{height:16px;width:16px}
+#rating .rt-panel>.rt-top #rt-reset{background:transparent}
+#rating .rt-report-nav button{background:var(--tap);color:#3c3934}
+#rating .rt-report-nav :is(h3,h4){font-size:19px;font-weight:650}
+#rating .rt-report-nav :is(h3,h4) .rt-icon{color:var(--ink)}
+#rating #rt-scan{background:#f8f7f3;color:#252520;border:1px dashed #c9c6bb;border-radius:13px;box-shadow:none;font-weight:600;padding:12px 15px;min-height:52px}
+#rating #rt-scan>svg:first-child{color:var(--accent)}
+#rating #rt-scan small{color:var(--secondary);font-size:13px;font-weight:400}
+#rating #rt-scan:hover,#rating #rt-scan.sc-over{background:var(--soft);border-color:var(--accent)}
+#rating #rt-choose{background:none;border:none;padding:10px 4px;margin-top:10px;box-shadow:none}
+#rating #rt-choose .rt-face{background:#f6f4ed;box-shadow:none;border:0}
+#rating #rt-choose .rt-face img{width:82px;height:82px;filter:none}
+#rating #rt-choose .rt-change{border:1px solid #d8d6cf;border-radius:30px;font-size:14px;color:var(--ink);font-weight:500;box-shadow:none;background:#fff}
+#rating #rt-choose:hover .rt-change{color:white;background:var(--ink);border-color:var(--ink)}
+#rating #rt-evolution:not(:empty){gap:5px;margin-top:3px}
+#rating #rt-evolution button{border:1px solid transparent;background:transparent;border-radius:30px;min-height:37px;color:var(--secondary);box-shadow:none;font-weight:500}
+#rating #rt-evolution button[aria-pressed=true]{background:var(--wash);color:var(--ink);border-color:var(--line);font-weight:600}
+#rating #rt-presets{gap:1px;background:var(--wash);padding:3px;border-radius:12px}
+#rating #rt-presets button{min-width:35px;min-height:34px;width:auto;border:0;box-shadow:none;background:none;color:var(--secondary);padding:5px;border-radius:9px;font-size:14px;font-weight:550}
+#rating #rt-presets button:is([aria-pressed=true],.is-on,.active){background:white;box-shadow:0 1px 4px #26221421,0 0 0 1px #2c251609;color:var(--ink);font-weight:650}
+#rating #rt-level-dial::-webkit-slider-runnable-track{height:5px;border-radius:20px;background:linear-gradient(90deg,var(--accent) var(--rt-step),#ecebe6 var(--rt-step))}
+#rating #rt-level-dial::-webkit-slider-thumb{background:#fff;border:1px solid #dbcfc2;box-shadow:0 1px 6px #1f180e35}
+#rating .rt-unit{border-color:var(--line);color:var(--ink);background:transparent}
+#rating #rt-level{font-size:16px}
+#rating .rt-nature :is(select,input){border-radius:11px;border-color:#dcdad3;background-color:#fdfcf9;font-weight:500;color:var(--ink)}
+#rating .rt-pace-box{box-shadow:none;background:#f7f6f1;border:0;border-radius:13px}
+#rating .rt-pace-box>strong,#rating #rt-pace,#rating #rt-pace summary{background:none;color:var(--secondary);border-color:var(--line);font-weight:550}
+#rating #rt-pace summary b{color:var(--ink)}
+#rating #rt-mint:not([open]){border:0;background:#f0f5f0}
+#rating #rt-mint>summary{font-weight:500;color:#316449}
+#rating #rt-sp{border-color:var(--line);background:var(--wash)}
+#rating .rt-summary{background:#262624;border:0;padding:17px 19px;box-shadow:0 3px 8px #2c1f0f0a,0 1px 1px #2c1f0f0c;border-radius:19px}
+#rating #rt-share,#rating #rt-save,#rating #rt-copy{border:1px solid #ffffff40;color:#fff;background:#ffffff0e;border-radius:13px;font-weight:550;min-height:42px;box-shadow:none}
+#rating #rt-share{background:#fff6e6;color:#3d3023;border-color:#fff6e6}
+#rating #rt-save:hover,#rating #rt-copy:hover{background:#ffffff1e}
+#rating #rt-share:hover{background:white}
+#rating .gv-title small{font-size:13px;color:#ebe8e0;font-weight:500}
+#rating .gv-title b{color:#ffdc93}
+#rating .gv-gain b{color:var(--ink);font-size:24px;letter-spacing:-.025em}
+#rating .gv-why span{color:var(--secondary)}
+#rating .gv-why small{background:var(--wash);color:var(--secondary)}
+#rating .gv-next{background:#f5f4ef;color:var(--secondary);border-radius:11px}
+#rating .gv-next strong{color:var(--ink)}
+#rating .gv-summary{background:#f4f3ed;color:#514f4a;border:0;border-radius:13px;padding:15px}
+#rating .gv-summary strong{color:var(--ink);font-family:var(--display);font-size:23px;letter-spacing:-.03em;font-weight:650}
+#rating .gv-summary>div:nth-child(2) strong{color:var(--green)}
+#rating .gv-summary .gv-track{height:5px;background:#dedcd4;margin-top:3px}
+#rating .gv-summary .gv-track i{background:#3e846d;border-radius:10px}
+#rating .gv-summary small{color:var(--secondary)}
+#rating #sr-matrix .gv-row{color:#343430;border:0;border-bottom:1px solid var(--hair);border-radius:0;box-shadow:none;font-weight:500;background:none;min-height:44px;margin-bottom:0}
+#rating #sr-matrix .gv-row b{font-weight:600;color:var(--ink)}
+#rating #sr-matrix button.gv-row[aria-pressed=true]{
+ border-color:transparent;background:#faeee7;color:#923a20;border-radius:9px;box-shadow:none
+}
+#rating #sr-matrix button.gv-row[aria-pressed=true] b{color:#853b24}
+#rating #sr-matrix button.gv-row:not([aria-pressed=true]):hover{background:var(--wash)}
+#rating .rt-how:not([open]) summary,#rating #rt-roadmap summary{border:0;background:none;min-height:46px;font-weight:550;color:var(--secondary)}
+#rating .rt-how:not([open]),#rating #rt-roadmap:not([open]){background:#f6f5f1;border:0;border-radius:11px}
+#rating #rs-settings .rs-options button[aria-pressed=true],#rating #rs-period button[aria-pressed=true]{color:var(--ink);background:white;box-shadow:var(--shadow)}
+#rating .rt-panel .rt-row button:hover,#rating .rt-report-nav button:hover{background-color:#edebe4}
+#rating .rt-nature label,#rating .rt-row>label:first-child{font-weight:550;font-size:14px}
+#rating .rt-sub select{font-weight:550}
+#top #finder-steps .finder-step-body p{color:var(--secondary)}
+#top .sb-pose .sb-grade{color:#925b15}
+#top .night-yield .night-state{color:white}
+#top .rs-graph,#top .xp-curve{color:var(--ink)}
+#top .cal-agenda{top:calc(var(--mast) + 18px)}
+#top :where(.nb-rewards .night-copy) :is(h1,p){margin-inline:0!important}
+@media(max-width:930px){
+ #rating .rt-layout{--panel-gap:16px;--pad:16px}
+ #rating .rt-summary{padding:12px 14px}
+ #rating .rt-report-nav button,#rating .rt-panel>.rt-top :is(#rs-shine,#rt-reset){padding:0 10px}
+}
+@media(max-width:650px){
+ #rating .rt-layout{--panel-gap:14px;--pad:13px}
+ #rating .rt-summary{padding:12px}
+ #rating .gv-title small{font-size:12px}
+ #rating .gv-summary strong,#rating .gv-gain b{font-size:19px}
+ #rating .gv-summary{padding:12px}
+ #rating #rt-choose .rt-face img{width:62px;height:62px}
+ #rating #rt-scan{padding:10px;gap:7px;min-height:48px}
+ #rating #rt-scan small{font-size:12px}
+ #rating #rt-presets button{min-width:0;flex:1;min-height:38px}
+ #rating #rt-evolution button{font-size:13px;padding-inline:5px}
+ #rating .rt-layout .rt-panel>.rt-top{gap:5px;flex-wrap:wrap}
+ #rating .rt-panel>.rt-top :is(#rs-shine,#rt-reset){font-size:13px;min-height:37px;padding:4px 8px}
+ #rating .rt-report-nav button{font-size:13px;min-height:36px;padding:0 9px}
+}
+@media(max-width:365px){
+ #rating .rt-layout{--pad:11px}
+ #rating .rt-panel>.rt-top :is(#rs-shine,#rt-reset){padding-inline:5px;font-size:12px}
+ #rating #rt-choose .rt-face img{width:54px;height:54px}
+ #rating .rt-report-nav button{padding:0 7px;font-size:12px}
+ #rating .rt-report-nav h3{font-size:16px}
+ #rating #rt-share,#rating #rt-save,#rating #rt-copy{font-size:12px}
+}
+
+/* Keep the berry's name on the control, including on touch screens. */
+#rating #rs-berries{container:fruitArea / inline-size}
+#rating #rs-berries .rs-fruit-list{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch
+}
+#rating #rs-berries .rs-fruit-list button{
+ display:flex;justify-content:start;align-items:center;position:relative;
+ border:1px solid var(--line);border-radius:11px;background:var(--sheet);color:var(--ink);
+ height:auto;min-height:56px;white-space:normal;gap:8px;padding:7px 7px 7px 9px;text-align:start;min-width:0
+}
+#rating #rs-berries .rs-fruit-list img{width:31px;height:31px;flex:none}
+#rating #rs-berries .rs-fruit-list span{display:block;min-width:0}
+#rating #rs-berries .rs-fruit-list :is(b,small){
+ display:block;line-height:1.3;font-weight:590;font-size:13px;overflow-wrap:anywhere;letter-spacing:0
+}
+#rating #rs-berries .rs-fruit-list small{color:var(--secondary);font-size:12px;margin-top:2px;font-weight:450}
+#rating #rs-berries .rs-fruit-list button[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
+#rating #rs-berries .rs-fruit-list sup{
+ display:grid;place-items:center;position:absolute;right:-3px;top:-3px;background:var(--link);
+ font-size:11px;width:16px;height:16px;color:white;line-height:1;border-radius:50%
+}
+#rating #rs-berries .rs-fruit-list button:disabled{opacity:.72}
+@media(hover:hover){
+ #rating #rs-berries .rs-fruit-list button:enabled:hover{border-color:var(--accent)}
+}
+@container fruitArea (min-width:790px){
+ #rating #rs-berries .rs-fruit-list{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@container fruitArea (max-width:407px){
+ #rating #rs-berries .rs-fruit-list button{gap:4px;justify-content:center;padding:6px 4px}
+ #rating #rs-berries .rs-fruit-list img{width:25px;height:25px}
+ #rating #rs-berries .rs-fruit-list :is(b,small){font-size:12px}
+ #rating #rs-berries .rs-fruit-list button:is(:lang(en),:lang(ja),:lang(ko)){flex-direction:column;text-align:center}
+}
+@container fruitArea (max-width:283px){
+ #rating #rs-berries .rs-fruit-list button{flex-direction:column;text-align:center}
+}
+
+/* The type remains visible in the masthead. Give long translations room to
+   breathe on phones, including the narrow detail pane beside the index. */
+#dex #dr-panel .dr-detail{container:resource / inline-size}
+#dex #dr-panel .dr-title{min-width:0}
+#dex #dr-panel .dr-title h2{overflow-wrap:anywhere;text-wrap:balance}
+#dex #dr-panel .dr-figures span{text-wrap:balance}
+#dex #dr-panel #dr-pick{text-overflow:ellipsis;min-width:0}
+@container resource (max-width:495px){
+ #dex #dr-panel .dr-lead:is(:lang(en),:lang(ja),:lang(ko)),
+ #dex[data-dr-book=food] #dr-panel .dr-lead{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:13px 12px;padding:14px 16px;
+ }
+ #dex #dr-panel .dr-lead:is(:lang(en),:lang(ja),:lang(ko)) img,
+ #dex[data-dr-book=food] #dr-panel .dr-lead img{width:58px;height:58px}
+ #dex #dr-panel .dr-figures:is(:lang(en),:lang(ja),:lang(ko)),
+ #dex[data-dr-book=food] #dr-panel .dr-figures{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
+  grid-column:1/-1;width:100%;margin:0;align-items:end;padding-top:11px;border-top:1px solid #3a33231c;
+ }
+ #dex #dr-panel .dr-figures>div+div{border-left:1px solid #3a33231a}
+ #dex #dr-panel .dr-figures span{padding-inline:4px;font-size:12px;line-height:1.32}
+ #dex #dr-panel .dr-title small{font-size:12px;line-height:1.43}
+}
+@container fruitArea (max-width:294px){
+ #rating #rs-berries .rs-fruit-list:is(:lang(en),:lang(ja),:lang(ko)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+#dex-sheet button[data-dex-berry]{
+ display:inline-flex;align-items:center;justify-content:center;max-width:100%;gap:6px;
+ min-height:37px;line-height:1.35;text-wrap:balance;vertical-align:middle
+}
+#dex-sheet button[data-dex-berry] img{width:25px;height:25px;object-fit:contain;flex-shrink:0}
+#dex-sheet .dex-stats div:has([data-dex-berry]){align-items:center}
+#dex-sheet .dex-side button[data-dex-berry]{flex-wrap:wrap;gap:3px;padding:5px}
+#dex-sheet .dex-side button[data-dex-berry] span{min-width:0;overflow-wrap:anywhere}
+#dex #dr-panel .dr-head{flex-wrap:wrap;row-gap:1px}
+#dex #dr-panel .dr-head h3{text-wrap:balance}
+#dex #dr-panel .dr-head button{white-space:normal}
+@media(max-width:380px){
+ #dex #dr-panel .dr-head:lang(en) h3{font-size:16px}
+ #dex #dr-panel .dr-head:lang(en) button{font-size:13px;min-height:35px}
+}

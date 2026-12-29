@@ -18,21 +18,21 @@
   width: min(100%, 355px);
   padding: 3px;
   border: 1px solid #ffffff23;
-  background: #071a4f55;
+  background: #21211f55;
   border-radius: 15px;
 }
 #team .tp-controls button {
   border-radius: 11px;
   min-height: 40px;
   padding: 5px 8px;
-  font-weight: 650;
+  font-weight:550;
   touch-action: manipulation;
 }
 #team .tp-controls .tm-switch button { padding-inline: 2px; }
 #team .tp-controls button[aria-pressed=true] {
-  background: #fafcff;
-  color: #173c97;
-  box-shadow: 0 2px 7px #0e204c2e;
+  background: #fbfaf7;
+  color: #373632;
+  box-shadow:none;
 }
 #team .tp-controls button:focus-visible { outline: 3px solid #ffe394; outline-offset: 2px; }
 #team .tp-controls .tm-opts button {
@@ -40,7 +40,7 @@
   border: 1px solid #ffffff27;
   padding-inline: 12px;
 }
-#team .tp-tips { color: #dceaff; font-size: 13px; line-height: 1.55; margin-top: 4px; }
+#team .tp-tips { color: #fffefa; font-size: 13px; line-height: 1.55; margin-top: 4px; }
 #team .tp-menu {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -72,7 +72,7 @@
 #team .tp-x { top:calc(100% + 6px);transform:translateX(-50%); }
 #team .tp-x.tp-start { transform:none; }
 #team .tp-x.tp-end { transform:translateX(-100%); }
-#team #tm-dot { width:10px;height:10px;border-radius:50%;background:#3157d2;border:2px solid white;transform:translate(-50%,-50%); }
+#team #tm-dot { width:10px;height:10px;border-radius:50%;background:#383532;border:2px solid white;transform:translate(-50%,-50%); }
 @container (max-width:660px) {
  #team .tp-plot .tp-minor { display:none; }
 }
@@ -111,10 +111,10 @@
 #team .tk-table thead th:first-child { width:65px;min-width:0; }
 #team .tk-table :is(td,th) { text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere; }
 #team .tk-table th[scope=row],#team .tk-table tbody th { width:65px;min-width:0; }
-#lab #team .tk-table .tk-picker { display:block;position:relative;text-align:left;background:#fff;border:1px solid var(--tm-border);border-radius:10px;overflow-wrap:anywhere;white-space:normal;padding:10px 28px 10px 10px;min-height:44px;font-size:14px;color:var(--tm-ink);line-height:1.5; }
-#lab #team .tk-table .tk-picker::after { content:'';position:absolute;width:7px;height:7px;right:11px;top:calc(50% - 6px);border:solid #526b99;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none; }
+#lab #team .tk-table .tk-picker { display:block;position:relative;text-align:left;background:#fffffd;border:1px solid var(--tm-border);border-radius:10px;overflow-wrap:anywhere;white-space:normal;padding:10px 28px 10px 10px;min-height:44px;font-size:14px;color:var(--tm-ink);line-height:1.5; }
+#lab #team .tk-table .tk-picker::after { content:'';position:absolute;width:7px;height:7px;right:11px;top:calc(50% - 6px);border:solid #463d37;border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none; }
 #lab #team .tk-table .tk-picker select { position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer; }
-#team .tk-table .tk-picker:focus-within { outline:3px solid #5273dd;outline-offset:1px; }
+#team .tk-table .tk-picker:focus-within { outline:3px solid #a7563d;outline-offset:1px; }
 #team .tk-table td.tk-attention small { color:#824914; }
 #team .tk-table .tk-needs summary { display:list-item;min-height:32px;cursor:pointer; }
 #team .tk-table .tk-needs .tm-food { flex-wrap:wrap; }

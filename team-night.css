@@ -1,14 +1,14 @@
 #team .tn-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
 #team .tn-wrap [hidden]{display:none!important}
 #team .tn-form{display:grid;grid-template-columns:1.6fr 1fr 1.1fr .8fr;gap:10px;align-items:end}
-#team .tn-form label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:5px;color:var(--tm-sub);font-size:13px;font-weight:700}
+#team .tn-form label{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:5px;color:var(--tm-sub);font-size:13px;font-weight:600}
 #team .tn-wrap :is(input,select){width:100%;padding-left:9px}
 #team .tn-wrap [aria-invalid=true]{border-color:#cf5973;background:#fff6f5}
 #team .tn-baseline,#team #tn-links,#team #tn-links div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 #team #tn-reset{background:transparent;color:var(--tm-accent);padding:0;border:0;min-height:25px;font-size:13px}
 #team #tn-reset:before{content:'↺ ';font-size:16px}
 #team #tn-links div{gap:16px}
-#team #tn-links a{color:var(--tm-accent);font-size:14px;text-decoration:none;font-weight:750}
+#team #tn-links a{color:var(--tm-accent);font-size:14px;text-decoration:none;font-weight:600}
 #team #tn-links a:hover,#team #tn-reset:hover{text-decoration:underline}
 #team #tn-info{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px;background:var(--tm-soft);padding:14px;border-radius:14px;font-size:14px;color:var(--tm-sub)}
 #team #tn-info:not(:has(div)){display:block;color:#aa3147}

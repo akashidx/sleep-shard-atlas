@@ -58,7 +58,7 @@
   seasonButton.onclick=()=>{seasonActive=!seasonActive;render();};
   document.addEventListener('atlas:camp-day',()=>{if(model)render();else currentSeason();});
   const snorlax = new Image(110,100);
-  snorlax.loading='lazy';snorlax.src=AtlasArt.ui.snorlax; snorlax.alt='';
+  snorlax.loading='lazy';snorlax.src=AtlasFolio.src('night-help'); snorlax.alt='';
   document.querySelector('.rank-progress').append(snorlax);
   const parse = field => {
     const s=field.value.trim().normalize('NFKC');

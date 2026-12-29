@@ -237,7 +237,8 @@
   const stats = [
     ['基础帮忙间隔', p => interval(p.seconds)], ['基础携带量', carry],
     ['食材率', p => rate(p.foodRate)], ['技能率', p => rate(p.skillRate)],
-    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+p.fruit + ' ×' + p.berryQty+'</button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
+    ['树果', p => '<button type="button" data-dex-berry="'+p.type+'" title="查询各级树果能量">'+
+      '<img alt="" decoding="async" width="25" height="25" src="'+art.berryByType[p.type]+'"><span>'+p.fruit + ' ×' + p.berryQty+'</span></button>'], ['主技能', p => p.skill.replace('(X)','（固定值）').replace('(X~Y)','（范围值）')],
     ['友好点数', p => p.friendship], ['经验类型', p => growth[p.expType]]
   ];
   function showSheet(title, content) {

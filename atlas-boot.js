@@ -4,14 +4,14 @@
   'use strict';
   const urls = window.AtlasModules;
   const deps = {
-    'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
-    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    feedback:['art'],'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
+    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:[], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
     xp:['art','training'], rewards:['stylebook','index'], events:['core','offers'],
     catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['core'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'offers',encounter:'matches',experience:'xp'};
+  const modules = {feedback:'feedback',today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'offers',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const styles=new Map();
   // The calendar embeds offers, so both routes share one stylesheet.
@@ -57,7 +57,7 @@
     }
     return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
     /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$|^friendship$/.test(id)?'matches':/^(meal-|recipe-level|base-stats)/.test(id)?'catalog':
-    /^cal-/.test(id)?'events':/^sh-/.test(id)||id==='ledger'?'offers':main(id);
+    id==='feedback-notes'?'feedback':/^cal-/.test(id)?'events':/^sh-/.test(id)||id==='ledger'?'offers':main(id);
   }
   const direct=routeModule(id);
   // Start requests before the reset sheet has finished downloading. Applying
@@ -76,12 +76,6 @@
     if(['en','ja','ko'].includes(code))preload('lang-history-'+code);
   }
   if(direct==='events')preloadCalendar(window.AtlasLocale.initial);
-  const scene=['matches','xp','catalog'].includes(direct);
-  const night=['today','learn','rewards','squads','draw'].includes(direct)
-    || (direct==='tools'&&!/^(box|lb-|strength|sr-)/.test(id)) || (direct==='events'&&/^cal/.test(id));
-  if((scene||night)&&window.AtlasCovers){
-    earlyAsset('image',window.AtlasCovers[(scene?2:0)+(matchMedia('(max-width:760px)').matches?0:1)]);
-  }
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
@@ -96,7 +90,7 @@
       preloadCalendar(document.readyState==='loading'?window.AtlasLocale.initial:window.AtlasLocale.lang);
       pending.push(window.AtlasLocale.archive());
     }
-    else if(key!=='today'&&key!=='art'&&key!=='event-lookup'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
+    else if(key!=='today'&&key!=='feedback'&&key!=='art'&&key!=='event-lookup'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
     if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
       const code=window.AtlasLocale.lang;
       if(['en','ja','ko'].includes(code))return need('learn-'+code);
@@ -182,6 +176,7 @@
       }
       if(key==='learn')window.AtlasLearn?.mount();
       if(key==='today')window.AtlasToday?.mount();
+      if(key==='feedback')window.AtlasFeedback?.mount();
       const panelTools={encounter:{friendship:'AtlasFriendship'},shop:{ledger:'AtlasLedger'},dex:{'base-stats':'AtlasBaseStats'}};
       for(const [id,moduleName] of Object.entries(panelTools[view]||{})){
         const detail=get(id);

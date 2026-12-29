@@ -19,12 +19,12 @@
  border-radius:12px;font-size:14px;overflow-wrap:anywhere
 }
 #encounter #enc-save-error button, #styles #sb-save-error button {
- color:#324bb0;border:0;min-height:40px;font-weight:700;background:none;padding:4px;cursor:pointer
+ color:#a94e31;border:0;min-height:40px;font-weight:600;background:none;padding:4px;cursor:pointer
 }
 
 #release-dialog section a { flex:1;text-decoration:none;border-radius:9px }
-#release-dialog section a:is(:hover,:focus-visible) h3 { color:#345bd4 }
-#release-dialog section h3 span { float:right;font-size:23px;line-height:1;color:#4567c6 }
+#release-dialog section a:is(:hover,:focus-visible) h3 { color:#a94e31 }
+#release-dialog section h3 span { float:right;font-size:23px;line-height:1;color:#a94e31 }
 /* Account for both sticky lab bars above the linked verdict. */
 #rating #rt-roadmap { scroll-margin-top:150px }
 @media(max-width:925px) and (max-height:480px){ #rating #rt-roadmap { scroll-margin-top:6px } }

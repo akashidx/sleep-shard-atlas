@@ -648,7 +648,6 @@
  // drill-down temporarily narrows the card list without changing the search.
  const panel=make('section');
  panel.id='lb-analysis';panel.hidden=true;el('filters').after(panel);
- const berryOrder=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
  const berryNames=new Map(AtlasDex.map(p=>[p.type,p.fruit]));
  const foods=window.KitchenData.foods;
  const refine=make('div',null,'lb-refine'),more=make('div'),criteria=make('div'),choices=make('div');
@@ -803,7 +802,7 @@
        const tile=make('div',null,'lb-resource'),head=make('div',null,'lb-resource-name');
        head.id='lb-resource-'+kind+'-'+id;
        tile.setAttribute('role','group');tile.setAttribute('aria-labelledby',head.id);
-       head.append(picture(food?AtlasArt.food[id]:AtlasArt.berry[berryOrder.indexOf(id)]),make('b',name));
+       head.append(picture(food?AtlasArt.food[id]:AtlasArt.berryByType[id]),make('b',name));
        tile.append(head);
        for(const [trait,caption] of [[key,'已解锁'],['later:'+id,'待升级']]){
          const count=stats.counts.get(trait);
@@ -1018,7 +1017,7 @@
      const blank=make('div',null,'lb-empty');
      if(items.length)blank.append('没有找到这只伙伴。',action('重置筛选',()=>{resetFilters();render()}));
      else if(window.atlasBoxNotice())blank.append(make('strong',window.atlasBoxNotice()));
-     else blank.append(photo('133'),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
+     else blank.append(AtlasFolio.picture('empty',124,110),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
      grid.append(blank);
    }
    compare();rerun();
@@ -1173,9 +1172,9 @@
   const engine=AtlasEval, maps=engine.maps;
   const option=(v,n)=>'<option value="'+v+'">'+n+'</option>';
   const list=(obj,f)=>Object.entries(obj).map(([id,v])=>option(id,f(v))).join('');
-  const types=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
+  const types=Object.keys(AtlasArt.berryByType);
   const berries=Object.fromEntries(AtlasDex.map(p=>[p.type,p.fruit]));
-  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berry[types.indexOf(t)]+'">';
+  const icons=t=>'<img loading="lazy" decoding="async" alt="" src="'+AtlasArt.berryByType[t]+'">';
   const pack=get('pack'),interval=s=>Math.floor(Math.round(s)/60)+'分'+String(Math.round(s)%60).padStart(2,'0')+'秒';
   const groups=[
     ['树果与速度',['fruitS','helperBonus','speedM','speedS']],
@@ -1225,16 +1224,16 @@
     lastBerries=key;
     const group=(name,items,text)=>{
       const enabled=c[name],full=enabled.length===3;
-      return '<div class="rs-caption">'+text+'</div><div class="rs-btns">'+items.map(t=>{
+      return '<div class="rs-caption">'+text+'</div><div class="rs-btns rs-fruit-list">'+items.map(t=>{
         const k=enabled.indexOf(t);
         const invalid=name==='favTypes'&&!enabled.length&&island.primary&&!island.primary.includes(t);
-        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(invalid||name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+t+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
+        return '<button type="button" data-list="'+name+'" data-type="'+t+'" aria-label="'+t+'系 '+berries[t]+'" title="'+berries[t]+'" aria-pressed="'+(k>=0)+'"'+(invalid||name==='favTypes'&&full&&k<0?' disabled':'')+'>'+icons(t)+'<span><b>'+berries[t]+'</b><small>'+t+'系</small></span>'+(k>=0&&name==='favTypes'?'<sup>'+(k+1)+'</sup>':'')+'</button>';
       }).join('')+'</div>';
     };
     const fixed=island.types.length>0;
     const ex=island.boost,whistle=c.hours===3;
     const markup=fixed?'<div class="rs-current">喜好树果 '+island.types.map(t=>'<span>'+icons(t)+berries[t]+'</span>').join('')+'</div>':
-     group('favTypes',types.slice(1),'喜好树果 · '+c.favTypes.length+'/3')+
+     group('favTypes',types,'喜好树果 · '+c.favTypes.length+'/3')+
      (ex?'<p>'+(island.primary?'首选水、飞行或妖精。':'')+
        (whistle?'帮手哨仅保留树果倍率。':'首选属性间隔 −'+island.boost+'%，技能等级 +1'+(island.carry?'，持有 +'+island.carry:'')+'。非喜好属性间隔 +'+island.penalty+'%。')+'</p>':'')+
      (ex&&c.favTypes.length?exEffects(whistle):'');
@@ -2530,7 +2529,7 @@ window.AtlasGradeEffects={decorate,share};
     }
     return picture(AtlasArt.pokemon[p.id]||AtlasArt.pokemon[p.number],'头像');
   }
-  function studio(c,scale){
+  function studio(c,scale,print){
     const surface=document.createElement('canvas');
     surface.width=1080*scale;surface.height=1440*scale;
     const g=surface.getContext('2d');
@@ -2590,36 +2589,27 @@ window.AtlasGradeEffects={decorate,share};
     }
     function backdrop(tag,solo=false,caption=''){
       rect(0,0,1080,1440,c.sea);
-      rect(0,0,1080,650,gradient(0,0,solo?285:160,solo?515:620,c.bg));
-      if(solo){
-        // Darken the title area while keeping the sunrise behind the portrait.
-        const wash=g.createLinearGradient(0,0,775,60);
-        wash.addColorStop(0,c.bg[0]+'55');
-        wash.addColorStop(.7,c.bg[1]+'91');
-        wash.addColorStop(1,c.bg[1]+'00');
-        rect(0,0,1080,470,wash);
-      }
-      let seed=1337;
-      const rand=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
-      for(let i=0;i<(solo?105:195);i++){
-        const x=1080*rand(),y=540*rand();
-        if(x<580&&y>100&&y<395)continue;
-        dot(x,y,rand()*2.5+.3,['#ffffff5c','#ffffff33','#fff8bba8'][i%3]);
-      }
-      for(const [x,y,r] of solo?[[470,60,6],[573,77,12],[1001,163,7],[27,234,6],[642,317,9],[384,94,4]]:[[472,69,9],[576,96,12],[990,201,13],[642,371,11],[1010,356,22],[589,247,7],[34,273,6],[528,38,8],[360,118,5]])star(x,y,r);
-      for(const [x,y,n] of solo?[[522,96,137],[868,329,106]]:[[507,231,112],[879,363,160]]){
-        g.save();g.translate(x,y);g.rotate(-.46);
-        rect(0,0,n,2,gradient(0,0,n,0,['#fff6cd97','#fff6cd00']));dot(0,1,2.8,'#ffedce');g.restore();
-      }
-      // Layers of the island silhouette behind the foreground.
-      for(let j=0;j<3;j++){
-        g.beginPath();g.moveTo(0,680);
-        for(let x=0;x<=1090;x+=12){
-          let y=(solo?362:424)+j*48+20*Math.sin(x*.013+j)+12*Math.sin(x*.022-2*j)+14*rand()+28*Math.sin(x*.006+j);
-          g.lineTo(x,y);
-          if(j>0&&rand()>.58){const a=8+rand()*25;g.lineTo(x+6,y-a);g.lineTo(x+11,y+7);}
+      // Keep the original still life visible between the title and portrait.
+      // Only the paper tint and the text contrast scrim are painted here.
+      if(print){
+        const day=c===palette.dawn, h=solo?366:472;
+        const iw=Math.round(h*print.naturalWidth/print.naturalHeight);
+        const left=day?(solo?347:366):1080-iw;
+        const rim=day?'#b8d8c6':'#272659';
+        rect(0,0,1080,h,gradient(0,0,1080,0,[c.bg[0],c.sea,rim]));
+        g.drawImage(print,left,0,iw,h);
+        const veil=g.createLinearGradient(0,0,1080,0);
+        veil.addColorStop(0,c.bg[0]);veil.addColorStop(left/1080,c.bg[0]);
+        veil.addColorStop((left+iw*.21)/1080,c.bg[0]+(day?'ad':'77'));
+        veil.addColorStop((left+iw*.48)/1080,c.bg[0]+'14');
+        if(day){
+          veil.addColorStop((left+iw*.93)/1080,rim+'00');
+          veil.addColorStop((left+iw)/1080,rim);
         }
-        g.lineTo(1090,680);fill([c.sea+'3a',c.sea+'6d',c.sea][j]);
+        rect(0,0,1080,h,veil);
+        if(!solo)rect(0,0,1080,171,gradient(0,0,0,171,[c.bg[0]+'bc',c.bg[0]+'00']));
+        const foot=gradient(0,0,0,h,[c.sea+'00',c.sea+'00',c.sea+'00',c.sea+'00',c.sea+'45',c.sea]);
+        rect(0,0,1080,h,foot);
       }
       g.save();if(solo)g.translate(8,-12);
       g.beginPath();g.arc(78,65,22,Math.PI*.34,Math.PI*1.61);g.bezierCurveTo(62,69,86,78,100,71);fill(c.accent);
@@ -2951,14 +2941,15 @@ window.AtlasGradeEffects={decorate,share};
     const {data,scores}=v||{};
     const rows=team?data.members.map((r,i)=>({r,h:t.members[i],s:scores[i]})).filter(a=>a.r.activeHours>0).sort((a,b)=>b.s-a.s):[];
     const units=team?rows.map(({r})=>r.p):[p];
-    const [images,icons]=await Promise.all([
+    const [images,icons,print]=await Promise.all([
       Promise.all(units.map(face)),
-      Promise.all(foods.map(({id})=>foodIcon(id)))
+      Promise.all(foods.map(({id})=>foodIcon(id))),
+      picture(window.AtlasPrints?.[theme],'分享图背景').catch(()=>null)
     ]);
-    return {foods,icons,rows,images};
+    return {foods,icons,rows,images,print};
   }
   async function exportPng(style,task,scale,art){
-    const ctx=studio(style,scale);
+    const ctx=studio(style,scale,art.print);
     try{
       (task.team?teamReport:rating)(ctx,style,task.payload,art);
       return await new Promise((resolve,reject)=>ctx.surface.toBlob(b=>b?resolve(b):reject(Error('encode')),'image/png'));
@@ -3257,7 +3248,6 @@ window.AtlasGradeEffects={decorate,share};
   }
   const byId = new Map(dex.map(p => [String(p.id), p]));
   const foods = window.KitchenData?.foods || {};
-  const types = ['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const sub = new Map(engine.subskills.map(s => [s.id, s]));
   const foodLevels = [1,30,60], steps = [25,30,50,60,70,80];
   const key = 'atlas-rating-v1';
@@ -3267,7 +3257,7 @@ window.AtlasGradeEffects={decorate,share};
   const img = (src, alt='') => src ? '<img loading="lazy" decoding="async" alt="' + alt + '" src="' + src + '">' : '';
   const portrait = p => img(art.pokemon[p.id] || art.pokemon[p.number]);
   const foodImg = id => img(art.food[id]);
-  const berry = p => img(art.berry[types.indexOf(p.type)]);
+  const berry = p => img(art.berryByType[p.type]);
   const pressed = yes => ' aria-pressed="' + !!yes + '"';
   const btn = (kind,id,label,on) => '<button type="button" data-'+kind+'="'+id+'"'+(on===undefined?'':pressed(on))+'>'+label+'</button>';
   // Small line icons share the app's stroke weight. All meaning stays in

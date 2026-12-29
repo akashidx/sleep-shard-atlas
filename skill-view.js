@@ -3,7 +3,7 @@
   const {lookup,table}=window.SleepSkills;
   const record=id=>table[lookup[id]];
   const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const pins='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 1 8.3 8.3 1 11l7.3 2.7L11 21l2.7-7.3L21 11l-7.3-2.7L11 1ZM20 14l-1.4 3.6L15 19l3.6 1.4L20 24l1.4-3.6L25 19l-3.6-1.4Z"/></svg>';
+  const pins='<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 1 8.3 8.3 1 11l7.3 2.7L11 21l2.7-7.3L21 11l-7.3-2.7L11 1ZM20 14l-1.4 3.6L15 19l3.6 1.4L20 24l1.4-3.6L25 19l-3.6-1.4Z"/></svg>';
   const conditional=s=>/^(蓄力|帮手加速|新月祈祷|流星群)/.test(s.name);
   function conditionalEffect(s,text,n){
     if(!conditional(s))return text;

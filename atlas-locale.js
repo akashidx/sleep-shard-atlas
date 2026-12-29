@@ -9,20 +9,26 @@
  // site, even if the identity provider drops the fragment.
  if(typeof location!=='undefined'&&typeof URL!=='undefined'){
    const incoming=new URL(location.href);
-   if(incoming.searchParams.get('open')==='box'){
+   const open=incoming.searchParams.get('open');
+   if(open==='box'||open==='feedback'){
      const requested=incoming.searchParams.get('lang');
      if(Object.hasOwn(codes,requested)){
        marked=requested;
        try{localStorage.setItem(key,requested)}catch{}
      }
      incoming.searchParams.delete('open');incoming.searchParams.delete('lang');
-     if(!incoming.hash)incoming.hash='box';
+     if(open==='feedback'){
+       const kind=incoming.searchParams.get('kind');
+       if(['idea','data','issue','other'].includes(kind))window.AtlasFeedbackTopic=kind;
+       incoming.searchParams.delete('kind');
+     }
+     if(!incoming.hash)incoming.hash=open;
      try{history.replaceState(history.state,'',incoming.href)}catch{}
    }
  }
  const catalogs=window.AtlasCatalogs=Object.create(null);
  // Keep the marketing-free home screen and guide independent of the simulation vocabulary.
- let light=!!window.location && /^#?(?:today(?:-notes)?|learn(?:\?.*)?)?$/.test(window.location.hash)
+ let light=!!window.location && /^#?(?:today(?:-notes)?|feedback(?:-notes)?|learn(?:\?.*)?)?$/.test(window.location.hash)
    && !/[?&](?:pokemon|squad)(?:=|&|$)/.test(window.location.search);
  const vocabulary=code=>light&&code!=='zh-Hans'?'start-'+code:code;
  let archiveNeeded=false;

@@ -15,10 +15,10 @@
   width:auto;
   min-width:8em;
   padding-inline:12px 34px;
-  font-weight:750;
-  color:#234db4;
-  border-color:#b7cafa;
-  background-color:#f4f7ff;
+  font-weight:600;
+  color:#373632;
+  border-color:#cdcac0;
+  background-color:#fbfaf7;
 }
 @media(max-width:480px){
   #lab #rating .rt-layout .rt-current-skill{row-gap:3px}

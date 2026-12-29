@@ -1,5 +1,5 @@
 #team .ts-wrap{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
-#team .ts-wrap :is(label,b){font-size:15px;font-weight:750}
+#team .ts-wrap :is(label,b){font-size:15px;font-weight:600}
 #team .ts-wrap small{display:block}
 #team .ts-wrap :is(label,form){display:block}
 #team .ts-line{display:flex;gap:8px;margin-top:7px}

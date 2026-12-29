@@ -1,11 +1,10 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142c68"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=e6b9b825ce27"><link rel="preload" fetchpriority="low" as="font" crossorigin href="./nunito.woff2?v=ba344451eab2" type="font/woff2">
-<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=77b7ddf4a580"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=9334082bc7fd">
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#faf9f5"><title>眠岛手记 · Pokémon Sleep 岛屿研究手记</title><meta name="description" content="眠岛手记提供 Pokémon Sleep 活动日历、礼包性价比、道具商店、睡眠点数兑换、主技能逐级效果、个体评级、强度排行、队伍分析、睡眠收益与相遇概率查询、睡姿解锁、宝可梦图鉴、料理备餐与经验计算。"><link rel="icon" href="./mark.svg?v=29a787c09941">
+<link rel="preload" as="style" fetchpriority="high" href="./atlas-base.css?v=be5dcb62fa93"><link rel="preload" as="style" fetchpriority="high" href="./atlas-frame.css?v=e5202f0c8358">
 <!-- boot -->
 <script>
-window.AtlasSheets={"rewards":"./atlas-rewards.css?v=0ae2d3b9b92b","matches":"./atlas-matches.css?v=b917bf21e04d","xp":"./atlas-xp.css?v=d0931d35db5a","catalog":"./atlas-catalog.css?v=b5595194018c","tools":"./atlas-tools.css?v=02ff34935e18","squads":"./atlas-squads.css?v=e73a29be1e41","events":"./atlas-events.css?v=bd015147dd9b","research":"./atlas-research.css?v=776c227311ff","draw":"./atlas-draw.css?v=a1dd4ff551a0","learn":"./atlas-learn.css?v=ff1b528f81a9","today":"./atlas-today.css?v=5c35280798cf","base-stats":"./atlas-base-stats.css?v=7516579e7fc9","ledger":"./atlas-ledger.css?v=fb8ec8954ab2","friendship":"./atlas-friendship.css?v=2153c46658cb"};
-window.AtlasModules={"base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=e89fa4819626","today":"./atlas-today.js?v=e8eada39245d","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=8ef9620d9a3d","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=d7cde31b7c9a","catalog":"./atlas-catalog.js?v=be691cd27f6a","scan":"./atlas-scan.js?v=e2f639856122","math":"./atlas-math.js?v=56e0ea7dda99","research":"./atlas-research.js?v=abf92137e3e8","draw":"./draw-lab.js?v=556d05e7dd2a","worker":"./atlas-worker.js?v=1e66ff90dcb0","art":"./atlas-art.js?v=c80abc959bd0","core":"./atlas-core.js?v=c64c3e709afe","rewards":"./atlas-rewards.js?v=cec404ac3d5d","xp":"./atlas-xp.js?v=1c68b8d74376","tools":"./atlas-tools.js?v=dacdc3129d62","events":"./atlas-events.js?v=9d8189149efa","offers":"./atlas-offers.js?v=7f291388fdab","matches":"./atlas-matches.js?v=01bf1da4784a","search":"./atlas-lookup.js?v=78eb91f0b435","event-lookup":"./atlas-lookup-events.js?v=bd57f29622b2","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=576cfbfd62c9","learn-data":"./learn-data.js?v=1121fd1110a9","learn-en":"./learn-en.js?v=d31fc6dc2878","learn-ja":"./learn-ja.js?v=2b9fb4a5ee0d","learn-ko":"./learn-ko.js?v=41bff2da55a1","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=1dd6505ca560","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=f5fd0f9133b2","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=d0ae8f68c239","lang-en":"./atlas-lang-en.js?v=c17dc84781fd","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=0e1da70d045a","lang-ja":"./atlas-lang-ja.js?v=f3aefb442293","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=5b94157e18a2","lang-ko":"./atlas-lang-ko.js?v=6e8d756db4a1"};
-window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef4790763","./scenes-864.webp?v=0e236ce4bbcc","./scenes-1536.webp?v=15187170abbe"];
+window.AtlasSheets={"rewards":"./atlas-rewards.css?v=f372ced4aad3","matches":"./atlas-matches.css?v=44b64ef65bb8","xp":"./atlas-xp.css?v=0083b8f4bd70","catalog":"./atlas-catalog.css?v=beed5a1c56f4","tools":"./atlas-tools.css?v=e06c7f9d5f06","squads":"./atlas-squads.css?v=0ea268373333","events":"./atlas-events.css?v=ea1faea3e6dc","research":"./atlas-research.css?v=5ebb7496de93","draw":"./atlas-draw.css?v=8fc21fff8216","learn":"./atlas-learn.css?v=31cfc576d3e7","today":"./atlas-today.css?v=5f74d2258d54","feedback":"./atlas-feedback.css?v=5b4bae2d3aab","base-stats":"./atlas-base-stats.css?v=977d1039f865","ledger":"./atlas-ledger.css?v=325a8c3948fa","friendship":"./atlas-friendship.css?v=ca4cbd88bee4"};
+window.AtlasModules={"feedback":"./atlas-feedback.js?v=3dce10ca3469","base-stats":"./atlas-base-stats.js?v=0591826aa421","ledger":"./atlas-ledger.js?v=8a95ba0af19f","friendship":"./atlas-friendship.js?v=e89fa4819626","today":"./atlas-today.js?v=858d0239e1cb","index":"./encounter-index.js?v=e144f4b726b3","engine":"./eval-engine.js?v=8ef9620d9a3d","stylebook":"./atlas-styles.js?v=4ad100e7e9ab","training":"./xp-core.js?v=12e2adcf770c","squads":"./atlas-squads.js?v=d7cde31b7c9a","catalog":"./atlas-catalog.js?v=3f6b2f8e495f","scan":"./atlas-scan.js?v=e2f639856122","math":"./atlas-math.js?v=56e0ea7dda99","research":"./atlas-research.js?v=abf92137e3e8","draw":"./draw-lab.js?v=83156d71ae1e","worker":"./atlas-worker.js?v=1e66ff90dcb0","art":"./atlas-art.js?v=1cbcc1c90152","core":"./atlas-core.js?v=72bbe25c8598","rewards":"./atlas-rewards.js?v=7e0318db2500","xp":"./atlas-xp.js?v=1c68b8d74376","tools":"./atlas-tools.js?v=6d28f8ecf7dc","events":"./atlas-events.js?v=9d8189149efa","offers":"./atlas-offers.js?v=7f291388fdab","matches":"./atlas-matches.js?v=01bf1da4784a","search":"./atlas-lookup.js?v=a129cd9808b6","event-lookup":"./atlas-lookup-events.js?v=bd57f29622b2","dozing":"./rows-dozing.js?v=43fa253d4057","snoozing":"./rows-snoozing.js?v=0ca57e830719","slumbering":"./rows-slumbering.js?v=b280a3ab07ef","learn":"./learn.js?v=653b1ef91aca","learn-data":"./learn-data.js?v=2f1d8081d52b","learn-en":"./learn-en.js?v=de9add008edf","learn-ja":"./learn-ja.js?v=ee2034fa6e63","learn-ko":"./learn-ko.js?v=cf4159812cd7","lang-start-zh-Hant":"./atlas-start-zh-Hant.js?v=4a9cc0a26435","lang-zh-Hant":"./atlas-lang-zh-Hant.js?v=f5fd0f9133b2","lang-history-en":"./atlas-history-en.js?v=7592923971c4","lang-start-en":"./atlas-start-en.js?v=5881cc8782ba","lang-en":"./atlas-lang-en.js?v=1bddade9967e","lang-history-ja":"./atlas-history-ja.js?v=527d12d04e02","lang-start-ja":"./atlas-start-ja.js?v=555df64d0352","lang-ja":"./atlas-lang-ja.js?v=f61eba47e9db","lang-history-ko":"./atlas-history-ko.js?v=8a158da0e107","lang-start-ko":"./atlas-start-ko.js?v=6cf1134a047b","lang-ko":"./atlas-lang-ko.js?v=98fb47c82099"};
 (() => {
  'use strict';
  const key='sleep-atlas.language.v1';
@@ -17,20 +16,26 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
  // site, even if the identity provider drops the fragment.
  if(typeof location!=='undefined'&&typeof URL!=='undefined'){
    const incoming=new URL(location.href);
-   if(incoming.searchParams.get('open')==='box'){
+   const open=incoming.searchParams.get('open');
+   if(open==='box'||open==='feedback'){
      const requested=incoming.searchParams.get('lang');
      if(Object.hasOwn(codes,requested)){
        marked=requested;
        try{localStorage.setItem(key,requested)}catch{}
      }
      incoming.searchParams.delete('open');incoming.searchParams.delete('lang');
-     if(!incoming.hash)incoming.hash='box';
+     if(open==='feedback'){
+       const kind=incoming.searchParams.get('kind');
+       if(['idea','data','issue','other'].includes(kind))window.AtlasFeedbackTopic=kind;
+       incoming.searchParams.delete('kind');
+     }
+     if(!incoming.hash)incoming.hash=open;
      try{history.replaceState(history.state,'',incoming.href)}catch{}
    }
  }
  const catalogs=window.AtlasCatalogs=Object.create(null);
  // Keep the marketing-free home screen and guide independent of the simulation vocabulary.
- let light=!!window.location && /^#?(?:today(?:-notes)?|learn(?:\?.*)?)?$/.test(window.location.hash)
+ let light=!!window.location && /^#?(?:today(?:-notes)?|feedback(?:-notes)?|learn(?:\?.*)?)?$/.test(window.location.hash)
    && !/[?&](?:pokemon|squad)(?:=|&|$)/.test(window.location.search);
  const vocabulary=code=>light&&code!=='zh-Hans'?'start-'+code:code;
  let archiveNeeded=false;
@@ -308,14 +313,14 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
   'use strict';
   const urls = window.AtlasModules;
   const deps = {
-    'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
-    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:['art'], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
+    feedback:['art'],'learn-en':['learn-data'],'learn-ja':['learn-data'],'learn-ko':['learn-data'],learn:['learn-data'],
+    'base-stats':['catalog'],friendship:['core','index'], ledger:['engine','index'], today:[], core:['art'], stylebook:['core'], engine:['core'], index:['core'],
     xp:['art','training'], rewards:['stylebook','index'], events:['core','offers'],
     catalog:['engine','index','stylebook'], tools:['engine','index','training'], squads:['tools','stylebook'], search:['core'],
     dozing:['index'], snoozing:['index'], slumbering:['index'],
     math:['core'], research:['math'], draw:['math','engine'], matches:['index','stylebook'], night:['matches','rewards','dozing','snoozing','slumbering']
   };
-  const modules = {today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'offers',encounter:'matches',experience:'xp'};
+  const modules = {feedback:'feedback',today:'today',learn:'learn',spawn:'research','map-rewards':'research',draw:'draw',lab:'tools',dex:'catalog',kitchen:'catalog',calendar:'events',shop:'offers',encounter:'matches',experience:'xp'};
   const main = view => modules[view] || 'rewards';
   const styles=new Map();
   // The calendar embeds offers, so both routes share one stylesheet.
@@ -361,7 +366,7 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
     }
     return /^(team|tm-)/.test(id)?'squads':/^(box|rating|strength|lab|rt-|lb-|sr-)/.test(id)?'tools':
     /^(xp-|xi-)/.test(id)?'xp':/^enc-|^hunt$|^friendship$/.test(id)?'matches':/^(meal-|recipe-level|base-stats)/.test(id)?'catalog':
-    /^cal-/.test(id)?'events':/^sh-/.test(id)||id==='ledger'?'offers':main(id);
+    id==='feedback-notes'?'feedback':/^cal-/.test(id)?'events':/^sh-/.test(id)||id==='ledger'?'offers':main(id);
   }
   const direct=routeModule(id);
   // Start requests before the reset sheet has finished downloading. Applying
@@ -380,12 +385,6 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
     if(['en','ja','ko'].includes(code))preload('lang-history-'+code);
   }
   if(direct==='events')preloadCalendar(window.AtlasLocale.initial);
-  const scene=['matches','xp','catalog'].includes(direct);
-  const night=['today','learn','rewards','squads','draw'].includes(direct)
-    || (direct==='tools'&&!/^(box|lb-|strength|sr-)/.test(id)) || (direct==='events'&&/^cal/.test(id));
-  if((scene||night)&&window.AtlasCovers){
-    earlyAsset('image',window.AtlasCovers[(scene?2:0)+(matchMedia('(max-width:760px)').matches?0:1)]);
-  }
   if (id==='hunt') preload('rewards');
   function need(key) {
     if (requests.has(key)) return requests.get(key);
@@ -400,7 +399,7 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
       preloadCalendar(document.readyState==='loading'?window.AtlasLocale.initial:window.AtlasLocale.lang);
       pending.push(window.AtlasLocale.archive());
     }
-    else if(key!=='today'&&key!=='art'&&key!=='event-lookup'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
+    else if(key!=='today'&&key!=='feedback'&&key!=='art'&&key!=='event-lookup'&&!/^learn(?:-|$)/.test(key))pending.push(window.AtlasLocale.tools());
     if(key==='learn')pending.push(window.AtlasLocale.ready.then(()=>{
       const code=window.AtlasLocale.lang;
       if(['en','ja','ko'].includes(code))return need('learn-'+code);
@@ -486,6 +485,7 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
       }
       if(key==='learn')window.AtlasLearn?.mount();
       if(key==='today')window.AtlasToday?.mount();
+      if(key==='feedback')window.AtlasFeedback?.mount();
       const panelTools={encounter:{friendship:'AtlasFriendship'},shop:{ledger:'AtlasLedger'},dex:{'base-stats':'AtlasBaseStats'}};
       for(const [id,moduleName] of Object.entries(panelTools[view]||{})){
         const detail=get(id);
@@ -615,8 +615,8 @@ window.AtlasCovers=["./night-864.webp?v=e37a1d26e870","./night-1440.webp?v=6bfef
 })();
 
 </script>
-<!-- /boot --><link rel="stylesheet" href="./atlas-base.css?v=77b7ddf4a580">
-<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=9334082bc7fd">
+<!-- /boot --><link rel="stylesheet" href="./atlas-base.css?v=be5dcb62fa93">
+<link rel="stylesheet" id="atlas-frame" href="./atlas-frame.css?v=e5202f0c8358">
 <style>#atlas-privacy{position:relative}
 #atlas-privacy summary{cursor:pointer;line-height:44px;color:inherit}
 #atlas-privacy[open]{order:9;flex-basis:100%}
@@ -643,16 +643,26 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
 #start-status #start-dismiss{font-size:20px;background:transparent}
 #start-status{top:auto;bottom:22px}
 @media(max-width:900px){#start-status{bottom:calc(78px + env(safe-area-inset-bottom))}}
-</style></head>
+</style><link rel="stylesheet" href="./atelier.css?v=cc5f555146c0">
+</head>
 <body class="field-guide">
 <noscript>请允许此网站运行 JavaScript，以使用计算器和查询工具。</noscript>
 <div id="start-status" role="status" hidden><span></span><button type="button" id="start-retry" hidden>重试</button><button type="button" id="start-dismiss" aria-label="关闭加载提示">×</button></div>
 <a class="fg-skip" href="#top">跳到主要内容</a>
 <a class="fg-skip" href="#atlas-navigation">跳到页面导航</a>
 <header class="isle-header"><div class="wrap isle-bar">
-  <a class="isle-brand" href="#today" title="今日营地"><img alt="" width="43" height="43" src="./mark.svg?v=e6b9b825ce27"><span>眠岛手记<small>SLEEP ATLAS</small></span></a>
-  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能"><a href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a href="#lab" aria-label="个体评级"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a href="#shop" aria-label="道具与礼包"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="4.5" rx="1.3"/><path d="M4.5 12.5v8.7h15v-8.7M12 8v13M12 8C2 9 4 1 8 3q3 1 4 5c10 1 8-7 4-5q-3 1-4 5Z"/></svg><span>道具礼包</span><small>礼包</small></a><a href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a><a href="#learn" aria-label="新手百科"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/><path d="m5 9 4 1m6 0 4-1"/></svg><span>新手百科</span><small>百科</small></a><button type="button" id="tools-open" aria-label="全部工具" aria-haspopup="dialog" aria-controls="tools-menu"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><small>全部</small></button></nav>
-  <div class="nav-tools"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button><button type="button" id="all-search" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg></button>
+  <div class="rail-top"><a class="isle-brand" href="#today" title="今日营地"><img alt="" width="43" height="43" src="./mark.svg?v=29a787c09941"><span>眠岛手记</span></a><button type="button" aria-label="收起侧栏" aria-expanded="true" id="rail-resize" data-no-translate aria-controls="atlas-navigation"><svg class="nav-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4h15A2.5 2.5 0 0 1 22 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-11A2.5 2.5 0 0 1 4.5 4ZM9 4v16M5.2 8h.6m-.6 3h.6"/></svg></button></div>
+  <button type="button" id="all-search" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k" aria-label="全站搜索" title="全站搜索（Ctrl + K）"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></svg><span>全站搜索</span><kbd class="key-hint" data-no-translate>Ctrl K</kbd></button>
+  <nav id="atlas-navigation" class="atlas-nav" tabindex="-1" aria-label="主要功能">
+   <a data-hub="today" href="#today" aria-label="今日营地"><svg class="nav-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.6 10.6 4a2 2 0 0 1 2.8 0l7.6 6.6v8a2 2 0 0 1-2 2h-4.5v-6h-5v6H5a2 2 0 0 1-2-2Z"/></svg><span>今日营地</span><small data-copy="home" data-no-translate>今天</small></a><a data-hub="box" href="#box" aria-label="我的盒子"><svg class="nav-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9 5.7 4h12.6L21 9v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19ZM3 9h18M9 13h6"/></svg><span>我的盒子</span><small>盒子</small></a>
+   <b class="rail-group" data-no-translate data-copy="research">研究工具</b>
+   <a data-hub="lab" href="#lab" aria-label="评级与配队"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span>评级与配队</span><small>评级</small></a><a data-hub="rewards" href="#rewards" aria-label="睡眠收益"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.6A9 9 0 0 1 9.4 4 8.5 8.5 0 1 0 20 14.6Z"/><path d="m17 2 1.1 3.9L22 7l-3.9 1.1L17 12l-1.1-3.9L12 7l3.9-1.1Z"/></svg><span>睡眠收益</span><small>收益</small></a><a data-hub="encounter" href="#encounter" aria-label="相遇概率"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M3 12h6m6 0h6"/></svg><span>相遇概率</span><small>相遇</small></a><a data-hub="kitchen" href="#kitchen" aria-label="料理规划"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Zm-2 2h2m16 0h2M3 7h18m-11 0V4h4v3"/></svg><span>料理规划</span><small>料理</small></a><a data-hub="experience" href="#experience" aria-label="经验计算器"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="10" rx="4" transform="rotate(-40 12 12)"/><path d="m7 12-5-.3 1.8 3.6-.2 3.6 4.8-2.8m8-8.4 4.6-2.6-.2 3.6 1.5 3.4-5-.1"/></svg><span>经验计算器</span><small>培养</small></a>
+   <b class="rail-group" data-no-translate data-copy="resources">游戏资料</b>
+   <a data-hub="calendar" href="#calendar" aria-label="活动日历"><svg class="nav-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1"/></svg><span>活动日历</span><small>日历</small></a><a data-hub="dex" href="#dex" aria-label="宝可梦图鉴"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/></svg><span>宝可梦图鉴</span><small>图鉴</small></a><a data-hub="shop" href="#shop" aria-label="道具与礼包"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="4.5" rx="1.3"/><path d="M4.5 12.5v8.7h15v-8.7M12 8v13M12 8C2 9 4 1 8 3q3 1 4 5c10 1 8-7 4-5q-3 1-4 5Z"/></svg><span>道具礼包</span><small>礼包</small></a><a data-hub="learn" href="#learn" aria-label="新手百科"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/><path d="m5 9 4 1m6 0 4-1"/></svg><span>新手百科</span><small>百科</small></a>
+<a data-hub="feedback" href="#feedback" aria-label="玩家留言"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5.5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2.5 5h9m-9 4H13"/></svg><span>玩家留言</span><small>留言</small></a>
+   <button type="button" id="tools-open" aria-label="全部工具" aria-haspopup="dialog" aria-controls="tools-menu"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><small>全部</small></button>
+  </nav>
+  <div class="rail-actions"><button type="button" id="release-button" aria-label="更新公告" title="更新公告" aria-haspopup="dialog" aria-controls="release-dialog"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l11-5v16L8 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM8 8v6m-4 0 2 7h4l-2-7m14-5v4"/></svg><span>更新</span></button>
     <a href="#notes" class="fg-about" title="本页帮助与数据说明" aria-label="本页帮助与数据说明"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg><span>本页帮助</span></a>
     <label id="locale-control" title="切换语言"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg><span id="locale-code" data-no-translate>简</span>
       <select id="atlas-language" aria-label="切换语言" data-no-translate>
@@ -661,12 +671,14 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
       </select>
     </label>
     <button type="button" id="account-open" aria-haspopup="dialog" aria-controls="account-dialog"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1.4A5.6 5.6 0 0 1 10 14h4a5.6 5.6 0 0 1 5.5 5.6V21"/></svg><span id="account-label">登录</span><i id="account-alert" hidden></i></button></div>
+
 </div></header>
 <div id="locale-error" role="alert" hidden data-no-translate><span></span><button type="button" id="locale-retry">重试</button></div>
 <dialog id="tools-menu" aria-labelledby="tools-title" class="atlas-account">
   <header><h2 id="tools-title">全部工具</h2><button type="button" id="tools-close" aria-label="关闭">×</button></header>
   <nav class="atlas-pins" id="tools-pins" hidden aria-label="置顶工具"></nav>
   <div id="tools-list"></div>
+  <div id="tools-utility" hidden></div>
 </dialog>
 <dialog id="account-dialog" aria-labelledby="account-heading" class="atlas-account">
   <header><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a4 4 0 0 1-.7-7.9A6.7 6.7 0 0 1 18.6 9 4.5 4.5 0 0 1 18 18h-1"/><path d="m9 15 3-3 3 3m-3-3v9"/></svg><h2 id="account-heading">账号与盒子</h2><button type="button" id="account-close" aria-label="关闭">×</button></header>
@@ -759,6 +771,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
 <main class="wrap" id="top" tabindex="-1">
 <div id="atlas-loading" role="status" hidden><span></span></div>
 <section id="today" data-atlas-view="today" hidden aria-labelledby="today-title" data-no-translate></section>
+<section id="feedback" data-atlas-view="feedback" hidden aria-labelledby="fb-title" data-no-translate></section>
 <section id="learn" data-atlas-view="learn" hidden data-no-translate></section>
 <div id="rewards" data-atlas-view="rewards" hidden>
 <div class="night-banner nb-rewards"><div class="night-copy">
@@ -1128,10 +1141,6 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
 <section id="lab" data-atlas-view="lab" hidden aria-labelledby="lab-title">
   <div class="night-banner nb-lab">
     <div class="night-copy"><h1 id="lab-title">评级与配队</h1></div>
-    <svg aria-hidden="true" viewBox="0 0 460 156" class="lb-sky"><path stroke="currentColor" d="M4 80l101-15 45 31 78-60 65 21 90-32 65 39" fill="none" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>
-      <defs><path id="lb-glint" d="M0-11C1-3 3-1 9 0C3 1 1 3 0 11C-1 3-3 1-9 0C-3-1-1-3 0-11"/></defs>
-      <g fill="currentColor"><use href="#lb-glint" x="105" y="65"/><use href="#lb-glint" x="383" y="25"/><use href="#lb-glint" x="228" y="36"/><circle cx="4" cy="80" r="2"/><circle cx="150" cy="96" r="4"/><circle cx="293" cy="57" r="3"/><circle cx="448" cy="64" r="2"/></g>
-    </svg>
   </div>
   <nav id="lab-nav" aria-label="评级工具">
     <a href="#rating" aria-current="location"><svg viewBox="0 0 24 24"><path d="m12 3 3 6 6 1-4.6 4.6 1 6.4-5.4-3-5.4 3 1-6.4L3 10l6-1Z"/></svg><span class="lab-nav-full">个体评级</span><span class="lab-nav-short" lang="en" data-no-translate>Rate</span></a>
@@ -1389,11 +1398,14 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     <div class="lb-between"><h2 id="lb-title" class="ap-lab-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 10l3.5-6h11l3.5 6m-11 4h4"/></svg>我的盒子</h2>
       <div class="lb-row">
         <button id="lb-save" type="button">＋ 存入当前个体</button>
-        <button id="lb-export" type="button">导出</button>
-        <button id="lb-import" type="button">导入</button><input type="file" id="lb-file" accept="application/json,.json" hidden>
+        <button type="button" aria-haspopup="false" aria-expanded="false" aria-controls="lb-transfer" id="lb-storage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" width="18" height="18" aria-hidden="true"><path d="m7 4-4 4 4 4m10 0 4 4-4 4M4 8h16M20 16H4"/></svg><span data-copy="storage" data-no-translate>导入与备份</span></button>
       </div>
     </div>
-    <p><button type="button" class="lib-link" data-open-library aria-haspopup="dialog">备份本机队伍与收藏 →</button></p>
+    <div id="lb-transfer" hidden>
+      <button id="lb-export" type="button">导出</button>
+        <button id="lb-import" type="button">导入</button><input type="file" id="lb-file" accept="application/json,.json" hidden>
+      <button type="button" class="lib-link" data-open-library aria-haspopup="dialog">备份本机队伍与收藏 →</button>
+    </div>
     <div id="account-bar"><svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18H6a4 4 0 0 1-.7-7.9A6.7 6.7 0 0 1 18.6 9 4.5 4.5 0 0 1 18 18h-1"/><path d="m9 15 3-3 3 3m-3-3v9"/></svg><div><strong id="account-where">本机盒子</strong><span id="account-notice" role="status"></span></div><button type="button" id="account-details">管理</button></div>
     <div hidden id="lb-rescue" role="status"><span></span><button type="button" id="lb-original">下载原始存档</button></div>
     </div>
@@ -1427,11 +1439,6 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
 <section id="shop" data-atlas-view="shop" hidden aria-labelledby="sh-title">
  <div class="sh-banner">
   <div><h1 id="sh-title">道具与礼包</h1><p>折数 = 实付价格 ÷ 计价道具原价合计 × 10</p><p>折数越低，越划算。</p></div>
-  <div class="sh-art" aria-hidden="true">
-   <img loading="lazy" decoding="async" src="./assets/shop/item-32.webp" alt="" width="55" height="55">
-   <img loading="lazy" decoding="async" src="./assets/shop/bundle.png" alt="" width="120" height="120">
-   <img loading="lazy" decoding="async" src="./assets/shop/diamond.png" alt="" width="63" height="63">
-  </div>
   <a class="sh-how" href="#sh-notes">计价规则 ↘</a>
  </div>
  <details id="sh-dream" class="atlas-notebook"><summary>新年 2027 · 美梦币预算</summary><div id="sh-dream-body" data-no-translate></div></details>
@@ -1836,6 +1843,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
 <footer class="wrap"><span>眠岛手记 · Pokémon Sleep 玩家工具</span>
 <a href="https://github.com/bennyhe/pokeSleepCalc" target="_blank" rel="noopener noreferrer">资料与图标 · 宝睡计算器</a>
 <a href="https://pks.raenonx.cc/zh" target="_blank" rel="noopener noreferrer">资料 · RaenonX</a>
+<a href="#feedback" class="fg-feedback">玩家留言</a>
 <button type="button" class="lib-link" data-open-library aria-haspopup="dialog">存档迁移</button>
 <details id="atlas-privacy" hidden>
   <summary>访问统计设置</summary>
@@ -1866,33 +1874,6 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    const h=at.getHours();
    return {daily,weekly,next,meal:h>=4&&h<12?0:h>=12&&h<18?1:2};
  }
- function routineStore(storage,clock=()=>new Date()){
-   const session=new Map();
-   const key=period=>'atlas.learn.practice.'+period+'.v1';
-   function read(period){
-     const stamp=dates(clock())[period];
-     if(session.has(period)){
-       const v=session.get(period);
-       return v.stamp===stamp?v.raw:null;
-     }
-     try{
-       const k=key(period), saved=storage().getItem(k+'.start');
-       // Keep undated lists from older builds until the first user edit.
-       return !saved||saved===stamp?storage().getItem(k):null;
-     }catch{session.set(period,{stamp,raw:null});return null}
-   }
-   function save(period,ids){
-     const stamp=dates(clock())[period],raw=JSON.stringify([...ids]);
-     try{
-       const k=key(period);
-       storage().setItem(k,raw);
-       storage().setItem(k+'.start',stamp);
-       session.delete(period);
-     }catch{session.set(period,{stamp,raw})}
-     return !session.has(period);
-   }
-   return {read,save,temporary:period=>session.has(period),key};
- }
  // Civil event times use the viewer's device. A Beijing shop time is a
  // single global instant. The announced closing minute is inclusive.
  function eventTime(value,beijing,end=false){
@@ -1907,7 +1888,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    ['睡眠与相遇','moon','finder split-title explore weekly styles sb-goals map-rewards draw encounter spawn enc-multi friendship'],
    ['伙伴与队伍','box','rating rt-scan rt-roadmap rt-mint rt-odds strength team tm-builder box lb-analysis'],
    ['料理与养成','pot','kitchen meal-stock-trial meal-journal recipe-level experience xp-budget xp-plan-panel xi-load xp-q-mix'],
-   ['图鉴与活动','book','learn dex base-stats calendar shop ledger']
+   ['图鉴与活动','book','learn dex base-stats calendar shop ledger feedback']
  ];
  // Research dates, inclusive. Exchange hours continue beyond both research weeks.
  // https://www.pokemonsleep.net/zh/news/343732313738363533353737333437303737/
@@ -1928,10 +1909,9 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    friendship:'友情手账',draw:'抽取睡姿','map-rewards':'地图奖励'
  };
  const season={at:seasonAt,shortcuts};
- const core={groups,iso,shift,dates,routineStore,eventTime,researchWindow,season};
+ const core={groups,iso,shift,dates,eventTime,researchWindow,season};
  if(!w){module.exports=core;return}
  w.AtlasSeason=season;
- const store=routineStore(()=>w.localStorage);
  let today=dates(),timer;
  function tick(){
    const now=new Date(),current=dates(now);
@@ -1943,13 +1923,9 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
    if(current.meal!==2)next.setTime(new Date(now.getFullYear(),now.getMonth(),now.getDate(),current.meal?18:12).getTime());
    timer=setTimeout(tick,Math.max(250,next-now+80));
    if(newDay)document.dispatchEvent(new CustomEvent('atlas:camp-day',{detail:seasonAt(current.daily)}));
-   if(changed)w.dispatchEvent(new Event('atlas:practice'));
+   if(changed)w.dispatchEvent(new Event('atlas:camp-clock'));
  }
- w.AtlasCamp={...core,...store,save(period,ids){
-   const ok=store.save(period,ids);
-   w.dispatchEvent(new Event('atlas:practice'));
-   return ok;
- }};
+ w.AtlasCamp=core;
  w.addEventListener('pageshow',tick);
  w.addEventListener('focus',tick);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
@@ -2270,12 +2246,443 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
  draw();if(hosted)check();
 })();
 ;
+// Web sizes for the selected artwork. Paths are local, content-addressed and free of original file metadata.
+window.AtlasPlates=Object.freeze({
+  "feedback": "./folio/972cc9bb8d8a35bd.webp",
+  "camp": "./folio/af586179b5a399ec.webp",
+  "finder": "./folio/1d85ebd96c04554e.webp",
+  "split-title": "./folio/333585411340faf6.webp",
+  "explore": "./folio/631d8fd36c6e4941.webp",
+  "weekly": "./folio/6f066bddbb8a2b7a.webp",
+  "styles": "./folio/7811678b0effa2d8.webp",
+  "map-rewards": "./folio/08ad2708e52a6820.webp",
+  "draw": "./folio/a379ecae1d861d76.webp",
+  "encounter": "./folio/f2c6bce79b08db73.webp",
+  "spawn": "./folio/b1d6e7eb20ec7b61.webp",
+  "rating": "./folio/f97897f953196e22.webp",
+  "strength": "./folio/528ad485ea889bc3.webp",
+  "team": "./folio/74ce729587b8cb40.webp",
+  "box": "./folio/a248484a894665fa.webp",
+  "empty": "./folio/a379ecae1d861d76.webp",
+  "tm-builder": "./folio/cae56367add80855.webp",
+  "calendar": "./folio/99426397a858c341.webp",
+  "shop": "./folio/167197c498e1aec4.webp",
+  "dex": "./folio/77c8dde576960a44.webp",
+  "kitchen": "./folio/6f069057bc132b5b.webp",
+  "experience": "./folio/0f510875f3d0e6be.webp",
+  "xp-plan-panel": "./folio/054e749172e44961.webp",
+  "learn": "./folio/c9d8d19064196b78.webp",
+  "base-stats": "./folio/78fec238034aecbc.webp",
+  "ledger": "./folio/08ad2708e52a6820.webp",
+  "friendship": "./folio/b39aaa9887c8acf0.webp",
+  "sb-goals": "./folio/761959e19478808f.webp",
+  "rt-roadmap": "./folio/0f510875f3d0e6be.webp",
+  "rt-mint": "./folio/4febe4ea0dd0484a.webp",
+  "rt-odds": "./folio/972cc9bb8d8a35bd.webp",
+  "rt-scan": "./folio/5a65021b87a76d1a.webp",
+  "lb-analysis": "./folio/5f31339d8ee35d3b.webp",
+  "xp-budget": "./folio/5a65021b87a76d1a.webp",
+  "xi-load": "./folio/7f894be0ae8a747b.webp",
+  "xp-q-mix": "./folio/938648c93d49bc0d.webp",
+  "recipe-level": "./folio/75dcd67b1cd970a0.webp",
+  "meal-journal": "./folio/9cc37e767221ff98.webp",
+  "meal-stock-trial": "./folio/e9898c52fc6a931a.webp",
+  "enc-multi": "./folio/c913bea74bf3f7a3.webp",
+  "night-help": "./folio/af586179b5a399ec.webp",
+  "camp-library": "./folio/cae56367add80855.webp"
+});
+window.AtlasPrints=Object.freeze({
+  "dusk": "./folio/8a501d7a391333f3.webp",
+  "dawn": "./folio/5420fc285557c6c3.webp"
+});
+window.AtlasPlateDetails=Object.freeze({
+  "./folio/af586179b5a399ec.webp": "./folio/abb8de39743f3cb9.webp",
+  "./folio/1d85ebd96c04554e.webp": "./folio/0a8a49cfc2977591.webp",
+  "./folio/333585411340faf6.webp": "./folio/432626c4132c22e7.webp",
+  "./folio/631d8fd36c6e4941.webp": "./folio/a65e6b6d72ec6cfc.webp",
+  "./folio/6f066bddbb8a2b7a.webp": "./folio/1e9c5a4c14417d98.webp",
+  "./folio/7811678b0effa2d8.webp": "./folio/3a0cd594dcaab85f.webp",
+  "./folio/08ad2708e52a6820.webp": "./folio/eef51bd534536234.webp",
+  "./folio/a379ecae1d861d76.webp": "./folio/605e9c575605f209.webp",
+  "./folio/f2c6bce79b08db73.webp": "./folio/9f8e7ef2cb799eb2.webp",
+  "./folio/b1d6e7eb20ec7b61.webp": "./folio/cac0e9139f9f5a36.webp",
+  "./folio/f97897f953196e22.webp": "./folio/2b4dd6ed2559e3b6.webp",
+  "./folio/528ad485ea889bc3.webp": "./folio/559c2a94eb3d5579.webp",
+  "./folio/74ce729587b8cb40.webp": "./folio/e062cd90e0e1f996.webp",
+  "./folio/a248484a894665fa.webp": "./folio/722001fe9244dfeb.webp",
+  "./folio/cae56367add80855.webp": "./folio/c8a5e47040947c19.webp",
+  "./folio/99426397a858c341.webp": "./folio/b2776e102d69265f.webp",
+  "./folio/167197c498e1aec4.webp": "./folio/65251faeb831e9fa.webp",
+  "./folio/77c8dde576960a44.webp": "./folio/9f9a87ea614030b5.webp",
+  "./folio/6f069057bc132b5b.webp": "./folio/ca5fcd48fccecd6d.webp",
+  "./folio/0f510875f3d0e6be.webp": "./folio/b0ec7464800dc206.webp",
+  "./folio/054e749172e44961.webp": "./folio/87779135580e914a.webp",
+  "./folio/c9d8d19064196b78.webp": "./folio/ba8addb4a731d439.webp",
+  "./folio/78fec238034aecbc.webp": "./folio/c0570216dd7958b7.webp",
+  "./folio/b39aaa9887c8acf0.webp": "./folio/302e025d69c608c5.webp",
+  "./folio/761959e19478808f.webp": "./folio/f2315119af6d2b6b.webp",
+  "./folio/4febe4ea0dd0484a.webp": "./folio/748d1ab99caf7734.webp",
+  "./folio/972cc9bb8d8a35bd.webp": "./folio/f2513d1420a3f132.webp",
+  "./folio/5a65021b87a76d1a.webp": "./folio/10aa354ec4aec724.webp",
+  "./folio/5f31339d8ee35d3b.webp": "./folio/ed097c959edbd220.webp",
+  "./folio/7f894be0ae8a747b.webp": "./folio/2bb744361b396800.webp",
+  "./folio/938648c93d49bc0d.webp": "./folio/19f592a2fa9c7153.webp",
+  "./folio/75dcd67b1cd970a0.webp": "./folio/d517960bf4941175.webp",
+  "./folio/9cc37e767221ff98.webp": "./folio/1d58c631d275c418.webp",
+  "./folio/e9898c52fc6a931a.webp": "./folio/8112132488dce2fc.webp",
+  "./folio/c913bea74bf3f7a3.webp": "./folio/bbbcda678293f5a7.webp"
+});
+;
+// An illustration belongs to the heading. Keep it separate from Pokémon,
+// item and berry icons which carry data in the tools themselves.
+(()=>{
+ 'use strict';
+ const files=window.AtlasPlates;
+ const order=[...new Set([...Object.values(files),...Object.values(window.AtlasPrints)])];
+ const langs=['zh-Hans','zh-Hant','en','ja','ko'];
+ const copy={
+  open:['放大插画','放大插畫','View illustration','イラストを拡大','그림 크게 보기'],
+  title:['营地插画','營地插畫','Camp illustrations','キャンプのイラスト','캠프 일러스트'],
+  prev:['上一幅','上一幅','Previous','前へ','이전'],
+  next:['下一幅','下一幅','Next','次へ','다음'],
+  close:['关闭','關閉','Close','閉じる','닫기']
+ };
+ const t=k=>copy[k][Math.max(0,langs.indexOf(window.AtlasLocale?.lang))];
+ const src=id=>files[id]||files.camp;
+ function picture(id,w=120,h=102){
+  const img=new Image(w,h);
+  img.decoding='async';img.alt='';img.draggable=false;
+  img.src=src(id);
+  return img;
+ }
+ const path={prev:'m15 5-7 7 7 7',next:'m9 5 7 7-7 7',close:'m6 6 12 12M6 18 18 6',open:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 10h6m-3-3v6'};
+ const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path[k]+'"/></svg>';
+ let album,index=0;
+ function expand(id){
+  index=Math.max(0,order.indexOf(src(id)));
+  if(!album){
+   album=document.createElement('dialog');
+   album.id='folio-view';album.setAttribute('data-no-translate','');
+   album.innerHTML='<div class="folio-stage"><button type="button" data-key="close" autofocus>'+glyph('close')+'</button>'+
+    '<img alt="" width="520" height="464" draggable="false"><div class="folio-controls"><button type="button" data-key="prev">'+glyph('prev')+'</button><output aria-live="polite"></output><button type="button" data-key="next">'+glyph('next')+'</button></div></div>';
+   document.body.append(album);
+   album.addEventListener('click',e=>{
+    const k=e.target.closest('button')?.dataset.key;
+    if(e.target===album||k==='close')album.close();
+    if(k==='prev'||k==='next')slide(k==='prev'?-1:1);
+   });
+   album.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();slide(e.key==='ArrowLeft'?-1:1)}
+   });
+   const stage=album.querySelector('img');
+   let start=null;
+   stage.addEventListener('touchstart',e=>{start=e.touches.length===1?e.touches[0]:null},{passive:true});
+   stage.addEventListener('touchcancel',()=>start=null);
+   stage.addEventListener('touchend',e=>{
+    if(!start)return;
+    const dx=e.changedTouches[0].clientX-start.clientX,dy=e.changedTouches[0].clientY-start.clientY;
+    if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.6)slide(dx<0?1:-1);
+    start=null;
+   },{passive:true});
+  }
+  album.setAttribute('aria-label',t('title'));
+  album.querySelectorAll('button').forEach(b=>b.setAttribute('aria-label',t(b.dataset.key)));
+  slide(0);album.showModal();
+ }
+ function slide(step){
+  index=(index+step+order.length)%order.length;
+  const img=album.querySelector('img');
+  const key=order[index],detail=window.AtlasPlateDetails[key];
+  img.classList.toggle('folio-landscape',!detail);
+  img.onerror=()=>{img.onerror=null;if(detail)img.src=key};
+  img.src=detail||key;
+  img.alt=t('title')+' '+(index+1);
+  album.querySelector('output').textContent=(index+1)+' / '+order.length;
+ }
+ function heading(root){
+  const mount=root?.querySelector('.night-banner>.night-copy, .sh-banner>div:first-child, .cal-sky>div:first-child, .lg-intro, .fb-heading');
+  if(!mount)return;
+  const tool=document.body.dataset.tool;
+  let btn=mount.querySelector('.folio-zoom');
+  if(!btn){
+   btn=document.createElement('button');btn.type='button';btn.className='folio-zoom';
+   btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('data-no-translate','');
+   btn.append(picture(tool,148,100));btn.insertAdjacentHTML('beforeend',glyph('open'));
+   btn.addEventListener('click',()=>expand(btn.dataset.plate));
+   mount.classList.add('folio-heading');mount.append(btn);
+  }
+  btn.setAttribute('aria-label',t('open'));
+  if(btn.dataset.plate!==tool){
+   btn.dataset.plate=tool;
+   if(btn.firstChild.getAttribute('src')!==src(tool))btn.firstChild.src=src(tool);
+  }
+ }
+ // The guide rebuilds its introduction when changing language. Let it finish first.
+ document.addEventListener('atlas:translated',()=>requestAnimationFrame(()=>{
+  heading(document.querySelector('[data-atlas-view]:not([hidden])'));
+ }));
+ window.AtlasFolio={src,picture,heading};
+})();
+;
+/* The desktop rail and compact floating tabs share the same real links. */
+(()=>{
+ 'use strict'
+ const $=id=>document.getElementById(id)
+ const rail=$('atlas-navigation'),toggle=$('rail-resize'),root=document.documentElement
+ const language=()=>window.AtlasLocale?.lang||'zh-Hans'
+ const words={
+  feedback:['提建议','提建議','Feedback','ご意見','건의하기'],
+  home:['今天','今天','Today','今日','오늘'],
+  research:['研究工具','研究工具','Tools','リサーチ','리서치 도구'],
+  resources:['游戏资料','遊戲資料','Library','資料','자료실'],
+  collapse:['收起侧栏','收起側欄','Collapse sidebar','サイドバーを閉じる','사이드바 접기'],
+  expand:['展开侧栏','展開側欄','Expand sidebar','サイドバーを開く','사이드바 펼치기'],
+  storage:['导入与备份','匯入與備份','Import & backup','データ管理','가져오기 및 백업'],
+  customize:['编辑常用工具','編輯常用工具','Edit shortcuts','ショートカットを編集','바로가기 편집'],
+  findTool:['搜索工具','搜尋工具','Find a tool','ツールを検索','도구 검색'],
+  none:['没有找到这个工具','找不到這個工具','No matching tools','該当するツールはありません','일치하는 도구가 없어요'],
+  pinned:['已置顶','已置頂','Pinned','固定中','고정됨'],
+  edit:['编辑','編輯','Edit','編集','편집'],done:['完成','完成','Done','完了','완료'],
+  directory:['所有工具','所有工具','All tools','すべてのツール','모든 도구'],
+  menus:['工具与资料','工具與資料','Tools and library','ツールと資料','도구 및 자료'],
+  breakfast:['早餐','早餐','Breakfast','朝ごはん','아침'],
+  lunch:['午餐','午餐','Lunch','昼ごはん','점심'],
+  dinner:['晚餐','晚餐','Dinner','晩ごはん','저녁'],
+  until:['前','前','until','まで','까지'],
+  left:['剩余','剩餘','left','残り','남음'],
+  welcomeAM:['早上好，研究员','早安，研究員','Good morning','おはようございます','좋은 아침이에요'],
+  welcomeNoon:['中午好，研究员','午安，研究員','Good afternoon','こんにちは','안녕하세요'],
+  welcomePM:['下午好，研究员','午安，研究員','Good afternoon','こんにちは','안녕하세요'],
+  welcomeNight:['晚上好，研究员','晚安，研究員','Good evening','こんばんは','좋은 저녁이에요'],
+  welcomeLate:['夜深了，研究员','夜深了，研究員','Ready for bed?','そろそろおやすみ','좋은 밤 되세요'],
+  calendar:['活动日程','活動日程','Events','イベント','이벤트'],
+  tools:['常用工具','常用工具','Shortcuts','よく使うツール','자주 쓰는 도구'],
+  day:['今日营地','今日營地','Today','今日のキャンプ','오늘의 캠프'],
+  start:['新手第一周','新手第一週','First week','最初の1週間','첫 주 안내'],
+  scan:['截图识别','截圖辨識','Scan screenshot','画像認識','스크린샷 인식'],
+  more:['查看全部','檢視全部','See all','すべて見る','모두 보기'],
+  mealLog:['记录','記錄','Log meal','記録','기록'],
+  forecast:['日期按研究日显示','日期依研究日顯示','Research day','リサーチ日','리서치 일자']
+ }
+ function text(id){
+  const i=['zh-Hans','zh-Hant','en','ja','ko'].indexOf(language())
+  return words[id]?.[Math.max(0,i)]||id
+ }
+ const limited=matchMedia('(prefers-reduced-motion: reduce)')
+ const narrow=matchMedia('(max-width: 940px)')
+ const compact=matchMedia('(max-width: 1220px)')
+ // Move the existing buttons rather than cloning controls with state or listeners.
+ const actions=$('account-open').parentNode,more=$('tools-utility')
+ const news=$('release-button'),about=document.querySelector('.fg-about')
+ function placeUtilities(){
+  if(narrow.matches){
+   if(about.parentNode!==more)more.append(about,news)
+   more.hidden=false
+  }else{
+   if($('tools-menu').open)$('tools-menu').close()
+   if(about.parentNode!==actions)actions.prepend(news,about)
+   more.hidden=true
+  }
+ }
+ narrow.addEventListener('change',placeUtilities)
+ placeUtilities()
+ const names = new WeakMap()
+ function read(){
+  let mode
+  try{mode=sessionStorage.getItem('sleep-atlas.rail.choice')}catch{}
+  return mode==='small'
+ }
+ let small=read()
+ const folded=()=>small||compact.matches&&!narrow.matches
+ // Use the current interpolated position as the origin for an interrupted spring.
+ function spring(node,from,to,duration=340,bounce=.1){
+  names.get(node)?.cancel()
+  if(limited.matches||!node.animate||Math.abs(to-from)<.2)return
+  const omega=5.8+bounce*14,decay=7-bounce*4
+  const frames=Array.from({length:25},(_,i)=>{
+    const t=i/24,fall=i===24?0:Math.exp(-decay*t)*(Math.cos(omega*t)+decay/omega*Math.sin(omega*t))
+    return {transform:'translate3d('+(to+(from-to)*fall).toFixed(3)+'px,0,0)'}
+  })
+  names.set(node,node.animate(frames,{duration,easing:'linear'}))
+ }
+ const pill=document.createElement('i')
+ pill.setAttribute('aria-hidden','true');pill.className='rail-cursor';rail.append(pill)
+ let current=''
+ function seek(animate=false,settle=false){
+  if(!narrow.matches){current='';return}
+  const choice=rail.querySelector('a[aria-current="page"]')
+  const next=choice?.offsetWidth?choice:$('tools-open')
+  if(!next?.offsetWidth)return
+  const to=next.offsetLeft, from=pill.getBoundingClientRect().left-rail.getBoundingClientRect().left-rail.clientLeft
+  pill.style.width=next.offsetWidth+'px'
+  pill.style.transform='translate3d('+to+'px,0,0)'
+  const key=next.hash||'tools'
+  if(animate&&current&&(current!==key||settle))spring(pill,from,to,365,.14)
+  current=key
+ }
+ // A touch can slide along the tab bar. Keep native vertical scrolling,
+ // keyboard clicks, context menus and modified links untouched.
+ let gesture,blockClick=0
+ const visibleTabs=()=>[...rail.querySelectorAll('a,button')].filter(el=>el.offsetWidth)
+ rail.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.pointerType==='mouse'||!narrow.matches||e.button!==0)return
+   blockClick=0
+   const rect=rail.getBoundingClientRect()
+   gesture={id:e.pointerId,rect,x:e.clientX,y:e.clientY,tabs:visibleTabs(),drag:false}
+ },{passive:true})
+ function restore(){
+   const last=gesture;gesture=null
+   rail.classList.remove('stroking')
+   last?.over?.classList.remove('track-here')
+   if(last?.drag){blockClick=performance.now()+400;seek(true,true)}
+ }
+ rail.addEventListener('pointermove',e=>{
+   if(!gesture||gesture.id!==e.pointerId)return
+   const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y
+   if(!g.drag&&Math.abs(dy)>Math.abs(dx)+5){gesture=null;return}
+   if(!g.drag&&Math.abs(dx)<9)return
+   if(!g.drag){
+     g.drag=true;rail.classList.add('stroking')
+     names.get(pill)?.cancel()
+     try{rail.setPointerCapture(e.pointerId)}catch{}
+   }
+   const p=e.clientX-g.rect.left-rail.clientLeft
+   const item=g.tabs.find(t=>p>=t.offsetLeft&&p<t.offsetLeft+t.offsetWidth)
+   const inside=e.clientY>=g.rect.top-12&&e.clientY<g.rect.bottom+12
+   g.over?.classList.remove('track-here')
+   g.over=inside?item:null;g.over?.classList.add('track-here')
+   const x=Math.min(g.rect.width-6-pill.offsetWidth,Math.max(4,p-pill.offsetWidth/2))
+   pill.style.transform='translate3d('+(limited.matches?(g.over?.offsetLeft??x):x)+'px,0,0)'
+ },{passive:true})
+ rail.addEventListener('pointerup',e=>{
+   if(!gesture||gesture.id!==e.pointerId)return
+   const {drag,over,rect}=gesture
+   const within=e.clientY>=rect.top-12&&e.clientY<=rect.bottom+12&&e.clientX>=rect.left&&e.clientX<=rect.right
+   restore()
+   if(drag&&over&&within)over.click()
+ })
+ rail.addEventListener('pointercancel',restore)
+ narrow.addEventListener('change',restore)
+ rail.addEventListener('click',e=>{
+   if(e.detail>0&&performance.now()<blockClick){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
+ const mac=/Mac|iPhone|iPad/.test(navigator.platform||'')
+ function sync(){
+  root.classList.toggle('slim-rail',small)
+  toggle.title=text(small?'expand':'collapse')
+  toggle.setAttribute('aria-label',toggle.title)
+  toggle.setAttribute('aria-expanded',String(!folded()))
+  for(const node of document.querySelectorAll('[data-copy]'))node.textContent=text(node.dataset.copy)
+  for(const node of document.querySelectorAll('.key-hint'))node.textContent=mac?'⌘ K':'Ctrl K'
+  for(const link of rail.querySelectorAll('a')){
+   const label=link.querySelector('span').textContent
+   if(link.getAttribute('aria-label')!==label)link.setAttribute('aria-label',label)
+   if(folded()&&!narrow.matches)link.title=link.querySelector('span').textContent
+   else link.removeAttribute('title')
+  }
+  const label=$('atlas-language').selectedOptions[0]?.textContent
+  if(label)$('locale-control').title=label
+  seek()
+ }
+ const storage=$('lb-storage'),transfer=$('lb-transfer')
+ storage.addEventListener('click',()=>{
+   transfer.hidden=!transfer.hidden
+   storage.setAttribute('aria-expanded', String(!transfer.hidden))
+ })
+ toggle.addEventListener('click',()=>{
+  small=!small
+  try{sessionStorage.setItem('sleep-atlas.rail.choice',small?'small':'large')}catch{}
+  sync();window.dispatchEvent(new Event('resize'))
+ })
+ for(const m of [compact,narrow])m.addEventListener('change',sync)
+ let frame
+ window.addEventListener('resize',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>seek())},{passive:true})
+ rail.addEventListener('keydown',e=>{
+  const all=visibleTabs()
+  const i=all.indexOf(e.target)
+  if(i<0||e.ctrlKey||e.metaKey||e.altKey)return
+  let j
+  if(e.key===(narrow.matches?'ArrowRight':'ArrowDown'))j=i+1
+  else if(e.key===(narrow.matches?'ArrowLeft':'ArrowUp'))j=i-1
+  else if(e.key==='Home')j=0
+  else if(e.key==='End')j=all.length-1
+  if(j!=null){e.preventDefault();all[(j+all.length)%all.length]?.focus()}
+ })
+ document.addEventListener('atlas:translated',sync)
+ function refresh(){
+  seek(true)
+  if(!narrow.matches){
+   const active=rail.querySelector('[aria-current=page]')
+   if(active&&(active.offsetTop<rail.scrollTop||active.offsetTop+active.offsetHeight>rail.scrollTop+rail.clientHeight))
+    rail.scrollTop=active.offsetTop-(rail.clientHeight-active.offsetHeight)/2
+  }
+ }
+ window.AtlasRail={refresh,text,mac}
+ sync()
+})()
+;
+// Simulate the short curved lip of the compact tab bar. The map is never
+// built on desktop, while scrolling, in high contrast, or on WebKit.
+(()=>{
+ 'use strict'
+ const bar=document.getElementById('atlas-navigation')
+ if(!bar||!window.ResizeObserver||!/(?:Chrome|Chromium)\//.test(navigator.userAgent)||
+    !window.CSS?.supports('backdrop-filter','url("#rail-lens") blur(10px)'))return
+ const tight=matchMedia('(max-width:940px)')
+ const flat=matchMedia('(prefers-reduced-transparency:reduce), (forced-colors:active), (prefers-contrast:more)')
+ const ns='http://www.w3.org/2000/svg'
+ let svg,frame=0,prev=''
+ function element(parent,kind,props){
+   const node=document.createElementNS(ns,kind)
+   for(const [key,value] of Object.entries(props))node.setAttribute(key,String(value))
+   parent.appendChild(node)
+   return node
+ }
+ function draw(){
+   if(!tight.matches||flat.matches){
+     bar.classList.remove('has-edge')
+     if(svg){svg.remove();svg=null}
+     prev='';return
+   }
+   const w=bar.offsetWidth,h=bar.offsetHeight
+   if(w<80||h<36||w>640||h>100||prev===w+'x'+h)return
+   const canvas=document.createElement('canvas')
+   canvas.width=w;canvas.height=h
+   const ctx=canvas.getContext('2d')
+   if(!ctx)return
+   const map=ctx.createImageData(w,h),rgba=map.data,r=h/2-1
+   for(let y=0,i=0;y<h;y++){
+     for(let x=0;x<w;x++){
+       const dx=x+.5-Math.min(w-h/2,Math.max(h/2,x+.5)),dy=y+.5-h/2
+       const l=Math.sqrt(dx*dx+dy*dy)
+       // A flat center prevents doubled text and shimmer under the labels.
+       const t=Math.max(0,Math.min(1,(l-r+9)/9))
+       const k=l===0?0:-101*t*t/l
+       rgba[i++]=128+dx*k;rgba[i++]=128+dy*k;rgba[i++]=128;rgba[i++]=255
+     }
+   }
+   ctx.putImageData(map,0,0)
+   if(!svg)svg=element(document.body,'svg',{width:0,height:0,'aria-hidden':'true',focusable:'false',class:'rail-optics'})
+   svg.replaceChildren()
+   const bounds={x:0,y:0,width:w,height:h}
+   const f=element(svg,'filter',{id:'rail-lens',...bounds,filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse','color-interpolation-filters':'sRGB'})
+   element(f,'feImage',{...bounds,href:canvas.toDataURL(),preserveAspectRatio:'none',result:'edge'})
+   element(f,'feDisplacementMap',{in:'SourceGraphic',in2:'edge',scale:16,xChannelSelector:'R',yChannelSelector:'G'})
+   prev=w+'x'+h
+   bar.classList.add('has-edge')
+ }
+ function queue(){cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
+ tight.addEventListener('change',queue);flat.addEventListener('change',queue)
+ new ResizeObserver(queue).observe(bar)
+ queue()
+})()
+;
 (() => {
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {today:'今日营地',learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {today:'today-notes',learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {feedback:'玩家留言',today:'今日营地',learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {feedback:'feedback-notes',today:'today-notes',learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -2289,6 +2696,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
+    feedback:'玩家留言',
     'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
     'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-odds':'副技能组合概率','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
@@ -2341,13 +2749,14 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
   document.addEventListener('atlas:search-open',updatePin)
   const menu=get('tools-menu')
   get('tools-open').onclick=()=>{
-    const home=document.createElement('a')
-    home.href='#today'
-    home.textContent=names.today
-    if(current==='today')home.setAttribute('aria-current','page')
-    get('tools-list').replaceChildren(home,...links.map(link=>link.cloneNode(true)))
+    get('tools-list').replaceChildren(...links.map(link=>{
+      const copy=link.cloneNode(true)
+      copy.querySelector('small')?.remove()
+      return copy
+    }))
     displayPins(get('tools-pins'))
     menu.showModal()
+    menu.scrollTop=0
   }
   get('tools-close').onclick=()=>menu.close()
   menu.addEventListener('click',e=>{if(e.target.closest('a')||e.target===menu)menu.close()})
@@ -2369,9 +2778,9 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
     const panel=Object.hasOwn(panels,hash)?panels[hash]:null
-    const anchor = panel ? get(panel[0]) : /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash ? get(hash) : new URLSearchParams(location.search).has('squad') ? get('team') : null
+    const anchor = panel ? get(panel[0]) : /^learn(?:\?|$)/.test(hash) ? get('learn') : /^dex\/(berry|food)$/.test(hash) ? get('dex') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash ? get(hash) : new URLSearchParams(location.search).has('squad') ? get('team') : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
-      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
+      || (hash==='feedback-notes'?'feedback':!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
     return {view, anchor, panel, hash}
   }
   function route(first = false, fromHistory = false, trial = false) {
@@ -2382,7 +2791,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lg-help','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','fb-confirm','release-dialog','tools-menu','tc-editor','account-dialog','scan-dialog','tm-modal','ga-dialog','folio-view','lg-help','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -2429,28 +2838,33 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     if(view==='today')home.setAttribute('aria-current','page')
     else home.removeAttribute('aria-current')
     for (const a of links) {
-      if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
+      if (a.hash === '#' + (view==='spawn'?'encounter':view==='lab'&&get('lab').dataset.panel==='box'?'box':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
     document.body.dataset.tool=view==='lab'?get('lab').dataset.panel:
       view==='rewards'?sub.slice(1):view==='experience'&&!get('xp-plan-panel').hidden?'xp-plan-panel':view
-    const extra = !['today','lab','rewards','spawn','encounter','learn'].includes(view)
+    const extra = !['today','lab','rewards','spawn','encounter'].includes(view)||document.body.dataset.tool==='box'
     get('atlas-navigation').classList.toggle('extra-active',extra)
     get('tools-open').classList.toggle('is-here',extra)
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
     document.title = (sub==='#map-rewards'?'睡眠研究地图奖励':sub==='#draw'?'抽取睡姿':view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
+    window.AtlasRail?.refresh()
     const page = get(view)
+    window.AtlasFolio?.heading(page)
     if (scheduled) cancelAnimationFrame(scheduled)
     scheduled=0
     AtlasBoot.route(view,sub,()=>{
       scheduled = requestAnimationFrame(() => {
         scheduled = 0
         if (activeEntry !== key) return
+        window.AtlasFolio?.heading(page)
+        if(view==='dex' && /^dex(?:\/(berry|food))?$/.test(hash) && location.hash==='#'+hash)
+          page.querySelector('[data-book="'+(hash.slice(4)||'pokemon')+'"]')?.click()
         if (changed) window.dispatchEvent(new Event('resize'))
         const article=view==='learn'&&hash.startsWith('learn?topic=')?get('learn').querySelector('.lg-article'):null
-        const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
+        const focusAnchor=hash==='feedback-notes'?get(hash):panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
         if (previousY===undefined && focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
@@ -2462,7 +2876,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
           const section=demo&&!fits?demo:article
           section.scrollIntoView({block:'start',behavior:'instant'})
           title?.focus({preventScroll:true})
-        } else if ((panel||hash==='today-notes') && focusAnchor){
+        } else if ((panel||hash==='today-notes'||hash==='feedback-notes') && focusAnchor){
           const target=focusAnchor.querySelector('summary')||focusAnchor
           if(target.getClientRects().length){
             target.scrollIntoView({block:panel?.[1]?'center':'start',behavior:'instant'})
@@ -2496,7 +2910,7 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
-    if(a.classList.contains('fg-about') && !['today','learn'].includes(current)){
+    if(a.classList.contains('fg-about') && !['today','learn','feedback'].includes(current)){
       event.preventDefault()
       const tool=document.body.dataset.tool
       AtlasBoot.run('learn',()=>{
@@ -2533,11 +2947,24 @@ body:is([data-tool=rating],[data-tool=strength],[data-tool=team],[data-tool=box]
     if(resume&&positions.has(resume))positions.set(target,positions.get(resume))
     route(false,!!resume,a.hasAttribute('data-try'))
   })
+  // A book is a filter inside the catalogue. Keep the address shareable
+  // without adding a history step on each tab change or dropping scroll state.
+  get('dex').addEventListener('atlas:dex-book',event=>{
+    if (current!=='dex' || !/^#dex(?:\/(berry|food))?$/.test(location.hash)) return
+    const book=event.currentTarget.dataset.drBook
+    const next=['berry','food'].includes(book)?'#dex/'+book:'#dex'
+    if (location.hash===next) return
+    try {
+      history.replaceState(history.state,'',next)
+      activeURL=location.href
+    } catch {}
+  })
   const onHistory = () => { if (activeURL !== location.href || history.state?.sleepAtlasEntry && history.state.sleepAtlasEntry!==activeEntry) route(false,true) }
   window.addEventListener('popstate',onHistory)
   window.addEventListener('hashchange',onHistory)
   const news=get('release-dialog')
   get('release-button').addEventListener('click',()=>{
+    if(menu.open) menu.close()
     news.showModal()
     news.querySelector('.news-body').scrollTop=0
   })

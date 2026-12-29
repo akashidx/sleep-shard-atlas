@@ -5,9 +5,6 @@
     ({ id, tool, refs, exercise, section, index })));
   const byId = new Map(topics.map(item => [item.id, item]));
   const storeKey = 'atlas.learn.read.v1';
-  const routineKeys = Object.keys(data.routines);
-  const routineKey = period => 'atlas.learn.practice.' + period + '.v1';
-  const sessionLists = new Map();
   const locales = { 'zh-Hans': 'zh/', 'zh-Hant': 'zh/', en: 'en/', ja: '', ko: 'ko/' };
   const exercises = {
     power: [[120000, 0, 999999999], [85, 0, 100]],
@@ -73,8 +70,6 @@
       out: '<path d="M10 5H4v15h15v-6M10 14 20 4m-7 0h7v7"/>',
       tip: '<path d="M9 18h6M10 21h4M9 15C9 13 6 12 6 8a6 6 0 0 1 12 0c0 4-3 5-3 7"/>',
       list: '<path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/>',
-      tasks: '<path d="M3 6l2 2 4-5m-6 14 2 2 4-5M13 6h8m-8 11h8"/>',
-      expand: '<path d="m6 9 6 6 6-6"/>',
       math: '<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 7h8M8 12h1m6 0h1M8 17h1m6 0h1"/>'
     };
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
@@ -86,39 +81,6 @@
       : Array.isArray(value) ? value.map(translate)
       : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, translate(v)]));
     return translate(data.editions['zh-Hans']);
-  }
-  function parseChecks(period, raw) {
-    const allowed = data.routines[period];
-    try {
-      const ids = JSON.parse(raw);
-      if (Array.isArray(ids)) return new Set(ids.filter(id =>
-        typeof id === 'string' && Object.hasOwn(allowed, id)));
-    } catch {}
-    return new Set();
-  }
-  function readChecks(period) {
-    if (w.AtlasCamp) {
-      const set = parseChecks(period, w.AtlasCamp.read(period));
-      if (w.AtlasCamp.temporary(period)) sessionLists.set(period, set);
-      else sessionLists.delete(period);
-      return set;
-    }
-    if (sessionLists.has(period)) return sessionLists.get(period);
-    try {
-      return parseChecks(period, w.localStorage.getItem(routineKey(period)));
-    } catch {
-      sessionLists.set(period, new Set());
-      return sessionLists.get(period);
-    }
-  }
-  function saveChecks(period, ids) {
-    if (w.AtlasCamp) return w.AtlasCamp.save(period, ids);
-    try {
-      w.localStorage.setItem(routineKey(period), JSON.stringify([...ids]));
-      sessionLists.delete(period);
-    } catch {
-      sessionLists.set(period, ids);
-    }
   }
   function loadProgress() {
     try {
@@ -198,14 +160,11 @@
       active.sync();
       return;
     }
-    let period = active?.openPeriod() || '';
     active?.destroy();
     const copy = edition(lang);
     const formatter = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
     const index = indexFor(copy, lang);
     const read = loadProgress();
-    const checks = Object.fromEntries(routineKeys.map(name => [name, readChecks(name)]));
-    const practice = key => esc(copy.practice[key]);
     let selected = topicFromHash(w.location.hash);
     let visit=visits.get(entry());
     const get = selector => host.querySelector(selector);
@@ -222,18 +181,7 @@
       '<div class="lg-progress"><span>' + local('progress') + '</span><progress max="' + topics.length + '" aria-label="' +
       local('progress') + '"></progress><b></b></div></div></header>' +
       '<div id="lg-results" hidden><h2 aria-live="polite"></h2><div class="lg-matches"></div></div>' +
-      '<div class="lg-library"><section class="lg-routines" aria-labelledby="lg-plan-title">' +
-      '<div class="lg-routine-head"><h2 id="lg-plan-title">' + icon('tasks') + practice('title') + '</h2>' +
-      '<div class="lg-select">' + routineKeys.map(name =>
-        '<button type="button" id="lg-' + name + '" data-routine="' + name + '" aria-expanded="false" aria-controls="lg-plan">' +
-          practice(name) + ' <span></span>' + icon('expand') + '</button>').join('') + '</div></div>' +
-      '<div id="lg-plan" role="group" hidden><ul></ul><div class="lg-routine-foot">' +
-      '<p role="status"></p><button type="button" data-reset-list>' + practice('reset') + '</button>' +
-      '<div class="lg-confirm" role="group" aria-labelledby="lg-reset-label" hidden>' +
-      '<b id="lg-reset-label">' + practice('ask') + '</b>' +
-      '<button type="button" data-cancel>' + practice('cancel') + '</button>' +
-      '<button type="button" data-confirm>' + practice('confirm') + '</button>' +
-      '</div></div></div></section><nav class="lg-chapters" aria-label="' + local('chapters') + '">' +
+      '<div class="lg-library"><nav class="lg-chapters" aria-label="' + local('chapters') + '">' +
       data.sections.map((group, i) => '<a href="' + href(byId.get(group[0][0])) +
       '" data-topic><span>' + two(i + 1) + '</span>' + esc(copy.categories[i]) + '</a>').join('') +
       '</nav><div class="lg-reader"><nav class="lg-index" aria-label="' + local('topics') +
@@ -242,61 +190,11 @@
     const article = get('.lg-article');
     const library = get('.lg-library');
     const resultBox = get('#lg-results');
-    const plan = get('#lg-plan');
-    const confirmBox = get('.lg-confirm');
-    const clearList = get('[data-reset-list]');
-    function cancelReset() {
-      confirmBox.hidden = true;
-      clearList.hidden = false;
-    }
-    function syncChecks() {
-      for (const name of routineKeys) {
-        const button = get('#lg-' + name);
-        const total = Object.keys(data.routines[name]).length;
-        const count = checks[name].size;
-        button.setAttribute('aria-expanded', String(period === name));
-        button.querySelector('span').textContent = count + '/' + total;
-        button.classList.toggle('lg-complete', count === total);
-      }
-      if (!period) return;
-      plan.querySelectorAll('[data-task]').forEach(el => {
-        el.checked = checks[period].has(el.dataset.task);
-      });
-      clearList.disabled = !checks[period].size;
-      get('.lg-routine-foot p').textContent = sessionLists.has(period) ? copy.practice.localOff : copy.practice.note;
-    }
-    function toggleList(name) {
-      period = name;
-      cancelReset();
-      plan.hidden = !period;
-      if (period) {
-        plan.setAttribute('aria-labelledby', 'lg-' + period);
-        get('#lg-plan ul').innerHTML = Object.entries(data.routines[period]).map(([key, id]) => {
-          const { tool } = byId.get(id);
-          return '<li><label><input type="checkbox" data-task="' + key + '"><span>' + practice(key) + '</span></label>' +
-            '<div><a data-topic href="' + href(byId.get(id)) + '" aria-label="' + practice('guide') + ' · ' +
-            esc(copy.content[id][0]) + '">' + practice('guide') + '</a><a href="#' + tool + '">' +
-            esc(copy.tools[tool]) + icon('next') + '</a></div></li>';
-        }).join('');
-      }
-      syncChecks();
-    }
-    function refreshPractice() {
-      for (const name of routineKeys) checks[name] = readChecks(name);
-      cancelReset();
-      syncChecks();
-    }
     function storage(event) {
       if (event.key === null || event.key === storeKey) {
         read.clear();
         for (const id of loadProgress()) read.add(id);
         updateProgress();
-      }
-      for (const name of routineKeys) {
-        if (event.key !== null && event.key !== routineKey(name) && event.key !== routineKey(name) + '.start') continue;
-        checks[name] = readChecks(name);
-        if (period === name) cancelReset();
-        syncChecks();
       }
     }
     const markText = () => read.has(selected.id) ? local('unmark') : local('mark');
@@ -438,30 +336,6 @@
       }
     }
     function click(event) {
-      const toggle = event.target.closest('[data-routine]');
-      if (toggle) {
-        toggleList(period === toggle.dataset.routine ? '' : toggle.dataset.routine);
-        return;
-      }
-      if (event.target === clearList && period && !clearList.disabled) {
-        clearList.hidden = true;
-        confirmBox.hidden = false;
-        get('[data-cancel]').focus();
-        return;
-      }
-      if (!confirmBox.hidden && period && confirmBox.contains(event.target)) {
-        if (event.target.hasAttribute('data-confirm')) {
-          checks[period].clear();
-          saveChecks(period, checks[period]);
-          syncChecks();
-          cancelReset();
-          get('#lg-' + period).focus();
-        } else if (event.target.hasAttribute('data-cancel')) {
-          cancelReset();
-          clearList.focus();
-        }
-        return;
-      }
       if (event.target.closest('[data-clear]')) { reset(); search.focus(); return; }
       const reload=event.target.closest('[data-reapply]');
       if ((reload || event.target.closest('[data-example-reset]')) && selected.exercise) {
@@ -484,32 +358,12 @@
         updateProgress();
         return;
       }
-      const link = event.target.closest('a[data-topic]');
-      if (!link || event.defaultPrevented || event.button || event.metaKey || event.altKey || event.shiftKey || event.ctrlKey) return;
-      // The site router records the leaving position and owns the fragment.
-      cancelReset();
-      if (plan.contains(link)) toggleList('');
     }
     function input(event) {
-      if (event.target.hasAttribute('data-task') && period) {
-        const key = event.target.dataset.task;
-        if (!Object.hasOwn(data.routines[period], key)) return;
-        cancelReset();
-        const ids = checks[period] = readChecks(period);
-        if (event.target.checked) ids.add(key);
-        else ids.delete(key);
-        saveChecks(period, ids);
-        syncChecks();
-      }
-      else if (event.target === search) { cancelReset(); find(); }
+      if (event.target === search) find();
       else if (event.target.hasAttribute('data-number')) compute();
     }
     function keys(event) {
-      if (event.key === 'Escape' && !confirmBox.hidden) {
-        cancelReset();
-        clearList.focus();
-        return;
-      }
       if (event.target !== search || event.isComposing) return;
       if (event.key === 'Escape') reset();
       if (event.key === 'Enter' && !resultBox.hidden) {
@@ -517,7 +371,6 @@
         if (first) { event.preventDefault(); first.click(); }
       }
     }
-    toggleList(period);
     render();
     sync();
     host.addEventListener('click', click);
@@ -525,14 +378,12 @@
     host.addEventListener('keydown', keys);
     w.addEventListener('hashchange', sync);
     w.addEventListener('storage', storage);
-    w.addEventListener('atlas:practice', refreshPractice);
-    active = { host, lang, sync, openPeriod: () => period, destroy() {
+    active = { host, lang, sync, destroy() {
       host.removeEventListener('click', click);
       host.removeEventListener('input', input);
       host.removeEventListener('keydown', keys);
       w.removeEventListener('hashchange', sync);
       w.removeEventListener('storage', storage);
-      w.removeEventListener('atlas:practice', refreshPractice);
     } };
   }
   const related = {
@@ -635,6 +486,6 @@
     }
     dialog.showModal();
   }
-  w.AtlasLearn = { mount, help, followLink, calculate, sourceURL, topicFromHash, results, indexFor, edition, parseChecks };
+  w.AtlasLearn = { mount, help, followLink, calculate, sourceURL, topicFromHash, results, indexFor, edition };
   mount();
 })(window);

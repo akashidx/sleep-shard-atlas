@@ -53,7 +53,6 @@
   }
   const byId = new Map(dex.map(p => [String(p.id), p]));
   const foods = window.KitchenData?.foods || {};
-  const types = ['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
   const sub = new Map(engine.subskills.map(s => [s.id, s]));
   const foodLevels = [1,30,60], steps = [25,30,50,60,70,80];
   const key = 'atlas-rating-v1';
@@ -63,7 +62,7 @@
   const img = (src, alt='') => src ? '<img loading="lazy" decoding="async" alt="' + alt + '" src="' + src + '">' : '';
   const portrait = p => img(art.pokemon[p.id] || art.pokemon[p.number]);
   const foodImg = id => img(art.food[id]);
-  const berry = p => img(art.berry[types.indexOf(p.type)]);
+  const berry = p => img(art.berryByType[p.type]);
   const pressed = yes => ' aria-pressed="' + !!yes + '"';
   const btn = (kind,id,label,on) => '<button type="button" data-'+kind+'="'+id+'"'+(on===undefined?'':pressed(on))+'>'+label+'</button>';
   // Small line icons share the app's stroke weight. All meaning stays in

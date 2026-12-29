@@ -283,7 +283,6 @@
  // drill-down temporarily narrows the card list without changing the search.
  const panel=make('section');
  panel.id='lb-analysis';panel.hidden=true;el('filters').after(panel);
- const berryOrder=['','一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'];
  const berryNames=new Map(AtlasDex.map(p=>[p.type,p.fruit]));
  const foods=window.KitchenData.foods;
  const refine=make('div',null,'lb-refine'),more=make('div'),criteria=make('div'),choices=make('div');
@@ -438,7 +437,7 @@
        const tile=make('div',null,'lb-resource'),head=make('div',null,'lb-resource-name');
        head.id='lb-resource-'+kind+'-'+id;
        tile.setAttribute('role','group');tile.setAttribute('aria-labelledby',head.id);
-       head.append(picture(food?AtlasArt.food[id]:AtlasArt.berry[berryOrder.indexOf(id)]),make('b',name));
+       head.append(picture(food?AtlasArt.food[id]:AtlasArt.berryByType[id]),make('b',name));
        tile.append(head);
        for(const [trait,caption] of [[key,'已解锁'],['later:'+id,'待升级']]){
          const count=stats.counts.get(trait);
@@ -653,7 +652,7 @@
      const blank=make('div',null,'lb-empty');
      if(items.length)blank.append('没有找到这只伙伴。',action('重置筛选',()=>{resetFilters();render()}));
      else if(window.atlasBoxNotice())blank.append(make('strong',window.atlasBoxNotice()));
-     else blank.append(photo('133'),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
+     else blank.append(AtlasFolio.picture('empty',124,110),make('strong','还没有保存的伙伴'),make('p','在评级里将同种的不同个体分别存入盒子，选中最多 4 只一起比较。'),action('去评第一只',()=>nav[0].click()));
      grid.append(blank);
    }
    compare();rerun();

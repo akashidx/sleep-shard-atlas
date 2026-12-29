@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const {gzipSync}=require('node:zlib');
-const {dates,iso,routineStore}=require('../camp-time.js');
+const {dates,iso}=require('../camp-time.js');
 const {onDay,at,shortcuts,groups}=require('../today.js');
 const read=f=>readFileSync(join(__dirname,'..',f),'utf8').replaceAll('\r\n','\n');
 
@@ -19,35 +19,6 @@ test('营地按本地四点、正午、傍晚切换，周起点跨年仍取周�
  assert.deepEqual([0,3,4,11,12,17,18,23].map(h=>at(5,h).meal),[2,2,0,0,1,1,2,2]);
 });
 
-test('换日不写入储存，周清单独立，旧进度首次编辑后参与轮换',()=>{
- const data=new Map(),storage=()=>({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)});
- let now=new Date(2026,11,26,23);
- const a=routineStore(storage,()=>now), b=routineStore(storage,()=>now);
- data.set(a.key('daily'),'["lunch"]');
- assert.equal(a.read('daily'),'["lunch"]');
- assert.equal(data.size,1);
- assert.equal(a.save('daily',new Set(['lunch','wake'])),true);
- a.save('weekly',['goal']);
- assert.equal(b.read('daily'),'["lunch","wake"]');
- now=new Date(2026,11,27,3,59);
- assert.equal(b.read('daily'),'["lunch","wake"]');
- now.setHours(4);
- assert.equal(b.read('daily'),null);
- assert.equal(b.read('weekly'),'["goal"]');
- now=new Date(2026,11,28,4);
- assert.equal(b.read('weekly'),null);
- assert.equal(data.get(b.key('daily')),'["lunch","wake"]');
-});
-
-test('浏览器禁用储存仍可勾选，并在正确时间换日',()=>{
- let now=new Date(2026,11,27,3,59);
- const a=routineStore(()=>{throw Error('denied')},()=>now);
- assert.equal(a.read('daily'),null);
- assert.equal(a.save('daily',['wake']),false);
- assert.equal(a.read('daily'),'["wake"]');
- now.setHours(4);
- assert.equal(a.read('daily'),null);
-});
 
 test('营地日程使用实际时区和含结束分钟的活动区间，礼包不在摘要内',()=>{
  assert.equal(at('2026-12-26 04:00',true,false),Date.UTC(2026,11,25,20));
@@ -60,7 +31,7 @@ test('营地日程使用实际时区和含结束分钟的活动区间，礼包�
  ];
  assert.deepEqual(onDay(rows,+new Date(2026,11,26,4),+new Date(2026,11,27,4)).map(r=>r[0]),['this','plan']);
 });
-test('聚合入口不漏工具、不重复置顶，五语清单只打包轻量资料',()=>{
+test('聚合入口不漏工具、不重复置顶，首页只打包活动日程数据',()=>{
  const list=groups.flatMap(g=>g[2].split(' '));
  assert.equal(list.length,new Set(list).size);
  for(const key of ['xp-budget','meal-journal','sb-goals','tm-builder','rt-mint','rt-scan','xp-q-mix','lb-analysis'])assert.ok(list.includes(key),key);
@@ -68,10 +39,8 @@ test('聚合入口不漏工具、不重复置顶，五语清单只打包轻量�
  assert.deepEqual(shortcuts(list,[]),list);
  const js=read('atlas-today.js'),window={};
  runInNewContext(js.slice(0,js.indexOf(';\n')+1),{window});
- const {practice,schedule,routines}=window.AtlasTodayData;
- for(const locale of ['zh-Hans','en','ja','ko']){
-   for(const key of Object.keys({...routines.daily,...routines.weekly}))assert.ok(practice[locale][key]);
- }
+ const {schedule}=window.AtlasTodayData;
+ assert.deepEqual(Object.keys(window.AtlasTodayData),['schedule']);
  assert.ok(schedule.length);
  for(const row of schedule){
    assert.notEqual(row[1],'pack');
@@ -121,4 +90,26 @@ test('夏令时前后的研究日保持 04:00 分界，北京时间的礼包截�
    assert.equal(at('2026-12-27 11:59',true,true),Date.UTC(2026,11,27,4));
    assert.equal(at('2026-12-27 11:59',false,true),Date.UTC(2026,11,27,17));
  }finally{if(prev===undefined)delete process.env.TZ;else process.env.TZ=prev}
+});
+
+test('首页和百科移除打卡入口，保留置顶和阅读进度',()=>{
+ const bundle=['index.html','atlas-today.js','learn.js','learn-data.js','atlas-today.css','atlas-learn.css','atelier.css','atlas-lookup.js'].map(read).join('\n');
+ assert.doesNotMatch(bundle,/tc-tasks|tc-routine|tc-progress|lg-routine|lg-plan-title|atlas\.learn\.practice\.|atlas:practice|研究清单|新手清单|置顶和清单|daily checklist/);
+ assert.match(bundle,/id="tc-shortcuts"/);
+ assert.match(bundle,/lg-progress/);
+});
+test('跨餐时段与研究日换日不依赖打卡存储',()=>{
+ let now=new Date(2026,11,29,11,59);
+ const seen=[], events={},window={
+  addEventListener:(name,fn)=>{events[name]=fn},dispatchEvent:e=>seen.push(e.type)
+ };
+ const document={addEventListener:()=>{},dispatchEvent:e=>seen.push(e.type)};
+ const Event=class {constructor(type){this.type=type}};
+ const Clock=class extends Date{constructor(...args){super(...(args.length?args:[now.getTime()]))}};
+ runInNewContext(read('camp-time.js'),{window,document,Date:Clock,clearTimeout:()=>{},setTimeout:()=>1,Event,CustomEvent:Event});
+ now=new Date(2026,11,29,12); events.focus();events.focus();
+ assert.deepEqual(seen,['atlas:camp-clock']);
+ now=new Date(2026,11,30,4); events.focus();
+ assert.deepEqual(seen,['atlas:camp-clock','atlas:camp-day','atlas:camp-clock']);
+ assert.equal(window.AtlasCamp.dates().meal,0);
 });

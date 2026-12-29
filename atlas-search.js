@@ -10,11 +10,12 @@
     ['base-stats','基础数值比较','基础概率 技能率 食材率 速度 持有量 横向对比 base stats rates compare 基礎確率 기본 확률'],
     ['ledger','资源收支','糖果 碎片 饼干 积分 点数 收入 支出 记账 账本 ledger resources tracker 資源収支 자원 내역'],
     ['friendship','友情手账','招募 友情 等级 伙伴 饼干 亲密度 徽章 friendship biscuits フレンドレベル 仲間 フレンドポイント 프렌드 레벨'],
-    ['today','今日营地','主页 首页 常用 快捷 任务 每日 每周 home today camp daily checklist ホーム ホーム画面 홈 캠프'],
+    ['today','今日营地','主页 首页 常用 快捷 活动日程 餐次 home today camp shortcuts schedule ホーム ホーム画面 ショートカット 홈 캠프 바로가기'],
     ['recipe-level','食谱升级','食谱等级 料理升级 做几次 recipe level dish exp レシピ レベル 料理経験値 레시피 경험치'],
     ['meal-journal','料理记录','记录 食谱等级 早餐 午餐 晚餐 膳食 餐单 meal journal diary log 料理記録 식사 기록'],
     ['xp-budget','养成预算','培养预算 多只 共享 家族 糖果 碎片 candy budget training 育成予算 육성 예산'],
     ['sb-goals','睡姿补全路线','图鉴 收集 缺少 睡姿地图 missing styles completion goals 寝顔 未登録 잠자는 모습 도감'],
+    ['feedback','玩家留言','评论区 留言板 攻略站 提建议 功能建议 使用问题 数据纠错 反馈 意见 建议 评论 player feedback comments report bug suggestion requests 訂正 フィードバック ご意見 掲示板 コメント 피드백 건의 게시판 評論區 建議 回饋'],
     ['learn','新手百科','萌新 基础 第一天 入门 基本概念 基本玩法 Guide Basics Anfänger Beginner 가이드 初心者'],
     ['rt-scan','截图识别','识图 识别 导入详情页 截圖識別 导入截图 识别截图 scan screenshot import OCR スクショ スクリーンショット 읽기 스크린샷 인식'],
     ['rt-roadmap','培养预览','升级预览 养成建议 培养路线 糖果开销 碎片成本 产出提升'],
@@ -63,9 +64,9 @@
       rate:()=>{const current=window.getRating?.();window.visitRating(p.id,current?.id===p.id?current.config:undefined);},
       action:()=>catalog(()=>{window.openDexResource('pokemon');window.openAtlasDex(p.id)})});
   }
-  for(const [i,type] of ['一般','火','水','电','草','冰','格斗','毒','地面','飞行','超能力','虫','岩石','幽灵','龙','恶','钢','妖精'].entries()){
+  for(const [type,image] of Object.entries(AtlasArt.berryByType)){
     const fruit=AtlasDex.find(p=>p.type===type)?.fruit;
-    if(fruit)entries.push({group:"food",title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image:AtlasArt.berry[i+1],action:()=>catalog(()=>openDexResource('berry',type))});
+    if(fruit)entries.push({group:"food",title:fruit, words:type+'系 树果 '+type+'果',hint:'树果图鉴 · '+type+'系',image,action:()=>catalog(()=>openDexResource('berry',type))});
   }
   const ingredientAliases={4:'土豆 马铃薯',7:'香肠 豆肉',8:'牛奶',9:'蜂蜜',12:'西红柿',19:'牛油果 鳄梨'};
   for(const [id,name] of Object.entries(KitchenData.foods)){

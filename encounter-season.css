@@ -1,22 +1,22 @@
 /* New Year encounter filters. Chart percentages remain the normal estimates. */
 :is(#encounter,#dex) .enc-season {
-  margin:14px 0; padding:10px 12px; background:#f1f5ff;
-  border:1px solid #d4dfff; border-radius:15px; color:#294ca8;
+  margin:14px 0; padding:10px 12px; background:#f6f5f0;
+  border:1px solid #dbd9d1; border-radius:15px; color:#373632;
 }
 :is(#encounter,#dex) .enc-season-line {
   display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
 }
 :is(#encounter,#dex) .enc-season-line strong {
-  font-size:14px; font-weight:800; line-height:1.4;
+  font-size:14px; font-weight:650; line-height:1.4;
 }
 :is(#encounter,#dex) .enc-season-tabs {
   display:grid; flex:1 1 305px; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; max-width:570px;
 }
 :is(#encounter,#dex) .enc-season-tabs button {
   display:flex; flex-wrap:wrap; justify-content:center; align-items:center; align-content:center;
-  min-width:0; min-height:44px; gap:1px 7px; padding:5px; font:inherit; font-size:14px; font-weight:700;
-  border:1px solid #cddafa; border-radius:10px; color:#345398; line-height:1.3;
-  background:#fff; cursor:pointer; overflow-wrap:anywhere; white-space:normal;
+  min-width:0; min-height:44px; gap:1px 7px; padding:5px; font:inherit; font-size:14px; font-weight:600;
+  border:1px solid #dbd9d1; border-radius:10px; color:#373632; line-height:1.3;
+  background:#fffffd; cursor:pointer; overflow-wrap:anywhere; white-space:normal;
 }
 :is(#encounter,#dex) .enc-season-tabs button small {
   font-size:12px; color:inherit; font-weight:550; white-space:nowrap; font-variant-numeric:tabular-nums;
@@ -25,28 +25,28 @@
   display:inline-block; content:""; border-radius:50%; width:6px; height:6px; margin:0 5px 2px 0; background:#138466;
 }
 :is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] {
-  color:white; background:#3357c9; border-color:#3357c9; box-shadow:0 2px 5px #153b9c1f;
+  color:white; background:#383532; border-color:#463d37; box-shadow:none;
 }
 :is(#encounter,#dex) .enc-season-tabs button[aria-pressed=true] span::before {background:#8ffbda}
-:is(#encounter,#dex) .enc-season-tabs button:focus-visible {outline:2px solid #2c4cbc;outline-offset:2px}
+:is(#encounter,#dex) .enc-season-tabs button:focus-visible {outline:2px solid #463d37;outline-offset:2px}
 :is(#encounter,#dex) .enc-season .enc-season-help,
 :is(#encounter,#dex) .enc-season .enc-season-moon,
 #dex-sheet .enc-season-moon {
-  margin:8px 0 0; color:#415b84; font-size:13px; line-height:1.55;
+  margin:8px 0 0; color:#575751; font-size:13px; line-height:1.55;
 }
-:is(#encounter,#dex) .enc-season .enc-season-moon,#dex-sheet .enc-season-moon {color:#5c429d}
+:is(#encounter,#dex) .enc-season .enc-season-moon,#dex-sheet .enc-season-moon {color:#373632}
 :is(#encounter,#dex,#dex-sheet) .enc-season-target {
   display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; margin:10px 0;
-  color:#3a536f; line-height:1.45; font-size:13px;
+  color:#373632; line-height:1.45; font-size:13px;
 }
 :is(#encounter,#dex,#dex-sheet) .enc-season-target b,
 #enc-multi .em-row .enc-season-boost, #hunt-explain + .enc-season-hunt {
-  border-radius:7px; padding:3px 6px; background:#def6ee; color:#086653; font-weight:700;
+  border-radius:7px; padding:3px 6px; background:#def6ee; color:#086653; font-weight:600;
 }
-#enc-multi .em-row .enc-season-boost {align-self:flex-start; margin-block:2px; font-size:11px}
+#enc-multi .em-row .enc-season-boost {align-self:flex-start; margin-block:2px; font-size:11.5px}
 #hunt-explain + .enc-season-hunt {font-size:13px; padding:8px 12px}
 @media (max-width:480px) {
   :is(#encounter,#dex) .enc-season {padding:9px}
   :is(#encounter,#dex) .enc-season-tabs button {font-size:13px; padding-inline:2px}
-  :is(#encounter,#dex) .enc-season-tabs button small {font-size:11px}
+  :is(#encounter,#dex) .enc-season-tabs button small {font-size:11.5px}
 }

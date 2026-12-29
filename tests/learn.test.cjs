@@ -13,7 +13,7 @@ function load(file) {
 load('learn-data.js');
 load('learn.js');
 const api = context.window.AtlasLearn;
-const { sections, sources, editions, routines } = context.window.AtlasLearnData;
+const { sections, sources, editions } = context.window.AtlasLearnData;
 const articles = sections.flat();
 const ids = articles.map(row => row[0]);
 const initialEditions = Object.keys(editions);
@@ -243,28 +243,11 @@ test('practice exercises distinguish targets, independent nights, first biscuits
   }
 });
 
-test('daily and weekly practice have separate keys, guides, and localized actions', () => {
-  const all = new Set();
-  for (const period of ['daily', 'weekly']) {
-    const tasks = Object.entries(routines[period]);
-    assert.equal(tasks.length, 7);
-    for (const [key, id] of tasks) {
-      assert.ok(!all.has(key));
-      all.add(key);
-      assert.ok(ids.includes(id));
-      for (const lang of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'ko']) {
-        const practice = api.edition(lang).practice;
-        for (const label of [key, period, 'title', 'guide', 'confirm', 'cancel', 'ask', 'reset', 'note', 'localOff']) {
-          assert.ok(practice[label]?.trim(), lang + ' missing ' + label);
-        }
-      }
-    }
-    const id = tasks[0][0];
-    const invalid = [null, 'false', 'malformed', '{}', '["__proto__","toString",0,[]]'];
-    for (const raw of invalid) assert.equal(api.parseChecks(period, raw).size, 0);
-    const raw = JSON.stringify([id, id, 'unknown']);
-    assert.deepEqual([...api.parseChecks(period, raw)], [id]);
-    assert.equal(api.parseChecks(period === 'daily' ? 'weekly' : 'daily', raw).size, 0);
+test('guide editions keep the articles and exercises without the removed routine controls', () => {
+  assert.ok(!('routines' in context.window.AtlasLearnData));
+  for (const copy of Object.values(editions)) {
+    assert.ok(!('practice' in copy));
+    assert.ok(copy.content.start && copy.exercises.power);
   }
 });
 

@@ -1,0 +1,91 @@
+/* Flat, information-bearing headings and native form controls. Status tints belong to values. */
+:root{--ap-blue-bg:#fff;--ap-teal-bg:#fff;--ap-gold-bg:#fff;--ap-violet-bg:#fff;--ap-violet:var(--accent);--ap-blue:var(--ink);--ap-teal:#3c705e;--ap-gold:#985121}
+#top :where(h2,h3,h4){letter-spacing:-.016em;text-shadow:none;font-family:var(--display)}
+#top :where(input,select,textarea,button){font-family:var(--text)}
+#top :where(input[type=search],input[type=text],input[type=number],input[type=date],input[type=time],select:not([class*=skill])){font-weight:500;border-radius:var(--field);box-shadow:none}
+#top :where(input:not([type=radio],[type=checkbox],[type=range],[type=file],[type=hidden]),select):enabled:hover{border-color:#b7b4ac}
+#top :where(input:not([type=radio],[type=checkbox],[type=range],[type=file],[type=hidden]),select,textarea):focus-visible{box-shadow:0 0 0 3px #d9775721;outline:1.5px solid var(--accent);outline-offset:0}
+#top :where(input[type=checkbox],input[type=radio]){accent-color:var(--accent)}
+#top :where(h1,h2,h3,h4,section,div,article)[tabindex="-1"]:focus{outline:0}
+#top :where(.panel,.sr-config,.sr-results,.tm-panel,.rt-card,.rt-panel,.lb-actions,.lb-empty,.ap-panel,.meal-config,.xq-inputs,.xi,.xp-box,.rs-dashboard,.rs-settings,.dr-panel,.rs-table-card,.fg-gallery,.cal-month,.cal-agenda,.sh-group,.lg-article){
+ background:#fffffd;color:var(--ink);border-color:var(--line);border-radius:var(--rounded);box-shadow:0 1px 1px #37261903
+}
+#top :is(.panel.encounter,.panel.xp,#strength.panel){background:none;box-shadow:none;border:0}
+#top :where(.rt-layout .rt-panel,.rt-layout .rt-card){--bar:transparent;--rule:var(--hair);--accent:var(--ink)}
+#top :where(.ap-heading,.ap-results,.rt-panel>.rt-row:first-child,.rt-card>.rt-row:first-child,.rt-card>.gv-why:first-child,.rt-routine,.tm-title,.tool-heading,.week-days-head,.meal-toolbar,.meal-results-head,.meal-materials-head,.meal-plan-head,.xp-box-head,.xi-head,.panelhead,.fg-gallery-bar,.rs-title,.dr-head,.sr-titlebar,.tm-report-head,.ap-lab-heading,.cal-tools,.te-food-title,.te-skill-title,.lb-head){
+ background:transparent;color:var(--ink);border-color:var(--hair);box-shadow:none
+}
+#top :where(.ap-heading,.rt-layout .rt-top,.rt-card>.rt-row:first-child,.rt-card>.gv-why:first-child,.tool-heading,.sr-titlebar,.meal-toolbar,.xp-box-head,.fg-gallery-bar,.rs-title,.dr-head){
+ padding-block:15px
+}
+#top :where(.ap-icon,.rt-panel .rt-icon,.rt-card h3>.rt-icon,.rt-report-nav h3 .rt-icon,.ap-lab-heading svg,#team-title svg,#tv-title svg,#sr-title svg,.meal-filter-title>svg,.meal-plan-head>svg,.meal-results-head>svg,.xp-heading>svg,#xp-recap-title>svg,.xi-title>svg,.rs-title>svg,.tool-heading>h2>svg,.dr-head>h2>svg){
+ width:21px;height:21px;display:inline-block;margin-block:0;padding:0;border-radius:0;background:transparent;box-shadow:none;color:#53524c;stroke-width:1.8;vertical-align:middle
+}
+#top :where(.ap-label,.rt-row h3,.rt-row h4,.gv-why h3,.ap-lab-heading h3,#team-title,#tv-title,#sr-title,.meal-filter-title,.meal-results-head h3,.xp-heading,#xp-recap-title,.xi-title h3,.rs-title h3,.tool-heading h2,.dr-head h2,#fg-gallery-title,.ranks h2,#charttitle,#sb-title,.night-targets h2,.split-sleep h2,.week-days-head h3){
+ font-size:19px;font-family:var(--display);line-height:1.35;color:var(--ink);font-weight:650;letter-spacing:-.024em;overflow-wrap:anywhere
+}
+#top :where(#week-title,.week-days-head h3,#charttitle,.enc-plothead h4,#sb-title,.split-sleep h2,.ranks h2,.enc-cross-head h4,#hunt-title,.night-targets h2,#fg-gallery-title)::before{
+ background:#56554f;width:21px;height:21px;border-radius:0;vertical-align:-.18em;margin-right:9px;mask:var(--sleep-icon) no-repeat center/contain;-webkit-mask:var(--sleep-icon) no-repeat center/contain
+}
+#top :where(.atlas-notebook,.rt-how,#rt-mint,#rt-pace,#meal-journal,#recipe-level,#xp-budget,#xp-season,.lb-notes,#sh-dream,#sh-cram,#ledger):not([open]){
+ background:var(--wash);border:1px solid transparent;box-shadow:none;border-radius:13px;color:var(--secondary)
+}
+#top :where(.atlas-notebook,#meal-journal,#recipe-level,#xp-budget,#xp-season,.lb-notes,#sh-dream,#sh-cram,#ledger):not([open])>summary{
+ background:transparent;border-color:transparent;box-shadow:none;color:var(--ink);min-height:48px
+}
+#top :where(.atlas-notebook,#meal-journal,#recipe-level,#xp-budget,#xp-season,#sh-dream,#sh-cram,#ledger)>summary :is(strong,b){color:var(--ink);font-weight:600}
+#top :where(.atlas-notebook,#meal-journal,#recipe-level,#xp-budget,#xp-season,#sh-dream,#sh-cram,#ledger)[open]{
+ border:1px solid var(--line);background:#fffffd;box-shadow:none
+}
+#top :where(.atlas-notebook,#meal-journal,#recipe-level,#xp-budget,#xp-season,#sh-dream,#sh-cram,#ledger)[open]>summary{
+ background:#fbfaf6;border-color:var(--line);color:var(--ink);box-shadow:none
+}
+#top :is(#calendar,#shop,#dex) .ap-results{
+ border:0;padding:0;margin:24px 0 16px;box-shadow:none;background:none;color:var(--ink)
+}
+#top :where(.ap-controls,.enc-season-tabs,.sh-nav,.meal-categories,.tm-switch,.dr-tabs,.sr-tabs,.dex-specialties,.gv-switch,.rs-options){
+ box-shadow:none;--selected:var(--ink)
+}
+#top :is(.dr-tabs,.sh-nav,.gv-switch,.enc-season-tabs){background:#efeee8;padding:4px;gap:3px;border:0;border-radius:13px}
+#top :is(.dr-tabs,.sh-nav,.gv-switch,.enc-season-tabs) button{
+ border:0;background:none;color:var(--secondary);font-weight:500;box-shadow:none;border-radius:10px
+}
+#top :is(.dr-tabs,.sh-nav,.gv-switch,.enc-season-tabs) button:is(.active,[aria-pressed=true],[aria-selected=true],.is-on,.current){
+ color:var(--ink);background:#fff;box-shadow:0 1px 4px #29180115,0 0 0 1px #29261905;font-weight:650
+}
+#top :is(.rs-options,.tm-opts,.tm-switch,.meal-categories,.dex-specialties,.sr-tabs,.ap-controls,.rs-presets,.xp-grid,.rs-types,.fg-gallery-tools) button:is([aria-pressed=true],[aria-selected=true],.active,.is-on):not(.ca-mini,.ca-shiny){
+ background:var(--ink);color:white;border-color:var(--ink);box-shadow:none
+}
+#top :is(.tm-hero,.tp-hero,.night-yield,.rt-summary,.rs-hilight){background:#262625;color:white;border:0;box-shadow:none}
+#top :where(.tm-hero,.tp-hero,.night-yield,.rt-summary,.rs-hilight) :is(.rt-icon,.ap-icon){color:white}
+#top :where(.tm-hero,.tp-hero,.night-yield,.rt-summary,.rs-hilight) :is(.tm-switch,.tm-opts) button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#top :where(.night-yield,.rt-summary,.rs-hilight,.tm-hero)::before,#top :where(.night-yield,.rt-summary,.rs-hilight,.tm-hero)::after{background:none}
+#top :is(.night-yield,.rt-summary) :is(.gv-title small,.night-state,p){color:#ecebe5}
+#top .night-totals>div{background:none;box-shadow:none;border:0;border-radius:0;border-left:1px solid #ffffff24}
+#top .night-totals>div:first-child{border-left:0}
+#top .night-totals dd{letter-spacing:-.025em}
+#top #night-season{background:#f5f3ed;border:0;border-radius:12px;box-shadow:none}
+#top #night-season-open{border:0;background:white;border-radius:22px;box-shadow:var(--shadow);color:var(--ink);font-weight:550}
+#top #rewards .nb-rewards{margin-bottom:0}
+#top #rewards .night-tabs{margin:14px 0 22px}
+#top .enc-season{border-color:var(--line);background:#f7f6f2}
+#top .enc-season strong{color:var(--ink)}
+#top .rs-title{--sleep-bar:transparent}
+#top :is(#encounter,#spawn,#rewards){--sleep-shadow:none}
+@media(max-width:800px){
+ #top :where(.ap-heading,.rt-layout .rt-top,.rt-card>.rt-row:first-child,.rt-card>.gv-why:first-child,.tool-heading,.sr-titlebar,.meal-toolbar,.xp-box-head,.fg-gallery-bar,.rs-title,.dr-head){padding-block:11px}
+ #top :where(.ap-label,.rt-row h3,.rt-row h4,.gv-why h3,.ap-lab-heading h3,#team-title,#tv-title,#sr-title,.meal-filter-title,.meal-results-head h3,.xp-heading,#xp-recap-title,.xi-title h3,.rs-title h3,.tool-heading h2,.dr-head h2,#fg-gallery-title,.ranks h2,#charttitle,#sb-title,.night-targets h2,.split-sleep h2,.week-days-head h3){font-size:17px}
+ #top #rewards .night-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:var(--wash);padding:4px;border:0;border-radius:14px;margin:16px 0}
+ #top #rewards .night-tabs a{border-radius:10px;min-height:40px;white-space:normal;line-height:1.25}
+ #top #rewards .night-tabs a[aria-current]{background:white;box-shadow:var(--shadow)}
+ #top #rewards .night-tabs a[aria-current]::after{display:none}
+ #top #rewards .night-tabs a svg{display:none}
+ #top .night-totals>div{border:0}
+}
+@media(max-width:600px){
+ #top :is(.night-banner,.cal-sky,.lg-header,.sh-banner) p{font-size:13px;line-height:1.55;text-wrap:pretty}
+ #top :where(.ap-icon,.rt-panel .rt-icon,.rt-card h3>.rt-icon,.ap-lab-heading svg,#team-title svg,#tv-title svg,#sr-title svg,.meal-filter-title>svg,.meal-plan-head>svg,.meal-results-head>svg,.xp-heading>svg,.xi-title>svg,.rs-title>svg,.tool-heading>h2>svg){width:19px;height:19px}
+ #top :is(.night-banner,.cal-sky,.lg-header,.sh-banner){margin-top:0}
+ #top :where(.atlas-notebook,#meal-journal,#recipe-level,#xp-budget,#xp-season,.lb-notes,#sh-dream,#sh-cram,#ledger):not([open])>summary{min-height:44px}
+ #top :where(input[type=search],input[type=text],input[type=number],input[type=date],input[type=time]){font-size:16px}
+}

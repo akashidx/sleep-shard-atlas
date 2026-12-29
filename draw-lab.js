@@ -546,7 +546,7 @@
       return `<span>Lv.${lv} ${img(art?.food?.[id],window.KitchenData?.foods[id])} ×${count}</span>`;
     }).join('');
     return `<div class="dr-spec">
-      <div class="dr-traits"><b>${esc(p.name)} · ${esc(p.specialty)}型</b>${img(art?.berry?.[types.indexOf(p.type)],p.fruit)} ${esc(p.fruit)}<span>主技能　${esc(p.skill)}</span></div>
+      <div class="dr-traits"><b>${esc(p.name)} · ${esc(p.specialty)}型</b>${img(art?.berryByType?.[p.type],p.fruit)} ${esc(p.fruit)}<span>主技能　${esc(p.skill)}</span></div>
       <div class="dr-traits">${foods}</div>
       <div class="dr-skills">${sample.subskills.map((id,i)=>{
         const skill=evalEngine.subskills.find(s=>s.id===id);

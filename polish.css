@@ -18,9 +18,9 @@
 #lab #rating .rt-section label,#lab #rating .rt-how summary{font-size:14px}
 #lab #rating .rt-note p{font-size:14px;line-height:1.65}
 #lab #rating .rt-note p:last-child:not(:first-of-type){font-size:13px}
-#lab :is(select):not([multiple]){appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%235b7196' fill='none' stroke-width='1.8'/%3E%3C/svg%3E");background-position:right 10px center;background-repeat:no-repeat;padding-right:29px}
+#lab :is(select):not([multiple]){appearance:none;background-image:url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%23636159' fill='none' stroke-width='1.8'/%3E%3C/svg%3E");background-position:right 10px center;background-repeat:no-repeat;padding-right:29px}
 #lab #box .lb-card .lb-row button{padding-inline:6px}
-#lab .tm-panel,#lab .rt-card,#lab #strength,#lab #box{box-shadow:0 4px 14px #1f356707}
+#lab .tm-panel,#lab .rt-card,#lab #strength,#lab #box{box-shadow:none}
 .night-copy p{text-wrap:balance}
 @media(max-width:925px){
  #lab{--lab-top:121px}
@@ -32,7 +32,7 @@
  #lab-nav{justify-content:space-between;gap:1px;margin-bottom:5px}
  #lab #lab-nav a{padding:0 4px;min-height:38px;height:38px;font-size:14px}
  #lab-nav svg{display:none}
- #lab #lb-count{font-size:11px;line-height:17px}
+ #lab #lb-count{font-size:11.5px;line-height:17px}
  #lab #rating .ls-links button{padding-inline:3px;font-size:13px}
  #lab #rating .rt-form{padding:16px}
  #lab #rating .rt-summary{top:118px}
@@ -46,7 +46,7 @@
 #team .tk-body{margin-top:14px}
 #team .tk-table select{min-width:168px;width:100%}
 #team .tk-table small{display:block;margin-top:4px;text-align:left}
-#team .tm-hero button[data-tm=night]{background:#ffffff18;border-radius:20px;margin-left:auto}
+#team .tm-hero button[data-tm=night]{background:#ffffff18;border-radius:16px;margin-left:auto}
 #team .tm-power>.tm-opts{flex-wrap:nowrap}
 #team .tm-hero button{white-space:nowrap}
 #team .tm-foot{padding-bottom:max(env(safe-area-inset-bottom),12px)}
@@ -91,19 +91,19 @@
  html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom))}
  html:has(#dex:not([hidden]) #dex-tray:not([hidden])){scroll-padding-bottom:calc(150px + env(safe-area-inset-bottom))}
  #team #tk-days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:14px}
- #team #tk-days button{padding-inline:0;min-height:41px;background:#f4f7fb;border:none}
- #team #tk-days button[aria-pressed=true]{background:#345ad1;color:white}
+ #team #tk-days button{padding-inline:0;min-height:41px;background:#f6f5f0;border:none}
+ #team #tk-days button[aria-pressed=true]{background:#383532;color:white}
  #team .tk-table,#team .tk-table tbody,#team .tk-table .tk-today{display:block;width:100%}
  #team .tk-table :is(thead,th,tr:not(.tk-today)){display:none}
  #team .tk-table td{display:grid;grid-template-columns:40px minmax(0,1fr);text-align:left;width:100%;align-items:center;padding:10px 0}
- #team .tk-table td::before{content:attr(data-time);font-weight:700}
+ #team .tk-table td::before{content:attr(data-time);font-weight:600}
  #team .tk-table td small{grid-column:2;color:var(--tm-sub);font-size:13px}
  #team .tk-table :is(input,select){min-width:0}
 }
 @media(max-width:375px){
  #team .tm-vacant span{font-size:0}
  #team .tm-vacant span::after{font-size:12px;content:"添加"}
- #tm-cards strong{font-size:11px;max-width:100%}
+ #tm-cards strong{font-size:11.5px;max-width:100%}
  #team .tm-power{font-size:12px}
 
 

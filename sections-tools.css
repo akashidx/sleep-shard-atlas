@@ -4,11 +4,11 @@
   --tool-pad:var(--ap-pad,18px);
   --tool-gap:var(--ap-gap,18px);
   --tool-round:var(--ap-radius,18px);
-  --tool-edge:1px solid var(--ap-line,#cbd8ef);
-  --tool-shadow:var(--ap-shadow,0 3px 0 #dce5f6,0 7px 18px #1d397709);
-  --tool-bar:var(--ap-blue-bg,#eef3ff);
-  --tool-accent:var(--ap-blue,#355ed5);
-  --tool-rule:#d5dff6;
+  --tool-edge:1px solid var(--ap-line,#dbd9d1);
+  --tool-shadow:var(--ap-shadow,0 3px 0 #27231e0e,0 7px 18px #27231e09);
+  --tool-bar:var(--ap-blue-bg,#f6f5f0);
+  --tool-accent:var(--ap-blue,#383532);
+  --tool-rule:#dbd9d1;
 }
 #kitchen .meal-results,
 #experience .xq-nap,
@@ -30,7 +30,7 @@
 #experience .xq-outcome,
 #kitchen #kitchen-notes,
 #experience #xp-rules-anchor {
-  background:white;
+  background:#fffffd;
   padding:var(--tool-pad);
   border:var(--tool-edge);
   border-radius:var(--tool-round);
@@ -60,9 +60,9 @@
   font-family:inherit;
   font-size:18px;
   line-height:1.4;
-  font-weight:700;
+  font-weight:600;
   letter-spacing:0;
-  color:#18294b;
+  color:#1b1a18;
 }
 #kitchen .meal-filter-title {display:flex;align-items:center;gap:9px;margin:0}
 #kitchen :is(.meal-filter-title,.meal-plan-head,.meal-results-head)>svg,
@@ -72,7 +72,7 @@
   width:34px;height:34px;padding:7px;
   border-radius:11px;
   background:var(--tool-accent);
-  box-shadow:0 2px 5px #10285b12;
+  box-shadow:none;
   color:white;fill:none;
   stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;
 }
@@ -80,14 +80,14 @@
 /* Kitchen */
 #kitchen .meal-toolbar {gap:10px 18px;justify-content:flex-start}
 #kitchen .meal-categories {padding:0;background:none}
-#kitchen #meal-stock-open {margin-left:auto;background:white}
-#kitchen #meal-stock-open[aria-expanded=true] {background:#dbe6ff}
+#kitchen #meal-stock-open {margin-left:auto;background:#fffffd}
+#kitchen #meal-stock-open[aria-expanded=true] {background:#f0efe9}
 #kitchen .meal-fields {margin-top:0}
 #kitchen #meal-stock {
   margin:0 0 14px;
   padding:12px;
-  border:1px solid #d5dff6;border-radius:13px;
-  background:#f6f9ff;
+  border:1px solid #dbd9d1;border-radius:13px;
+  background:#fbfaf7;
 }
 #kitchen :is(.meal-plan-head,.meal-results-head) {gap:9px;justify-content:flex-start}
 #kitchen .meal-results-head {
@@ -101,7 +101,7 @@
 #kitchen :is(#meal-reset,#meal-plan-toggle) {
   margin-left:auto;
   padding-inline:10px;
-  background:white;
+  background:#fffffd;
   border:1px solid var(--tool-rule);
 }
 #kitchen .meal-plan {padding-bottom:0}
@@ -117,15 +117,15 @@
   border-radius:10px;
   background:var(--ap-teal-bg,#ebf8f5);
 }
-#kitchen :is(.meal-card,.meal-focus) {border:var(--tool-edge);box-shadow:0 2px 0 #dce5f6}
+#kitchen :is(.meal-card,.meal-focus) {border:var(--tool-edge);box-shadow:none}
 #kitchen .meal-focus-labels {padding:8px 0;border-bottom:var(--tool-edge)}
-#kitchen .meal-focus-row + .meal-focus-row {border-top:1px solid #e5ebf6}
+#kitchen .meal-focus-row + .meal-focus-row {border-top:1px solid #e8e6de}
 #kitchen .meal-focus .meal-card-foot {border-top:var(--tool-edge)}
 #kitchen :is(.meal-focus,.meal-plan) .supply-start {
-  background:var(--ap-blue-bg,#eef3ff);color:#254eba;
+  background:var(--ap-blue-bg,#f6f5f0);color:#a94e31;
   width:100%;padding:9px;min-height:44px;
 }
-#kitchen :is(.meal-focus,.meal-plan) .supply-start:hover {background:#dbe6ff}
+#kitchen :is(.meal-focus,.meal-plan) .supply-start:hover {background:#f0efe9}
 #supply-dialog .su-options,
 #supply-dialog .su-projection,
 #supply-dialog>.su-line {
@@ -137,8 +137,8 @@
 #supply-dialog .su-options {margin-top:6px}
 #supply-dialog .su-projection {padding:14px}
 #supply-dialog #supply-summary {color:var(--tool-accent)}
-#supply-dialog details summary {color:var(--ap-violet,#7752ca)}
-#supply-dialog .su-candidate {border:1px solid #dfe7f5}
+#supply-dialog details summary {color:var(--ap-violet,#a94e31)}
+#supply-dialog .su-candidate {border:1px solid #dbd9d1}
 
 /* Quick calculator and planning timeline */
 #experience .xq-inputs {align-content:start;grid-template-columns:minmax(0,1fr);min-width:0}
@@ -146,11 +146,11 @@
 #experience .xq-goals .xq-level:first-of-type {border:none;padding-top:0}
 #experience .xq-group {display:contents}
 #experience .xq-inputs h3.xp-heading {margin-bottom:0}
-#experience .xq-rates {border:1px solid #dbe4f7}
+#experience .xq-rates {border:1px solid #dbd9d1}
 #experience .xq-nap h3.xp-heading {margin-bottom:4px}
-#experience .xp-box-head #xp-sort {background:white;border:var(--tool-edge)}
+#experience .xp-box-head #xp-sort {background:#fffffd;border:var(--tool-edge)}
 #experience .xp-profile-fields {margin-top:0}
-#experience .xp-cont-fields {padding:12px;border-radius:10px;background:#f6f9ff}
+#experience .xp-cont-fields {padding:12px;border-radius:10px;background:#fbfaf7}
 #experience .xp-step {border:var(--tool-edge)}
 #experience .xp-step-result:not(.xp-error) {
   background:var(--ap-teal-bg,#ebf8f5);
@@ -159,7 +159,7 @@
   padding:12px 14px;
 }
 #experience .xp-recap-range {background:var(--tool-bar);border:1px solid var(--tool-rule)}
-#experience .xp-budget {border:1px solid #d5dff6;background:#f6f9ff;padding:12px;border-radius:12px}
+#experience .xp-budget {border:1px solid #dbd9d1;background:#fbfaf7;padding:12px;border-radius:12px}
 #experience .xp-recap .xp-plan-goal {border-bottom:var(--tool-edge);padding-bottom:12px}
 
 /* Methodology stays collapsed until requested. */
@@ -171,16 +171,16 @@
 #kitchen #kitchen-notes summary,
 #experience #xp-rules-anchor summary {
   padding:14px var(--tool-pad);
-  background:var(--ap-violet-bg,#f3efff);
+  background:var(--ap-violet-bg,#f6f5f0);
   border-radius:calc(var(--tool-round) - 1px);
-  color:#513595;
+  color:#373632;
   font-size:16px;
-  font-weight:700;
+  font-weight:600;
 }
 #kitchen #kitchen-notes[open] summary,
 #experience #xp-rules-anchor[open] summary {
   border-radius:calc(var(--tool-round) - 1px) calc(var(--tool-round) - 1px) 0 0;
-  border-bottom:1px solid #e1d9f6;
+  border-bottom:1px solid #dbd9d1;
 }
 #kitchen #kitchen-notes[open] p,
 #experience #xp-rules-anchor[open] #xp-rules-copy {margin-inline:var(--tool-pad)}

@@ -11,6 +11,7 @@ function assetTag(request) {
   const path = request.url.slice(scope.length);
   // Static bundle versions and portrait filenames are prefixes of their SHA-256.
   return /^(?!visits\.js|atlas-cache\.js)[\w.-]+\.(?:js|css|woff2|webp|svg)\?v=([0-9a-f]{12})$/.exec(path)?.[1]
+    || /^folio\/([a-f0-9]{16})\.webp$/.exec(path)?.[1]
     || /^assets\/[a-f0-9]{2}\/([a-f0-9]{20})\.(?:png|webp)$/.exec(path)?.[1];
 }
 

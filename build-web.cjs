@@ -143,14 +143,12 @@ function searchIndex(){
  const {sections,editions}=window.AtlasLearnData;
  // The home page needs only recent and future milestones, never entire
  // event descriptions, shop assets or the article bodies.
- const {routines}=window.AtlasLearnData;
- const practice=Object.fromEntries(Object.entries(editions).map(([lang,e])=>[lang,e.practice]));
  const schedule=window.AtlasCalendarPlan.rows.filter(r=>r.end>='2026-12-01'&&r.kind!=='pack')
    .map(r=>{
      const row=dictionaries.find(([,dict])=>Object.hasOwn(dict,r.title))?.[1][r.title];
      return [r.id,r.kind,r.title,r.start,r.end,r.zone==='北京时间',!!r.forecast,row];
    });
- write('atlas-today.js','window.AtlasTodayData='+JSON.stringify({routines,practice,schedule})+';\n'+read('today.js'));
+ write('atlas-today.js','window.AtlasTodayData='+JSON.stringify({schedule})+';\n'+read('today.js'));
  const articles=sections.flat().map(([id])=>[id,Object.fromEntries(Object.entries(editions).map(([lang,v])=>[lang,v.content[id].slice(0,2)]))]);
  // The modal shows the current tool's guide even before loading search data.
  const topics={'split-title':'score',finder:'power',explore:'islands',weekly:'week',styles:'styles','map-rewards':'shards',draw:'types',
@@ -183,19 +181,10 @@ function searchIndex(){
  write('atlas-lookup.js','// Generated from local guide and catalogs.\nwindow.AtlasLookups='+JSON.stringify({shop,articles,energy,aliases,foodBase:window.AtlasEval.foodBase})+';\n;\n'+read('atlas-search.js'));
  return {topics,lessonNames};
 }
-// Optional delivery encodes, keeping both master files untouched.
-if(process.argv.includes('--backgrounds')){
- const {execFileSync}=require('node:child_process');
- for(const [master,name,small,wide] of [['island-night','night',864,1440],['field-scenes','scenes',864,1536]]){
-   for(const width of [small,wide]){
-     execFileSync('ffmpeg',['-v','error','-nostdin','-y','-i',master+'.webp','-vf','scale='+width+':-2:flags=lanczos','-c:v','libwebp','-compression_level','6','-quality','76','-frames:v','1',name+'-'+width+'.webp'],{cwd:__dirname,windowsHide:true});
-   }
- }
-}
 write('atlas-nav.css',read('atlas-nav.css').replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));
 const css=[...read('atlas-ui.css').matchAll(/^\/\* ([\w.-]+\.css) \*\/$/gm)].map(m=>m[1]);
 bundle('atlas-ui.css',[...new Set([...css,'calendar.css','shop.css','research-panel.css','draw-lab.css','atlas-design.css','scan.css','rating-skill.css','grade-guide.css','grade-metric.css','rating-panels.css',
- 'sections.css','sections-sleep.css','sections-lab.css','sections-tools.css','learn.css','today.css','base-stats.css','ledger.css','friendship.css','atlas-world.css','encounter-season.css','production-season.css'])]);
+ 'sections.css','sections-sleep.css','sections-lab.css','sections-tools.css','learn.css','today.css','feedback.css','base-stats.css','ledger.css','friendship.css','atlas-world.css','encounter-season.css','production-season.css'])]);
 // Route sheets follow the same base → tool → shared-polish order on every visit.
 const sheets={
  base:'site refresh field-guide atlas-nav',
@@ -205,18 +194,23 @@ const sheets={
  catalog:'kitchen dex dex-resources',
  tools:'rating strength lab settings scan rating-skill grade-guide grade-metric rating-panels sections-lab',
  squads:'team team-compare team-share team-night team-adjust team-period team-vitality',
- events:'calendar shop',research:'research-panel',draw:'draw-lab',learn:'learn',today:'today','base-stats':'base-stats',ledger:'ledger',friendship:'friendship',
+ events:'calendar shop',research:'research-panel',draw:'draw-lab',learn:'learn',today:'today',feedback:'feedback','base-stats':'base-stats',ledger:'ledger',friendship:'friendship',
  frame:'graduation polish touch atlas-design sections sections-sleep sections-tools atlas-world encounter-season production-season'
 };
+bundle('atelier.css',['canvas.css','rail.css','controls.css','surfaces.css','fine.css','dialogs.css','library-view.css','folio.css']);
 const styleMap={},allSheets=new Set();
 for(const [id,files] of Object.entries(sheets)){
  const list=files.split(' ').map(f=>f+'.css');
  for(const f of list){if(allSheets.has(f))throw Error('Duplicate sheet '+f);allSheets.add(f)}
- const file='atlas-'+id+'.css';bundle(file,list);
+ const file='atlas-'+id+'.css';
+ if(id==='today'||id==='feedback'){bundle(file,list)}
+ else write(file,'@layer atlas {\n'+list.map(f=>'/* '+f+' */\n'+read(f)).join('\n')+'\n}\n');
+
  if(id!=='base'&&id!=='frame')styleMap[id]=version(file);
 }
 for(const f of css)if(!allSheets.has(f))throw Error('Unassigned sheet '+f);
-const scripts={'base-stats':'atlas-base-stats',ledger:'atlas-ledger',friendship:'atlas-friendship',today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',offers:'atlas-offers',matches:'atlas-matches',search:'atlas-lookup','event-lookup':'atlas-lookup-events',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
+js('atlas-feedback','feedback-i18n feedback');
+const scripts={feedback:'atlas-feedback','base-stats':'atlas-base-stats',ledger:'atlas-ledger',friendship:'atlas-friendship',today:'atlas-today',index:'encounter-index',engine:'eval-engine',stylebook:'atlas-styles',training:'xp-core',squads:'atlas-squads',catalog:'atlas-catalog',scan:'atlas-scan',math:'atlas-math',research:'atlas-research',draw:'draw-lab',worker:'atlas-worker',art:'atlas-art',core:'atlas-core',rewards:'atlas-rewards',xp:'atlas-xp',tools:'atlas-tools',events:'atlas-events',offers:'atlas-offers',matches:'atlas-matches',search:'atlas-lookup','event-lookup':'atlas-lookup-events',dozing:'rows-dozing',snoozing:'rows-snoozing',slumbering:'rows-slumbering'};
 for(const part of ['learn','learn-data','learn-en','learn-ja','learn-ko'])scripts[part]=part;
 const terms=JSON.parse(read('locales/terms.json'));
 const dictionaries=fs.readdirSync(path.join(__dirname,'locales')).sort()
@@ -265,13 +259,12 @@ for(const [i,code] of ['zh-Hant','en','ja','ko'].entries()){
  write(name+'.js','// Generated from locales by build-web.cjs\nwindow.AtlasCatalogs['+JSON.stringify(code)+']='+JSON.stringify(values)+';\n');
  scripts['lang-'+code]=name;
 }
-const covers=['night-864','night-1440','scenes-864','scenes-1536'].map(k=>version(k+'.webp'));
 const manifest=Object.fromEntries(Object.entries(scripts).map(([k,f])=>[k,version(f+'.js')]));
 function inline(html,name,code){
  const start='<!-- '+name+' -->',end='<!-- /'+name+' -->';
  if(!html.includes(start)||!html.includes(end)||code.includes('</script>'))throw Error(name);
  return html.slice(0,html.indexOf(start)+start.length)+'\n<script>\n'+code+'\n</script>\n'+html.slice(html.indexOf(end));
 }
-let html=inline(read('index.html'),'boot','window.AtlasSheets='+JSON.stringify(styleMap)+';\nwindow.AtlasModules='+JSON.stringify(manifest)+';\nwindow.AtlasCovers='+JSON.stringify(covers)+';\n'+read('atlas-locale.js')+';\n'+read('atlas-boot.js'));
-html=inline(html,'navigation',read('camp-time.js')+';\n'+read('atlas-account.js')+';\n'+read('atlas-nav.js')+';\nwindow.AtlasSearchLessons='+JSON.stringify(searchLessons)+';\n'+read('search-panel.js'));
+let html=inline(read('index.html'),'boot','window.AtlasSheets='+JSON.stringify(styleMap)+';\nwindow.AtlasModules='+JSON.stringify(manifest)+';\n'+read('atlas-locale.js')+';\n'+read('atlas-boot.js'));
+html=inline(html,'navigation',read('camp-time.js')+';\n'+read('atlas-account.js')+';\n'+read('folio-data.js')+';\n'+read('folio.js')+';\n'+read('atelier.js')+';\n'+read('rail-edge.js')+';\n'+read('atlas-nav.js')+';\nwindow.AtlasSearchLessons='+JSON.stringify(searchLessons)+';\n'+read('search-panel.js'));
 write('index.html',html.replace(/\.\/([\w.-]+)\?v=[0-9a-f]{12}/g,(_,file)=>version(file)));

@@ -2,8 +2,8 @@
   'use strict'
   const pages = [...document.querySelectorAll('[data-atlas-view]')]
   const links = [...document.querySelectorAll('#atlas-navigation a')]
-  const names = {today:'今日营地',learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
-  const notes = {today:'today-notes',learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
+  const names = {feedback:'玩家留言',today:'今日营地',learn:'新手百科',spawn:'宝可梦出现率',shop:'道具与礼包',calendar:'活动日历',lab:'宝可梦评级',rewards:'睡眠收益', encounter:'相遇概率', experience:'经验计算器', dex:'宝可梦图鉴', kitchen:'料理规划'}
+  const notes = {feedback:'feedback-notes',today:'today-notes',learn:'learn',spawn:'spawn-notes',shop:'sh-notes',calendar:'cal-notes',lab:'lab-notes',rewards:'notes', encounter:'enc-notes', experience:'xp-rules-anchor', dex:'dex-notes', kitchen:'kitchen-notes'}
   const tabs = [...document.querySelectorAll('.night-tabs a')]
   let sub
   const get = id => document.getElementById(id)
@@ -17,6 +17,7 @@
     'recipe-level':['kitchen'],'meal-journal':['kitchen'],'meal-stock-trial':['kitchen','#meal-stock-trial',true]
   }
   const labels={
+    feedback:'玩家留言',
     'base-stats':'基础数值比较',ledger:'资源收支',friendship:'友情手账',
     'sb-goals':'睡姿补全路线','rt-roadmap':'培养预览','rt-mint':'净白薄荷使用建议','rt-odds':'副技能组合概率','rt-scan':'截图识别',
     'tm-builder':'盒子自动组队','lb-analysis':'盒子分析','xp-budget':'养成预算','xi-load':'糖果投资比较','xp-q-mix':'糖果增强优化',
@@ -69,13 +70,14 @@
   document.addEventListener('atlas:search-open',updatePin)
   const menu=get('tools-menu')
   get('tools-open').onclick=()=>{
-    const home=document.createElement('a')
-    home.href='#today'
-    home.textContent=names.today
-    if(current==='today')home.setAttribute('aria-current','page')
-    get('tools-list').replaceChildren(home,...links.map(link=>link.cloneNode(true)))
+    get('tools-list').replaceChildren(...links.map(link=>{
+      const copy=link.cloneNode(true)
+      copy.querySelector('small')?.remove()
+      return copy
+    }))
     displayPins(get('tools-pins'))
     menu.showModal()
+    menu.scrollTop=0
   }
   get('tools-close').onclick=()=>menu.close()
   menu.addEventListener('click',e=>{if(e.target.closest('a')||e.target===menu)menu.close()})
@@ -97,9 +99,9 @@
     let hash = location.hash.slice(1)
     try { hash = decodeURIComponent(hash) } catch {}
     const panel=Object.hasOwn(panels,hash)?panels[hash]:null
-    const anchor = panel ? get(panel[0]) : /^learn(?:\?|$)/.test(hash) ? get('learn') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash ? get(hash) : new URLSearchParams(location.search).has('squad') ? get('team') : null
+    const anchor = panel ? get(panel[0]) : /^learn(?:\?|$)/.test(hash) ? get('learn') : /^dex\/(berry|food)$/.test(hash) ? get('dex') : /^calendar\/[a-z0-9_-]+(?:\/packs)?$/i.test(hash) ? get('calendar') : hash ? get(hash) : new URLSearchParams(location.search).has('squad') ? get('team') : null
     const view = (hash === 'atlas-navigation' ? current : undefined) || anchor?.closest('[data-atlas-view]')?.dataset.atlasView
-      || (!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
+      || (hash==='feedback-notes'?'feedback':!hash && new URLSearchParams(location.search).has('pokemon') ? 'encounter' : !hash || hash==='today-notes' ? 'today' : 'rewards')
     return {view, anchor, panel, hash}
   }
   function route(first = false, fromHistory = false, trial = false) {
@@ -110,7 +112,7 @@
     activeEntry = key
     activeURL = location.href
     if (fromHistory) {
-      for (const id of ['site-search','release-dialog','tools-menu','account-dialog','scan-dialog','tm-modal','ga-dialog','lg-help','lib-dialog','supply-dialog']) {
+      for (const id of ['site-search','fb-confirm','release-dialog','tools-menu','tc-editor','account-dialog','scan-dialog','tm-modal','ga-dialog','folio-view','lg-help','lib-dialog','supply-dialog']) {
         const modal=get(id);
         if (modal?.open) modal.close();
       }
@@ -157,28 +159,33 @@
     if(view==='today')home.setAttribute('aria-current','page')
     else home.removeAttribute('aria-current')
     for (const a of links) {
-      if (a.hash === '#' + (view==='spawn'?'encounter':view)) a.setAttribute('aria-current','page')
+      if (a.hash === '#' + (view==='spawn'?'encounter':view==='lab'&&get('lab').dataset.panel==='box'?'box':view)) a.setAttribute('aria-current','page')
       else a.removeAttribute('aria-current')
     }
     document.body.dataset.tool=view==='lab'?get('lab').dataset.panel:
       view==='rewards'?sub.slice(1):view==='experience'&&!get('xp-plan-panel').hidden?'xp-plan-panel':view
-    const extra = !['today','lab','rewards','spawn','encounter','learn'].includes(view)
+    const extra = !['today','lab','rewards','spawn','encounter'].includes(view)||document.body.dataset.tool==='box'
     get('atlas-navigation').classList.toggle('extra-active',extra)
     get('tools-open').classList.toggle('is-here',extra)
     document.querySelector('.fg-about').href = view==='lab' && get('lab').dataset.panel==='team'?'#tm-notes':sub === '#draw' ? '#draw-notes' : sub === '#map-rewards' ? '#map-rewards-notes' : sub === '#styles' ? '#sb-notes' : '#' + notes[view]
     document.querySelector('.fg-back').href = view==='lab'?'#'+get('lab').dataset.panel:sub || '#' + view
     if(view==='experience' && !get('xp-plan-panel').hidden) document.querySelector('.fg-back').href='#xp-plan-panel'
     document.title = (sub==='#map-rewards'?'睡眠研究地图奖励':sub==='#draw'?'抽取睡姿':view==='lab'?{rating:'个体评级',strength:'强度排行',team:'队伍分析',box:'我的盒子'}[get('lab').dataset.panel]:names[view]) + ' · 眠岛手记'
+    window.AtlasRail?.refresh()
     const page = get(view)
+    window.AtlasFolio?.heading(page)
     if (scheduled) cancelAnimationFrame(scheduled)
     scheduled=0
     AtlasBoot.route(view,sub,()=>{
       scheduled = requestAnimationFrame(() => {
         scheduled = 0
         if (activeEntry !== key) return
+        window.AtlasFolio?.heading(page)
+        if(view==='dex' && /^dex(?:\/(berry|food))?$/.test(hash) && location.hash==='#'+hash)
+          page.querySelector('[data-book="'+(hash.slice(4)||'pokemon')+'"]')?.click()
         if (changed) window.dispatchEvent(new Event('resize'))
         const article=view==='learn'&&hash.startsWith('learn?topic=')?get('learn').querySelector('.lg-article'):null
-        const focusAnchor=panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
+        const focusAnchor=hash==='feedback-notes'?get(hash):panel?(panel[1]?document.querySelector(panel[1]):get(hash)):hash==='today-notes'?get(hash):anchor
         if (previousY===undefined && focusAnchor?.tagName === 'DETAILS') focusAnchor.open = true
         if (previousY !== undefined) {
           window.scrollTo({top:previousY,behavior:'instant'})
@@ -190,7 +197,7 @@
           const section=demo&&!fits?demo:article
           section.scrollIntoView({block:'start',behavior:'instant'})
           title?.focus({preventScroll:true})
-        } else if ((panel||hash==='today-notes') && focusAnchor){
+        } else if ((panel||hash==='today-notes'||hash==='feedback-notes') && focusAnchor){
           const target=focusAnchor.querySelector('summary')||focusAnchor
           if(target.getClientRects().length){
             target.scrollIntoView({block:panel?.[1]?'center':'start',behavior:'instant'})
@@ -224,7 +231,7 @@
     const a = event.target.closest('a')
     if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     if (a.hasAttribute('download') || (a.target && a.target!=='_self') || !a.hash || a.origin!==location.origin || a.pathname!==location.pathname || a.search!==location.search) return
-    if(a.classList.contains('fg-about') && !['today','learn'].includes(current)){
+    if(a.classList.contains('fg-about') && !['today','learn','feedback'].includes(current)){
       event.preventDefault()
       const tool=document.body.dataset.tool
       AtlasBoot.run('learn',()=>{
@@ -261,11 +268,24 @@
     if(resume&&positions.has(resume))positions.set(target,positions.get(resume))
     route(false,!!resume,a.hasAttribute('data-try'))
   })
+  // A book is a filter inside the catalogue. Keep the address shareable
+  // without adding a history step on each tab change or dropping scroll state.
+  get('dex').addEventListener('atlas:dex-book',event=>{
+    if (current!=='dex' || !/^#dex(?:\/(berry|food))?$/.test(location.hash)) return
+    const book=event.currentTarget.dataset.drBook
+    const next=['berry','food'].includes(book)?'#dex/'+book:'#dex'
+    if (location.hash===next) return
+    try {
+      history.replaceState(history.state,'',next)
+      activeURL=location.href
+    } catch {}
+  })
   const onHistory = () => { if (activeURL !== location.href || history.state?.sleepAtlasEntry && history.state.sleepAtlasEntry!==activeEntry) route(false,true) }
   window.addEventListener('popstate',onHistory)
   window.addEventListener('hashchange',onHistory)
   const news=get('release-dialog')
   get('release-button').addEventListener('click',()=>{
+    if(menu.open) menu.close()
     news.showModal()
     news.querySelector('.news-body').scrollTop=0
   })
