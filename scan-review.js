@@ -19,7 +19,7 @@ window.AtlasScanReview=function(session){
   });
   const draft={level:values.level?.value||'',skillLevel:values.skillLevel?.value||'',
     nature:text.nature?.id||'neutral',subskills,slots:[],shiny:false,skillId:''};
-  const colorOnly=matches[1]?.id===matches[0].id&&E.canShine(p);
+  const colorOnly=!!p&&matches[1]?.id===p.id&&E.canShine(p);
   flag(colorOnly?'shiny':'species',uncertain(matches[0],.75));
   flag('nature',uncertain(text.nature)||!text.nature?.id);
   flag('level',uncertain(values.level)||!draft.level);
@@ -114,7 +114,7 @@ window.AtlasScanReview=function(session){
       bad.has('skill')?'请核对主技能等级和已解锁的等级提升':
       bad.size?'请补全标红的栏位后再评级':'';
     message.dataset.state=bad.size?'error':weak.size?'warn':'ok';
-    message.textContent=issue||(weak.size===1&&weak.has('shiny')?'颜色相近，请对照原图确认是否为异色':weak.size?'有 '+weak.size+' 项标黄，请对照原图核对':'仅在本机处理，可直接修改下方信息');
+    message.textContent=issue||(weak.size===1&&weak.has('shiny')?'请对照原图确认是否为异色':weak.size?'有 '+weak.size+' 项标黄，请对照原图核对':'仅在本机处理，可直接修改下方信息');
     locate.hidden=!(bad.size||weak.size);
     confirm.disabled=!!bad.size;
   }
@@ -127,7 +127,7 @@ window.AtlasScanReview=function(session){
   function updatePortrait(){
     const btn=get('species');
     btn.querySelector('img,canvas')?.remove();
-    if(draft.shiny&&matches[0].shiny&&p.id===matches[0].id){
+    if(draft.shiny&&matches[0]?.shiny&&p.id===matches[0].id){
       // Only the current review may use this small region of the local image.
       const canvas=document.createElement('canvas'),s=layout.scale;
       canvas.width=canvas.height=Math.round(160*s);
@@ -150,7 +150,7 @@ window.AtlasScanReview=function(session){
     get('species').innerHTML='<span id="scan-name"><small>#'+String(p.number).padStart(3,'0')+' · '+p.type+'系</small><strong>'+p.name+'</strong></span><b>更换 ›</b>';
     updatePortrait();
     get('main').innerHTML=p.id==='151'?'主技能 '+select('mew','梦幻主技能',E.mew.map(m=>opt(m.id,m.name)).join('')):'主技能 · '+p.skill;
-    if(!first)weak.delete('shiny');
+    if(!first)flag('shiny',E.canShine(p)&&!matches.some(m=>m.id===p.id&&m.confidence>=.75));
     if(p.id==='151')get('mew').value=draft.skillId;
     flag('mew',p.id==='151');
     get('main').dataset.field='mew';
@@ -171,8 +171,9 @@ window.AtlasScanReview=function(session){
   function list(){
     const filter=s=>String(s).normalize('NFKC').replace(/[\s#()]/g,'').toLowerCase();
     const q=filter(draftInput('query'));
-    const candidates=[...new Set([...matches.map(m=>species(m.id)),...AtlasDex])].filter(Boolean);
-    const rows=candidates.filter(m=>[m.name,m.traditional,m.english,window.AtlasLocale?.t(m.name),...(m.aliases||[]),m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
+    const browse=window.AtlasRatingBrowse||AtlasDex;
+    const candidates=[...new Set([...matches.map(m=>species(m.id)),...browse])].filter(Boolean);
+    const rows=candidates.filter(m=>[m.id,m.name,m.traditional,m.english,window.AtlasLocale?.t(m.name),...(m.aliases||[]),m.number,String(m.number).padStart(3,'0'),m.number===390?'小火猴':m.number===778?'谜拟丘 迷拟q 迷拟丘':''].some(v=>v&&filter(v).includes(q)));
     get('list').innerHTML=rows.map(m=>'<button type="button" data-mon="'+m.id+'" aria-pressed="'+(m===p)+'">'+portrait(m)+'<span>'+m.name+'</span></button>').join('')||'<p>未找到匹配的宝可梦</p>';
   }
   function picker(on){
@@ -181,19 +182,22 @@ window.AtlasScanReview=function(session){
     dialog.dataset.mode=on?'choose':'review';
     get('title').textContent=on?'选择宝可梦':'确认识别结果';
     if(on){
-      message.textContent='头像最相似的候选排在前面';
-      message.dataset.state='ok';
+      get('back').hidden=!p;
+      message.textContent=!p?'没认出头像，请选择宝可梦。已识别的信息会保留。':
+        matches.length?'头像最相似的候选排在前面':'搜索名称、英文名或编号';
+      message.dataset.state=p?'ok':'warn';
       get('query').value='';
       list();
     }else update();
     scroll();
-    get(on?'query':'species').focus({preventScroll:true});
+    // Do not cover the recent forms with the software keyboard on entry.
+    if(!on||p||!window.matchMedia('(pointer:coarse)').matches)get(on?'query':'species').focus({preventScroll:true});
   }
   content.onclick=async e=>{
     const btn=e.target.closest('button');
     if(!btn)return;
     if(btn===get('species'))picker(true);
-    if(btn===get('back'))picker(false);
+    if(btn===get('back')&&p)picker(false);
     if(btn===get('zoom')){
       if(!dialog.classList.contains('sc-zoom'))returnScroll=content.scrollTop;
       const expanded=dialog.classList.toggle('sc-zoom');
@@ -206,7 +210,7 @@ window.AtlasScanReview=function(session){
       const next=species(btn.dataset.mon);
       if(!next)return;
       if(next!==p){
-        const v=await AtlasScanSlots.read(pixels,layout,next);
+        const v=await AtlasScanSlots.read(pixels,layout,next,text.levelBounds);
         if(!current())return;
         applySpecies(next,v,false);
       }
@@ -235,10 +239,12 @@ window.AtlasScanReview=function(session){
   };
   get('level').value=draft.level;
   draft.subskills.forEach((id,i)=>get('sub'+i).value=id);
-  applySpecies(p,values,true);
-  scroll();
+  // Keep the OCR draft even when the small portrait is unreadable. Read
+  // species-dependent food slots only after a species is known.
+  if(p){applySpecies(p,values,true);scroll();}
+  else{confirm.disabled=true;picker(true);}
   confirm.onclick=()=>{
-    if(!current()||confirm.disabled)return;
+    if(!current()||!p||confirm.disabled)return;
     const config=AtlasScanLayout.config(p,draft,getRating().config);
     close();
     openRating(p.id,config);

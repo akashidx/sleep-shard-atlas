@@ -905,6 +905,7 @@
   document.addEventListener('atlas:production-season',update);
   window.openRating=changeForm;
   window.getRating=snapshot;
+  window.AtlasRatingBrowse=Object.freeze(browse);
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};
   let restored;
   try {restored=JSON.parse(localStorage.getItem(key));} catch {}

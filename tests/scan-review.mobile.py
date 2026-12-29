@@ -12,16 +12,17 @@ URL = "http://127.0.0.1:41862/"
 
 
 # Supply only layout markers and deterministic matches, never a player image.
-FIXTURE = """async()=>{
+FIXTURE = """async(unclear=false)=>{
  await AtlasBoot.need('scan');
  const c=document.createElement('canvas');c.width=640;c.height=1300;
  const x=c.getContext('2d');x.fillStyle='#FFF';x.fillRect(0,0,640,1300);
  x.fillStyle='#FB7C53';x.fillRect(0,85,22,103);x.fillStyle='#1CCF6B';
  for(let y of [452,1055])x.fillRect(47,y,553,35);
  const file=new File([await new Promise(r=>c.toBlob(r))],'test.png',{type:'image/png'});
- AtlasScanSpecies.match=async()=>[{id:'149',confidence:.96},{id:'148',confidence:.75}];
+ AtlasScanSpecies.match=async()=>unclear?[]:[{id:'149',confidence:.96},{id:'148',confidence:.75}];
  AtlasScanText.read=async()=>({subskills:['lvM','fruitS','speedM','helperBonus','ingM'].map(id=>({id,confidence:.88})),nature:{id:'Brave',confidence:.8}});
- AtlasScanSlots.read=async()=>({level:{value:55,confidence:.7},skillLevel:{value:4,confidence:.9},slots:[0,0,1].map(value=>({value,confidence:.92}))});
+ AtlasScanSlots.read=async(image,layout,mon)=>({level:{value:55,confidence:.7},skillLevel:{value:4,confidence:.9},
+    slots:mon?[0,0,1].map(value=>({value,confidence:.92})):[]});
  const data=new DataTransfer();data.items.add(file);
  const input=document.getElementById('rt-image');input.files=data.files;input.dispatchEvent(new Event('change'));
 }"""
@@ -53,6 +54,33 @@ def check(browser, width):
     page.goto(URL + "#rating")
     page.wait_for_selector("#rt-scan")
     before = page.evaluate("getRating()")
+    # A missing portrait must not discard the OCR draft or change the editor.
+    page.evaluate(FIXTURE, True)
+    page.wait_for_selector('#scan-dialog[data-mode=choose]')
+    assert not page.is_visible('#scan-back') and page.is_disabled('#scan-confirm')
+    assert not page.is_visible('#scan-locate')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#scan-dialog[open]', state='detached')
+    assert page.evaluate("getRating()") == before
+    page.evaluate(FIXTURE, True)
+    page.wait_for_selector('#scan-dialog[data-mode=choose]')
+    assert page.eval_on_selector_all('#scan-list button',
+        'rows=>rows.slice(0,5).map(x=>x.dataset.mon)') == page.evaluate('AtlasRatingBrowse.slice(0,5).map(x=>x.id)')
+    for name in ['雪吞蟲', 'Snom', '#872']:
+        page.fill('#scan-query', name)
+        assert page.locator('#scan-list button').count() == 1
+        assert page.locator('#scan-list button').get_attribute('data-mon') == '872'
+    page.tap('#scan-list [data-mon="872"]')
+    page.wait_for_selector('#scan-dialog[data-mode=review]')
+    assert page.input_value('#scan-level') == '55'
+    assert page.input_value('#scan-skill') == '4'
+    assert page.input_value('#scan-nature') == 'Brave'
+    assert [page.input_value(f'#scan-food{i}') for i in range(3)] == ['0','0','1']
+    assert [page.input_value(f'#scan-sub{i}') for i in range(5)] == ['lvM','fruitS','speedM','helperBonus','ingM']
+    page.tap('#scan-shiny')
+    assert page.is_checked('#scan-shiny') and not page.is_disabled('#scan-confirm')
+    page.tap('#scan-close')
+    assert page.evaluate("getRating()") == before
     for lang, name in LABELS.items():
         assert page.evaluate("l=>AtlasLocale.change(l)", lang)
         page.evaluate(FIXTURE)

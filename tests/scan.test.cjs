@@ -48,6 +48,48 @@ test('空白区域不虚构头像、性格、副技能、等级或可选食材',
   for(const id of [151,491])assert.equal(AtlasScanSlots.read(image,layout,mon(id)).slots[0].value,null);
 });
 
+// Exercise the matcher, not just the list of IDs. Reconstruct a deliberately
+// faint block pattern from the published 10 x 10 feature cells (no image files).
+function fadedPortrait(key,opacity){
+  const code=src('scan-species');
+  const i=code.match(/const labels='([^']+)'/)[1].split(',').indexOf(key);
+  assert.notEqual(i,-1,key);
+  const cells=Buffer.from(code.match(/const encoded='([^']+)'/)[1],'base64');
+  const image=panel(.5);
+  for(let j=0;j<100;j++){
+    const bits=cells.readUInt16LE(200*i+2*j);
+    const mean=253-4*(bits&63);
+    const rg=((bits<<21)>>27)*14;
+    const rgb=((bits<<16)>>27)*28+22;
+    const color=[mean+rgb/6+rg/2,mean+rgb/6-rg/2,mean-rgb/3];
+    image.rect(82+16*(j%10),190+16*Math.floor(j/10),16,16,
+      color.map(c=>255-opacity*(255-c)));
+  }
+  return image;
+}
+
+test('浅色雪吞虫、雪绒蛾、洗翠与佳节形态都能从像素匹配，并区别原形与异色',()=>{
+  for(const id of [872,873,7045,7046,9009,58,59,447]){
+    for(const tone of ['n','s']){
+      const key=tone+id;
+      const image=fadedPortrait(key,id===872 ? .65 : .85);
+      const [first]=AtlasScanSpecies.match(image,scan.locate(image));
+      assert.deepEqual([first?.id,first?.shiny],[String(id),tone==='s'],key);
+    }
+  }
+});
+
+test('浅色底盘、单色遮挡不猜测宝可梦，头像缺失时暂不选食材',()=>{
+  const image=panel(.5),layout=scan.locate(image);
+  for(const color of [[255,248,206],[225,225,225],[253,254,240]]){
+    for(let y=0;y<100;y++)for(let x=0;x<100;x++){
+      if(Math.hypot(x-50,y-50)<39)image.rect(60+x*2,170+y*2,2,2,color);
+    }
+    assert.deepEqual(AtlasScanSpecies.match(image,layout),[]);
+  }
+  assert.deepEqual(AtlasScanSlots.read(image,layout,undefined).slots.map(s=>s.value),[null,null,null]);
+});
+
 test('面板中绿色等级与主技能等级分开识别',()=>{
   const image=panel();
   const digit=(x,y,rows,rgb)=>{
@@ -61,6 +103,8 @@ test('面板中绿色等级与主技能等级分开识别',()=>{
   const got=AtlasScanSlots.read(image,scan.locate(image),mon(25));
   assert.equal(got.level.value,20);
   assert.equal(got.skillLevel.value,6);
+  const draft=AtlasScanSlots.read(image,scan.locate(image),undefined);
+  assert.deepEqual([draft.level,draft.skillLevel],[got.level,got.skillLevel]);
 });
 
 test('特征库覆盖图鉴所有形态、允许的异色、全部性格和副技能',()=>{

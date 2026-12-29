@@ -11,16 +11,14 @@
     const buf=atob(encoded);
     refs=labels.map((key,i)=>{
       const vector=new Float32Array(300);
-      let norm=0;
       for(let j=0;j<100;j++){
         const a=i*200+j*2,bits=buf.charCodeAt(a)|(buf.charCodeAt(a+1)<<8);
         const y=bits&63,u=(bits<<21)>>27,v=(bits<<16)>>27;
         vector[3*j]=y;
         vector[3*j+1]=u*2;
         vector[3*j+2]=v*2;
-        norm+=y*y+4*(u*u+v*v);
       }
-      return {id:key.slice(1),shiny:key[0]==='s',vector,norm};
+      return {id:key.slice(1),shiny:key[0]==='s',...describe(vector)};
     });
     return refs;
   }
@@ -32,7 +30,6 @@
     const step=16*scale*zoom;
     if(x0<0||y0<0||x0+10*step>width||y0+10*step>height||step<1)return null;
     const vector=new Float32Array(300);
-    let norm=0;
     for(let iy=0;iy<10;iy++){
       const y1=Math.round(y0+step*iy),y2=Math.round(y0+step*(1+iy));
       for(let ix=0;ix<10;ix++){
@@ -49,38 +46,96 @@
         const u=(r-g)/(7*n),v=((r+g-2*b)/n-22)/14;
         const k=3*(iy*10+ix);
         vector[k]=y;vector[k+1]=u;vector[k+2]=v;
-        norm+=y*y+u*u+v*v;
       }
     }
-    return {vector,norm};
+    return describe(vector);
+  }
+  // Use spatial contrast to separate very pale portraits (e.g. Snom)
+  // from a blank frame, even if a JPEG shifts the overall brightness.
+  function describe(vector){
+    let y=0,u=0,v=0,chroma=0,norm=0,min=Infinity,max=0;
+    for(let i=0;i<300;i+=3){
+      const a=vector[i],b=vector[i+1],c=vector[i+2];
+      y+=a;u+=b;v+=c;
+      min=Math.min(min,a);max=Math.max(max,a);
+      chroma+=b*b+c*c;
+      norm+=a*a+b*b+c*c;
+    }
+    // Sum / sqrt(100) so products below remove the mean of each channel.
+    y/=10;u/=10;v/=10;
+    const contrast=Math.sqrt(Math.max(0,norm-y*y-u*u-v*v));
+    return {vector,norm,y,u,v,contrast,range:max-min,color:Math.sqrt(Math.max(0,chroma-u*u-v*v))};
   }
   function match(image,layout){
     if(!image?.data||!Number.isFinite(layout?.top))return [];
+    // A colored placeholder can have a sharp rim but no detail inside.
+    // Inspect the nominal inner 6 x 6 before searching shifted crops.
+    const center=features(image,layout,0,0,1);
+    if(!center)return [];
+    const middle=3*(10*5+5);
+    let detail=0;
+    for(let row=2;row<8;row++)for(let col=2;col<8;col++){
+      const k=3*(10*row+col),v=center.vector;
+      for(let c=0;c<3;c++)detail=Math.max(detail,Math.abs(v[k+c]-v[middle+c]));
+    }
+    if(detail<.7)return [];
     const library=references(),scores=new Float32Array(library.length);
-    function sample(dx,dy,zoom=1){
-      const target=features(image,layout,dx,dy,zoom);
-      if(!target||target.norm<600)return;
-      const {vector,norm}=target;
+    let peak=0,portrait;
+    function sample(target){
+      if(!target||target.range<3.5||target.contrast<10)return;
+      const {vector,norm,y,u,v,contrast}=target;
       for(let i=0;i<library.length;i++){
-        const ref=library[i],v=ref.vector;
+        const ref=library[i],w=ref.vector;
         let dot=0;
-        for(let k=0;k<300;k++)dot+=v[k]*vector[k];
-        const score=2*dot/(norm+ref.norm);
+        for(let k=0;k<300;k++)dot+=w[k]*vector[k];
+        // Channel-wise correlation removes exposure and tint shifts. Retain
+        // an absolute component to separate similarly shaped silhouettes.
+        const local=(dot-y*ref.y-u*ref.u-v*ref.v)/(contrast*ref.contrast);
+        const score=.9*local+.1*(2*dot/(norm+ref.norm));
         if(score>scores[i])scores[i]=score;
+        if(score>peak){peak=score;portrait=target;}
       }
     }
-    sample(0,0);
-    if(Math.max(...scores)<.975){
-      for(const dx of [-4,0,4])for(const dy of [-4,0,4])if(dx||dy)sample(dx,dy);
+    // Keep the common path to one crop. Only broaden the search when
+    // the badge has moved or the portrait has been rescaled.
+    sample(center);
+    if(peak<.975){
+      for(const dx of [-4,0,4])for(const dy of [-4,0,4])if(dx||dy)sample(features(image,layout,dx,dy,1));
     }
-    if(Math.max(...scores)<.88){
-      for(const z of [.91,1.09])for(const dx of [-4,4])for(const dy of [-4,4])sample(dx,dy,z);
+    if(peak<.965){
+      for(const z of [.9,1.1]){
+        for(const dx of [-5,0,5])for(const dy of [-7,0,7])sample(features(image,layout,dx,dy,z));
+      }
+      if(peak<.95){
+        for(const z of [.82,1.19]){
+          for(const dx of [-6,0,6])for(const dy of [-6,0,6])sample(features(image,layout,dx,dy,z));
+        }
+      }
+      for(const d of [-10,10])for(const t of [-5,0,5]){
+        sample(features(image,layout,d,t,1));
+        sample(features(image,layout,t,d,1));
+      }
     }
-    const best=Array.from(scores,(score,i)=>({id:library[i].id,shiny:library[i].shiny,score}))
+    // Below this, a cream disc or text alone can resemble a silhouette.
+    // Let the player choose and keep the other recognized fields.
+    if(peak<.8)return [];
+    const best=Array.from(scores,(score,i)=>({i,id:library[i].id,shiny:library[i].shiny,score}))
       .sort((a,b)=>b.score-a.score).slice(0,5);
-    if(best[0].score<.42)return [];
+    // For a close normal/shiny pair, compare the pigment patterns at the
+    // same alignment. The shared silhouette and shadow are not color clues.
+    if(best[0].id===best[1].id&&best[0].score-best[1].score<.035){
+      function pigment(ref){
+        let dot=0;
+        for(let k=1;k<300;k+=3)dot+=portrait.vector[k]*ref.vector[k]+portrait.vector[k+1]*ref.vector[k+1];
+        return (dot-portrait.u*ref.u-portrait.v*ref.v)/Math.max(1,portrait.color*ref.color);
+      }
+      const first=pigment(library[best[0].i]),second=pigment(library[best[1].i]);
+      if(second>0&&.04*(second-first)>best[0].score-best[1].score){
+        [best[0],best[1]]=[best[1],best[0]];
+      }
+    }
     return best.map(({id,shiny,score},i)=>{
-      const margin=i?0:score-best[1].score;
+      const margin=i?0:Math.max(0,score-best[1].score);
       const strength=Math.min(1,Math.max(0,(score-.5)*2.2));
       const confidence=strength*(.47+.52*Math.min(1,margin/.085));
       return {id,shiny,confidence};

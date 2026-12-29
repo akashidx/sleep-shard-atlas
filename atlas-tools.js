@@ -4100,6 +4100,7 @@ window.AtlasGradeEffects={decorate,share};
   document.addEventListener('atlas:production-season',update);
   window.openRating=changeForm;
   window.getRating=snapshot;
+  window.AtlasRatingBrowse=Object.freeze(browse);
   window.detachRating=id=>{if(uid===id||id===undefined){uid=boundId=null;renderSave();}};
   let restored;
   try {restored=JSON.parse(localStorage.getItem(key));} catch {}
@@ -4217,7 +4218,6 @@ window.AtlasGradeEffects={decorate,share};
       const [matches,text]=await Promise.all([AtlasScanSpecies.match(pixels,layout),AtlasScanText.read(pixels,layout)]);
       if(!current())return;
       const p=AtlasDex.find(p=>p.id===String(matches[0]?.id));
-      if(!p)return showError('没能识别头像',shotHint);
       const values=await AtlasScanSlots.read(pixels,layout,p,text.levelBounds);
       if(!current())return;
       AtlasScanReview({dialog,content,get,confirm,close,source,pixels,layout,matches,text,values,p,current});
@@ -4229,7 +4229,7 @@ window.AtlasGradeEffects={decorate,share};
   dialog.oncancel=e=>{
     e.preventDefault();
     if(dialog.classList.contains('sc-zoom'))get('zoom').click();
-    else if(dialog.dataset.mode==='choose')get('back').click();
+    else if(dialog.dataset.mode==='choose'&&!get('back').hidden)get('back').click();
     else close();
   };
   window.addEventListener('hashchange',()=>{if(dialog.open)close();});
