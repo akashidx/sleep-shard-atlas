@@ -21,6 +21,7 @@ window.AtlasPlates=Object.freeze({
   "shop": "./folio/167197c498e1aec4.webp",
   "dex": "./folio/77c8dde576960a44.webp",
   "kitchen": "./folio/6f069057bc132b5b.webp",
+  "meal-upgrades": "./folio/6f069057bc132b5b.webp",
   "experience": "./folio/0f510875f3d0e6be.webp",
   "xp-plan-panel": "./folio/054e749172e44961.webp",
   "learn": "./folio/c9d8d19064196b78.webp",

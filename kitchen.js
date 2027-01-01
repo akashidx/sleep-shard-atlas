@@ -1,9 +1,38 @@
 (function initKitchen() {
   'use strict';
   if (typeof document==='undefined' && typeof module==='object' && module.exports) {
-    module.exports={nextServing,stockExample};
+    module.exports={nextServing,stockExample,potLevels};
     return;
   }
+  // Permanent capacity only. Each reported Sleep Style Dex goal unlocks
+  // two paid upgrades. The first six capacities changed in v3.6.0.
+  // https://www.pokemonsleep.net/en/news/343133383535303430313835333033303436/
+  // https://www.serebii.net/pokemonsleep/dishes.shtml
+  // https://wiki.pokesleep.com/zhs/pot
+  function potLevels() {
+    const rows=[{level:1,styles:0,capacity:21,cost:0,total:0}];
+    for (const [styles,a,first,b,second] of [
+      // Goal, capacity and single-step cost for each of the two levels.
+      [35,  23,    1200, 25,    2700],
+      [70,  27,    4100, 29,    6600],
+      [110, 31,    8600, 33,   13300],
+      [150, 36,   15300, 39,   15700],
+      [190, 42,   18100, 45,   22000],
+      [240, 48,   38000, 51,   59000],
+      [290, 54,   89000, 57,  127000],
+      [340, 60,  190000, 63,  260000],
+      [390, 66,  340000, 69,  440000],
+      [450, 72,  560000, 75,  720000],
+      [510, 78,  950000, 81, 1200000],
+      [570, 84, 1450000, 87, 1750000]
+    ]) {
+      for (const [capacity,cost] of [[a,first],[b,second]]) {
+        rows.push({level:rows.length+1,styles,capacity,cost,total:rows[rows.length-1].total+cost});
+      }
+    }
+    return rows;
+  }
+
   const root = document.getElementById('kitchen');
   if (!root || root.dataset.ready) return;
   const el = id => document.getElementById('meal-' + id);
@@ -772,6 +801,96 @@
       tab.setAttribute('aria-pressed',String(Number(tab.dataset.category)===id));
     }
   }
+  function mountPotUpgrades() {
+    const panel=create('details');
+    panel.id='meal-upgrades';
+    const levels=potLevels(), last=levels[levels.length-1];
+    panel.innerHTML=`
+      <summary>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4ZM2 13h2m16 0h2M3 7h18M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+        <strong>扩锅对照表</strong><span>Lv.1 – ${last.level}</span>
+      </summary>
+      <div class="pot-body">
+        <div class="pot-plan">
+          <div class="pot-pair">
+            <label>当前容量<select id="meal-pot-from"></select></label>
+            <label>目标容量<select id="meal-pot-to"></select></label>
+          </div>
+          <div class="pot-budget" role="status" aria-atomic="true">
+            <span>所需梦之碎片</span>
+            <strong id="meal-pot-cost"></strong>
+            <div><span>扩锅次数</span><b id="meal-pot-steps"></b><span>新增容量</span><b id="meal-pot-gain"></b></div>
+          </div>
+          <button type="button" id="meal-pot-apply">按目标容量筛选食谱</button>
+          <p>每达成并报告一档睡姿图鉴目标，就能扩锅两次。表中为永久容量，不含周日、活动或技能加成。</p>
+          <div class="pot-sources"><a href="https://www.pokemonsleep.net/zh/news/343537323732393732323130363031393838/" target="_blank" rel="noopener noreferrer">官方公告</a><a href="https://www.serebii.net/pokemonsleep/dishes.shtml" target="_blank" rel="noopener noreferrer">Serebii</a></div>
+        </div>
+        <div class="pot-scroll" role="region" aria-label="扩锅对照表" tabindex="0">
+          <table aria-label="扩锅对照表">
+            <thead><tr><th scope="col">锅等级</th><th scope="col">睡姿目标</th><th scope="col">单次梦碎</th><th scope="col">食材上限</th></tr></thead>
+            <tbody>${levels.map(r=>`<tr><th scope="row">Lv.${r.level}</th><td>${r.styles||'初始'}</td><td>${fmt(r.cost)}</td><td>${r.capacity}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>`;
+    root.querySelector('.meal-filters').before(panel);
+    const from=el('pot-from'), to=el('pot-to'), filter=el('pot');
+    const scroller=panel.querySelector('.pot-scroll');
+    const rows=Array.from(scroller.querySelector('tbody').rows);
+    for (const r of levels) {
+      const label=r.capacity+' · Lv.'+r.level;
+      from.add(new Option(label,r.capacity));
+      to.add(new Option(label,r.capacity));
+    }
+    function reveal(row) {
+      if (!panel.open) return;
+      const head=scroller.querySelector('thead').offsetHeight;
+      const top=row.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+      if (top<head || top+row.offsetHeight>scroller.clientHeight)
+        scroller.scrollTop+=top-(scroller.clientHeight+head-row.offsetHeight)/2;
+    }
+    function update(sourceChanged) {
+      const start=levels[from.selectedIndex];
+      for (const option of to.options) option.disabled=Number(option.value)<start.capacity;
+      if (Number(to.value)<start.capacity || (sourceChanged && to.value===from.value))
+        to.selectedIndex=Math.min(from.selectedIndex+1,levels.length-1);
+      const end=levels[to.selectedIndex];
+      el('pot-cost').textContent=fmt(end.total-start.total);
+      el('pot-steps').textContent=end.level-start.level;
+      el('pot-gain').textContent='+'+(end.capacity-start.capacity);
+      rows.forEach((row,i)=>{
+        row.classList.toggle('pot-start',i===from.selectedIndex);
+        row.classList.toggle('pot-end',i===to.selectedIndex);
+      });
+      reveal(rows[sourceChanged?from.selectedIndex:to.selectedIndex]);
+    }
+    // A custom filter may include a temporary boost. Never round it to an
+    // upgrade, or persist a preview before the user applies it.
+    let lastCapacity;
+    function syncFilter() {
+      if (lastCapacity===capacity) return;
+      lastCapacity=capacity;
+      const index=levels.findIndex(r=>r.capacity===capacity);
+      from.selectedIndex=Math.max(0,index);
+      to.selectedIndex=index<0?levels.length-1:Math.min(index+1,levels.length-1);
+      update(true);
+    }
+    syncFilter();
+    panel.addEventListener('toggle',()=>{
+      if (!panel.open) return;
+      syncFilter();
+      reveal(rows[from.selectedIndex]);
+    });
+    from.onchange=()=>update(true);
+    to.onchange=()=>update(false);
+    el('pot-apply').onclick=()=>{
+      filter.value=to.value;
+      filter.dispatchEvent(new Event('input',{bubbles:true}));
+      panel.open=false;
+      filter.scrollIntoView({block:'center',behavior:'instant'});
+      filter.focus({preventScroll:true});
+    };
+  }
+
   function resetFilters() {
     if (preview) {
       leavePreview();
@@ -810,6 +929,7 @@
     editStock:()=>toggleStock(true,true),
     kitchen:()=>({inventory,plan,capacity,invalid:!!root.querySelector('#meal-stock-grid [aria-invalid=true],.meal-focus-row [aria-invalid=true],#meal-pot[aria-invalid=true]')})});
   recipeLevel=window.AtlasRecipeLevel?.mount({root,recipes,categories,icon,create,fmt,levelFor:journal?.levelFor});
+  mountPotUpgrades();
   if(recipeLevel&&journal){
     const open=create('button','rl-open','食谱升级');
     open.type='button';open.setAttribute('aria-controls','recipe-level');

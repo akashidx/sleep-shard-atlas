@@ -956,6 +956,96 @@ body.field-guide #kitchen {
   #meal-journal #mj-estimate strong {min-height:34px}
 }
 
+/* Permanent pot upgrades */
+#meal-upgrades {
+  margin:0 0 16px; border:1px solid transparent; border-radius:13px;
+  background:var(--wash); color:var(--ink); min-width:0;
+  scroll-margin-block-start:90px;
+}
+#meal-upgrades[open] {background:#fffffd;border-color:var(--line)}
+#meal-upgrades>summary {
+  display:flex;align-items:center;gap:10px;min-height:48px;border-radius:inherit;
+  padding:13px clamp(13px,2vw,24px);cursor:pointer;list-style:none;
+  color:var(--ink);scroll-margin-block-start:90px;
+}
+#meal-upgrades>summary::-webkit-details-marker {display:none}
+#meal-upgrades>summary svg {flex:none}
+#meal-upgrades>summary strong {font-size:18px;font-weight:600}
+#meal-upgrades>summary span {font-size:14px;margin-left:auto;white-space:nowrap;font-weight:550;color:var(--secondary)}
+#meal-upgrades>summary::after {
+  content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 4px 4px 1px;flex:none;
+}
+#meal-upgrades[open]>summary {border-radius:13px 13px 0 0;border-bottom:1px solid var(--line);background:var(--cream)}
+#meal-upgrades[open]>summary::after {transform:rotate(225deg);margin-block:4px 0}
+#meal-upgrades :is(summary,select,button,a,.pot-scroll):focus-visible {outline:3px solid var(--hot);outline-offset:2px}
+#meal-upgrades .pot-body {
+  display:grid;grid-template-columns:minmax(294px, .8fr) minmax(0,1.5fr);
+  padding:clamp(14px,2vw,24px);gap:clamp(16px,2vw,28px);align-items:start;
+}
+#meal-upgrades .pot-plan {display:grid;gap:15px;min-width:0}
+#meal-upgrades .pot-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+#meal-upgrades label {display:grid;gap:6px;color:var(--secondary);font-weight:550;font-size:14px;min-width:0}
+#meal-upgrades select {width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink);padding:8px 26px 8px 11px;border-radius:10px}
+#meal-upgrades .pot-budget {
+  display:grid;gap:4px;border:1px solid var(--hair);border-radius:12px;
+  background:var(--cream);padding:16px 18px;font-size:14px;color:var(--secondary);
+}
+#meal-pot-cost {color:var(--link);font-size:clamp(28px,2.6vw,35px);font-weight:650;line-height:1.2;letter-spacing:-.025em}
+#meal-upgrades .pot-budget div {
+  display:grid;grid-template-columns:1fr auto 1fr auto;align-items:center;gap:9px;
+  border-top:1px solid var(--line);margin-top:8px;padding-top:10px;
+}
+#meal-upgrades .pot-budget b {font-weight:600;color:var(--ink);font-size:16px}
+#meal-upgrades .pot-budget b:first-of-type {padding-right:12px;border-right:1px solid var(--line)}
+#kitchen #meal-pot-apply {
+  background:var(--ink);color:white;min-height:44px;border-radius:10px;font-size:15px;
+  padding:10px 16px;line-height:1.4;border:0;box-shadow:none;cursor:pointer;font-weight:550;
+}
+#kitchen #meal-pot-apply:hover {background:#393835}
+#meal-upgrades p {color:var(--secondary);font-size:14px;line-height:1.65;margin:0}
+#meal-upgrades .pot-sources {display:flex;flex-wrap:wrap;gap:16px;font-size:14px}
+#meal-upgrades a {color:var(--link);text-decoration:underline;text-underline-offset:3px}
+#meal-upgrades .pot-scroll {
+  min-width:0;max-height:clamp(330px,48vh,455px);overflow:auto;
+  border:1px solid var(--line);border-radius:12px;
+}
+#meal-upgrades table {width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;line-height:1.45;font-size:15px}
+#meal-upgrades :is(th,td) {
+  padding:11px 10px;text-align:right;vertical-align:middle;color:var(--ink);
+  border:0;border-bottom:1px solid var(--hair);white-space:nowrap;font-weight:450;
+}
+#meal-upgrades thead th {
+  position:sticky;top:0;background:var(--wash);border-color:var(--line);
+  white-space:normal;overflow-wrap:anywhere;color:var(--secondary);font-size:14px;font-weight:550;
+}
+#meal-upgrades tr>*:first-child {width:19%;text-align:left;padding-left:16px}
+#meal-upgrades tr>*:nth-child(3) {width:30%}
+#meal-upgrades tr>*:last-child {padding-right:16px;font-weight:600}
+#meal-upgrades tbody tr:last-child>* {border-bottom:0}
+#meal-upgrades .pot-start>* {background:var(--cream);font-weight:600}
+#meal-upgrades .pot-start th {box-shadow:inset 3px 0 var(--muted)}
+#meal-upgrades .pot-end>* {background:var(--soft);color:var(--link);font-weight:600}
+#meal-upgrades .pot-end th {box-shadow:inset 3px 0 var(--accent)}
+@media (max-width:1020px) {
+  #meal-upgrades .pot-body {grid-template-columns:minmax(0,1fr)}
+  #meal-upgrades .pot-plan {gap:12px}
+  #meal-upgrades .pot-budget {padding:12px 16px}
+  #meal-upgrades .pot-scroll {max-height: min(54vh,450px)}
+}
+@media(max-width:560px) {
+  #meal-upgrades>summary {gap:8px;padding:12px 14px}
+  #meal-upgrades .pot-body {padding:12px;gap:12px}
+  #meal-upgrades .pot-pair {gap:8px}
+  #meal-upgrades select {padding-left:8px;background-position:right 7px center}
+  #meal-upgrades table {font-size:14px}
+  #meal-upgrades :is(th,td) {padding:10px 3px}
+  #meal-upgrades tr>*:first-child {padding-left:8px}
+  #meal-upgrades tr>*:last-child {padding-right:8px}
+  #meal-upgrades tr>*:nth-child(3) {width:31%}
+  #meal-upgrades .pot-sources {font-size:13px}
+}
+
 /* dex.css */
 #dex, #dex-sheet {
   --dex-ink: #1b1a18;

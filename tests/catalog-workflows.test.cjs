@@ -6,8 +6,28 @@ const root=path.resolve(process.env.ATLAS_DIST || path.join(__dirname,'..'));
 global.window=global;
 for(const name of ['dex-data','kitchen-data','eval-engine','restock'])require(path.join(root,name+'.js'));
 const {slotAmounts,matchesSlot}=require(path.join(root,'dex.js'));
-const {nextServing}=require(path.join(root,'kitchen.js'));
+const {nextServing,potLevels}=require(path.join(root,'kitchen.js'));
 const {coverageTime,project,population,shortage,suggest}=AtlasRestock;
+
+test('料理 · 扩锅等级、睡姿目标、单次梦碎和跨级预算',()=>{
+  const rows=potLevels();
+  assert.equal(rows.length,25);
+  assert.deepEqual(rows[0],{level:1,styles:0,capacity:21,cost:0,total:0});
+  const goals=[35,70,110,150,190,240,290,340,390,450,510,570];
+  const costs=[1200,2700,4100,6600,8600,13300,15300,15700,18100,22000,38000,59000,
+    89000,127000,190000,260000,340000,440000,560000,720000,950000,1200000,1450000,1750000];
+  for(const [i,r] of rows.entries()) {
+    if (!i) continue;
+    assert.equal(r.level,i+1);
+    assert.equal(r.styles,goals[Math.floor((i-1)/2)]);
+    assert.equal(r.capacity,rows[i-1].capacity+(i<=6?2:3));
+    assert.equal(r.cost,costs[i-1]);
+    assert.equal(r.total-rows[i-1].total,r.cost);
+  }
+  assert.equal(rows[24].capacity,87);
+  assert.equal(rows[24].total,8280600);
+  assert.equal(rows[24].total-rows[22].total,3200000);
+});
 
 test('图鉴 · 逐只核对所有食材和 3 个等级的可选数量，三槽都有必须同时满足',()=>{
   for(const p of AtlasDex) for(const key of Object.keys(KitchenData.foods)) {
